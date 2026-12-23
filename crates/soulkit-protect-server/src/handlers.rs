@@ -28,6 +28,7 @@ enum To<'a, P, T> {
 /// A handler as [`Handlers::listing`] tells it.
 #[derive(Clone, Copy, Debug)]
 pub struct Listed<T> {
+    /// What it is for.
     pub topic: T,
     /// The number of the event's kind; all actions of `GameplayAction` have the same.
     pub kind: u32,

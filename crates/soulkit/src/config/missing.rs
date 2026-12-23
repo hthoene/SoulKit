@@ -1,0 +1,405 @@
+//! Settings that came with a later version, brought into the file an admin has.
+//!
+//! What stands in the file stays byte for byte; new lines come only between its lines, where the
+//! shipped file has them. A setting that is commented out counts as known, so it does not come
+//! back. A table written on one line, `trace = { max-range = 9 }`, is left alone.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+
+use toml::Spanned;
+use toml::de::{DeTable, DeValue};
+
+use super::section::{Entry, Part, comment};
+
+/// What was missing in a file.
+#[derive(Debug)]
+pub(super) struct Missing {
+    /// The keys, and of tables that are new as a whole only those.
+    pub keys: Vec<String>,
+    /// The file with them; `None` if they fit nowhere.
+    pub text: Option<String>,
+}
+
+/// Finds the shipped settings a file does not name. `None` if there are none or if it is no TOML.
+pub(super) fn missing(text: &str, shipped: &[Part]) -> Option<Missing> {
+    let file = Layout::of(text)?;
+    let mut new = Additions::default();
+    for (index, part) in shipped.iter().enumerate() {
+        let entries = file.missing(part);
+        if entries.is_empty() {
+            continue;
+        }
+        if part.is_whole {
+            new.keys.push(part.path.clone());
+        } else {
+            let keys = entries.iter().map(|entry| part.key(entry));
+            new.keys.extend(keys);
+        }
+        new.count += entries.len();
+        if part.path.is_empty() {
+            for entry in entries {
+                let at = file.after_earlier(0, part, entry);
+                let at = at.unwrap_or_else(|| file.end_of(0));
+                new.push(at, format!("\n{}", written(entry, "")), true);
+            }
+        } else if let Some(block) = file.block(&part.path) {
+            for entry in entries {
+                let at = file.after_earlier(block, part, entry);
+                let at = at.unwrap_or(file.blocks[block].head);
+                new.push(at, written(entry, ""), false);
+            }
+        } else if let Some((block, last)) = file.dotted(&part.path) {
+            let table = &file.blocks[block].path;
+            let prefix = part.path.strip_prefix(table.as_str()).unwrap_or(&part.path);
+            let prefix = format!("{}.", prefix.trim_start_matches('.'));
+            for entry in entries {
+                let at = file.after_earlier(block, part, entry).unwrap_or(last);
+                new.push(at, written(entry, &prefix), false);
+            }
+        } else {
+            let mut table = String::from("\n");
+            comment(&mut table, part.about);
+            let _ = writeln!(table, "[{}]", part.path);
+            table.extend(entries.iter().map(|entry| written(entry, "")));
+            new.push(file.end_before(index, shipped), table, true);
+        }
+    }
+    let count = new.count;
+    (count > 0).then(|| {
+        let (keys, new) = new.into_text(&file);
+        let text = Some(new).filter(|new| holds_all(text, new, count));
+        Missing { keys, text }
+    })
+}
+
+/// A setting with its comment, as in the shipped file.
+fn written(entry: &Entry, prefix: &str) -> String {
+    let mut out = String::new();
+    comment(&mut out, entry.about);
+    let _ = writeln!(out, "{prefix}{} = {}", entry.name, entry.value);
+    out
+}
+
+/// Whether the new text has everything of the old one unchanged, and so many settings more.
+fn holds_all(old: &str, new: &str, more: usize) -> bool {
+    let (Some(before), Some(after)) = (leaves(old), leaves(new)) else {
+        return false;
+    };
+    let value = |text: &str, leaf: &Leaf| text.get(leaf.value..leaf.end).map(str::to_owned);
+    let after: BTreeMap<_, _> = after
+        .iter()
+        .map(|leaf| (&leaf.key, value(new, leaf)))
+        .collect();
+    let is_kept = |leaf: &Leaf| after.get(&leaf.key) == Some(&value(old, leaf));
+    let settings = |leaves: &[Leaf]| leaves.iter().filter(|leaf| !leaf.is_empty_table).count();
+    before.iter().all(|leaf| leaf.is_empty_table || is_kept(leaf))
+        && after.len() - (after.len() - settings(&leaves(new).unwrap_or_default()))
+            == settings(&before) + more
+}
+
+/// New lines and where they go.
+#[derive(Default)]
+struct Additions {
+    keys: Vec<String>,
+    /// The settings.
+    count: usize,
+    /// In the order of the shipped file: the place, the lines, and whether a blank line stands
+    /// around them.
+    lines: Vec<(usize, String, bool)>,
+}
+
+impl Additions {
+    fn push(&mut self, at: usize, lines: String, is_spaced: bool) {
+        self.lines.push((at, lines, is_spaced));
+    }
+
+    fn into_text(mut self, file: &Layout<'_>) -> (Vec<String>, String) {
+        // Keeps the order of those with the same place.
+        self.lines.sort_by_key(|&(at, ..)| at);
+        let (mut out, mut done) = (String::new(), 0);
+        for same in self.lines.chunk_by(|a, b| a.0 == b.0) {
+            let at = same[0].0;
+            out.push_str(&file.text[done..at]);
+            done = at;
+            if !out.is_empty() && !out.ends_with('\n') {
+                out.push_str(file.newline);
+            }
+            let mut lines: String = same.iter().map(|(_, lines, _)| lines.as_str()).collect();
+            if at == 0 {
+                lines = lines.trim_start_matches('\n').to_owned();
+            }
+            let next = file.text[at..].lines().next();
+            let is_spaced = same.last().is_some_and(|&(.., is_spaced)| is_spaced);
+            if is_spaced && next.is_some_and(|next| !next.trim().is_empty()) {
+                lines.push('\n');
+            }
+            out.push_str(&lines.replace('\n', file.newline));
+        }
+        out.push_str(&file.text[done..]);
+        (self.keys, out)
+    }
+}
+
+/// A value of the file with its place.
+#[derive(Debug)]
+struct Leaf {
+    /// The whole key.
+    key: String,
+    /// Where the last part of the key begins.
+    start: usize,
+    /// Where the value begins.
+    value: usize,
+    /// Where it ends.
+    end: usize,
+    is_empty_table: bool,
+}
+
+/// All values of a text; `None` if it is no TOML. A table on one line counts as one value, and
+/// so does a list of tables.
+fn leaves(text: &str) -> Option<Vec<Leaf>> {
+    fn collect(text: &str, above: &str, table: DeTable<'_>, out: &mut Vec<Leaf>) {
+        for (key, value) in table {
+            let path = below(above, key.get_ref());
+            let span = value.span();
+            let is_inline = text.get(span.start..).is_some_and(|v| v.starts_with('{'));
+            match value.into_inner() {
+                DeValue::Table(table) if !is_inline && !table.is_empty() => {
+                    collect(text, &path, table, out);
+                }
+                value => out.push(Leaf {
+                    key: path,
+                    start: key.span().start,
+                    value: span.start,
+                    end: span.end,
+                    is_empty_table: value.is_table() && !is_inline,
+                }),
+            }
+        }
+    }
+    let table = DeTable::parse(text).ok().map(Spanned::into_inner)?;
+    let mut leaves = Vec::new();
+    collect(text, "", table, &mut leaves);
+    leaves.sort_by_key(|leaf| leaf.start);
+    Some(leaves)
+}
+
+fn below(above: &str, key: &str) -> String {
+    if above.is_empty() {
+        key.to_owned()
+    } else {
+        format!("{above}.{key}")
+    }
+}
+
+/// Whether a key is that of a table or stands below it.
+fn is_within(key: &str, table: &str) -> bool {
+    let rest = key.strip_prefix(table);
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+}
+
+/// The file as it stands there.
+struct Layout<'a> {
+    text: &'a str,
+    newline: &'static str,
+    leaves: Vec<Leaf>,
+    /// The beginning of the file, then what follows each header.
+    blocks: Vec<Block>,
+    /// Settings and tables that are commented out.
+    unused: BTreeSet<String>,
+}
+
+/// A header with the lines up to the next one.
+#[derive(Default)]
+struct Block {
+    /// The table; empty for the beginning of the file.
+    path: String,
+    /// Where the line after the header begins.
+    head: usize,
+    /// Where something new goes behind all that is there: after the last line, without the
+    /// comment that belongs to the next header.
+    end: usize,
+    /// Settings, also those commented out, and where the line after them begins.
+    settings: Vec<(String, usize)>,
+}
+
+impl<'a> Layout<'a> {
+    fn of(text: &'a str) -> Option<Self> {
+        let leaves = leaves(text)?;
+        let mut unused = BTreeSet::new();
+        let mut blocks = vec![Block::default()];
+        // The table that is commented out, if the last header is.
+        let mut unused_table: Option<String> = None;
+        // Where the file goes on after a value of several lines, and the next leaf.
+        let (mut value_end, mut next_leaf) = (0, 0);
+        // Where the comment directly above the present line begins.
+        let mut above: Option<usize> = None;
+        let mut start = 0;
+        for line in text.split_inclusive('\n') {
+            let (begin, end) = (start, start + line.len());
+            start = end;
+            let last = blocks.len() - 1;
+            let block = &mut blocks[last];
+            // The byte order mark is no part of the first line.
+            let content = line.trim_start_matches('\u{feff}').trim();
+            if begin < value_end {
+                // The rest of a value.
+                if let Some((_, after)) = block.settings.last_mut() {
+                    *after = end;
+                }
+                block.end = end;
+            } else if content.is_empty() {
+                above = None;
+            } else if let Some(content) = content.strip_prefix('#') {
+                let content = content.trim_start_matches('#').trim();
+                let table = unused_table.as_ref().unwrap_or(&block.path);
+                if let Some(path) = header(content) {
+                    unused.insert(path.clone());
+                    unused_table = Some(path);
+                } else if let Some(key) = setting(content) {
+                    let key = below(table, &key);
+                    unused.insert(key.clone());
+                    block.settings.push((key, end));
+                } else {
+                    above = above.or(Some(block.end));
+                    block.end = end;
+                    continue;
+                }
+                above = None;
+                block.end = end;
+            } else if content.starts_with('[') {
+                if let Some(end) = above.take() {
+                    block.end = end;
+                }
+                unused_table = None;
+                blocks.push(Block {
+                    path: header(content).unwrap_or_default(),
+                    head: end,
+                    end,
+                    settings: Vec::new(),
+                });
+            } else {
+                above = None;
+                while let Some(leaf) = leaves.get(next_leaf).filter(|leaf| leaf.start < end) {
+                    next_leaf += 1;
+                    value_end = leaf.end;
+                    block.settings.push((leaf.key.clone(), end));
+                }
+                block.end = end;
+            }
+        }
+        Some(Self {
+            text,
+            newline: if text.contains("\r\n") { "\r\n" } else { "\n" },
+            leaves,
+            blocks,
+            unused,
+        })
+    }
+
+    /// The settings of a table that the file neither has nor has commented out.
+    fn missing<'p>(&self, part: &'p Part) -> Vec<&'p Entry> {
+        if part.is_whole {
+            let is_there = self.names(&part.path) || self.unused.contains(&part.path);
+            return if is_there {
+                Vec::new()
+            } else {
+                part.entries.iter().collect()
+            };
+        }
+        let is_missing = |entry: &&Entry| {
+            let key = part.key(entry);
+            !self.names(&key) && !self.unused.contains(&key)
+        };
+        part.entries.iter().filter(is_missing).collect()
+    }
+
+    /// Whether the file has a value or table with this key, or a value where its table would be.
+    fn names(&self, key: &str) -> bool {
+        let has = |leaf: &Leaf| {
+            is_within(&leaf.key, key) || !leaf.is_empty_table && is_within(key, &leaf.key)
+        };
+        self.leaves.iter().any(has)
+    }
+
+    /// The block of a table.
+    fn block(&self, table: &str) -> Option<usize> {
+        self.blocks.iter().position(|block| block.path == table)
+    }
+
+    /// The block that sets values of a table by keys such as `trace.max-range`, and where the
+    /// last of them ends. Such a table must not get a header.
+    fn dotted(&self, table: &str) -> Option<(usize, usize)> {
+        self.blocks.iter().enumerate().find_map(|(index, block)| {
+            if is_within(&block.path, table) {
+                return None;
+            }
+            let is_used = |key: &str| is_within(key, table) && !self.unused.contains(key);
+            let last = block.settings.iter().rfind(|(key, _)| is_used(key));
+            last.map(|&(_, end)| (index, end))
+        })
+    }
+
+    /// The place behind the nearest setting that stands before this one in the shipped file.
+    fn after_earlier(&self, block: usize, part: &Part, entry: &Entry) -> Option<usize> {
+        let earlier = part.entries.iter().take_while(|other| *other != entry);
+        let mut keys: Vec<_> = earlier.map(|other| part.key(other)).collect();
+        if part.path.is_empty() {
+            keys.insert(0, "config-version".to_owned());
+        }
+        let settings = &self.blocks[block].settings;
+        let end = |key: &String| settings.iter().rfind(|(other, _)| is_within(other, key));
+        keys.iter().rev().find_map(end).map(|&(_, end)| end)
+    }
+
+    fn end_of(&self, block: usize) -> usize {
+        self.blocks[block].end
+    }
+
+    /// The place of a new table: behind the nearest one that stands before it in the shipped file,
+    /// and behind what an admin has added to that, such as another group of limits.
+    fn end_before(&self, index: usize, shipped: &[Part]) -> usize {
+        let earlier = shipped[..index].iter().rev();
+        let block = earlier.filter_map(|part| self.block(&part.path)).next();
+        let mut block = block.unwrap_or(0);
+        let family = |path: &str| path.split('.').next().map(str::to_owned);
+        while let Some(next) = self.blocks.get(block + 1) {
+            let is_shipped = shipped.iter().any(|part| part.path == next.path);
+            if is_shipped || family(&next.path) != family(&self.blocks[block].path) {
+                break;
+            }
+            block += 1;
+        }
+        self.end_of(block)
+    }
+}
+
+/// The table of a line such as `[a.b]`.
+fn header(line: &str) -> Option<String> {
+    line.starts_with('[').then(|| only_key(line)).flatten()
+}
+
+/// The key of a line such as `a.b = 5`, whatever stands behind the sign.
+fn setting(line: &str) -> Option<String> {
+    let signs = line.match_indices('=');
+    signs
+        .map(|(at, _)| at)
+        .find_map(|at| only_key(&format!("{}= 0", &line[..at])))
+}
+
+/// The key of the only value or table of a text.
+fn only_key(text: &str) -> Option<String> {
+    let mut table = DeTable::parse(text).ok()?.into_inner();
+    let mut path = String::new();
+    loop {
+        let mut entries = table.into_iter();
+        let Some((key, value)) = entries.next() else {
+            return (!path.is_empty()).then_some(path);
+        };
+        path = below(&path, key.get_ref());
+        match value.into_inner() {
+            DeValue::Table(next) => table = next,
+            _ => return Some(path),
+        }
+    }
+}

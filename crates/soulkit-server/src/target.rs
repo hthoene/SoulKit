@@ -10,6 +10,7 @@
 //! ```
 
 use std::thread::available_parallelism;
+use std::time::Duration;
 
 // Links the plugin interface into the component.
 #[cfg(target_arch = "wasm32")]
@@ -25,9 +26,9 @@ pub const fn by_target<T: Copy>(native: T, wasm: T) -> T {
 /// The build's format, as shown to players.
 pub const FORMAT: &str = by_target("native", "WASM");
 
-/// How many jobs a worker does before the server gets a turn. While a WASM plugin works, the
-/// worlds wait for it.
-pub(crate) const JOBS_PER_CALL: usize = by_target(usize::MAX, 1);
+/// How long a background worker goes on before the server gets a turn; without one it never
+/// stops for that. While a WASM plugin works, the worlds wait for it.
+pub(crate) const SLICE: Option<Duration> = by_target(None, Some(Duration::from_millis(2)));
 
 /// Whether players get suggestions from the event, which runs off the tick and knows where a
 /// text belongs. A WASM plugin gets the event only after an admin has allowed it.

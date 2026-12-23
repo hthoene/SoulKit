@@ -437,7 +437,7 @@ impl<A: App> Kit<A> {
 - **Where a player is** comes from the owner's context if there is one. From elsewhere Soulshale tells what their world published at the end of its last tick, which is nothing in the first moment after joining.
 - **No own lock is held during a call into the server,** as in SoulEdit.
 
-**Background work.** `scheduler::run_async` of the SDK is enough for one job now and then, and the library does not wrap it. `Background` is for plugins with a stream of jobs: a fixed number of workers, urgent jobs first. It has no threads of its own and costs nothing without work.
+**Background work.** `scheduler::run_async` of the SDK is enough for one job now and then, and the library does not wrap it. `Background` is for plugins with a stream of jobs: a fixed number of workers, urgent jobs first. It has no threads of its own and costs nothing without work. A long job is given with `run_pieces`: in the sandbox, where the worlds wait while the plugin works, the server gets a turn every 2 ms and urgent jobs go between; the native build does all pieces at once and looks at no clock. Whoever waits for a job within a call, such as `disable` or a tick, has to `help` in the sandbox, since no worker runs meanwhile.
 
 **`Soon`: once for many changes.** SoulEdit saves sessions some seconds after a change, SoulGuard its regions, SoulPlots its plots.
 
@@ -518,8 +518,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.9" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.9" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.10" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.10" }
 ```
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

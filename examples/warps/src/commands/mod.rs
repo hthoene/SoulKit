@@ -40,8 +40,8 @@ mod tests {
     use std::sync::Arc;
 
     use soulkit::testing::{
-        English, Somebody, check_commands, check_random_lines, check_settings, complete_line,
-        folder, type_line,
+        English, Reference, Somebody, check_commands, check_random_lines, check_settings,
+        complete_line, folder, type_line,
     };
 
     use super::*;
@@ -108,5 +108,20 @@ mod tests {
         check_commands(ALL, &anna, &english(), source);
         check_random_lines(ALL, &anna, &["home", "reload"]);
         check_settings::<Settings>();
+    }
+
+    #[test]
+    fn the_reference_is_up_to_date() {
+        let folder = env!("CARGO_MANIFEST_DIR");
+        let english = english();
+        let mut page = Reference::new("Warps", "Everything the example offers.", &english);
+        page.section("Commands", "");
+        page.commands(COMMANDS.iter().copied());
+        page.section("Permissions", "");
+        let reload = ("warps.reload", "Reading settings and texts again.");
+        page.permissions(ALL, &[reload], "warps", format!("{folder}/src"));
+        page.section("Settings", "They are in `plugins/warps/config.toml`.");
+        page.settings::<Settings>();
+        page.check(format!("{folder}/reference.md"));
     }
 }

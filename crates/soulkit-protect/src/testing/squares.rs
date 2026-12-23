@@ -140,6 +140,21 @@ impl Squares {
             | Action::BreakHanging
             | Action::PlaceThing
             | Action::PlaceVehicle
+            | Action::PushVehicle
+            | Action::HurtPlayer
+            | Action::HurtAnimal
+            | Action::HurtTamed
+            | Action::HurtVillager
+            | Action::HurtArmorStand
+            | Action::HurtCrystal
+            | Action::HurtVehicle
+            | Action::HurtByFirework
+            | Action::MobBreaks(_)
+            | Action::MobPlaces(_)
+            | Action::MobChanges(_)
+            | Action::DestroyThing(_)
+            | Action::Shoot(_)
+            | Action::MakePortal
             | Action::MoveItem
             | Action::TakeItem
             | Action::SoakUp
@@ -152,10 +167,15 @@ impl Squares {
                 Subject::Place(block) => reaches(block),
                 Subject::Player(_) | Subject::Unknown => Err(Why::NotYours),
             },
-            // It says neither where it comes from nor who is behind it.
-            // Everybody may do the first two.
+            // Everybody may do the first ones. The others say neither where they come from nor who
+            // is behind them.
             Action::UseWorkstation
             | Action::Trade
+            | Action::HurtPlayerFrom
+            | Action::HurtMonster
+            | Action::MobHurtsPlayer
+            | Action::SplashPotion
+            | Action::Appear(_)
             | Action::HardenLava
             | Action::HardenConcrete
             | Action::SpreadFire
@@ -182,7 +202,10 @@ impl Squares {
             | Action::DryCoral
             | Action::DryFarmland
             | Action::MoistenFarmland => Ok(()),
-            Action::PushBlock | Action::Explode => reaches(case.from.unwrap_or(place)),
+            Action::PushBlock
+            | Action::Explode(_)
+            | Action::HurtByBlast(_)
+            | Action::RollVehicle => reaches(case.from.unwrap_or(place)),
         }
     }
 }
@@ -224,7 +247,7 @@ impl Spot for &Squares {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{BLOCKS, MACHINES, NATURE, USING, answers};
+    use crate::testing::{BLOCKS, FIGHTING, MACHINES, NATURE, USING, answers};
 
     #[test]
     fn blocks() {
@@ -338,6 +361,44 @@ mod tests {
                 ("lava flows from home to next door", "no: Crosses"),
                 ("a tree grows at home", "yes"),
                 ("a tree grows over the edge", "no: Path"),
+            ]
+            .map(|(name, answer)| (name, answer.to_owned()))
+        );
+    }
+
+    #[test]
+    fn fighting() {
+        let answers = answers(&Squares::example(), FIGHTING).into_iter();
+        let refused: Vec<_> = answers.filter(|(_, answer)| answer != "yes").collect();
+        assert_eq!(
+            refused,
+            [
+                ("a player hits another next door", "no: NotYours"),
+                ("a player hits an animal next door", "no: NotYours"),
+                ("a player hits a tame animal next door", "no: NotYours"),
+                ("a player hits a villager next door", "no: NotYours"),
+                ("a player hits an armour stand next door", "no: NotYours"),
+                ("a player hits an end crystal next door", "no: NotYours"),
+                ("a player hits a boat next door", "no: NotYours"),
+                ("a player walks into a boat next door", "no: NotYours"),
+                (
+                    "a player's firework hurts somebody next door",
+                    "no: NotYours"
+                ),
+                ("a player shoots at a pot next door", "no: NotYours"),
+                ("a player shoots at a bell next door", "no: NotYours"),
+                (
+                    "a player lights a candle with an arrow next door",
+                    "no: NotYours"
+                ),
+                ("a player makes a portal next door", "no: NotYours"),
+                ("a wolf bites a sheep next door", "no: Crosses"),
+                ("a creeper hurts a sheep over the edge", "no: Crosses"),
+                ("a creeper explodes near the edge", "all but 1, 2"),
+                ("a creeper that hunts Ben explodes there", "all but 1, 2"),
+                ("an enderman next door puts a block here", "no: Crosses"),
+                ("a skeleton shoots a painting next door", "no: Crosses"),
+                ("an empty minecart rolls over the edge", "no: Path"),
             ]
             .map(|(name, answer)| (name, answer.to_owned()))
         );

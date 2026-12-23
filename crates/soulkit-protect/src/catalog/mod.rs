@@ -6,6 +6,7 @@
 //! | `blocks` | what reacts to a click, an item or a step |
 //! | `held` | what is in a hand |
 //! | `beings` | what a click on a being is |
+//! | `harm` | what hurting a being is, what explodes, which beings change blocks |
 //! | `nature` | what grows, melts and flows by itself, and how far trees reach |
 //! | `machines` | hoppers, dispensers and the like, and where they give things |
 //! | `dispensed` | what a dispenser does with an item |
@@ -17,7 +18,7 @@
 //!
 //! ```
 //! use soulkit::pos::BlockPos;
-//! use soulkit_protect::catalog::{Held, Source};
+//! use soulkit_protect::catalog::{Held, Life, Source};
 //! use soulkit_protect::{Action, BlockState, Catalog};
 //!
 //! /// A server with two blocks and one tag.
@@ -39,6 +40,9 @@
 //!     fn key(&self, _: &str) -> Option<u32> {
 //!         None
 //!     }
+//!     fn life(&self, _: &str) -> Life {
+//!         Life::Nothing
+//!     }
 //! }
 //!
 //! let (catalog, _) = Catalog::new(&Small);
@@ -53,6 +57,7 @@
 mod beings;
 mod blocks;
 mod dispensed;
+mod harm;
 mod held;
 mod machines;
 mod nature;
@@ -60,6 +65,7 @@ mod read;
 
 pub use beings::{Kind, Look};
 pub use blocks::Halves;
+pub use harm::{Harm, Life, is_harmful_effect, is_harmful_potion, shoots};
 pub use held::Held;
 pub use machines::Machine;
 pub use nature::Reach;

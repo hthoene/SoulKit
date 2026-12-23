@@ -69,7 +69,7 @@ pub mod state;
 #[cfg(feature = "testing")]
 pub mod testing;
 
-pub use action::Action;
+pub use action::{Action, Blast, Mob, Origin, Shot, Thing};
 pub use case::{Being, BlockState, Case, Subject, What};
 pub use catalog::Catalog;
 pub use few::Few;

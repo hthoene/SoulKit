@@ -85,6 +85,40 @@ pub fn is_asked<P: Protects>(
     protects.ground(world, is_asked).unwrap_or(false)
 }
 
+/// Asks for each place on its own, as [`ask::each`] does: `stay` gets the index of each one where
+/// it may not happen. The answer is why all of it may not happen, or `None`. Whether a player may
+/// do it all the same is asked for the first of the places that stay, and holds for all of them.
+pub fn each<P: Protects>(
+    protects: &P,
+    world: WorldHandle,
+    case: &mut Case,
+    places: &[BlockPos],
+    who: impl FnOnce() -> Subject,
+    stay: impl FnMut(usize),
+) -> Option<P::Why> {
+    let mut stays = Vec::new();
+    let answer = protects.ground(world, |ground| {
+        ask::each(ground, case, places, who, |index| stays.push(index))
+    });
+    if let Some(why) = refused(protects, world, case, places, answer) {
+        return Some(why);
+    }
+    let subject = case.subject;
+    let mut is_overruled = || {
+        let Some(first) = stays.first().and_then(|&index| places.get(index..=index)) else {
+            return false;
+        };
+        let is_refused = |ground: &P::Ground<'_>| ask::all(ground, case, first, || subject);
+        let answer = protects.ground(world, is_refused);
+        // What is kept although nothing refuses this place alone stays for other reasons.
+        matches!(answer, Some(Err(_))) && refused(protects, world, case, first, answer).is_none()
+    };
+    if !matches!(subject, Subject::Player(_)) || !is_overruled() {
+        stays.into_iter().for_each(stay);
+    }
+    None
+}
+
 /// Why it may not happen at these places; `None` if it may.
 #[inline]
 pub fn check<P: Protects>(

@@ -1,6 +1,6 @@
 //! A server with many blocks, for measuring.
 
-use crate::catalog::Source;
+use crate::catalog::{Life, Source};
 
 /// So many states of blocks, one in eight of them half a door, and nothing else.
 #[derive(Clone, Copy, Debug)]
@@ -29,5 +29,9 @@ impl Source for Doors {
 
     fn key(&self, _: &str) -> Option<u32> {
         None
+    }
+
+    fn life(&self, _: &str) -> Life {
+        Life::Nothing
     }
 }

@@ -1,5 +1,5 @@
 //! What the tests of a plugin need again and again: a sender, texts in English, an empty folder,
-//! repeatable random numbers, and checks over all commands and settings.
+//! repeatable random numbers, checks over all commands and settings, and a page that describes them.
 //!
 //! It belongs into the `dev-dependencies`, with the feature `testing`. Everything here panics when
 //! something is wrong, as tests do.
@@ -7,6 +7,9 @@
 #[cfg(feature = "commands")]
 #[allow(clippy::panic, reason = "a wrong command or text shall end the test")]
 mod commands;
+#[cfg(feature = "commands")]
+#[allow(clippy::panic, reason = "a page out of date shall end the test")]
+mod reference;
 #[cfg(feature = "config")]
 mod settings;
 
@@ -18,6 +21,8 @@ pub(crate) use commands::keys_in_code;
 pub use commands::{
     English, Somebody, Typed, check_commands, check_random_lines, complete_line, type_line,
 };
+#[cfg(feature = "commands")]
+pub use reference::{Reference, code};
 #[cfg(feature = "config")]
 pub use settings::check_settings;
 

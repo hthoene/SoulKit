@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.8 (2026-12-23)
+
+- `testing::Reference` writes a page in Markdown about all commands, permissions, settings and other lists of a plugin from the descriptions in its code, and fails a test when the file in the repository is out of date. `UPDATE_REFERENCE=1 cargo test --package=<crate> reference` writes it.
+- `scripts/project.py`: a change of `docs/reference.md` alone runs the tests of the plugin's commands.
+
 ## 0.1.7 (2026-12-23)
 
 - The WASM guest is v0.1.3 again, as in 0.1.3 and 0.1.4: 0.1.5 and 0.1.6 had an older one, whose plugins damage the header of an event when they change it.

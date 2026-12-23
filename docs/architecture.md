@@ -68,7 +68,7 @@ flowchart TD
 | `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
 | `command` | description, arguments, argument types, reading, suggestions, running, help, pages, directions, sender | SoulEdit `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction`, `caller`, and the parts of `run` and `general::help` that know nothing of editing | `commands` |
 | `config` | settings from TOML with key and line of each mistake; `settings!`; the settings in force | SoulEdit `config`, the general half of `settings` and `state` | `config` |
-| `testing` | a sender, a folder, random numbers, checks over all commands, settings and texts | SoulEdit `common::testing`, the general half of `testing` | `testing` |
+| `testing` | a sender, a folder, random numbers, checks over all commands, settings and texts, the reference of a plugin as Markdown | SoulEdit `common::testing`, the general half of `testing` | `testing` |
 
 | `soulkit-server` | Holds | Comes from |
 |---|---|---|
@@ -482,7 +482,6 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 |---|---|---|---|
 | **Data per player** on disk: loading at joining, saving after changes, order of reading and writing, damaged files put aside, deleting after some days | SoulPlots, or the first plugin with homes | new module `records` in `soulkit` (the states of a record, files), and `players` in `soulkit-server` (joining, leaving, `Soon`), taken from SoulEdit's `session::store` without its history | SoulGuard keeps only an earlier game mode per player, with an order of writing of its own; with one user the border between general and SoulEdit's own part would be a guess. SoulEdit's version is tested and waits there. |
 | **Confirming** a command, also by another player | SoulPlots | a new `Failure::Confirm` that names who has to agree; `Kit` remembers one waiting command per sender and runs its body again, so every check is made again | only SoulEdit has it today, tied to its sessions |
-| **Reference** of commands, permissions and settings as Markdown | the first release that generates one, of SoulEdit or SoulGuard | `reference` in `soulkit`, from `Command` and `Section::parts` | needs the real pages to know their form |
 | **An argument before the subcommand** (`/plot 3;-2 clear`) | SoulPlots | an option of `Group`, read before the command is looked up; its value reaches the body through `Call` | no other user |
 | **Names of two words** (`set home`) | SoulPlots | the names of a command in a group; today `check_commands` asks for one word, so no name changes its meaning | no other user |
 | **Several players in one argument**, also absent ones | SoulPlots | a `Kind` that gives names; the body looks them up in a `Job` | no other user |
@@ -519,8 +518,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.7" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.7" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.8" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.8" }
 ```
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
@@ -592,6 +591,7 @@ SoulEdit's tests of these files move along. The library also gives plugins what 
 | `check_commands` | names are unique, every text exists and is used, defaults are valid, flags do not collide |
 | `check_random_lines` | no command panics on random lines |
 | `check_settings` | every entry has a comment; the shipped file, read again, gives the defaults |
+| `Reference` | writes a page about all commands, permissions, settings and other lists of a plugin and fails when the file in the repository differs |
 | `Rng`, `folder` | repeatable random numbers, an empty folder |
 
 Each is one line in a plugin's test.

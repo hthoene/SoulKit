@@ -5,7 +5,7 @@ use std::time::Instant;
 use soulkit::pos::BlockPos;
 use soulkit_protect::{Case, Subject, ask};
 use soulkit_server::sdk::event::Event;
-use soulkit_server::sdk::{Ctx, WorldHandle};
+use soulkit_server::sdk::{Ctx, Uuid, WorldHandle};
 
 use crate::{Protects, Refusal};
 
@@ -31,6 +31,21 @@ pub fn all<'e, P: Protects>(
         };
         report(protects, ctx, &refusal);
     }
+}
+
+/// The same for something a player does with their own hands.
+#[inline]
+pub fn player<'e, P: Protects>(
+    protects: &P,
+    ctx: &Ctx<'_>,
+    event: &mut impl Event<'e>,
+    world: WorldHandle,
+    case: Case,
+    places: &[BlockPos],
+    player: Uuid,
+) {
+    let who = || Subject::Player(player.to_u128());
+    all(protects, ctx, event, world, case, places, who);
 }
 
 /// Why it may not happen at these places; `None` if it may.

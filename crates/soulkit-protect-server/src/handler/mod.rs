@@ -4,6 +4,10 @@
 //! such as loggers, see the outcome.
 
 mod blocks;
+mod passing;
+mod read;
+mod things;
+mod using;
 
 use std::fmt::Debug;
 
@@ -19,6 +23,28 @@ pub enum Topic {
     Break,
     /// Players placing blocks.
     Place,
+    /// Players filling and emptying buckets.
+    Bucket,
+    /// Players using bone meal.
+    Fertilize,
+    /// Players clicking blocks and stepping on them.
+    Use,
+    /// Players clicking beings.
+    UseBeing,
+    /// Players taking the book of a lectern.
+    TakeBook,
+    /// Riders opening what their mount carries.
+    OpenMount,
+    /// Players copying a block with its contents in creative mode.
+    Copy,
+    /// Players changing what is in a frame.
+    Frame,
+    /// Beings that come out of spawn eggs.
+    Hatch,
+    /// Players who crack ice, or go out in snow or water when they burn.
+    Pass,
+    /// Players placing things such as armour stands, and breaking frames and paintings.
+    Thing,
 }
 
 /// Subscribes to everything that is asked for. Belongs into `load`. What can rest goes into
@@ -33,6 +59,9 @@ where
         .handle(|protects, _, _| protects.kept().reload())?;
     let mut handlers = Handlers { load, wake };
     blocks::register(&mut handlers)?;
+    using::register(&mut handlers)?;
+    things::register(&mut handlers)?;
+    passing::register(&mut handlers)?;
     wake.rest(|_| false);
     Ok(())
 }

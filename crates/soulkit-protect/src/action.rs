@@ -82,8 +82,10 @@ pub enum Action {
     TiltDripleaf,
     /// Making redstone ore glow.
     LightOre,
-    /// Trampling farmland, turtle eggs or sniffer eggs.
+    /// Trampling farmland, turtle eggs or sniffer eggs, cracking brittle ice.
     Trample,
+    /// A burning player goes out in a cauldron or in powder snow, which is gone then.
+    PutOutSelf,
     /// Letting a being out of a spawn egg.
     SpawnBeing,
     /// Any use of a being that no other action names: feeding, shearing, dyeing, leashing it.
@@ -110,7 +112,7 @@ pub enum Action {
     UseKnot,
     /// Breaking a frame, a painting or a knot.
     BreakHanging,
-    /// Placing a frame, a painting, a knot, an armour stand or an end crystal.
+    /// Placing a frame, a painting, a knot, an armour stand, an end crystal or a cushion.
     PlaceThing,
     /// Placing a boat or minecart.
     PlaceVehicle,
@@ -132,6 +134,7 @@ impl Action {
                 | Self::TiltDripleaf
                 | Self::LightOre
                 | Self::Trample
+                | Self::PutOutSelf
         )
     }
 }

@@ -192,6 +192,10 @@ pub const USING: &[Situation] = &[
         Action::CrossTripwire,
     ),
     Situation::next_door("a player sets off a sensor next door", Action::SetOffSensor),
+    Situation::next_door(
+        "a burning player goes out in powder snow next door",
+        Action::PutOutSelf,
+    ),
     Situation::next_door("a player lights a candle next door", Action::LightCandle),
     Situation::next_door("a player puts out a candle next door", Action::PutOutCandle),
     Situation::next_door("a player lights a campfire next door", Action::Light),

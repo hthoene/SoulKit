@@ -91,12 +91,17 @@ impl Catalog {
         }
     }
 
+    /// Whether it is still water or lava.
+    pub fn is_fluid(&self, block: BlockState) -> bool {
+        block == self.water || block == self.lava
+    }
+
     /// What a right click on a block is; `None` if it does not react. `sneaks` says whether the
     /// player sneaks with something in one of the hands: then the block is not used, only the
     /// item. It is asked only where it matters.
     ///
     /// Items that bring something new into the world, such as blocks and boats, have events of
-    /// their own.
+    /// their own. Spawn eggs and cushions have none.
     pub fn clicked(
         &self,
         block: BlockState,
@@ -383,6 +388,12 @@ mod tests {
                 Some(A::SpawnBeing),
                 Some(A::SpawnBeing),
             ),
+            (
+                "chest",
+                Held::Cushion,
+                Some(A::OpenContainer),
+                Some(A::PlaceThing),
+            ),
             ("lectern[has_book=true]", Held::Book, Some(A::Operate), None),
             (
                 "lectern[has_book=false]",
@@ -420,6 +431,8 @@ mod tests {
         assert_eq!(catalog.fertilized(chest), Action::Fertilize);
         assert_eq!(catalog.fluid(Held::Lava), BlockState(5));
         assert_eq!(catalog.fluid(Held::Other), BlockState(4));
+        let fluids = [3, 4, 5, 6].map(|state| catalog.is_fluid(BlockState(state)));
+        assert_eq!(fluids, [false, true, true, false]);
     }
 
     #[test]

@@ -130,7 +130,7 @@ pub(super) const ROWS: &[Row] = &[
         ..click(Action::EditSign, &["#all_signs"])
     },
     click(Action::TurnStatue, &["#copper_golem_statues"]),
-    click(Action::Sleep, &["#beds"]),
+    click(Action::Sleep, &["#beds", "straw_bed"]),
     click(Action::UseAnchor, &["respawn_anchor"]),
     click(
         Action::UseBlock,
@@ -219,7 +219,10 @@ pub(super) const ROWS: &[Row] = &[
         step: Some(Action::LightOre),
         ..click(Action::LightOre, &["#redstone_ores"])
     },
-    step(Action::Trample, &["farmland", "turtle_egg", "sniffer_egg"]),
+    step(
+        Action::Trample,
+        &["farmland", "turtle_egg", "sniffer_egg", "brittle_ice"],
+    ),
 ];
 
 /// What becomes of a block with a tool: another block. Axes and honeycomb are missing here, since
@@ -320,8 +323,10 @@ impl Class {
         if itself.is_some() && !sneaks() {
             return itself;
         }
-        if held == Held::SpawnEgg {
-            return Some(Action::SpawnBeing);
+        match held {
+            Held::SpawnEgg => return Some(Action::SpawnBeing),
+            Held::Cushion => return Some(Action::PlaceThing),
+            _ => {}
         }
         (self.0 & tool(held) != 0).then_some(Action::Rework)
     }

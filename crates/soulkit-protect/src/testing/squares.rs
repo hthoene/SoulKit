@@ -121,6 +121,7 @@ impl Squares {
             | Action::TiltDripleaf
             | Action::LightOre
             | Action::Trample
+            | Action::PutOutSelf
             | Action::SpawnBeing
             | Action::UseBeing
             | Action::LightCreeper
@@ -224,6 +225,10 @@ mod tests {
                     "no: NotYours"
                 ),
                 ("a player sets off a sensor next door", "no: NotYours"),
+                (
+                    "a burning player goes out in powder snow next door",
+                    "no: NotYours"
+                ),
                 ("a player lights a candle next door", "no: NotYours"),
                 ("a player puts out a candle next door", "no: NotYours"),
                 ("a player lights a campfire next door", "no: NotYours"),

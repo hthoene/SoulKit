@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.2 (2026-12-23)
+
+- `files::NewFile` writes a file piece by piece; between finishing it and putting it in its place there is time to look at the old one.
+- `config::load` and `load_part` read settings for plugins that keep them themselves; `load_part` and `Section::read_part` read a file that names only what differs, such as that of a world, and refuse settings that exist only in the main file.
+
 ## 0.1.1 (2026-12-23)
 
 - `soulkit_server::Who`: what the server knows about whoever typed a command, for plugins that run their commands themselves; `who::{online, find, about}` for the rest of a `Caller`.

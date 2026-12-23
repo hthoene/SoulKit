@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use super::Section;
@@ -69,16 +69,39 @@ impl<S: Section> Current<S> {
 
     fn load(&self) -> (S, Vec<Problem>) {
         let name = self.path.file_name().unwrap_or_default();
-        let file = name.to_string_lossy();
-        let failed = |error| (S::default(), vec![Problem::failed(file.as_ref(), &error)]);
-        match fs::read_to_string(&self.path) {
-            Ok(text) => S::parse(&file, &text),
-            Err(error) if error.kind() == ErrorKind::NotFound => {
-                let written = files::write(&self.path, S::default().text().as_bytes());
-                written.map_or_else(failed, |()| (S::default(), Vec::new()))
-            }
-            Err(error) => failed(error),
+        load(&self.path, &name.to_string_lossy())
+    }
+}
+
+/// Reads the settings of a file once; writes it first if there is none. `name` stands before
+/// each problem. For plugins that keep their settings themselves instead of in a [`Current`].
+/// Touches files.
+pub fn load<S: Section>(path: &Path, name: &str) -> (S, Vec<Problem>) {
+    match fs::read_to_string(path) {
+        Ok(text) => S::parse(name, &text),
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            let settings = S::default();
+            let written = files::write(path, settings.text().as_bytes());
+            let problem = written.err().map(|error| Problem::failed(name, &error));
+            (settings, problem.into_iter().collect())
         }
+        Err(error) => (S::default(), vec![Problem::failed(name, &error)]),
+    }
+}
+
+/// Reads a file that names only what differs from `base`, such as the settings of one world;
+/// see [`Section::read_part`] for `only_main`. Without a file everything is as in `base`. Touches
+/// files.
+pub fn load_part<S: Section>(
+    base: &S,
+    path: &Path,
+    name: &str,
+    only_main: &[&str],
+) -> (S, Vec<Problem>) {
+    match fs::read_to_string(path) {
+        Ok(text) => S::read_part(base, name, &text, only_main),
+        Err(error) if error.kind() == ErrorKind::NotFound => (base.clone(), Vec::new()),
+        Err(error) => (base.clone(), vec![Problem::failed(name, &error)]),
     }
 }
 
@@ -135,6 +158,19 @@ mod tests {
         // At the start the right values of such a file count.
         let (current, problems) = Current::<Settings>::open(path);
         assert_eq!((current.get().number, problems.len()), (6, 1));
+    }
+
+    #[test]
+    fn a_part_that_is_missing_changes_nothing() {
+        let folder = folder("load-part");
+        let base = Settings { number: 4 };
+        let path = folder.join("world.toml");
+        assert_eq!(load_part(&base, &path, "", &[]), (base.clone(), vec![]));
+        assert!(!path.exists());
+        fs::write(&path, "number = 5").unwrap();
+        assert_eq!(load_part(&base, &path, "", &[]).0.number, 5);
+        let (kept, problems) = load_part(&base, &path, "world.toml", &["number"]);
+        assert_eq!((kept.number, problems.len()), (4, 1));
     }
 
     #[test]

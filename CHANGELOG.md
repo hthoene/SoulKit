@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.12 (2026-12-24)
+
+- `scripts/check.sh` builds its packages with a profile of its own, `checks`, into `target/checks/dist/`: thin instead of fat LTO, never for a release. A plugin that takes this over needs `[profile.checks]` in its `Cargo.toml`.
+
 ## 0.1.11 (2026-12-23)
 
 - `Call::confirm` and `command::confirm`: a command asks the sender or another player before it goes on. `Command::confirm` makes the command that agrees. After the answer the first command runs again from its beginning, and only with the same stamp does the answer count.

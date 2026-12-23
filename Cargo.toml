@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "examples/*"]
 
 [workspace.package]
-version = "0.1.10"
+version = "0.1.11"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
@@ -55,6 +55,11 @@ codegen-units = 1
 # The server catches a panic in a callback; aborting would take it down.
 panic = "unwind"
 strip = "debuginfo"
+
+# The packages of scripts/check.sh, never for a release: a fat LTO takes several times as long.
+[profile.checks]
+inherits = "release"
+lto = "thin"
 
 # For trying a package out: after an edit it is ready in a fraction of the time.
 [profile.trial]

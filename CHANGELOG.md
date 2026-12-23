@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## Unreleased
+## 0.1.11 (2026-12-24)
 
 - `config::Named`: sections with names an admin chooses, such as `[worlds.arena]`. What a section does not say is as in another section of the same settings, `worlds: Named<World> => world_defaults`, or as in a base from another file. Only what a section says itself is written.
 - `Current::change` changes settings for a command: in force at once and in the file, where comments and all other values stay. A value the rules refuse changes nothing.

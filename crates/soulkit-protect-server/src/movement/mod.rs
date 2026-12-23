@@ -256,11 +256,18 @@ where
             return Ok(());
         }
         if may(follows, ctx, player, &step) {
-            settle_soon(follows, player, step.way)
+            return settle_soon(follows, player, step.way);
+        }
+        if step.way == Way::Ride {
+            // Whoever may not get off there gets off where they are. A seat is lower than the
+            // ground the vehicle stands on.
+            let mut seat = event.from();
+            seat.pos.y = seat.pos.y.ceil();
+            event.set_to(seat);
         } else {
             event.cancel();
-            Ok(())
         }
+        Ok(())
     })?;
     wake.add(Topic::Teleport.into(), subscription);
 

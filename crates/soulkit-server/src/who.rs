@@ -15,9 +15,13 @@
 //! ```
 
 use soulkit::command::caller::{About, View};
+use soulkit::command::players::{KnownPlayer, NoPlayer};
 use soulkit::command::{OnlinePlayer, Sender};
 use soulkit::pos::BlockPos;
-use soulshale_plugin::{Ctx, Location, Player, Uuid, World, WorldHandle, plugins, server};
+use soulshale_plugin::abi::players::profile_flag;
+use soulshale_plugin::{
+    Ctx, ErrorCode, Location, OfflinePlayer, Player, Uuid, World, WorldHandle, plugins, server,
+};
 
 use crate::register::Source;
 use crate::{target, worlds};
@@ -127,6 +131,48 @@ pub fn find(name: &str) -> Option<OnlinePlayer> {
     Player::find(name).ok().and_then(named)
 }
 
+/// A player by name who need not be in the game: first whom the server knows, then Mojang's
+/// service. That is waited for, so only off the tick.
+pub fn known(name: &str) -> Result<KnownPlayer, NoPlayer> {
+    if let Some(player) = find(name) {
+        return Ok(player.into());
+    }
+    if let Ok((player, name)) = OfflinePlayer::find(name) {
+        return Ok(KnownPlayer {
+            id: player.uuid.to_u128(),
+            name: Some(name).filter(|name| !name.is_empty()),
+        });
+    }
+    match OfflinePlayer::lookup(name, 0) {
+        Ok(profile) => from_profile(&profile).ok_or(NoPlayer::Unknown),
+        Err(error) => Err(match error.code() {
+            ErrorCode::NotFound | ErrorCode::InvalidArgument => NoPlayer::Unknown,
+            _ => NoPlayer::NoAnswer,
+        }),
+    }
+}
+
+/// The name of a player who need not be in the game, if the server knows it. Does not wait.
+pub fn name(player: u128) -> Option<String> {
+    let uuid = Uuid::from_u128(player);
+    let online = Player::new(uuid).name().ok();
+    online.or_else(|| {
+        let profile = OfflinePlayer::of(uuid).profile(profile_flag::CACHED).ok()?;
+        from_profile(&profile)?.name
+    })
+}
+
+/// Reads a profile, which is a JSON object.
+fn from_profile(profile: &str) -> Option<KnownPlayer> {
+    let profile: serde_json::Value = serde_json::from_str(profile).ok()?;
+    let id = profile.get("id")?.as_str()?.replace('-', "");
+    let name = profile.get("name").and_then(|name| name.as_str());
+    Some(KnownPlayer {
+        id: u128::from_str_radix(&id, 16).ok()?,
+        name: name.filter(|name| !name.is_empty()).map(str::to_owned),
+    })
+}
+
 fn named(player: Player) -> Option<OnlinePlayer> {
     Some(OnlinePlayer {
         id: player.uuid().to_u128(),
@@ -148,5 +194,20 @@ pub fn about(plugin: &str) -> About {
         version: version.map_or_else(String::new, |(_, version)| version),
         format: target::FORMAT,
         server: server.unwrap_or_default(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_profile_names_id_and_player() {
+        let kim = r#"{"id":"00000000-0000-0000-0000-00000000000a","name":"Kim","properties":[]}"#;
+        let kim = from_profile(kim).unwrap();
+        assert_eq!((kim.id, kim.name.as_deref()), (10, Some("Kim")));
+        let nameless = r#"{"id":"0000000000000000000000000000000a","name":""}"#;
+        assert_eq!(from_profile(nameless).unwrap().name, None);
+        assert_eq!((from_profile("{"), from_profile("{}")), (None, None));
     }
 }

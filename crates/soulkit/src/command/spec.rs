@@ -6,7 +6,7 @@ use std::marker::PhantomData;
 
 use super::App;
 use super::args::{Param, Role};
-use super::run::Run;
+use super::run::{Outcome, Run};
 use crate::message::Message;
 
 /// Every command of a plugin, in areas: `&[region::COMMANDS, general::COMMANDS]`.
@@ -100,6 +100,8 @@ pub struct Command<A: App, R: 'static = Run<A>> {
     pub params: &'static [Param<A>],
     /// What it runs.
     pub run: R,
+    /// Whether it agrees to a question, see [`Command::confirm`].
+    pub confirms: bool,
 }
 
 impl<A: App, R> Debug for Command<A, R> {
@@ -131,6 +133,14 @@ impl<A: App> Command<A> {
     ) -> Self {
         Self::with(names, permission, run)
     }
+
+    /// The command that agrees to a question another command has asked, see
+    /// [`confirm`](super::confirm). A plugin has one, or one in each group.
+    pub const fn confirm(names: &'static [&'static str], permission: &'static str) -> Self {
+        let mut confirm = Self::with(names, permission, |_, _| Ok(Outcome::Confirm));
+        confirm.confirms = true;
+        confirm
+    }
 }
 
 impl<A: App, R> Command<A, R> {
@@ -147,6 +157,7 @@ impl<A: App, R> Command<A, R> {
             text: "",
             params: &[],
             run,
+            confirms: false,
         }
     }
 

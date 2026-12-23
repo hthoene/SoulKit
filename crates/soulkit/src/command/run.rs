@@ -8,6 +8,7 @@ use std::fmt::{Debug, Formatter};
 use super::App;
 use super::args::Reader;
 use super::caller::{About, Caller, Sender};
+use super::confirm::{Agreement, Asked, Question};
 use super::fault::Fault;
 use super::help;
 use super::kind::AnyKind;
@@ -36,6 +37,11 @@ pub enum Outcome<A: App> {
     Later(Job<A>),
     /// What only this plugin has.
     Own(A::Effect),
+    /// Keep the command until somebody has agreed to its question. A command gets there with
+    /// [`Call::confirm`].
+    Ask(Box<Asked<A>>),
+    /// Agree to the question that is open for the sender.
+    Confirm,
 }
 
 impl<A: App> Outcome<A> {
@@ -51,6 +57,8 @@ impl<A: App> Debug for Outcome<A> {
             Self::Reply(lines) => f.debug_tuple("Reply").field(lines).finish(),
             Self::Later(_) => f.write_str("Later"),
             Self::Own(_) => f.write_str("Own"),
+            Self::Ask(asked) => f.debug_tuple("Ask").field(asked).finish(),
+            Self::Confirm => f.write_str("Confirm"),
         }
     }
 }
@@ -75,6 +83,8 @@ pub enum Failure {
     Typed(Fault),
     /// Something else is wrong; the message says what to do.
     Refused(Message),
+    /// Somebody has to agree first.
+    Confirm(Box<Question>),
 }
 
 impl From<Fault> for Failure {
@@ -95,6 +105,7 @@ pub struct Call<'a, A: App> {
     caller: &'a dyn Caller<A>,
     command: &'static Command<A>,
     line: &'a str,
+    agreement: &'a Agreement,
 }
 
 impl<A: App> Debug for Call<'_, A> {
@@ -158,6 +169,18 @@ impl<'a, A: App> Call<'a, A> {
             .ok_or_else(|| Message::new("common.needs-world"))
     }
 
+    /// Goes on only if whoever has to has agreed to this question; otherwise the command ends here
+    /// and runs again after the answer. See [`confirm`](super::confirm).
+    pub fn confirm(&self, question: Question) -> Result<(), Failure> {
+        self.agreement.confirm(question)
+    }
+
+    /// The same for a question that is only asked off the tick, in [`Outcome::Later`]. Taken after
+    /// all questions that are asked before.
+    pub fn agreement(&self) -> Agreement {
+        self.agreement.clone()
+    }
+
     /// Which build of the plugin runs where.
     pub fn about(&self) -> About {
         self.caller.about()
@@ -166,8 +189,12 @@ impl<'a, A: App> Call<'a, A> {
 
 /// Runs a command. `line` is everything behind its name. What went wrong is part of the answer.
 pub fn run<A: App>(command: &'static Command<A>, line: &str, caller: &dyn Caller<A>) -> Outcome<A> {
-    let line = line.to_owned();
-    Said { before: None, line }.run(command, caller)
+    let said = Said {
+        before: None,
+        line: line.to_owned(),
+        agreement: Agreement::default(),
+    };
+    said.run(command, caller)
 }
 
 /// Runs what stands behind the name of a group: the name of a command with its arguments, and in
@@ -201,6 +228,7 @@ pub fn run_in<A: App>(
             let said = Said {
                 before: Some(front.raw.to_owned()),
                 line: behind(start + end + 1).to_owned(),
+                agreement: Agreement::default(),
             };
             return said.run(command, caller);
         }
@@ -219,20 +247,30 @@ pub fn run_in<A: App>(
     vec![fault.what.tone(Tone::Error), marked].into()
 }
 
-/// What somebody has typed for a command.
+/// What somebody has typed for a command, and what has been agreed to since.
 #[derive(Clone, Debug)]
-struct Said {
+pub(super) struct Said {
     /// What stands between the names of group and command.
     before: Option<String>,
     /// Everything behind the name.
     line: String,
+    pub(super) agreement: Agreement,
 }
 
 impl Said {
-    fn run<A: App>(self, command: &'static Command<A>, caller: &dyn Caller<A>) -> Outcome<A> {
+    /// Whether the same was typed for the command.
+    pub(super) fn is_same(&self, other: &Self) -> bool {
+        (&self.before, &self.line) == (&other.before, &other.line)
+    }
+
+    pub(super) fn run<A: App>(
+        self,
+        command: &'static Command<A>,
+        caller: &dyn Caller<A>,
+    ) -> Outcome<A> {
         match self.attempt(command, caller) {
             Ok(answer) => self.explained(answer, command),
-            Err(fault) => Outcome::Reply(self.explain_before(command, fault)),
+            Err(fault) => Outcome::Reply(self.explain_before(command, &fault)),
         }
     }
 
@@ -257,6 +295,7 @@ impl Said {
             caller,
             command,
             line: &self.line,
+            agreement: &self.agreement.at_start(),
         };
         match (command.run)(&mut reader, &call) {
             Err(Failure::Typed(fault)) if reader.is_before(&fault) => Err(fault),
@@ -266,6 +305,9 @@ impl Said {
 
     fn explained<A: App>(self, answer: Answer<A>, command: &'static Command<A>) -> Outcome<A> {
         match answer {
+            Err(Failure::Confirm(question)) => {
+                Outcome::Ask(Box::new(Asked::new(command, self, *question)))
+            }
             Err(failure) => Outcome::Reply(explain_typed(
                 command,
                 &self.typed(command),
@@ -289,11 +331,11 @@ impl Said {
         }
     }
 
-    fn explain_before<A: App>(&self, command: &Command<A>, fault: Fault) -> Vec<Message> {
+    fn explain_before<A: App>(&self, command: &Command<A>, fault: &Fault) -> Vec<Message> {
         let group = command.group.map_or(String::new(), Group::typed);
         let typed = format!("{} {}", self.typed(command), self.line);
         let line = typed.strip_prefix(&group).unwrap_or_default();
-        faulty(command, &group, line.trim(), &fault)
+        faulty(command, &group, line.trim(), fault)
     }
 }
 
@@ -304,6 +346,7 @@ pub fn go_on<A: App>(job: Job<A>, caller: &dyn Caller<A>) -> Outcome<A> {
         let what = match failure {
             Failure::Typed(fault) => fault.what,
             Failure::Refused(message) => message,
+            Failure::Confirm(question) => question.why().clone(),
         };
         what.tone(Tone::Error).into()
     })
@@ -344,6 +387,7 @@ fn explain_typed<A: App, R>(
     match failure {
         Failure::Refused(message) => vec![message.clone().tone(Tone::Error)],
         Failure::Typed(fault) => faulty(command, typed, line, fault),
+        Failure::Confirm(question) => vec![question.why().clone()],
     }
 }
 

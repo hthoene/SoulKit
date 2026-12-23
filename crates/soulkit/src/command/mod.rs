@@ -66,12 +66,14 @@
 
 pub mod args;
 pub mod caller;
+pub mod confirm;
 pub mod direction;
 pub mod fault;
 pub mod help;
 pub mod kind;
 pub mod line;
 pub mod page;
+pub mod players;
 pub mod run;
 pub mod spec;
 pub mod suggest;

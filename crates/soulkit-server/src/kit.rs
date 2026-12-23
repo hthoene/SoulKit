@@ -2,8 +2,11 @@
 
 use std::cell::OnceCell;
 use std::fmt;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
 
+use soulkit::command::confirm::{Asked, Waiting};
+use soulkit::command::players::{KnownPlayer, NoPlayer};
 use soulkit::command::run::{self, Outcome};
 use soulkit::command::spec::{Familiar, Slashes, all, roots};
 use soulkit::command::suggest::{Suggestions, suggest_in};
@@ -14,7 +17,7 @@ use soulkit::command::{
 use soulkit::files::Problem;
 use soulkit::message::{Message, Tone};
 use soulkit::pos::BlockPos;
-use soulshale_plugin::{Ctx, Load, Mode, Result, data_dir, scheduler};
+use soulshale_plugin::{Ctx, Load, Mode, Owner, Result, Uuid, data_dir, scheduler};
 
 use crate::register::{Names, Runs, Source};
 use crate::texts::Texts;
@@ -60,7 +63,6 @@ type Perform<A> =
 /// A plugin's commands, texts and data tied together. See the example of the [crate].
 pub struct Kit<A: App> {
     shared: Arc<Shared<A>>,
-    commands: Commands<A>,
     familiar: Familiar,
     slashes: Slashes,
     names: OnceLock<Arc<Names<A>>>,
@@ -71,6 +73,10 @@ struct Shared<A: App> {
     texts: Arc<Texts>,
     own: Own<A>,
     perform: Perform<A>,
+    commands: Commands<A>,
+    /// Commands that go on after somebody has agreed.
+    waiting: Mutex<Waiting<A>>,
+    started: Instant,
 }
 
 impl<A: App> fmt::Debug for Kit<A> {
@@ -109,8 +115,10 @@ impl<A: App> Kit<A> {
                 texts: Arc::new(Texts::new(id)),
                 own: Box::new(own),
                 perform: Box::new(perform),
+                commands,
+                waiting: Mutex::default(),
+                started: Instant::now(),
             }),
-            commands,
             familiar: Familiar::With,
             slashes: Slashes::AsNamed,
             names: OnceLock::new(),
@@ -135,12 +143,9 @@ impl<A: App> Kit<A> {
     pub fn load<P: Send + 'static, M: Mode<P>>(&self, load: &mut Load<P, M>) -> Result<()> {
         self.shared.texts.register_own()?;
         self.log(&self.shared.read_texts());
-        let roots = roots(all(self.commands), self.familiar, self.slashes);
+        let roots = roots(all(self.shared.commands), self.familiar, self.slashes);
         let names = self.names.get_or_init(|| Arc::new(Names::new(roots)));
-        let runner = Runner {
-            shared: Arc::clone(&self.shared),
-            commands: self.commands,
-        };
+        let runner = Runner(Arc::clone(&self.shared));
         names.register(load, &Arc::new(runner))
     }
 
@@ -190,27 +195,95 @@ impl<A: App> Shared<A> {
                 let (shared, source) = (Arc::clone(self), ask.who.source());
                 scheduler::run_async(move || {
                     let ask = Ask::new(&shared, source, None);
-                    if let Err(error) = shared.carry_out(run::go_on(job, &ask), &ask) {
-                        let error = error
-                            .message()
-                            .map_or_else(|| error.to_string(), str::to_owned);
-                        ask.later()
-                            .send(vec![Message::text(error).tone(Tone::Error)]);
-                    }
+                    shared.carry_out_alone(run::go_on(job, &ask), &ask);
                 })?;
             }
+            Outcome::Ask(asked) => self.ask(*asked, ask),
+            Outcome::Confirm => self.confirm(ask)?,
             // There is no other in this version.
             _ => {}
         }
         Ok(())
     }
+
+    /// The same where no callback shows an error to the sender.
+    fn carry_out_alone(self: &Arc<Self>, outcome: Outcome<A>, ask: &Ask<'_, A>) {
+        if let Err(error) = self.carry_out(outcome, ask) {
+            let error = error
+                .message()
+                .map_or_else(|| error.to_string(), str::to_owned);
+            let error = Message::text(error).tone(Tone::Error);
+            ask.later().send(vec![error]);
+        }
+    }
+
+    fn waiting(&self) -> MutexGuard<'_, Waiting<A>> {
+        self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn now(&self) -> Duration {
+        self.started.elapsed()
+    }
+
+    /// Keeps a command until its question is answered, and asks it.
+    fn ask(&self, asked: Asked<A>, ask: &Ask<'_, A>) {
+        let (me, lines, told) = (ask.who.sender(), asked.lines(self.commands), asked.told());
+        let by = asked.question().asked().cloned();
+        let by = by.filter(|by| me != Sender::Player(by.id));
+        if let Some(by) = &by
+            && !who::online().iter().any(|player| player.id == by.id)
+        {
+            let gone = Message::new("common.no-player").tone(Tone::Error);
+            return ask.later().send(vec![gone]);
+        }
+        let is_open = self.waiting().ask(me, asked, self.now());
+        match by {
+            None => ask.later().send(lines),
+            Some(by) if is_open => {
+                ask.later().send(told.into_iter().collect());
+                self.reply(Sender::Player(by.id)).send(lines);
+            }
+            Some(by) => {
+                let busy = Message::new("common.confirm.busy").arg(by.name);
+                ask.later().send(vec![busy.tone(Tone::Error)]);
+            }
+        }
+    }
+
+    /// Runs the command the sender has agreed to, as the one who typed it.
+    fn confirm(self: &Arc<Self>, ask: &Ask<'_, A>) -> Result<()> {
+        let taken = self.waiting().take(ask.who.sender(), self.now());
+        let refuse =
+            |key: &'static str| ask.later().send(vec![Message::new(key).tone(Tone::Error)]);
+        let Some((asker, asked)) = taken else {
+            refuse("common.confirm.nothing");
+            return Ok(());
+        };
+        if asker == ask.who.sender() {
+            return self.carry_out(asked.agreed(ask), ask);
+        }
+        let owner = match asker {
+            Sender::Player(id) if !who::online().iter().any(|player| player.id == id) => {
+                refuse("common.confirm.gone");
+                return Ok(());
+            }
+            Sender::Player(id) => Owner::of_entity(Uuid::from_u128(id)),
+            _ => Owner::Global,
+        };
+        let shared = Arc::clone(self);
+        scheduler::run_on(owner, 0, move |ctx| {
+            let ask = Ask::new(&shared, asker.into(), Some(ctx));
+            shared.carry_out_alone(asked.agreed(&ask), &ask);
+            Ok(())
+        })?;
+        ask.later()
+            .send(vec![Message::new("common.confirm.agreed")]);
+        Ok(())
+    }
 }
 
 /// Runs the commands of a [`Kit`].
-struct Runner<A: App> {
-    shared: Arc<Shared<A>>,
-    commands: Commands<A>,
-}
+struct Runner<A: App>(Arc<Shared<A>>);
 
 impl<A: App> Runs<A> for Runner<A> {
     fn run(
@@ -220,18 +293,18 @@ impl<A: App> Runs<A> for Runner<A> {
         source: Source,
         ctx: &Ctx<'_>,
     ) -> Result<()> {
-        let ask = Ask::new(&self.shared, source, Some(ctx));
-        self.shared.carry_out(run::run(command, line, &ask), &ask)
+        let ask = Ask::new(&self.0, source, Some(ctx));
+        self.0.carry_out(run::run(command, line, &ask), &ask)
     }
 
     fn list(&self, group: &'static Group<A>, source: Source, ctx: &Ctx<'_>) -> Result<()> {
-        let ask = Ask::new(&self.shared, source, Some(ctx));
-        ask.later().send(help::group(group, self.commands, &ask));
+        let ask = Ask::new(&self.0, source, Some(ctx));
+        ask.later().send(help::group(group, self.0.commands, &ask));
         Ok(())
     }
 
     fn suggest(&self, command: &'static Command<A>, line: &str, source: Source) -> Suggestions {
-        run::suggest(command, line, &Ask::new(&self.shared, source, None))
+        run::suggest(command, line, &Ask::new(&self.0, source, None))
     }
 
     fn run_in(
@@ -241,17 +314,17 @@ impl<A: App> Runs<A> for Runner<A> {
         source: Source,
         ctx: &Ctx<'_>,
     ) -> Result<()> {
-        let ask = Ask::new(&self.shared, source, Some(ctx));
-        let outcome = run::run_in(self.commands, group, line, &ask);
-        self.shared.carry_out(outcome, &ask)
+        let ask = Ask::new(&self.0, source, Some(ctx));
+        let outcome = run::run_in(self.0.commands, group, line, &ask);
+        self.0.carry_out(outcome, &ask)
     }
 
     fn suggest_in(&self, group: &'static Group<A>, line: &str, source: Source) -> Suggestions {
         suggest_in(
-            self.commands,
+            self.0.commands,
             group,
             line,
-            &Ask::new(&self.shared, source, None),
+            &Ask::new(&self.0, source, None),
         )
     }
 }
@@ -330,6 +403,14 @@ impl<A: App> Caller<A> for Ask<'_, A> {
 
     fn player(&self, name: &str) -> Option<OnlinePlayer> {
         who::find(name)
+    }
+
+    fn find_player(&self, name: &str) -> std::result::Result<KnownPlayer, NoPlayer> {
+        who::known(name)
+    }
+
+    fn player_name(&self, id: u128) -> Option<String> {
+        who::name(id)
     }
 
     fn own(&self) -> &A::Own {

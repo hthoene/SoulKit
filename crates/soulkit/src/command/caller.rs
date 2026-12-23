@@ -3,6 +3,7 @@
 use std::fmt::{Debug, Formatter};
 
 use super::App;
+use super::players::{KnownPlayer, NoPlayer};
 use crate::files::Problem;
 use crate::pos::BlockPos;
 
@@ -49,6 +50,21 @@ pub trait Caller<A: App> {
     fn player(&self, name: &str) -> Option<OnlinePlayer> {
         let mut players = self.players().into_iter();
         players.find(|player| player.name.eq_ignore_ascii_case(name))
+    }
+
+    /// A player by name who need not be in the game. Asks the server and, if it has never seen the
+    /// player, Mojang's service, so only for [`Outcome::Later`](super::run::Outcome::Later).
+    fn find_player(&self, name: &str) -> Result<KnownPlayer, NoPlayer> {
+        let player = self.player(name).ok_or(NoPlayer::Unknown)?;
+        Ok(player.into())
+    }
+
+    /// The name of a player who need not be in the game, if the server knows it. Does not wait.
+    fn player_name(&self, id: u128) -> Option<String> {
+        let mut players = self.players().into_iter();
+        players
+            .find(|player| player.id == id)
+            .map(|player| player.name)
     }
 
     /// What the plugin's commands may use: the same for all of one typed line.
@@ -124,6 +140,14 @@ impl<A: App> Caller<A> for WithOwn<'_, A> {
         self.caller.player(name)
     }
 
+    fn find_player(&self, name: &str) -> Result<KnownPlayer, NoPlayer> {
+        self.caller.find_player(name)
+    }
+
+    fn player_name(&self, id: u128) -> Option<String> {
+        self.caller.player_name(id)
+    }
+
     fn own(&self) -> &A::Own {
         &self.own
     }
@@ -177,6 +201,15 @@ pub struct OnlinePlayer {
     pub id: u128,
     /// The name.
     pub name: String,
+}
+
+impl From<OnlinePlayer> for KnownPlayer {
+    fn from(player: OnlinePlayer) -> Self {
+        Self {
+            id: player.id,
+            name: Some(player.name),
+        }
+    }
 }
 
 /// Which build of a plugin runs on which server.

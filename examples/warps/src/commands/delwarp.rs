@@ -1,5 +1,6 @@
 use soulkit::arguments;
 use soulkit::command::Required;
+use soulkit::command::confirm::Question;
 use soulkit::message::Message;
 
 use super::WarpName;
@@ -14,6 +15,10 @@ arguments! {
 pub const COMMAND: Command = Command::new(&["delwarp"], "warps.set", |given, call| {
     let name = Input::read(given)?.warp;
     let state = call.own();
+    let place = state.places().get(&name).cloned();
+    // If the warp has moved or has another owner when the answer comes, it stays.
+    let question = Message::new("delwarp.sure").arg(name.as_str());
+    call.confirm(Question::new(question, (&name, format!("{place:?}"))))?;
     state.places().remove(&name);
     state.saving.ask();
     Ok(Message::new("delwarp.done").arg(name).into())

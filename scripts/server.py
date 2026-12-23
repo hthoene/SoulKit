@@ -8,7 +8,7 @@ usage: server.py run [--wasm]                     starts it with its console; `s
 Builds the packages first; SKIP_BUILD=1 uses those in dist/. By starting the server you accept
 Minecraft's EULA (https://aka.ms/MinecraftEULA). `measure` needs Linux. If LOADBOT names the
 program of Soulshale's tools/loadbot, `test` also joins as a player, who sets a warp, gets it
-suggested and travels.
+suggested, answers questions and travels.
 """
 
 import hashlib
@@ -190,6 +190,11 @@ def test_build(wasm):
     ask("warps", "There are no warps yet")
     # A text of the library, and the marked line.
     ask("delwarp home", "delwarp home ← here")
+    # Names of two words, an argument in front of the command, and what follows no name at all.
+    ask("editwarp set delay", r"editwarp \[warp\] delay <seconds>")
+    ask("editwarp home set delay 3", "editwarp home ← here (set )?delay 3")
+    ask("editwarp fly", "editwarp fly ← here")
+    ask("editwarp confirm", "There is nothing to confirm")
     settings = next((server.folder / "plugins").rglob("config.toml"))
     right = settings.read_text()
     settings.write_text(right.replace("most-warps = 100", "most-warps = 0"))
@@ -271,6 +276,16 @@ def test_player(server, bot, build):
         server.ask(f"op {name}", name)
         say("/setwarp home", "home is a warp now")
         say("!tab /warp h", "suggestions .*home")
+        say("!tab /editwarp home s", "suggestions .*set")
+        say("/editwarp home set delay 1", "to home takes 1 seconds now")
+        say("/setwarp away", "away is a warp now")
+        say("/delwarp away", "Delete the warp away")
+        say("/editwarp confirm", "The warp away is gone")
+        # The console asks the player.
+        server.ask(f"editwarp home give {name}", "has to agree within")
+        start = len(server.lines)
+        say("/editwarp confirm", "You have agreed")
+        server.wait_for("home belongs to", 10, start)
         server.ask(f"tp {name} 100 100 100", "eleported")
         say("/warp home", "on your way to home")
         # Until the warps are saved.

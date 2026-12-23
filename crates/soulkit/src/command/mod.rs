@@ -66,17 +66,19 @@
 
 pub mod args;
 pub mod caller;
+pub mod confirm;
 pub mod direction;
 pub mod fault;
 pub mod help;
 pub mod kind;
 pub mod line;
 pub mod page;
+pub mod players;
 pub mod run;
 pub mod spec;
 pub mod suggest;
 
-pub use args::{Ignored, Many, Optional, Or, Reader, Required, Setting, Switch};
+pub use args::{Before, Ignored, Many, Optional, Or, Reader, Required, Setting, Switch};
 pub use caller::{About, Caller, OnlinePlayer, Sender};
 pub use fault::Fault;
 pub use kind::Kind;
@@ -107,8 +109,8 @@ pub trait App: Sized + 'static {
 /// Declares the arguments of a command, `struct Input for MyPlugin { name: Type = Form, … }`:
 /// the structure, its description `PARAMS` for [`Command::takes`] and `read`, which fills it.
 ///
-/// The forms are [`Required`], [`Optional`], [`Or`], [`Many`], [`Switch`], [`Setting`] and
-/// [`Ignored`]; what they take is a [`Kind`].
+/// The forms are [`Required`], [`Optional`], [`Or`], [`Many`], [`Switch`], [`Setting`],
+/// [`Ignored`] and [`Before`], which stands in front of the command; what they take is a [`Kind`].
 ///
 /// ```
 /// use soulkit::arguments;

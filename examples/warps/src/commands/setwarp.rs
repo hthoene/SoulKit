@@ -3,7 +3,7 @@ use soulkit::command::Required;
 use soulkit::command::kind::Word;
 use soulkit::message::Message;
 
-use crate::state::Place;
+use crate::state::{Place, uuid};
 use crate::{Command, Warps};
 
 arguments! {
@@ -22,6 +22,8 @@ pub const COMMAND: Command = Command::new(&["setwarp"], "warps.set", |given, cal
         at: [f64::from(at.x) + 0.5, f64::from(at.y), f64::from(at.z) + 0.5],
         yaw: view.map_or(0.0, |view| view.yaw),
         pitch: view.map_or(0.0, |view| view.pitch),
+        owner: call.player().ok().map(uuid),
+        guests: None,
     };
     let state = call.own();
     let most = state.settings.get().most_warps;
@@ -29,7 +31,17 @@ pub const COMMAND: Command = Command::new(&["setwarp"], "warps.set", |given, cal
     if places.len() >= most as usize && !places.contains_key(&name) {
         return Err(Message::new("setwarp.full").arg(most).into());
     }
-    places.insert(name.clone(), place);
+    if let Some(old) = places.get_mut(&name) {
+        // It has moved, but still belongs to the same player.
+        let (owner, guests) = (old.owner.take(), old.guests.take());
+        *old = Place {
+            owner,
+            guests,
+            ..place
+        };
+    } else {
+        places.insert(name.clone(), place);
+    }
     drop(places);
     state.saving.ask();
     Ok(Message::new("setwarp.done").arg(name).into())

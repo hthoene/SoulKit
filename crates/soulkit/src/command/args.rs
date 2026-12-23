@@ -63,6 +63,8 @@ pub enum Role {
     Setting(char),
     /// A flag that no longer does anything.
     Ignored(char),
+    /// In front of the command's name, if at all.
+    Before,
 }
 
 impl Role {
@@ -72,6 +74,11 @@ impl Role {
             Self::Switch(letter) | Self::Setting(letter) | Self::Ignored(letter) => Some(letter),
             _ => None,
         }
+    }
+
+    /// Whether it stands behind the command's name in an order.
+    pub(super) const fn has_place(self) -> bool {
+        self.letter().is_none() && !matches!(self, Self::Before)
     }
 }
 
@@ -109,6 +116,12 @@ pub struct Setting<K>(pub char, pub K);
 /// A flag of older versions: accepted, without effect.
 #[derive(Debug)]
 pub struct Ignored(pub char);
+
+/// An argument between the name of the group and that of the command, `/zoo pen-3 feed`: what the
+/// command is about when that is not said by the place of the sender. Only for commands in a
+/// [`Group`](super::Group). A command without it refuses a line that has one.
+#[derive(Debug)]
+pub struct Before<K>(pub K);
 
 /// Reads one piece; a fault is moved from the text of the piece to its place in the line.
 fn parse<A: App, K: Kind<A>>(
@@ -162,6 +175,30 @@ impl<A: App, K: Kind<A>> Shape<A> for Optional<K> {
 }
 
 impl<A: App, K: Kind<A>> Form<A> for Optional<K> {
+    type Out = Option<K::Value>;
+
+    fn read(
+        &self,
+        given: &mut dyn Iterator<Item = Token<'_>>,
+        caller: &dyn Caller<A>,
+    ) -> Result<Self::Out, Fault> {
+        given
+            .next()
+            .map(|token| parse(&self.0, &token, caller))
+            .transpose()
+    }
+}
+
+impl<A: App, K: Kind<A>> Shape<A> for Before<K> {
+    fn role(&self) -> Role {
+        Role::Before
+    }
+    fn kind(&self) -> Option<&dyn AnyKind<A>> {
+        Some(&self.0)
+    }
+}
+
+impl<A: App, K: Kind<A>> Form<A> for Before<K> {
     type Out = Option<K::Value>;
 
     fn read(
@@ -321,6 +358,9 @@ pub struct Reader<'a, A: App> {
     given: Vec<(usize, Token<'a>)>,
     next: usize,
     caller: &'a dyn Caller<A>,
+    /// What was wrong with the argument in front of the command, whose place does not count from
+    /// the same start as those of the others.
+    wrong_before: Option<Fault>,
 }
 
 impl<A: App> Debug for Reader<'_, A> {
@@ -359,7 +399,21 @@ impl<'a, A: App> Reader<'a, A> {
             given: assigned.given,
             next: 0,
             caller,
+            wrong_before: None,
         })
+    }
+
+    /// Adds what stands in front of the command.
+    pub(super) fn with_before(mut self, params: &[Param<A>], before: Token<'a>) -> Self {
+        let is_before = |param: &Param<A>| param.shape.role() == Role::Before;
+        let param = params.iter().position(is_before);
+        self.given.extend(param.map(|param| (param, before)));
+        self
+    }
+
+    /// Whether a fault is one of the argument in front of the command.
+    pub(super) fn is_before(&self, fault: &Fault) -> bool {
+        self.wrong_before.as_ref() == Some(fault)
     }
 
     /// Reads the next argument of the description.
@@ -367,7 +421,11 @@ impl<'a, A: App> Reader<'a, A> {
         let index = self.next;
         self.next += 1;
         let mut given = self.given.iter().filter(|(param, _)| *param == index);
-        form.read(&mut given.by_ref().map(|&(_, token)| token), self.caller)
+        let read = form.read(&mut given.by_ref().map(|&(_, token)| token), self.caller);
+        if let (Role::Before, Err(fault)) = (form.role(), &read) {
+            self.wrong_before = Some(fault.clone());
+        }
+        read
     }
 }
 
@@ -379,6 +437,9 @@ pub fn with_value<A: App>(
     caller: &dyn Caller<A>,
 ) -> Option<String> {
     let wanted = params.iter().position(|param| param.name == name)?;
+    if params[wanted].shape.role() == Role::Before {
+        return None;
+    }
     let tokens = split(line, A::BRACKETS);
     let given = assign(params, line, &tokens, 0, caller).ok()?.given;
     let mut changed = line.to_owned();
@@ -387,7 +448,7 @@ pub fn with_value<A: App>(
         return Some(changed);
     }
     // In front of the arguments behind it.
-    let has_place = |param: usize| params[param].shape.role().letter().is_none();
+    let has_place = |param: usize| params[param].shape.role().has_place();
     let later = given
         .iter()
         .filter(|&&(param, _)| param > wanted && has_place(param))
@@ -541,7 +602,7 @@ fn pick<A: App>(
             .iter()
             .enumerate()
             .skip(from)
-            .filter(|(_, param)| param.shape.role().letter().is_none())
+            .filter(|(_, param)| param.shape.role().has_place())
     };
     let fits = |param: &Param<A>| {
         param

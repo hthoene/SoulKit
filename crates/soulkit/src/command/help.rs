@@ -42,7 +42,7 @@ use super::fault::Fault;
 use super::kind::{AnyKind, Kind, Rest};
 use super::page::page;
 use super::run::{Failure, Run};
-use super::spec::{Command, Commands, Group, all};
+use super::spec::{Command, Commands, Group, all, members, named};
 use super::suggest::Offers;
 use crate::message::{Click, Content, Message, Tone};
 
@@ -80,7 +80,7 @@ pub fn show<A: App, R>(
         Some(&Topic::Group(group)) => {
             let name = group.typed();
             let again = format!("{again} {}", name.trim_start_matches('/'));
-            let members = all(commands).filter(|command| command.group == Some(group));
+            let members = members(commands, group);
             let title = Message::new("common.help.group").arg(name);
             let title = title.tone(Tone::Neutral);
             list(title, members, number, &again, caller)?
@@ -115,8 +115,7 @@ pub fn group<A: App, R>(
     commands: Commands<A, R>,
     caller: &dyn Caller<A>,
 ) -> Vec<Message> {
-    let mut shown: Vec<_> = all(commands)
-        .filter(|command| command.group == Some(group))
+    let mut shown: Vec<_> = members(commands, group)
         .filter(|command| command.is_shown(|node| caller.may(node)))
         .collect();
     if shown.is_empty() {
@@ -140,8 +139,7 @@ fn overview<A: App, R>(command: &'static Command<A, R>) -> Message {
 
 /// How a command is typed; a click puts it into the chat field.
 pub fn usage<A: App, R>(command: &Command<A, R>) -> Message {
-    let typed = command.typed();
-    let usage = format!("{typed}{}", command.usage());
+    let (typed, usage) = (command.typed(), command.syntax());
     let is_bracket = |c: char| "<>[]".contains(c);
     let parts = usage.split_inclusive(is_bracket).flat_map(|part| {
         let name = part.trim_end_matches(is_bracket);
@@ -217,11 +215,12 @@ impl<A: App, R: 'static> OneTopic<A, R> {
         let group = commands()
             .filter_map(|command| command.group)
             .find(|group| group.is_called(first));
-        match (group, words.next()) {
-            (Some(group), None) => Some(Topic::Group(group)),
-            (Some(group), Some(second)) => commands()
-                .find(|c| c.group == Some(group) && c.names.contains(&second))
-                .map(Topic::Command),
+        let rest = words.collect::<Vec<_>>().join(" ");
+        match (group, rest.as_str()) {
+            (Some(group), "") => Some(Topic::Group(group)),
+            (Some(group), rest) => {
+                named(members((self.0)(), group), rest).map(|(command, _)| Topic::Command(command))
+            }
             (None, _) => {
                 // `/size` and `//size` can be two commands.
                 let exactly = |command: &&'static Command<A, R>| {

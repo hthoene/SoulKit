@@ -4,12 +4,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Debug, Formatter};
 use std::fs;
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 
 use super::Rng;
 use crate::command::args::{Reader, Role};
 use crate::command::caller::{About, Caller, OnlinePlayer, Sender, View, WorldName};
-use crate::command::run::{Outcome, run, suggest};
+use crate::command::confirm::Asked;
+use crate::command::players::{KnownPlayer, NoPlayer};
+use crate::command::run::{Outcome, run, run_in, suggest};
 use crate::command::spec::{Commands, Familiar, Group, Root, Roots, Slashes, all, roots};
+use crate::command::suggest::suggest_in;
 use crate::command::{App, help};
 use crate::files::Problem;
 use crate::message::{Content, Message, places};
@@ -29,15 +33,39 @@ pub struct Somebody<A: App> {
     pub denied: BTreeSet<String>,
     /// Who else is in the game.
     pub others: Vec<OnlinePlayer>,
+    /// Who is not in the game, but known by name.
+    pub absent: Vec<OnlinePlayer>,
+    /// What a command of theirs has asked, themselves or another player.
+    pub question: Question<A>,
     /// What reading the changed texts again finds wrong.
     pub text_problems: Vec<Problem>,
     /// What the plugin's commands may use.
     pub own: A::Own,
 }
 
+/// An open question of a test.
+pub struct Question<A: App>(Mutex<Option<Box<Asked<A>>>>);
+
+impl<A: App> Question<A> {
+    /// The question, which is closed then.
+    pub fn take(&self) -> Option<Box<Asked<A>>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+
+    fn open(&self, asked: Box<Asked<A>>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(asked);
+    }
+}
+
+impl<A: App> Debug for Question<A> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Question")
+    }
+}
+
 impl<A: App> Somebody<A> {
     /// The player `Anna` with the UUID 1, at 10, 64, -5 of the overworld, who looks south. The
-    /// player `Ben` with the UUID 2 is in the game as well.
+    /// player `Ben` with the UUID 2 is in the game as well, `Cleo` with the UUID 3 is not.
     pub fn player(own: A::Own) -> Self {
         let view = View {
             yaw: 0.0,
@@ -62,6 +90,11 @@ impl<A: App> Somebody<A> {
                 id: 2,
                 name: "Ben".to_owned(),
             }],
+            absent: vec![OnlinePlayer {
+                id: 3,
+                name: "Cleo".to_owned(),
+            }],
+            question: Question(Mutex::new(None)),
             text_problems: Vec::new(),
             own,
         }
@@ -126,6 +159,18 @@ impl<A: App> Caller<A> for Somebody<A> {
             _ => None,
         };
         anna.into_iter().chain(self.others.clone()).collect()
+    }
+
+    fn find_player(&self, name: &str) -> Result<KnownPlayer, NoPlayer> {
+        let known = self.players().into_iter().chain(self.absent.clone());
+        let mut found = known.filter(|player| player.name.eq_ignore_ascii_case(name));
+        found.next().map(Into::into).ok_or(NoPlayer::Unknown)
+    }
+
+    fn player_name(&self, id: u128) -> Option<String> {
+        let known = self.players().into_iter().chain(self.absent.clone());
+        let mut found = known.filter(|player| player.id == id);
+        found.next().map(|player| player.name)
     }
 
     fn own(&self) -> &A::Own {
@@ -242,7 +287,9 @@ impl<A: App> Debug for Typed<A> {
     }
 }
 
-/// Types a line, with its slash, and gives the answer. Work off the tick is done at once.
+/// Types a line, with its slash, and gives the answer. Work off the tick is done at once. The
+/// command that agrees to a question does so if `who` has asked themselves; for a question to
+/// another player the answer also has what that player sees, and [`agree`] is their answer.
 ///
 /// # Panics
 ///
@@ -255,18 +302,64 @@ pub fn type_line<A: App>(
 ) -> Typed<A> {
     let roots = every_root(commands);
     let (root, rest) = first(&roots, line).unwrap_or_else(|| panic!("nothing answers to {line}"));
-    let command = root
-        .command(rest)
-        .or_else(|| root.command(&format!("{rest} ")));
-    let mut outcome = match (root, command) {
+    // The server knows a name at the end of the line as well.
+    let command = root.command(&format!("{rest} "));
+    let outcome = match (root, command) {
         (_, Some((command, start))) => run(command, rest.get(start..).unwrap_or(""), who),
+        (Root::Group(group, _), None) if !rest.is_empty() && root.takes_before() => {
+            run_in(commands, group, rest, who)
+        }
         (Root::Group(group, _), None) => help::group(group, commands, who).into(),
         (Root::Command(_), None) => unreachable!("a command answers to its first word"),
     };
+    settle(outcome, commands, who, english)
+}
+
+/// The answer to `who` after the other player whom their last command has asked has agreed.
+///
+/// # Panics
+///
+/// If no other player is asked, or an answer has no text.
+pub fn agree<A: App>(commands: Commands<A>, who: &Somebody<A>, english: &English) -> Typed<A> {
+    let asked = who.question.take();
+    let asked = asked.filter(|asked| asked.question().asked().is_some());
+    let asked = asked.unwrap_or_else(|| panic!("no other player is asked"));
+    settle(asked.agreed(who), commands, who, english)
+}
+
+/// Does what a command answers until there is an answer.
+fn settle<A: App>(
+    mut outcome: Outcome<A>,
+    commands: Commands<A>,
+    who: &Somebody<A>,
+    english: &English,
+) -> Typed<A> {
     loop {
         let (lines, effect) = match outcome {
             Outcome::Reply(lines) => (lines, None),
             Outcome::Own(effect) => (Vec::new(), Some(effect)),
+            Outcome::Ask(asked) => {
+                let mut lines = asked.lines(commands);
+                assert!(lines.len() > 1, "no command agrees to the question");
+                lines.splice(0..0, asked.told());
+                who.question.open(asked);
+                (lines, None)
+            }
+            Outcome::Confirm => {
+                let asked = who.question.take();
+                let (own, others): (Option<_>, _) = match asked {
+                    Some(asked) if asked.question().asked().is_none() => (Some(asked), None),
+                    other => (None, other),
+                };
+                if let Some(asked) = own {
+                    outcome = asked.agreed(who);
+                    continue;
+                }
+                if let Some(asked) = others {
+                    who.question.open(asked);
+                }
+                (vec![Message::new("common.confirm.nothing")], None)
+            }
             Outcome::Later(job) => {
                 outcome = job(who).unwrap_or_else(|failure| panic!("unexplained: {failure:?}"));
                 continue;
@@ -283,10 +376,13 @@ pub fn complete_line<A: App>(commands: Commands<A>, line: &str, who: &Somebody<A
     let Some((root, rest)) = first(&roots, line) else {
         return Vec::new();
     };
-    let Some((command, start)) = root.command(rest) else {
-        return Vec::new();
+    let (found, start) = match (root, root.command(rest)) {
+        (Root::Group(group, _), _) if root.takes_before() || root.has_long_names() => {
+            (suggest_in(commands, group, rest, who), 0)
+        }
+        (_, Some((command, start))) => (suggest(command, &rest[start..], who), start),
+        (_, None) => return Vec::new(),
     };
-    let found = suggest(command, &rest[start..], who);
     let typed = &line[..line.len() - rest.len() + start + found.start];
     let lines = found.texts.iter().map(|text| format!("{typed}{text}"));
     lines.collect()
@@ -302,8 +398,8 @@ fn first<'r, 'l, A: App>(roots: &'r Roots<A>, line: &'l str) -> Option<(&'r Root
     Some((roots.get(first)?, rest))
 }
 
-/// Checks the descriptions of all commands: names are single words and unique, permissions are
-/// well formed, letters of flags are unique, defaults fit `who`; and all texts: those the
+/// Checks the descriptions of all commands: names are unique and single words, in a group also
+/// several, permissions are well formed, letters of flags are unique, defaults fit `who`; and all texts: those the
 /// commands and the Rust files below `source` ask for exist, and no other does.
 ///
 /// # Panics
@@ -335,6 +431,12 @@ pub fn check_commands<A: App, R>(
             if let Role::Switch(letter) | Role::Setting(letter) = role {
                 english.text(&command.flag_help(letter));
             }
+            if role == Role::Before {
+                assert!(
+                    command.group.is_some(),
+                    "{typed}: in front of it is no group"
+                );
+            }
             if let Some(letter) = role.letter() {
                 assert!(letters.insert(letter), "{typed}: -{letter} exists twice");
             }
@@ -347,8 +449,13 @@ fn check_names<A: App, R>(commands: Commands<A, R>) {
     let mut taken = BTreeSet::new();
     let mut groups = BTreeSet::new();
     let mut take = |group: &str, name: &str| {
-        let is_word = !name.is_empty() && !name.contains(char::is_whitespace);
-        assert!(is_word, "{name:?} is not one word");
+        let is_word = |word: &str| !word.is_empty() && !word.contains(char::is_whitespace);
+        let is_right = if group.is_empty() {
+            is_word(name)
+        } else {
+            name.split(' ').all(is_word)
+        };
+        assert!(is_right, "{name:?} is no name");
         let name = (group.to_owned(), name.to_owned());
         assert!(!taken.contains(&name), "{name:?} exists twice");
         taken.insert(name);
@@ -460,6 +567,15 @@ pub fn check_random_lines<A: App>(commands: Commands<A>, who: &Somebody<A>, word
                 .filter_map(|_| random.pick(&pieces).copied())
                 .collect();
             suggest(command, &line, who);
+            if let (Some(group), Some(_), [name, ..]) =
+                (command.group, command.before(), command.names)
+            {
+                let line = format!("{line} {name} {line}");
+                suggest_in(commands, group, &line, who);
+                if let Outcome::Later(job) = run_in(commands, group, &line, who) {
+                    let _ = job(who);
+                }
+            }
             if Reader::new(command.params, &line, who).is_ok()
                 && let Outcome::Later(job) = run(command, &line, who)
             {

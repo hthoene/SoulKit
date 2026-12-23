@@ -8,12 +8,13 @@ use super::blocks::{self, Class, Halves, property};
 use super::dispensed::{self, Dispensed};
 use super::machines::Machines;
 use super::nature::{self, Reach};
-use super::{Held, Kind, Machine, beings, held};
-use crate::{Action, BlockState};
+use super::{Harm, Held, Kind, Life, Machine, beings, harm, held};
+use crate::{Action, Blast, BlockState, Mob};
 
 const BLOCKS: &str = "minecraft:block";
 const ITEMS: &str = "minecraft:item";
 const BEINGS: &str = "minecraft:entity_type";
+const DAMAGE: &str = "minecraft:damage_type";
 const NAMESPACE: &str = "minecraft:";
 
 /// What the catalog wants to know of a server.
@@ -24,8 +25,10 @@ pub trait Source {
     fn names(&self, registry: &str) -> Vec<String>;
     /// The names in a tag; `None` if there is no such tag.
     fn tag(&self, registry: &str, tag: &str) -> Option<Vec<String>>;
-    /// The number items and beings of this name have in events.
+    /// The number items, beings and kinds of damage of this name have in events.
     fn key(&self, name: &str) -> Option<u32>;
+    /// What the game says this type of being is.
+    fn life(&self, being: &str) -> Life;
 }
 
 /// What is known about the blocks, items and beings of a server.
@@ -39,6 +42,12 @@ pub struct Catalog {
     held: HashMap<u32, Held>,
     dispensed: HashMap<u32, Dispensed>,
     kinds: HashMap<u32, Kind>,
+    harms: HashMap<u32, Harm>,
+    blasts: HashMap<u32, Blast>,
+    mobs: HashMap<u32, Mob>,
+    /// The kinds of damage explosions do.
+    explodes: HashSet<u32>,
+    firework: Option<u32>,
     water: BlockState,
     lava: BlockState,
 }
@@ -51,10 +60,27 @@ impl Catalog {
             numbers(source, ITEMS, held::ROWS, &mut unknown),
             numbers(source, BEINGS, beings::ROWS, &mut unknown),
         );
+        let mut harms = numbers(source, BEINGS, harm::HARM, &mut unknown);
+        for being in source.names(BEINGS) {
+            if let Some(number) = source.key(&being) {
+                let by_life = || Harm::of(source.life(&being));
+                harms.entry(number).or_insert_with(by_life);
+            }
+        }
         let mut catalog = Self {
             held,
             dispensed: numbers(source, ITEMS, dispensed::ROWS, &mut unknown),
             kinds,
+            harms,
+            blasts: numbers(source, BEINGS, harm::BLASTS, &mut unknown),
+            mobs: numbers(source, BEINGS, harm::MOBS, &mut unknown),
+            explodes: {
+                let rows = [((), &[harm::EXPLODES][..])];
+                numbers(source, DAMAGE, &rows, &mut unknown)
+                    .into_keys()
+                    .collect()
+            },
+            firework: source.key(&format!("{NAMESPACE}{}", harm::FIREWORK)),
             ..Self::default()
         };
         let known = Blocks::read(source, &mut unknown);
@@ -91,6 +117,41 @@ impl Catalog {
     /// What kind of being this is, by the number of its type.
     pub fn kind(&self, being: u32) -> Kind {
         self.kinds.get(&being).copied().unwrap_or(Kind::Other)
+    }
+
+    /// What hurting this being is, by the number of its type.
+    #[inline]
+    pub fn harm(&self, being: u32) -> Harm {
+        self.harms.get(&being).copied().unwrap_or_default()
+    }
+
+    /// What it is that explodes when this being does, by the number of its type.
+    #[inline]
+    pub fn blast(&self, being: u32) -> Blast {
+        self.blasts.get(&being).copied().unwrap_or(Blast::Other)
+    }
+
+    /// Whether an explosion does this kind of damage, by its number.
+    #[inline]
+    pub fn is_blast(&self, damage: u32) -> bool {
+        self.explodes.contains(&damage)
+    }
+
+    /// Whether this being is a rocket, by the number of its type.
+    #[inline]
+    pub fn is_firework(&self, being: u32) -> bool {
+        self.firework == Some(being)
+    }
+
+    /// Which being it is that changes a block, by the number of its type. `block` is the block it
+    /// was, written as in `minecraft:oak_door[half=lower]`.
+    pub fn mob(&self, being: u32, block: &str) -> Mob {
+        let known = self.mobs.get(&being).copied();
+        known.unwrap_or(if harm::is_door(block) {
+            Mob::DoorBreaker
+        } else {
+            Mob::Other
+        })
     }
 
     /// The fluid in a bucket, also in one with something alive in it.
@@ -421,6 +482,13 @@ mod tests {
             all.find(|(one, _)| name.ends_with(*one))
                 .map(|(_, number)| number)
         }
+
+        fn life(&self, being: &str) -> Life {
+            match being {
+                "minecraft:pig" => Life::Creature,
+                _ => Life::Nothing,
+            }
+        }
     }
 
     /// What a click on a single state is, standing and sneaking.
@@ -614,6 +682,11 @@ mod tests {
                 Kind::ChestMinecart,
                 Kind::Other
             ]
+        );
+        let harms = [0, 2, 4, 9].map(|being| catalog.harm(being));
+        assert_eq!(
+            harms,
+            [Harm::Nothing, Harm::Animal, Harm::Vehicle, Harm::Nothing]
         );
     }
 

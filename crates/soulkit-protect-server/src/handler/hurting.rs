@@ -1,0 +1,256 @@
+//! Hurting players, beings and things: by hand, with arrows, potions and fishing rods, by exploding.
+
+use soulkit::pos::BlockPos;
+use soulkit_protect::catalog::{Harm, Kind};
+use soulkit_protect::{Action, Being, Blast, Case, Subject, What};
+use soulkit_server::sdk::{Ctx, Uuid, WorldHandle};
+use soulkit_server::worlds;
+
+use crate::recent::Past;
+use crate::{Protects, Refusal, behind, refuse};
+
+/// Something is about to be hurt.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Hit {
+    pub world: WorldHandle,
+    pub victim: Uuid,
+    /// The number of the victim's type.
+    pub number: u32,
+    /// The player or mob that does it; nil if there is none.
+    pub attacker: Uuid,
+    /// What it does it with, such as the arrow, or the same once more; nil if there is nothing.
+    pub direct: Uuid,
+    /// Whether an explosion does it.
+    pub is_blast: bool,
+}
+
+/// A hit whose place is known.
+struct There<'a, 'c, P> {
+    protects: &'a P,
+    ctx: &'a Ctx<'c>,
+    hit: Hit,
+    harm: Harm,
+    being: Being,
+    at: BlockPos,
+    /// The explosion that does it.
+    past: Option<Past>,
+}
+
+/// Whether it may not be. Then whoever tried it has been told.
+pub(super) fn is_refused<P: Protects>(protects: &P, ctx: &Ctx<'_>, hit: Hit) -> bool {
+    if hit.attacker.is_nil() && hit.direct.is_nil() && !hit.is_blast {
+        return false;
+    }
+    let catalog = protects.kept().catalog();
+    let (harm, kind) = (catalog.harm(hit.number), catalog.kind(hit.number));
+    drop(catalog);
+    if matches!(harm, Harm::Nothing | Harm::Shot) {
+        return false;
+    }
+    let Ok(place) = ctx.entity(hit.victim).location() else {
+        return false;
+    };
+    let being = Being {
+        kind,
+        number: hit.number,
+        id: hit.victim.to_u128(),
+    };
+    let there = There {
+        protects,
+        ctx,
+        hit,
+        harm,
+        being,
+        at: worlds::block(place.pos),
+        past: hit.is_blast.then(|| past(protects, ctx, &hit)),
+    };
+    there.is_blown_up() || there.is_hurt()
+}
+
+/// The explosion behind a hit. If it was not asked about, nothing is protected near it; then the
+/// hit alone says what it was.
+fn past<P: Protects>(protects: &P, ctx: &Ctx<'_>, hit: &Hit) -> Past {
+    let source = hit.direct.to_u128();
+    let is_it = |past: &Past| {
+        worlds::number(past.world) == worlds::number(hit.world)
+            && (source == 0 || past.source == source)
+    };
+    let kept = protects.kept();
+    kept.blasts.find(is_it).unwrap_or_else(|| {
+        let kind = ctx.entity(hit.direct).kind();
+        Past {
+            world: hit.world,
+            source,
+            blast: kind.map_or(Blast::Other, |kind| kept.catalog().blast(kind.raw())),
+            center: BlockPos::new(0, 0, 0),
+            subject: Subject::Unknown,
+        }
+    })
+}
+
+impl<P: Protects> There<'_, '_, P> {
+    fn is_refused(&self, mut case: Case, at: BlockPos, who: impl FnOnce() -> Subject) -> bool {
+        let Self {
+            protects,
+            ctx,
+            hit: Hit { world, .. },
+            ..
+        } = *self;
+        let places = &[at];
+        let refused = refuse::check(protects, world, &mut case, places, who);
+        if let Some(why) = refused {
+            let refusal = Refusal {
+                world,
+                case: &case,
+                places,
+                why,
+            };
+            refuse::report(protects, ctx, &refusal);
+        }
+        refused.is_some()
+    }
+
+    const fn case(&self, action: Action) -> Case {
+        Case::new(action, What::Being(self.being))
+    }
+
+    fn is_online(&self, player: Uuid) -> bool {
+        let players = &self.protects.kept().players;
+        players.is_online(player.to_u128())
+    }
+
+    /// Whether the explosion may not hurt it, whoever is behind it.
+    fn is_blown_up(&self) -> bool {
+        let Some(past) = self.past else {
+            return false;
+        };
+        let case = self.case(Action::HurtByBlast(past.blast)).from(past.center);
+        self.is_refused(case, self.at, || past.subject)
+    }
+
+    fn is_hurt(&self) -> bool {
+        if self.harm == Harm::Player {
+            return self.is_player_hurt();
+        }
+        let is_tame = || {
+            let being = self.ctx.entity(self.hit.victim);
+            being.tamed().unwrap_or(false)
+        };
+        let Some(mut action) = self.harm.hurt(is_tame) else {
+            return false;
+        };
+        let mut subject = None;
+        if let Some(thing) = self.harm.thing() {
+            if !self.is_asked(action) && !self.is_asked(Action::DestroyThing(thing)) {
+                return false;
+            }
+            let who = self.who();
+            subject = Some(who);
+            if !matches!(who, Subject::Player(_)) {
+                action = Action::DestroyThing(thing);
+            }
+        }
+        let who = || subject.unwrap_or_else(|| self.who());
+        self.is_refused(self.case(action), self.at, who) || self.is_shot_by_firework(who)
+    }
+
+    fn is_asked(&self, action: Action) -> bool {
+        let at = soulkit::pos::BlockBox::new(self.at, self.at);
+        refuse::is_asked(self.protects, self.hit.world, action, at)
+    }
+
+    fn is_shot_by_firework(&self, who: impl FnOnce() -> Subject) -> bool {
+        let kind = self.ctx.entity(self.hit.direct).kind();
+        let catalog = self.protects.kept().catalog();
+        let is_firework = kind.is_ok_and(|kind| catalog.is_firework(kind.raw()));
+        drop(catalog);
+        is_firework && self.is_refused(self.case(Action::HurtByFirework), self.at, who)
+    }
+
+    /// Who hurts something that is no player.
+    fn who(&self) -> Subject {
+        let Hit {
+            world,
+            attacker,
+            direct,
+            ..
+        } = self.hit;
+        if self.is_online(attacker) {
+            return Subject::Player(attacker.to_u128());
+        }
+        if let Some(past) = self.past {
+            return past.subject;
+        }
+        let being = if attacker.is_nil() { direct } else { attacker };
+        behind::being(self.protects, self.ctx, world, being)
+    }
+
+    fn is_player_hurt(&self) -> bool {
+        let Some(player) = self.player() else {
+            let Some(mob) = self.mob() else {
+                return false;
+            };
+            // Whoever is hurt counts: a safe place can be safe for some people only.
+            let victim = || Subject::Player(self.being.id);
+            let case = Case::new(Action::MobHurtsPlayer, What::Being(mob));
+            return self.is_refused(case, self.at, victim);
+        };
+        if player == self.being.id {
+            return false;
+        }
+        let who = || Subject::Player(player);
+        if self.is_refused(self.case(Action::HurtPlayer), self.at, who) {
+            return true;
+        }
+        let from = self.ctx.entity(Uuid::from_u128(player)).location();
+        // Whoever has left or is in another world shoots out of no place here.
+        let from = from
+            .ok()
+            .filter(|from| worlds::number(from.world) == worlds::number(self.hit.world));
+        from.is_some_and(|from| {
+            let from = worlds::block(from.pos);
+            self.is_refused(self.case(Action::HurtPlayerFrom), from, who)
+        }) || self.is_shot_by_firework(who)
+    }
+
+    /// The player who hurts another one: with their own hands, with something they have shot or
+    /// lit, or by a tame being. Whom a mob hunts has nothing to do with it.
+    fn player(&self) -> Option<u128> {
+        let Hit {
+            attacker, direct, ..
+        } = self.hit;
+        if self.is_online(attacker) {
+            return Some(attacker.to_u128());
+        }
+        let master = |being: Uuid| {
+            let being = (!being.is_nil()).then_some(being)?;
+            behind::master(self.protects, self.ctx, being)
+        };
+        let lit = || match self.past {
+            Some(past) if past.blast != Blast::Creeper && self.mob().is_none() => {
+                match past.subject {
+                    Subject::Player(player) => Some(player),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        master(attacker).or_else(|| master(direct)).or_else(lit)
+    }
+
+    /// The mob that hurts a player.
+    fn mob(&self) -> Option<Being> {
+        let catalog = self.protects.kept().catalog();
+        [self.hit.attacker, self.hit.direct]
+            .into_iter()
+            .find_map(|id| {
+                let number = self.ctx.entity(id).kind().ok()?.raw();
+                let is_mob = catalog.harm(number).is_alive();
+                is_mob.then(|| Being {
+                    kind: Kind::Other,
+                    number,
+                    id: id.to_u128(),
+                })
+            })
+    }
+}

@@ -522,7 +522,7 @@ soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.1" }
 
 ### 8.2 The SDK
 
-`soulkit-server` names the SDK and the WASM guest, on the same Soulshale commit, and hands the SDK on as `soulkit_server::sdk`. A plugin uses it from there and does not name the SDK itself. A second commit of the SDK in one build would mean two incompatible sets of the same types. A plugin that does name it, as SoulEdit does today, has to name the same commit; `scripts/lint.py` checks that.
+`soulkit-server` names the SDK and the WASM guest, on the same Soulshale commit, and hands the SDK on as `soulkit_server::sdk`. A plugin uses it from there and does not name the SDK itself. A second commit of the SDK in one build would mean two incompatible sets of the same types. A plugin that does name it has to name the same commit; `scripts/lint.py` checks that.
 
 - **The SDK decides the oldest server a plugin runs on.** SoulKit therefore stays on the oldest release it can use and moves on only when a plugin needs something newer. README and changelog say which server each version needs.
 - **A plugin needs a newer SDK:** the library gets a new version with it, a change of two lines and a run of the checks. Other plugins stay where they are.
@@ -622,18 +622,9 @@ SoulGuard's foundation (its package G1) needs steps 1 to 5, its core only steps 
 
 ### 10.2 SoulEdit switches over (package K2)
 
-| Step | What | Effect on open branches |
-|---|---|---|
-| **0** | SoulEdit's own `common::spec` gets the builder `Command::new(…)` in the form of 3.1. New commands are written with it from then on. About 40 lines; possible at any time, best **before** the next packages with many commands. | none: the old form still works |
-| **1** | *Together with step 2, since `Command` can no longer be written as a plain structure.* SoulEdit names SoulKit. The moved files become one line each (`pub use soulkit::command::args::*;`), so imports stay. A small macro `arguments!` adds `for SoulEdit`. The 8 own argument types change one line. `Runs` is implemented, `common/exec` disappears, the memory bound uses `by_target`. | branches that touch files below `common` or write a new argument type; both are rare |
-| **2** | The commands that still have the old form, 37 today, get the builder, by a script and in one commit. | a branch that changes such a file's description; so at a moment when none is open. Whoever comes later changes the head of a file. |
-| **3** | The one-line files and the texts that are now in the library are removed. | none |
+Done with 0.1.1, in one step. SoulEdit has no copies any more and no files of one line in their place: its imports name `soulkit::…`. It uses `Command::with` and its own `Runs` instead of `Kit`, and brought `Who`, `WithOwn`, `Texts::rename` and `Part::new` into the library.
 
-Steps 1 and 2 land together, then step 3. **When:** directly after the library and before SoulEdit's next wave of commands, not only before a release. Today 37 files describe commands; most commands are still to come, and every one written in the old form has to be changed later.
-
-**Proof that nothing got worse:** all of SoulEdit's tests unchanged, its benchmarks before and after, and the list of its text keys before and after, because admins may have changed texts by key.
-
-**Until then:** a bug found in a copied file is fixed in both. K2 keeps the list. Apart from step 0, SoulEdit's copies get no new features.
+What was compared before and after: names, arguments, permissions and help of all commands, the written `config.toml`, the texts by key, saved sessions, both builds on a real server, and the benchmarks of the core.
 
 ---
 
@@ -641,7 +632,6 @@ Steps 1 and 2 land together, then step 3. **When:** directly after the library a
 
 | Assumption | Matters for | Confirmed by |
 |---|---|---|
-| Positions stay as quick in another crate | 9.3 | SoulEdit's benchmarks, step 1 of 10.2 |
 | `Soon` with `quiet` and `most` also suits SoulPlots | 6 | SoulPlots' plan |
 
 Tried and found to work **[T]**: flushing and swapping files in the WASM sandbox; registering the library's texts at the start, 0.4 ms native and 0.7 ms as WASM; the typed `App` with library and own argument types, a sender that borrows from the callback, a wider trait such as SoulEdit's `Host`, constant descriptions with the builder, `settings!` with sections; and with the real SDK, registration for both kinds of threading and a WASM component whose guest comes only from the library.

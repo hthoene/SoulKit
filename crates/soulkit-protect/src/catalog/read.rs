@@ -1,0 +1,495 @@
+//! From the lists to numbers of one server.
+
+use std::collections::{HashMap, HashSet};
+
+use soulkit::pos::BlockPos;
+
+use super::blocks::{self, Class, Halves, property};
+use super::{Held, Kind, beings, held};
+use crate::{Action, BlockState};
+
+const BLOCKS: &str = "minecraft:block";
+const ITEMS: &str = "minecraft:item";
+const BEINGS: &str = "minecraft:entity_type";
+const NAMESPACE: &str = "minecraft:";
+
+/// What the catalog wants to know of a server.
+pub trait Source {
+    /// All block states in the order of their numbers, written as in `minecraft:oak_log[axis=y]`.
+    fn states(&self) -> impl Iterator<Item = String>;
+    /// All names in a registry such as `minecraft:item`.
+    fn names(&self, registry: &str) -> Vec<String>;
+    /// The names in a tag; `None` if there is no such tag.
+    fn tag(&self, registry: &str, tag: &str) -> Option<Vec<String>>;
+    /// The number items and beings of this name have in events.
+    fn key(&self, name: &str) -> Option<u32>;
+}
+
+/// What is known about the blocks, items and beings of a server.
+#[derive(Clone, Debug, Default)]
+pub struct Catalog {
+    /// By the number of the state.
+    classes: Box<[Class]>,
+    held: HashMap<u32, Held>,
+    kinds: HashMap<u32, Kind>,
+    water: BlockState,
+    lava: BlockState,
+}
+
+impl Catalog {
+    /// Reads what a server knows. Answers as well which names and tags of the lists it does not.
+    pub fn new(source: &impl Source) -> (Self, Vec<&'static str>) {
+        let mut unknown = Vec::new();
+        let (held, kinds) = (
+            numbers(source, ITEMS, held::ROWS, &mut unknown),
+            numbers(source, BEINGS, beings::ROWS, &mut unknown),
+        );
+        let mut catalog = Self {
+            held,
+            kinds,
+            ..Self::default()
+        };
+        let known = Blocks::read(source, &mut unknown);
+        let mut classes = Vec::new();
+        // The states of a block follow each other.
+        let mut name = String::new();
+        let mut block = Block::default();
+        for (state, number) in source.states().zip(0..) {
+            let (this, properties) = state.split_once('[').unwrap_or((&state, ""));
+            if this != name {
+                this.clone_into(&mut name);
+                block = known.block(this);
+            }
+            if property(properties, "level") == Some("0") {
+                match this.strip_prefix(NAMESPACE) {
+                    Some("water") => catalog.water = BlockState(number),
+                    Some("lava") => catalog.lava = BlockState(number),
+                    _ => {}
+                }
+            }
+            classes.push(block.class(properties));
+        }
+        catalog.classes = classes.into();
+        (catalog, unknown)
+    }
+
+    /// What is in a hand, by the number of the item.
+    pub fn held(&self, item: u32) -> Held {
+        self.held.get(&item).copied().unwrap_or(Held::Other)
+    }
+
+    /// What kind of being this is, by the number of its type.
+    pub fn kind(&self, being: u32) -> Kind {
+        self.kinds.get(&being).copied().unwrap_or(Kind::Other)
+    }
+
+    /// The fluid in a bucket, also in one with something alive in it.
+    pub fn fluid(&self, bucket: Held) -> BlockState {
+        match bucket {
+            Held::Lava => self.lava,
+            _ => self.water,
+        }
+    }
+
+    /// What a right click on a block is; `None` if it does not react. `sneaks` says whether the
+    /// player sneaks with something in one of the hands: then the block is not used, only the
+    /// item. It is asked only where it matters.
+    ///
+    /// Items that bring something new into the world, such as blocks and boats, have events of
+    /// their own.
+    pub fn clicked(
+        &self,
+        block: BlockState,
+        held: Held,
+        sneaks: impl FnOnce() -> bool,
+    ) -> Option<Action> {
+        self.class(block).clicked(held, sneaks)
+    }
+
+    /// What a left click on a block is before it breaks; `None` if nothing happens then.
+    #[inline]
+    pub fn hit(&self, block: BlockState) -> Option<Action> {
+        self.class(block).hit()
+    }
+
+    /// What stepping on a block or into it is; `None` if that does nothing.
+    #[inline]
+    pub fn stepped(&self, block: BlockState) -> Option<Action> {
+        self.class(block).stepped()
+    }
+
+    /// What bone meal on this block is.
+    #[inline]
+    pub fn fertilized(&self, block: BlockState) -> Action {
+        if self.class(block).is_ground() {
+            Action::FertilizeGround
+        } else {
+            Action::Fertilize
+        }
+    }
+
+    /// Where a block is that lies here: both halves of a door, a bed, a tall plant, a double chest.
+    #[inline]
+    pub fn halves(&self, block: BlockState, at: BlockPos) -> Halves {
+        self.class(block).halves(at)
+    }
+
+    #[inline]
+    fn class(&self, BlockState(state): BlockState) -> Class {
+        let class = self.classes.get(state as usize);
+        class.copied().unwrap_or_default()
+    }
+}
+
+/// The blocks of all lists by name.
+struct Blocks {
+    names: HashSet<String>,
+    /// The rows of a block, each with the property it needs, in their order.
+    rows: HashMap<String, Vec<(usize, &'static str)>>,
+    /// What does not depend on a row.
+    others: HashMap<String, Class>,
+}
+
+/// What holds for all states of a block.
+#[derive(Default)]
+struct Block<'a> {
+    rows: &'a [(usize, &'static str)],
+    other: Class,
+}
+
+impl Blocks {
+    fn read(source: &impl Source, unknown: &mut Vec<&'static str>) -> Self {
+        let names: HashSet<_> = source.names(BLOCKS).into_iter().collect();
+        let mut find = |pattern| find(source, BLOCKS, pattern, &names, unknown);
+        let mut rows: HashMap<_, Vec<_>> = HashMap::new();
+        for (row, number) in blocks::ROWS.iter().zip(1..) {
+            for &pattern in row.blocks {
+                let (pattern, needs) = pattern.split_once('[').unwrap_or((pattern, ""));
+                for block in find(pattern) {
+                    let needs = needs.trim_end_matches(']');
+                    rows.entry(block).or_default().push((number, needs));
+                }
+            }
+        }
+        let mut others: HashMap<_, Class> = HashMap::new();
+        for &(held, patterns) in blocks::WORKED {
+            for block in patterns.iter().flat_map(|&pattern| find(pattern)) {
+                let class = others.entry(block).or_default();
+                *class = class.worked_with(held);
+            }
+        }
+        for block in blocks::GROUND.iter().flat_map(|&pattern| find(pattern)) {
+            let class = others.entry(block).or_default();
+            *class = class.ground();
+        }
+        Self {
+            names,
+            rows,
+            others,
+        }
+    }
+
+    fn block(&self, name: &str) -> Block<'_> {
+        let is_known = |name: &str| self.names.contains(&format!("{NAMESPACE}{name}"));
+        let by_name = name.strip_prefix(NAMESPACE);
+        let by_name = by_name.map(|name| blocks::by_name(name, is_known));
+        let other = self.others.get(name).copied().unwrap_or_default();
+        Block {
+            rows: self.rows.get(name).map_or(&[], Vec::as_slice),
+            other: other.with(by_name.unwrap_or_default()),
+        }
+    }
+}
+
+impl Block<'_> {
+    fn class(&self, properties: &str) -> Class {
+        let is_so = |needs: &str| {
+            let need = needs.split_once('=');
+            need.is_none_or(|(name, value)| property(properties, name) == Some(value))
+        };
+        let row = self.rows.iter().find(|(_, needs)| is_so(needs));
+        Class::new(row.map_or(0, |row| row.0), properties).with(self.other)
+    }
+}
+
+/// The numbers of items or beings with what their row says.
+fn numbers<T: Copy>(
+    source: &impl Source,
+    registry: &str,
+    rows: &[(T, &[&'static str])],
+    unknown: &mut Vec<&'static str>,
+) -> HashMap<u32, T> {
+    let names = source.names(registry).into_iter().collect();
+    let mut numbers = HashMap::new();
+    for &(value, patterns) in rows {
+        for &pattern in patterns {
+            for name in find(source, registry, pattern, &names, unknown) {
+                if let Some(number) = source.key(&name) {
+                    numbers.entry(number).or_insert(value);
+                }
+            }
+        }
+    }
+    numbers
+}
+
+/// What a name means, a tag after `#`, or an ending after `*`. Notes what is unknown.
+fn find(
+    source: &impl Source,
+    registry: &str,
+    pattern: &'static str,
+    names: &HashSet<String>,
+    unknown: &mut Vec<&'static str>,
+) -> Vec<String> {
+    let found = if let Some(tag) = pattern.strip_prefix('#') {
+        source.tag(registry, &format!("{NAMESPACE}{tag}"))
+    } else if let Some(ending) = pattern.strip_prefix('*') {
+        let fits = |name: &&String| name.starts_with(NAMESPACE) && name.ends_with(ending);
+        Some(names.iter().filter(fits).cloned().collect())
+    } else {
+        let name = format!("{NAMESPACE}{pattern}");
+        names.contains(&name).then(|| vec![name])
+    };
+    found.filter(|found| !found.is_empty()).unwrap_or_else(|| {
+        unknown.push(pattern);
+        Vec::new()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Action as A;
+
+    /// A server with a few of everything. The names stand in for the real tags.
+    struct Few(Vec<&'static str>);
+
+    const TAGS: [(&str, &[&str]); 8] = [
+        ("doors", &["oak_door", "copper_door"]),
+        ("beds", &["red_bed"]),
+        ("pressure_plates", &["stone_pressure_plate"]),
+        ("campfires", &["campfire"]),
+        ("cauldrons", &["cauldron"]),
+        ("turns_into_farmland", &["dirt"]),
+        ("dirt", &["dirt"]),
+        ("axes", &["iron_axe"]),
+    ];
+    const ITEMS_AND_BEINGS: [&str; 5] = [
+        "iron_axe",
+        "cow_spawn_egg",
+        "pig",
+        "oak_chest_boat",
+        "chest_minecart",
+    ];
+
+    impl Source for Few {
+        fn states(&self) -> impl Iterator<Item = String> {
+            self.0.iter().map(|state| format!("minecraft:{state}"))
+        }
+
+        fn names(&self, registry: &str) -> Vec<String> {
+            if registry != BLOCKS {
+                return ITEMS_AND_BEINGS
+                    .map(|name| format!("minecraft:{name}"))
+                    .into();
+            }
+            let name = |state: String| state.split('[').next().unwrap_or_default().to_owned();
+            self.states().map(name).collect()
+        }
+
+        fn tag(&self, _: &str, tag: &str) -> Option<Vec<String>> {
+            let (_, names) = TAGS
+                .iter()
+                .find(|(name, _)| tag.ends_with(&format!(":{name}")))?;
+            Some(
+                names
+                    .iter()
+                    .map(|name| format!("minecraft:{name}"))
+                    .collect(),
+            )
+        }
+
+        fn key(&self, name: &str) -> Option<u32> {
+            let mut all = ITEMS_AND_BEINGS.iter().zip(0..);
+            all.find(|(one, _)| name.ends_with(*one))
+                .map(|(_, number)| number)
+        }
+    }
+
+    /// What a click on a single state is, standing and sneaking.
+    fn clicks(state: &'static str, held: Held) -> [Option<Action>; 2] {
+        // The other blocks are there for their names only.
+        let catalog = Catalog::new(&Few(vec![state, "stripped_oak_log", "waxed_copper_door"])).0;
+        [false, true].map(|sneaks| catalog.clicked(BlockState(0), held, || sneaks))
+    }
+
+    #[test]
+    fn a_click_depends_on_block_hand_and_sneaking() {
+        for (state, held, standing, sneaking) in [
+            ("stone", Held::Axe, None, None),
+            ("chest", Held::Nothing, Some(A::OpenContainer), None),
+            ("chest", Held::Other, Some(A::OpenContainer), None),
+            (
+                "oak_log[axis=y]",
+                Held::Axe,
+                Some(A::Rework),
+                Some(A::Rework),
+            ),
+            ("oak_log[axis=y]", Held::Hoe, None, None),
+            ("dirt", Held::Hoe, Some(A::Rework), Some(A::Rework)),
+            ("dirt", Held::Potion, None, None),
+            (
+                "copper_door[half=lower]",
+                Held::Wax,
+                Some(A::Operate),
+                Some(A::Rework),
+            ),
+            (
+                "exposed_copper",
+                Held::Axe,
+                Some(A::Rework),
+                Some(A::Rework),
+            ),
+            ("composter[level=3]", Held::Nothing, None, None),
+            (
+                "composter[level=3]",
+                Held::Other,
+                Some(A::FillComposter),
+                None,
+            ),
+            ("composter[level=8]", Held::Other, Some(A::UseBlock), None),
+            ("campfire[lit=true]", Held::Lighter, Some(A::UseBlock), None),
+            (
+                "campfire[lit=false]",
+                Held::Lighter,
+                Some(A::Light),
+                Some(A::Light),
+            ),
+            (
+                "cauldron",
+                Held::Water,
+                Some(A::FillCauldron),
+                Some(A::FillCauldron),
+            ),
+            (
+                "chest",
+                Held::SpawnEgg,
+                Some(A::OpenContainer),
+                Some(A::SpawnBeing),
+            ),
+            (
+                "stone",
+                Held::SpawnEgg,
+                Some(A::SpawnBeing),
+                Some(A::SpawnBeing),
+            ),
+            ("lectern[has_book=true]", Held::Book, Some(A::Operate), None),
+            (
+                "lectern[has_book=false]",
+                Held::Book,
+                Some(A::PutBook),
+                Some(A::PutBook),
+            ),
+        ] {
+            assert_eq!(
+                clicks(state, held),
+                [standing, sneaking],
+                "{state} with {held:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn hits_steps_and_bone_meal() {
+        let states = [
+            "dragon_egg",
+            "stone_pressure_plate",
+            "chest",
+            "dirt",
+            "water[level=0]",
+            "lava[level=0]",
+            "lava[level=1]",
+        ];
+        let catalog = Catalog::new(&Few(states.into())).0;
+        let [egg, plate, chest, dirt] = [0, 1, 2, 3].map(BlockState);
+        assert_eq!(catalog.hit(egg), Some(Action::AdjustBlock));
+        assert_eq!((catalog.hit(chest), catalog.stepped(chest)), (None, None));
+        assert_eq!(catalog.stepped(plate), Some(Action::PressPlate));
+        assert_eq!(catalog.clicked(plate, Held::Nothing, || false), None);
+        assert_eq!(catalog.fertilized(dirt), Action::FertilizeGround);
+        assert_eq!(catalog.fertilized(chest), Action::Fertilize);
+        assert_eq!(catalog.fluid(Held::Lava), BlockState(5));
+        assert_eq!(catalog.fluid(Held::Other), BlockState(4));
+    }
+
+    #[test]
+    fn items_and_beings_have_numbers() {
+        let catalog = Catalog::new(&Few(vec!["stone"])).0;
+        assert_eq!(
+            [0, 1, 9].map(|item| catalog.held(item)),
+            [Held::Axe, Held::SpawnEgg, Held::Other]
+        );
+        let kinds = [2, 3, 4, 9].map(|being| catalog.kind(being));
+        assert_eq!(
+            kinds,
+            [
+                Kind::Saddled,
+                Kind::ChestBoat,
+                Kind::ChestMinecart,
+                Kind::Other
+            ]
+        );
+    }
+
+    #[test]
+    fn other_halves() {
+        let other = |state| {
+            let catalog = Catalog::new(&Few(vec![state])).0;
+            let halves = catalog.halves(BlockState(0), BlockPos::new(0, 0, 0));
+            halves.as_slice().get(1).map(|at| [at.x, at.y, at.z])
+        };
+        for (state, side) in [
+            ("oak_door[facing=east,half=lower,open=true]", [0, 1, 0]),
+            ("sunflower[half=upper]", [0, -1, 0]),
+            ("red_bed[facing=south,occupied=false,part=foot]", [0, 0, 1]),
+            ("red_bed[facing=south,occupied=false,part=head]", [0, 0, -1]),
+            ("chest[facing=north,type=left,waterlogged=false]", [1, 0, 0]),
+            (
+                "chest[facing=north,type=right,waterlogged=false]",
+                [-1, 0, 0],
+            ),
+            ("chest[facing=west,type=left,waterlogged=false]", [0, 0, -1]),
+        ] {
+            assert_eq!(other(state), Some(side), "{state}");
+        }
+        for state in [
+            "stone",
+            "chest[facing=north,type=single,waterlogged=false]",
+            "oak_slab[type=bottom,waterlogged=true]",
+            "oak_stairs[facing=north,half=top,shape=straight]",
+            "piston_head[facing=north,short=false,type=normal]",
+        ] {
+            assert_eq!(other(state), None, "{state}");
+        }
+    }
+
+    #[test]
+    fn what_the_server_does_not_know_is_named() {
+        let (_, unknown) = Catalog::new(&Few(vec!["chest"]));
+        for name in ["#buttons", "lever", "shears", "#boat"] {
+            assert!(unknown.contains(&name), "{name}");
+        }
+        assert!(!unknown.contains(&"chest") && !unknown.contains(&"*_spawn_egg"));
+    }
+
+    #[test]
+    fn a_state_from_nowhere_is_nothing_special() {
+        let catalog = Catalog::default();
+        let at = BlockPos::new(1, 2, 3);
+        assert_eq!(
+            catalog.clicked(BlockState(u32::MAX), Held::Axe, || false),
+            None
+        );
+        assert_eq!(catalog.halves(BlockState(7), at).as_slice(), [at]);
+    }
+}

@@ -3,8 +3,11 @@
 use std::fmt;
 use std::sync::Arc;
 
+use soulkit_protect::catalog::Source;
 use soulkit_protect::{Catalog, State};
-use soulkit_server::sdk::{Player, Result, raw, scheduler, warn};
+use soulkit_server::sdk::{
+    Key, Player, Result, raw, registry_entries, scheduler, tag_entries, warn,
+};
 
 use crate::Protects;
 use crate::players::Players;
@@ -53,17 +56,34 @@ impl<P: Protects> Kept<P> {
     }
 }
 
-/// Some milliseconds for the 30,000 states of the game.
+/// The names, tags and numbers of this server.
+struct Server;
+
+impl Source for Server {
+    fn states(&self) -> impl Iterator<Item = String> {
+        (0..).map_while(|state| raw::blocks::state_text(state).ok())
+    }
+
+    fn names(&self, registry: &str) -> Vec<String> {
+        registry_entries(registry).unwrap_or_default()
+    }
+
+    fn tag(&self, registry: &str, tag: &str) -> Option<Vec<String>> {
+        tag_entries(registry, tag).ok()
+    }
+
+    fn key(&self, name: &str) -> Option<u32> {
+        Key::of(name).ok().map(Key::raw)
+    }
+}
+
+/// Some milliseconds for the 38,000 states of the game.
 fn read_catalog(catalog: &State<Catalog>) {
-    let states = (0..).map_while(|state| raw::blocks::state_text(state).ok());
-    let tag = |tag: &str| {
-        raw::strings(|entry| raw::data::tag_entries("minecraft:block", tag, entry)).ok()
-    };
-    let (new, unknown) = Catalog::new(states, tag);
+    let (new, unknown) = Catalog::new(&Server);
     if !unknown.is_empty() {
         let unknown = unknown.join(", ");
         warn!(
-            "this server does not know these blocks or tags, so nothing asks for them: {unknown}"
+            "this server does not know these blocks, items, beings or tags, so nothing asks for them: {unknown}"
         );
     }
     let Ok(()) = catalog.change(&(), |_| Ok::<_, std::convert::Infallible>((new, ())));

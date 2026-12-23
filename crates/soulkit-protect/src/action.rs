@@ -10,17 +10,30 @@
 /// Which blocks belong to an action stands in the [`catalog`](crate::catalog).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Action {
-    /// Breaking a block.
+    /// Breaking a block, or taking a fluid away with a bucket.
     Break,
-    /// Placing a block.
+    /// Placing a block, or emptying a bucket.
     Place,
+    /// Lighting a fire, a campfire or a portal with flint and steel or a fire charge.
+    Light,
+    /// Lighting TNT by hand.
+    LightTnt,
+    /// Bone meal on a plant, which grows.
+    Fertilize,
+    /// Bone meal on the ground, on which something grows.
+    FertilizeGround,
+    /// Making another block of one with the item in the hand: tilling, stripping, making a path or
+    /// mud, waxing and scraping copper.
+    Rework,
+    /// Shearing a beehive, a pumpkin or the end of a vine.
+    ShearBlock,
     /// Using a door, gate, trapdoor, button, lever, bell or enchanting table, or reading a book on
     /// a lectern.
     Operate,
     /// Using a crafting table, a loom and the like, or the own ender chest: it changes nothing
     /// there.
     UseWorkstation,
-    /// Opening what holds items, putting something in or taking it out.
+    /// Opening a block, a boat or an animal that holds items, putting something in or taking it out.
     OpenContainer,
     /// Using an anvil, which wears out.
     UseAnvil,
@@ -29,8 +42,26 @@ pub enum Action {
     AdjustBlock,
     /// Putting out a candle with the hand.
     PutOutCandle,
+    /// Lighting a candle.
+    LightCandle,
+    /// Putting out a campfire with a shovel.
+    PutOutCampfire,
     /// Writing on a sign.
     EditSign,
+    /// Dyeing or waxing a sign.
+    DyeSign,
+    /// Putting a book on a lectern.
+    PutBook,
+    /// Taking the book from a lectern.
+    TakeBook,
+    /// Emptying a bucket into a cauldron.
+    FillCauldron,
+    /// Filling a bucket from a cauldron.
+    EmptyCauldron,
+    /// Putting something into a composter.
+    FillComposter,
+    /// Putting an eye into the frame of an end portal.
+    FillPortalFrame,
     /// Turning a copper golem's statue.
     TurnStatue,
     /// Sleeping in a bed, also where it explodes.
@@ -39,6 +70,8 @@ pub enum Action {
     UseAnchor,
     /// Any other use of a block that reacts to it: a note block, a beacon, berries.
     UseBlock,
+    /// Taking a copy of a block with its contents in creative mode.
+    CopyBlock,
     /// Stepping on a pressure plate.
     PressPlate,
     /// Walking through a tripwire.
@@ -51,6 +84,36 @@ pub enum Action {
     LightOre,
     /// Trampling farmland, turtle eggs or sniffer eggs.
     Trample,
+    /// Letting a being out of a spawn egg.
+    SpawnBeing,
+    /// Any use of a being that no other action names: feeding, shearing, dyeing, leashing it.
+    UseBeing,
+    /// Trading.
+    Trade,
+    /// Lighting a creeper.
+    LightCreeper,
+    /// Giving something to an allay.
+    GiveToAllay,
+    /// Getting on or into a being or vehicle.
+    Mount,
+    /// Opening a minecart that holds items.
+    OpenMinecart,
+    /// Clicking an invisible being that is there to be clicked.
+    UseInteraction,
+    /// Dressing or undressing an armour stand.
+    ChangeArmorStand,
+    /// Turning the item in a frame.
+    TurnFrame,
+    /// Putting an item into a frame or taking it out.
+    ChangeFrame,
+    /// Taking a lead off the knot on a fence.
+    UseKnot,
+    /// Breaking a frame, a painting or a knot.
+    BreakHanging,
+    /// Placing a frame, a painting, a knot, an armour stand or an end crystal.
+    PlaceThing,
+    /// Placing a boat or minecart.
+    PlaceVehicle,
     /// A piston moves a block; asked for its old and its new place.
     PushBlock,
     /// An explosion destroys a block.

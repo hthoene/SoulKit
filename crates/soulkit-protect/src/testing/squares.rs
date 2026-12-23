@@ -86,25 +86,55 @@ impl Squares {
             }
         };
         match case.action {
-            Action::UseWorkstation => Ok(()),
+            Action::UseWorkstation | Action::Trade => Ok(()),
             Action::Break
             | Action::Place
+            | Action::Light
+            | Action::LightTnt
+            | Action::Fertilize
+            | Action::FertilizeGround
+            | Action::Rework
+            | Action::ShearBlock
             | Action::Operate
             | Action::OpenContainer
             | Action::UseAnvil
             | Action::AdjustBlock
             | Action::PutOutCandle
+            | Action::LightCandle
+            | Action::PutOutCampfire
             | Action::EditSign
+            | Action::DyeSign
+            | Action::PutBook
+            | Action::TakeBook
+            | Action::FillCauldron
+            | Action::EmptyCauldron
+            | Action::FillComposter
+            | Action::FillPortalFrame
             | Action::TurnStatue
             | Action::Sleep
             | Action::UseAnchor
             | Action::UseBlock
+            | Action::CopyBlock
             | Action::PressPlate
             | Action::CrossTripwire
             | Action::SetOffSensor
             | Action::TiltDripleaf
             | Action::LightOre
-            | Action::Trample => match case.subject {
+            | Action::Trample
+            | Action::SpawnBeing
+            | Action::UseBeing
+            | Action::LightCreeper
+            | Action::GiveToAllay
+            | Action::Mount
+            | Action::OpenMinecart
+            | Action::UseInteraction
+            | Action::ChangeArmorStand
+            | Action::TurnFrame
+            | Action::ChangeFrame
+            | Action::UseKnot
+            | Action::BreakHanging
+            | Action::PlaceThing
+            | Action::PlaceVehicle => match case.subject {
                 Subject::Player(player) if self.owners.get(&square) == Some(&player) => Ok(()),
                 Subject::Place(block) => reaches(block),
                 Subject::Player(_) | Subject::Unknown => Err(Why::NotYours),
@@ -188,6 +218,44 @@ mod tests {
                 ("a player opens a double chest over the edge", "no: Path"),
                 ("a player uses a crafting table next door", "yes"),
                 ("a player steps on a plate next door", "no: NotYours"),
+                ("a player presses a button next door", "no: NotYours"),
+                (
+                    "a player walks through a tripwire next door",
+                    "no: NotYours"
+                ),
+                ("a player sets off a sensor next door", "no: NotYours"),
+                ("a player lights a candle next door", "no: NotYours"),
+                ("a player puts out a candle next door", "no: NotYours"),
+                ("a player lights a campfire next door", "no: NotYours"),
+                ("a player puts out a campfire next door", "no: NotYours"),
+                ("a player uses bone meal on wheat next door", "no: NotYours"),
+                ("a player uses bone meal on grass next door", "no: NotYours"),
+                ("a player tills next door", "no: NotYours"),
+                ("a player writes on a sign next door", "no: NotYours"),
+                ("a player dyes a sign next door", "no: NotYours"),
+                (
+                    "a player takes the book of a lectern next door",
+                    "no: NotYours"
+                ),
+                (
+                    "a player copies a chest with its contents next door",
+                    "no: NotYours"
+                ),
+                (
+                    "a player turns what is in a frame next door",
+                    "no: NotYours"
+                ),
+                ("a player breaks a frame next door", "no: NotYours"),
+                (
+                    "a player takes a lead off its knot next door",
+                    "no: NotYours"
+                ),
+                ("a player clicks an interaction next door", "no: NotYours"),
+                ("a player trades next door", "yes"),
+                ("a player mounts a horse next door", "no: NotYours"),
+                ("a player dresses an armour stand next door", "no: NotYours"),
+                ("a player places an armour stand next door", "no: NotYours"),
+                ("a player places a boat next door", "no: NotYours"),
             ]
             .map(|(name, answer)| (name, answer.to_owned()))
         );

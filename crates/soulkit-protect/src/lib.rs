@@ -4,7 +4,7 @@
 //! | Module | For |
 //! |---|---|
 //! | [`action`] | what can be done |
-//! | [`catalog`] | which action using a block is, and where its other half is |
+//! | [`catalog`] | which action a click on a block or being is, and where the other half of a block is |
 //! | [`cause`] | who is behind an arrow, burning TNT, a mob |
 //! | [`case`] | one thing that is about to happen: action, subject, what it is about |
 //! | [`ground`] | what a plugin implements to answer |
@@ -66,7 +66,7 @@ pub mod state;
 pub mod testing;
 
 pub use action::Action;
-pub use case::{BlockState, Case, Subject, What};
+pub use case::{Being, BlockState, Case, Subject, What};
 pub use catalog::Catalog;
 pub use ground::{Ground, Spot};
 pub use state::{Follow, State};

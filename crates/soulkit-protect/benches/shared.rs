@@ -4,6 +4,7 @@ use std::hint::black_box;
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use soulkit::pos::{BlockBox, BlockPos};
+use soulkit_protect::testing::Doors;
 use soulkit_protect::{Action, BlockState, Case, Catalog, Ground, Spot, State, Subject, What, ask};
 
 /// About as many states as the game has.
@@ -33,21 +34,8 @@ impl Spot for &Open {
     }
 }
 
-/// The names of states: one in eight is a half of a door, the others are blocks of no list.
-fn states() -> Vec<String> {
-    let state = |number| match number % 8 {
-        0 => {
-            let half = ["lower", "upper"][number as usize / 8 % 2];
-            format!("minecraft:oak_door[facing=north,half={half},hinge=left,open=false]")
-        }
-        _ => format!("minecraft:stone_{number}[axis=y,lit=false]"),
-    };
-    (0..STATES).map(state).collect()
-}
-
 fn shared(c: &mut Criterion) {
-    let states = states();
-    let read = || Catalog::new(&states, |_| Some(vec!["minecraft:oak_door".to_owned()])).0;
+    let read = || Catalog::new(&Doors(STATES)).0;
     let (catalog, rules) = (State::new(read()), State::new(Open));
     let mut number = 0;
     let mut group = c.benchmark_group("shared");

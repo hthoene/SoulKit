@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+repository = "https://github.com/hthoene/SoulKit"
+publish = false
+
+[workspace.dependencies]
+soulkit = { path = "crates/soulkit" }
+serde_json = "1.0.157"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+allow_attributes_without_reason = "warn"
+# Pure functions are obvious here; the attribute on each would be clutter.
+must_use_candidate = "allow"
+# Errors are described where they matter, not on every function.
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+# `shape::ShapeBounds` reads better than `shape::Bounds` at the place of use.
+module_name_repetitions = "allow"
+# Coordinates.
+many_single_char_names = "allow"
+similar_names = "allow"
+
+[profile.dev]
+debug = "line-tables-only"

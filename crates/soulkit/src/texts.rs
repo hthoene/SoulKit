@@ -1,0 +1,121 @@
+//! The library's own texts, and those an admin has changed.
+//!
+//! Own texts have keys below `common.` and come in English. A plugin registers them under its
+//! name, so they stand among its others and can be changed like them.
+//!
+//! ```
+//! assert_eq!(soulkit::texts::own("common.not-number"), Some("Not a number."));
+//! ```
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+use std::sync::OnceLock;
+
+use crate::files::Problem;
+use crate::message::Message;
+
+static OWN: OnceLock<BTreeMap<String, String>> = OnceLock::new();
+
+/// All of the library's own texts, by their keys without a plugin's name.
+pub fn all_own() -> &'static BTreeMap<String, String> {
+    // The file is part of the build, and a test reads it.
+    OWN.get_or_init(|| serde_json::from_str(include_str!("../lang/en_us.json")).unwrap_or_default())
+}
+
+/// One of the library's own texts, by its key without a plugin's name.
+pub fn own(key: &str) -> Option<&'static str> {
+    all_own().get(key).map(String::as_str)
+}
+
+/// The changed texts by language.
+pub type Overrides = BTreeMap<String, BTreeMap<String, String>>;
+
+/// The problem of a text nothing asks for.
+pub fn unknown(locale: &str, key: &str) -> Problem {
+    Problem {
+        key: key.to_owned(),
+        ..Problem::of(
+            format!("lang/{locale}.json"),
+            Message::new("common.config.unknown-text"),
+        )
+    }
+}
+
+/// Reads `<locale>.json` for each language from a folder, in the format of the language files. A
+/// faulty file is left out; no folder means no changes. Touches files.
+pub fn load(folder: &Path) -> (Overrides, Vec<Problem>) {
+    let (mut found, mut problems) = (Overrides::new(), Vec::new());
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) => {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                problems.push(Problem::failed(folder.display().to_string(), &error));
+            }
+            return (found, problems);
+        }
+    };
+    for path in entries.flatten().map(|entry| entry.path()) {
+        if path.extension().is_none_or(|extension| extension != "json") {
+            continue;
+        }
+        let Some(locale) = path.file_stem().and_then(|stem| stem.to_str()) else {
+            continue;
+        };
+        let file = format!("lang/{locale}.json");
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) => {
+                problems.push(Problem::failed(file, &error));
+                continue;
+            }
+        };
+        match serde_json::from_str(&text) {
+            Ok(texts) => {
+                found.insert(locale.to_lowercase(), texts);
+            }
+            Err(error) => {
+                let what = Message::new("common.config.syntax").arg(error.to_string());
+                problems.push(Problem {
+                    line: Some(error.line()),
+                    ..Problem::of(file, what)
+                });
+            }
+        }
+    }
+    (found, problems)
+}
+
+/// Texts in the format of the language files.
+pub fn json(texts: &BTreeMap<String, String>) -> String {
+    let texts = texts
+        .iter()
+        .map(|(key, text)| (key.clone(), text.as_str().into()));
+    serde_json::Value::Object(texts.collect()).to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn own_texts_are_there_and_below_common() {
+        assert!(!all_own().is_empty());
+        assert!(all_own().keys().all(|key| key.starts_with("common.")));
+        assert_eq!(own("common.no-such-text"), None);
+    }
+
+    #[test]
+    fn texts_are_read_as_they_are_written() {
+        let folder = crate::testing::folder("overrides");
+        assert_eq!(load(&folder.join("lang")), (Overrides::new(), vec![]));
+        let texts = BTreeMap::from([("a.b".to_owned(), "\"%s\" é".to_owned())]);
+        fs::write(folder.join("fr_FR.json"), json(&texts)).unwrap();
+        fs::write(folder.join("de.json"), "[").unwrap();
+        fs::write(folder.join("notes.txt"), "[").unwrap();
+        let (found, problems) = load(&folder);
+        assert_eq!(found, Overrides::from([("fr_fr".to_owned(), texts)]));
+        assert_eq!(problems.len(), 1);
+        assert_eq!(problems[0].file, "lang/de.json");
+    }
+}

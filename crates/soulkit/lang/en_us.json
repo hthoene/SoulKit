@@ -1,0 +1,6 @@
+{
+  "common.config.syntax": "Cannot be read: %s",
+  "common.config.unknown-text": "There is no such text.",
+  "common.config.unreadable": "The file cannot be read or written: %s",
+  "common.not-number": "Not a number."
+}

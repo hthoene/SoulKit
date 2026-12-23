@@ -7,6 +7,7 @@
 //! | [`case`] | one thing that is about to happen: action, subject, what it is about |
 //! | [`ground`] | what a plugin implements to answer |
 //! | [`ask`] | the way from a case and its places to the answer |
+//! | [`state`] | a state that is read without a lock and replaced as a whole |
 //!
 //! A plugin implements [`Ground`] for its rules, `soulkit-protect-server` asks them:
 //!
@@ -56,9 +57,11 @@ pub mod action;
 pub mod ask;
 pub mod case;
 pub mod ground;
+pub mod state;
 #[cfg(feature = "testing")]
 pub mod testing;
 
 pub use action::Action;
 pub use case::{BlockState, Case, Subject, What};
 pub use ground::{Ground, Spot};
+pub use state::{Follow, State};

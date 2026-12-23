@@ -40,7 +40,7 @@ arguments! {
     }
 }
 
-const ROLL: Command<Dice> = Command::new(&["roll"], "dice.roll", |given, call| {
+const ROLL: Command<Dice> = Command::new(&["roll"], "dice.roll", |given, _| {
     let sides = Input::read(given)?.sides;
     let rolled = std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.subsec_nanos());
     Ok(Message::new("roll.done").arg(rolled % sides + 1).into())

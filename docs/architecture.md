@@ -503,7 +503,7 @@ soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.0" }
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
 - A plugin updates when it wants to. The library is linked into each plugin, so plugins with different versions run side by side on one server.
-- Not on crates.io for now: a crate there may not depend on a git repository, and the SDK is only available that way (gap 1 in section 11).
+- Not on crates.io for now: a crate there may not depend on a git repository, and the SDK published there is not complete yet (gap 1 in section 11).
 
 ### 8.2 The SDK
 
@@ -637,5 +637,5 @@ Tried and found to work **[T]**: the typed `App` with library and own argument t
 
 | | Today | Use case | Proposal |
 |---|---|---|---|
-| **1** The SDK is not on crates.io | It can only be named by a git commit, and Cargo treats two commits as two different crates. | A library and a plugin must name exactly the same commit. Any library for Soulshale plugins, not only this one, therefore forces its SDK on every plugin and cannot be published on crates.io itself. | Publish `soulshale-abi`, `soulshale-keys` and `soulshale-plugin` on crates.io with each release. Cargo then chooses one SDK that suits both, since minor versions only add. |
+| **1** The SDK on crates.io lags behind | `soulshale-plugin` 1.0.1 and `soulshale-abi` 0.1.0-beta.26 are there, both from 2026-12-11; `soulshale-keys`, which the current SDK needs, is only a placeholder (0.0.0) and the WASM guest is missing. The current SDK can therefore only be named by a git commit, and Cargo treats two commits as two different crates. | Until then a library and a plugin must name exactly the same commit, and a library for Soulshale plugins cannot be published on crates.io itself. | Soulshale has begun to publish; the current versions of all four crates with each release would close the gap. Cargo then chooses one SDK that suits both, since minor versions only add. Checked again before K1 starts. |
 | **2** Whose command is it? | `commands.server_commands` lists name, permission and level, but not the plugin. `Load::command` does not say that a name was taken. | A plugin that answers suggestions through `TabComplete` must know which names it really got. Comparing permissions does not work for a group, which has none. | A field with the owner's plugin id in `ServerCommand`, or a list of the names not given as the result of `Load::command`. Until then a group whose name another plugin has could get our suggestions, never our commands. |

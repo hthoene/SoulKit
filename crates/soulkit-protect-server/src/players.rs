@@ -103,7 +103,7 @@ impl<W: Copy, O> Online<W, O> {
 
     /// Whether they are to be told this now, as `tells` decides from what they were told last. If
     /// so, it is remembered.
-    pub(crate) fn is_told(
+    pub fn is_told(
         &self,
         now: Instant,
         why: W,

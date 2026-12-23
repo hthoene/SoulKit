@@ -74,10 +74,6 @@ pub enum Topic {
     Pass,
     /// Players placing things such as armour stands, and breaking frames and paintings.
     Thing,
-    /// Players and beings taking up items.
-    PickUp,
-    /// Players dropping items.
-    Drop,
     /// Pistons moving and breaking blocks.
     Piston,
     /// Items going from one container to another.
@@ -112,6 +108,10 @@ pub enum Topic {
     Trail,
     /// Trees growing.
     GrowTree,
+    /// Players and beings taking up items.
+    PickUp,
+    /// Players dropping items.
+    Drop,
 }
 
 /// What handlers are registered for: [`Topic`], or a type of the plugin with topics of its own.

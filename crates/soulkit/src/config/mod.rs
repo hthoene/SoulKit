@@ -57,7 +57,9 @@ pub use crate::files::Problem;
 pub use current::{Current, change, load, load_part, reloaded};
 pub use named::Named;
 pub use reader::Reader;
-pub use rule::{ChatColor, Choice, Decimal, Id, List, Rule, Switch, Table, Text, Value, Whole};
+pub use rule::{
+    ChatColor, ChatStyle, Choice, Decimal, Id, List, Rule, Switch, Table, Text, Value, Whole,
+};
 pub use section::{Entry, Part, Section};
 
 /// Declares settings: a structure whose fields are settings, `name: Type = default => Rule`, or

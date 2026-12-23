@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use soulkit::command::Sender;
 use soulkit::files::Problem;
 use soulkit::message::{Click, Content, Message, Tone};
-use soulkit::palette::Palette;
+use soulkit::palette::{Palette, Style};
 use soulkit::texts::{self, Overrides};
 use soulshale_plugin::{Player, Result, Text, Uuid, info, services, translations, warn};
 
@@ -85,13 +85,17 @@ impl Texts {
     pub fn text(&self, message: &Message, player: Option<Uuid>) -> Text {
         let palette = *self.palette.read().unwrap_or_else(PoisonError::into_inner);
         let palette = palette.unwrap_or_default();
-        let mut component = self.component(message, player, &palette);
+        // An admin's own markup alone decides how it looks.
+        let is_result =
+            message.tone == Tone::Plain && !matches!(message.content, Content::Markup(_));
+        let result = palette.style(Tone::Plain);
+        let is_bold = is_result && result.is_bold;
+        let mut component = self.component(message, player, &palette, is_bold);
         if message.tone == Tone::Heading {
             component = self.between_lines(message, component, &palette);
         }
-        // An admin's own markup alone decides how it looks.
-        if message.tone == Tone::Plain && !matches!(message.content, Content::Markup(_)) {
-            paint(&mut component, Tone::Plain, &palette);
+        if is_result {
+            paint(&mut component, result, false);
         }
         Text::json(component.to_string())
     }
@@ -105,16 +109,32 @@ impl Texts {
             return heading;
         }
         let mut line = json!({ "text": "-".repeat(hyphens), "strikethrough": true });
-        paint(&mut line, Tone::Line, palette);
+        paint(&mut line, palette.style(Tone::Line), false);
         let space = json!({ "text": " " });
         json!({ "text": "", "extra": [line, space, heading, space, line] })
     }
 
-    fn component(&self, message: &Message, player: Option<Uuid>, palette: &Palette) -> Value {
+    /// `in_bold`: whether the message around it is bold.
+    fn component(
+        &self,
+        message: &Message,
+        player: Option<Uuid>,
+        palette: &Palette,
+        in_bold: bool,
+    ) -> Value {
+        let style = match message.tone {
+            Tone::Plain => Style::NONE,
+            tone => palette.style(tone),
+        };
+        let is_bold = if style == Style::NONE {
+            in_bold
+        } else {
+            style.is_bold
+        };
         let each = |parts: &[Message]| -> Vec<_> {
             let parts = parts.iter();
             parts
-                .map(|part| self.component(part, player, palette))
+                .map(|part| self.component(part, player, palette, is_bold))
                 .collect()
         };
         let mut component = match &message.content {
@@ -131,11 +151,20 @@ impl Texts {
             // Without a text rather than without an answer.
             _ => json!({ "text": "" }),
         };
-        if message.tone != Tone::Plain {
-            paint(&mut component, message.tone, palette);
+        paint(&mut component, style, in_bold);
+        let Value::Object(fields) = &mut component else {
+            return component;
+        };
+        if message.tone == Tone::Marked {
+            fields.insert("underlined".to_owned(), true.into());
         }
-        if let (Some(click), Value::Object(component)) = (&message.click, &mut component) {
-            component.extend(event(click));
+        if let Some(click) = &message.click {
+            fields.extend(event(click));
+        }
+        if let Some(explanation) = message.explanation() {
+            let shown = self.component(&explanation, player, palette, false);
+            let hover = json!({ "action": "show_text", "value": shown });
+            fields.insert("hover_event".to_owned(), hover);
         }
         component
     }
@@ -301,16 +330,16 @@ impl Texts {
     }
 }
 
-/// Gives a component the look of a tone.
-fn paint(component: &mut Value, tone: Tone, palette: &Palette) {
+/// Gives a component a look. `in_bold`: whether what is around it is bold.
+fn paint(component: &mut Value, style: Style, in_bold: bool) {
     let Value::Object(component) = component else {
         return;
     };
-    if let Some(color) = palette.color(tone) {
+    if let Some(color) = style.color {
         component.insert("color".to_owned(), color.to_string().into());
     }
-    if tone == Tone::Marked {
-        component.insert("underlined".to_owned(), true.into());
+    if style != Style::NONE && style.is_bold != in_bold {
+        component.insert("bold".to_owned(), style.is_bold.into());
     }
 }
 
@@ -363,7 +392,7 @@ fn without_markup(message: &Message, read: &dyn Fn(&str) -> String) -> Message {
 mod tests {
     use super::*;
     use soulkit::palette::Color;
-    use soulshale_plugin::{ClickEvent, Component, TextColor};
+    use soulshale_plugin::{ClickEvent, Component, HoverEvent, TextColor};
 
     fn json(message: &Message) -> Value {
         let text = Texts::new("zoo").text(message, None);
@@ -378,7 +407,12 @@ mod tests {
             Component::translatable("zoo.fed")
                 .args([Component::text("<red>cat"), Component::text("3")])
                 .color(TextColor::RED),
-            Component::text("!").click(ClickEvent::RunCommand("/a".into())),
+            Component::text("!")
+                .click(ClickEvent::RunCommand("/a".into()))
+                .hover(HoverEvent::ShowText(Box::new(
+                    Component::translatable("zoo.common.click.run")
+                        .args([Component::text("/a").color(TextColor::AQUA)]),
+                ))),
         ]);
         let expected: Value = serde_json::from_str(Text::from(expected).as_str()).unwrap();
         assert_eq!(json(&message), expected);
@@ -414,6 +448,23 @@ mod tests {
         assert_eq!(texts.plain(&title), "Zoos");
         let long = Message::text("x".repeat(LINE)).heading();
         assert_eq!(json(&long)["extra"][0]["text"], "x".repeat(LINE));
+    }
+
+    #[test]
+    fn a_part_is_bold_only_where_its_own_look_says_so() {
+        let texts = Texts::new("zoo");
+        let bold = Palette::new().with_style(Tone::Plain, Style::of(Color::Green).bold());
+        texts.use_palette(bold.with(Tone::Value, Some(Color::Gold)));
+        let parts = [
+            Message::text("a"),
+            Message::text("b").tone(Tone::Value),
+            Message::text("c").tone(Tone::Quiet),
+        ];
+        let shown = texts.text(&Message::join(parts), None);
+        let shown: Value = serde_json::from_str(shown.as_str()).unwrap();
+        assert_eq!(shown["bold"], true);
+        let bold = [0, 1, 2].map(|part| &shown["extra"][part]["bold"]);
+        assert_eq!(bold, [&Value::Null, &Value::Bool(false), &Value::Null]);
     }
 
     #[test]

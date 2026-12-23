@@ -20,6 +20,7 @@
   "warps.list.help": "Lists all warps, or reads settings and texts again.",
   "warps.list.names": "Warps: %s",
   "warps.list.none": "There are no warps yet. /setwarp makes one.",
+  "warps.list.travel": "Click to travel to %s",
   "warps.no-warp": "There is no warp with this name.",
   "warps.no-warp-here": "You do not stand on a warp. Name one: /editwarp home …",
   "warps.setwarp.done": "%s is a warp now.",

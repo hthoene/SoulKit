@@ -1,6 +1,10 @@
 {
+  "common.click.copy": "Click to copy %s",
+  "common.click.run": "Click to run %s",
+  "common.click.suggest": "Click to write %s into the chat field",
   "common.config.no-place": "The file has no place for this setting. It holds until the next start; write it into the file yourself.",
   "common.config.not-color": "Must be a colour in quotes: %s, any other as \"#ffaa00\", or \"none\".",
+  "common.config.not-style": "Must be a colour in quotes: %s, any other as \"#ffaa00\", or \"none\"; with \" bold\" behind it for bold text, such as \"red bold\".",
   "common.config.added": "New settings were added with their defaults: %s",
   "common.config.not-added": "New settings could not be added, their defaults hold: %s",
   "common.config.not-decimal": "Must be a number from %s to %s.",
@@ -73,6 +77,7 @@
   "common.reload.done": "Settings and texts are up to date.",
   "common.reload.kept": "The settings have errors, so the old ones stay in force:",
   "common.reload.texts": "The settings are up to date, but texts have errors:",
+  "common.show-page": "Click to show page %s",
   "common.surplus": "This is too much.",
   "common.too-many-players": "At most %s players.",
   "common.unclosed": "This never closes.",

@@ -1,16 +1,18 @@
-//! Which colour each [`Tone`] has in the chat. A plugin gives its palette in one place; messages
+//! Which colour each [`Tone`] has in the chat, and which are bold. A plugin gives its palette in one place; messages
 //! only ever name a tone.
 //!
 //! ```
 //! use soulkit::message::Tone;
-//! use soulkit::palette::{Color, Palette};
+//! use soulkit::palette::{Color, Palette, Style};
 //!
 //! const PALETTE: Palette = Palette::new()
 //!     .with(Tone::Plain, Some(Color::Green))
-//!     .with(Tone::Error, Some(Color::Rgb(0xff_55_00)));
+//!     .with(Tone::Error, Some(Color::Rgb(0xff_55_00)))
+//!     .with_style(Tone::Alert, Style::of(Color::Red).bold());
 //!
 //! assert_eq!(PALETTE.color(Tone::Error).unwrap().to_string(), "#ff5500");
 //! assert_eq!("green".parse(), Ok(Color::Green));
+//! assert!(PALETTE.style(Tone::Alert).is_bold);
 //! ```
 
 use std::fmt::{Display, Formatter};
@@ -100,25 +102,69 @@ colors! {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotColor;
 
-/// The colours of a plugin's messages. A tone without one looks like the message around it.
+/// How a tone looks. Without a colour and not bold it looks like the message around it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Style {
+    /// The colour; `None` is that of the message around it.
+    pub color: Option<Color>,
+    /// Whether it is bold.
+    pub is_bold: bool,
+}
+
+impl Style {
+    /// As the message around it.
+    pub const NONE: Self = Self {
+        color: None,
+        is_bold: false,
+    };
+
+    /// In a colour, not bold.
+    pub const fn of(color: Color) -> Self {
+        Self {
+            color: Some(color),
+            is_bold: false,
+        }
+    }
+
+    /// The same, but bold.
+    #[must_use]
+    pub const fn bold(mut self) -> Self {
+        self.is_bold = true;
+        self
+    }
+}
+
+/// How a plugin's messages look, by their tone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Palette([Option<Color>; Tone::COUNT]);
+pub struct Palette([Style; Tone::COUNT]);
 
 impl Palette {
     /// Without any colour.
     pub const fn new() -> Self {
-        Self([None; Tone::COUNT])
+        Self([Style::NONE; Tone::COUNT])
     }
 
     /// The same palette with another colour for a tone.
     #[must_use]
-    pub const fn with(mut self, tone: Tone, color: Option<Color>) -> Self {
-        self.0[tone as usize] = color;
+    pub const fn with(self, tone: Tone, color: Option<Color>) -> Self {
+        let is_bold = false;
+        self.with_style(tone, Style { color, is_bold })
+    }
+
+    /// The same palette with another look for a tone.
+    #[must_use]
+    pub const fn with_style(mut self, tone: Tone, style: Style) -> Self {
+        self.0[tone as usize] = style;
         self
     }
 
     /// The colour of a tone.
     pub const fn color(&self, tone: Tone) -> Option<Color> {
+        self.style(tone).color
+    }
+
+    /// The look of a tone.
+    pub const fn style(&self, tone: Tone) -> Style {
         self.0[tone as usize]
     }
 }
@@ -128,6 +174,7 @@ impl Default for Palette {
     fn default() -> Self {
         let palette = Self::new()
             .with(Tone::Error, Some(Color::Red))
+            .with_style(Tone::Alert, Style::of(Color::Red).bold())
             .with(Tone::Marked, Some(Color::Red))
             .with(Tone::Quiet, Some(Color::Gray));
         [Tone::Accent, Tone::Command, Tone::Heading]

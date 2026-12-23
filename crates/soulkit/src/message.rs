@@ -33,6 +33,8 @@ pub struct Message {
     pub tone: Tone,
     /// What a click does.
     pub click: Option<Click>,
+    /// What shows when somebody points at it, see [`Message::explanation`].
+    pub hover: Option<Box<Message>>,
 }
 
 /// What a message says.
@@ -80,6 +82,8 @@ pub enum Tone {
     Place,
     /// The name of something players have saved.
     Saved,
+    /// The word in front of a message that stops somebody, such as a refusal.
+    Alert,
     /// The lines on both sides of a heading. Without a colour there are none.
     Line,
 }
@@ -99,6 +103,18 @@ pub enum Click {
     Suggest(String),
     /// Copies a text.
     Copy(String),
+}
+
+impl Click {
+    /// What the click does, in a sentence.
+    pub fn explain(&self) -> Message {
+        let (key, text, tone) = match self {
+            Self::Run(command) => ("common.click.run", command, Tone::Command),
+            Self::Suggest(command) => ("common.click.suggest", command, Tone::Command),
+            Self::Copy(text) => ("common.click.copy", text, Tone::Value),
+        };
+        Message::new(key).arg(Message::text(text.trim_end()).tone(tone))
+    }
 }
 
 impl Message {
@@ -128,6 +144,7 @@ impl Message {
             content,
             tone: Tone::Plain,
             click: None,
+            hover: None,
         }
     }
 
@@ -159,6 +176,21 @@ impl Message {
     pub fn click(mut self, click: Click) -> Self {
         self.click = Some(click);
         self
+    }
+
+    /// The same message with an explanation of its own for whoever points at it. What can be
+    /// clicked has one without this.
+    #[must_use]
+    pub fn hover(mut self, explanation: impl Into<Message>) -> Self {
+        self.hover = Some(Box::new(explanation.into()));
+        self
+    }
+
+    /// What shows when somebody points at the message: its own explanation, or what its click
+    /// does. The console never shows it.
+    pub fn explanation(&self) -> Option<Cow<'_, Message>> {
+        let own = self.hover.as_deref().map(Cow::Borrowed);
+        own.or_else(|| Some(Cow::Owned(self.click.as_ref()?.explain())))
     }
 
     /// The message without colours, for the console. `pattern` gives the text of a key; a key
@@ -268,5 +300,19 @@ mod tests {
             .arg(Message::new("inner").arg(7_u32));
         assert_eq!(message.render(&pattern), "100% of <7>, not a%s: a%s 5%");
         assert_eq!(Message::new("unknown").render(&pattern), "unknown");
+    }
+
+    #[test]
+    fn what_can_be_clicked_is_explained() {
+        let shown = |message: &Message| {
+            let own = |key: &str| crate::texts::own(key).map(str::to_owned);
+            message.explanation().map(|text| text.render(&own))
+        };
+        let zoo = Message::text("zoo");
+        assert_eq!(shown(&zoo), None);
+        let zoo = zoo.click(Click::Suggest("/feed ".to_owned()));
+        let expected = "Click to write /feed into the chat field";
+        assert_eq!(shown(&zoo).as_deref(), Some(expected));
+        assert_eq!(shown(&zoo.hover("Feeds")).as_deref(), Some("Feeds"));
     }
 }

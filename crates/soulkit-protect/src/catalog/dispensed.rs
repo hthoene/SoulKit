@@ -29,6 +29,7 @@ pub(super) const ROWS: &[(Dispensed, &[&str])] = &[
             "pufferfish_bucket",
             "axolotl_bucket",
             "tadpole_bucket",
+            "sulfur_cube_bucket",
             "#shulker_boxes",
             "carved_pumpkin",
             "wither_skeleton_skull",

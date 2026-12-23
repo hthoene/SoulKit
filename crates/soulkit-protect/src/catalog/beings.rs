@@ -40,6 +40,8 @@ pub enum Kind {
     Knot,
     /// An invisible being that only notices clicks.
     Interaction,
+    /// A block that falls.
+    FallingBlock,
     /// Everything else.
     Other,
 }
@@ -58,6 +60,7 @@ pub enum Look {
 /// The beings of each kind. If one is in several, the first one counts.
 pub(super) const ROWS: &[(Kind, &[&str])] = &[
     (Kind::Player, &["player"]),
+    (Kind::FallingBlock, &["falling_block"]),
     (Kind::Trader, &["villager", "wandering_trader"]),
     (Kind::Creeper, &["creeper"]),
     (Kind::Allay, &["allay"]),
@@ -118,7 +121,11 @@ impl Kind {
             Self::ArmorStand => Action::ChangeArmorStand,
             Self::Knot => Action::UseKnot,
             Self::Interaction => Action::UseInteraction,
-            Self::Creeper | Self::SulfurCube | Self::WorkMinecart | Self::Other => Action::UseBeing,
+            Self::Creeper
+            | Self::SulfurCube
+            | Self::WorkMinecart
+            | Self::FallingBlock
+            | Self::Other => Action::UseBeing,
         })
     }
 

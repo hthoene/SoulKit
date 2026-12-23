@@ -126,6 +126,10 @@ pub enum Action {
     PushBlock,
     /// A hopper, dropper or crafter puts something into a container or takes it out.
     MoveItem,
+    /// A hopper takes up an item that lies around.
+    TakeItem,
+    /// A sponge soaks up water; asked for each block of it.
+    SoakUp,
     /// A falling block becomes a block again.
     Land,
     /// A wind charge bursts.

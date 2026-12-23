@@ -269,8 +269,8 @@ impl Said {
         caller: &dyn Caller<A>,
     ) -> Outcome<A> {
         match self.attempt(command, caller) {
-            Ok(answer) => self.explained(answer, command),
-            Err(fault) => Outcome::Reply(self.explain_before(command, &fault)),
+            Ok(answer) => self.explained(answer, command, caller),
+            Err(fault) => Outcome::Reply(self.explain_before(command, &fault, caller)),
         }
     }
 
@@ -303,7 +303,12 @@ impl Said {
         }
     }
 
-    fn explained<A: App>(self, answer: Answer<A>, command: &'static Command<A>) -> Outcome<A> {
+    fn explained<A: App>(
+        self,
+        answer: Answer<A>,
+        command: &'static Command<A>,
+        caller: &dyn Caller<A>,
+    ) -> Outcome<A> {
         match answer {
             Err(Failure::Confirm(question)) => {
                 Outcome::Ask(Box::new(Asked::new(command, self, *question)))
@@ -313,9 +318,10 @@ impl Said {
                 &self.typed(command),
                 &self.line,
                 &failure,
+                Some(caller),
             )),
             Ok(Outcome::Later(job)) => {
-                Outcome::later(move |caller| Ok(self.explained(job(caller), command)))
+                Outcome::later(move |caller| Ok(self.explained(job(caller), command, caller)))
             }
             Ok(outcome) => outcome,
         }
@@ -331,11 +337,16 @@ impl Said {
         }
     }
 
-    fn explain_before<A: App>(&self, command: &Command<A>, fault: &Fault) -> Vec<Message> {
+    fn explain_before<A: App>(
+        &self,
+        command: &Command<A>,
+        fault: &Fault,
+        caller: &dyn Caller<A>,
+    ) -> Vec<Message> {
         let group = command.group.map_or(String::new(), Group::typed);
         let typed = format!("{} {}", self.typed(command), self.line);
         let line = typed.strip_prefix(&group).unwrap_or_default();
-        faulty(command, &group, line.trim(), fault)
+        faulty(command, &group, line.trim(), fault, Some(caller))
     }
 }
 
@@ -375,7 +386,17 @@ pub fn admit<A: App, R>(command: &Command<A, R>, caller: &dyn Caller<A>) -> Resu
 
 /// A failure as the sender sees it; for a fault with the marked line and the usage.
 pub fn explain<A: App, R>(command: &Command<A, R>, line: &str, failure: &Failure) -> Vec<Message> {
-    explain_typed(command, &command.typed(), line, failure)
+    explain_typed(command, &command.typed(), line, failure, None)
+}
+
+/// The same with the defaults that hold for the sender in the usage.
+pub fn explain_to<A: App, R>(
+    command: &Command<A, R>,
+    line: &str,
+    failure: &Failure,
+    caller: &dyn Caller<A>,
+) -> Vec<Message> {
+    explain_typed(command, &command.typed(), line, failure, Some(caller))
 }
 
 fn explain_typed<A: App, R>(
@@ -383,10 +404,11 @@ fn explain_typed<A: App, R>(
     typed: &str,
     line: &str,
     failure: &Failure,
+    caller: Option<&dyn Caller<A>>,
 ) -> Vec<Message> {
     match failure {
         Failure::Refused(message) => vec![message.clone().tone(Tone::Error)],
-        Failure::Typed(fault) => faulty(command, typed, line, fault),
+        Failure::Typed(fault) => faulty(command, typed, line, fault, caller),
         Failure::Confirm(question) => vec![question.why().clone()],
     }
 }
@@ -397,13 +419,16 @@ fn faulty<A: App, R>(
     typed: &str,
     line: &str,
     fault: &Fault,
+    caller: Option<&dyn Caller<A>>,
 ) -> Vec<Message> {
+    let usage = match caller {
+        Some(caller) => help::usage_for(command, caller),
+        None => help::usage(command),
+    };
     vec![
         fault.what.clone().tone(Tone::Error),
         fault.mark(typed, line),
-        Message::new("common.usage")
-            .arg(help::usage(command))
-            .tone(Tone::Error),
+        Message::new("common.usage").arg(usage).tone(Tone::Error),
     ]
 }
 

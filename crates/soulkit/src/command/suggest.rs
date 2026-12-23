@@ -190,6 +190,10 @@ fn suggest_behind<A: App>(
                 if !param.shape.role().has_place() {
                     continue;
                 }
+                if index == before.next && param.shape.offers_left_out() {
+                    let text = param.shape.left_out(caller);
+                    offers.add(&text.unwrap_or_default());
+                }
                 if let Some(kind) = kind(index) {
                     offers.from(0);
                     kind.suggest(caller, &mut offers);

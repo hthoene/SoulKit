@@ -31,6 +31,7 @@
 //! }
 //! ```
 
+use std::borrow::Cow;
 use std::fmt::{Debug, Display};
 use std::ops::Range;
 
@@ -61,6 +62,13 @@ pub trait Kind<A: App>: Debug + Sync {
     /// out if a later one takes it.
     fn fits(&self, text: &str, caller: &dyn Caller<A>) -> bool {
         self.parse(text, caller).is_ok()
+    }
+
+    /// What counts for this sender when an argument with the default `text` is missing. A type
+    /// with a limit for each sender cuts the default to it here, instead of refusing in
+    /// [`parse`](Self::parse) what nobody has typed.
+    fn left_out(&self, text: Cow<'static, str>, _caller: &dyn Caller<A>) -> Cow<'static, str> {
+        text
     }
 
     /// Whether the type takes the rest of the line when it comes last.
@@ -606,6 +614,73 @@ impl<A: App> Kind<A> for OnePlayer {
 
     fn explain(&self) -> Message {
         Message::new("common.kind.player")
+    }
+}
+
+/// How a default of a [`Preset`](super::Preset) stands in the file: the typed text, numbers without
+/// quotes.
+#[cfg(feature = "config")]
+mod presets {
+    use std::fmt::Display;
+
+    use super::{Choice, Decimal, Whole, Word};
+    use crate::config::{self, Rule, Value};
+    use crate::message::Message;
+
+    impl<T: Copy + PartialOrd + Display + TryFrom<i64>> Rule for Whole<T> {
+        type Value = String;
+
+        fn read(&self, value: &Value<'_>) -> Result<String, Message> {
+            let number = config::Whole(self.0, self.1).read(value)?;
+            Ok(number.to_string())
+        }
+
+        fn write(&self, text: &String) -> String {
+            text.clone()
+        }
+    }
+
+    impl Rule for Decimal {
+        type Value = String;
+
+        fn read(&self, value: &Value<'_>) -> Result<String, Message> {
+            let number = config::Decimal(self.0, self.1).read(value)?;
+            Ok(number.to_string())
+        }
+
+        fn write(&self, text: &String) -> String {
+            text.clone()
+        }
+    }
+
+    impl<T> Rule for Choice<T> {
+        type Value = String;
+
+        fn read(&self, value: &Value<'_>) -> Result<String, Message> {
+            let typed = value.as_str().unwrap_or_default();
+            let is_called = |name: &&str| name.eq_ignore_ascii_case(typed);
+            let mut choices = self.0.iter();
+            let found = choices.find(|(names, _)| names.iter().any(is_called));
+            let name = found.and_then(|(names, _)| names.first());
+            let name = name.map(|&name| name.to_owned());
+            name.ok_or_else(|| Message::new("common.not-in-list").arg(self.list()))
+        }
+
+        fn write(&self, text: &String) -> String {
+            config::Text.write(text)
+        }
+    }
+
+    impl Rule for Word {
+        type Value = String;
+
+        fn read(&self, value: &Value<'_>) -> Result<String, Message> {
+            config::Text.read(value)
+        }
+
+        fn write(&self, text: &String) -> String {
+            config::Text.write(text)
+        }
     }
 }
 

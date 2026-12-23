@@ -2,6 +2,13 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.15 (2026-12-24)
+
+- `command::Preset`: an argument like `Or` whose default is a setting. Its type, shipped default, name and comment stand at the argument; the section `command::preset::Presets` of `settings!` collects them, and `HasPresets` says where a plugin's commands and settings are. Range and mistakes come from the type, a reload is enough.
+- Help, usages and the usage after a mistake show the default in force, and suggestions offer it. The reference names the setting. For plugins that run commands themselves: `Command::syntax_for`, `help::{usage_for, explain_to}` and `run::explain_to` take the sender; those without one show the shipped default as before.
+- `Kind::left_out`: a type can cut a default to what the sender may have.
+- `kind::{Whole, Decimal, Choice, Word}` are a `config::Rule` for a typed text, which a type of a plugin's own needs too to be a `Preset`.
+
 ## 0.1.14 (2026-12-24)
 
 - What can be clicked explains itself when somebody points at it: "Click to run /warp home", from the language files. `Message::hover` gives a message an explanation of its own, also without a click, and `Message::explanation` answers with the one that shows. The console shows none. `Message` has the field `hover` for it.

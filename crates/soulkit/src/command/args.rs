@@ -2,6 +2,7 @@
 //!
 //! They are declared with [`arguments!`](crate::arguments).
 
+use std::borrow::Cow;
 use std::fmt::Debug;
 
 use super::App;
@@ -43,6 +44,25 @@ pub trait Shape<A: App>: Debug + Sync {
 
     /// What it takes; `None` for flags without a value.
     fn kind(&self) -> Option<&dyn AnyKind<A>>;
+
+    /// What counts for this sender when it is missing, if anything does.
+    fn left_out(&self, _caller: &dyn Caller<A>) -> Option<Cow<'static, str>> {
+        match self.role() {
+            Role::Default(text) => Some(Cow::Borrowed(text)),
+            _ => None,
+        }
+    }
+
+    /// Whether that is offered to a player as well.
+    fn offers_left_out(&self) -> bool {
+        false
+    }
+
+    /// The setting it comes from, see [`Preset`](super::Preset).
+    #[cfg(feature = "config")]
+    fn preset(&self) -> Option<&dyn super::preset::AnyPreset> {
+        None
+    }
 }
 
 /// Where an argument stands.
@@ -124,7 +144,7 @@ pub struct Ignored(pub char);
 pub struct Before<K>(pub K);
 
 /// Reads one piece; a fault is moved from the text of the piece to its place in the line.
-fn parse<A: App, K: Kind<A>>(
+pub(super) fn parse<A: App, K: Kind<A>>(
     kind: &K,
     token: &Token<'_>,
     caller: &dyn Caller<A>,
@@ -220,6 +240,9 @@ impl<A: App, K: Kind<A>> Shape<A> for Or<K> {
     fn kind(&self) -> Option<&dyn AnyKind<A>> {
         Some(&self.0)
     }
+    fn left_out(&self, caller: &dyn Caller<A>) -> Option<Cow<'static, str>> {
+        Some(self.0.left_out(Cow::Borrowed(self.1), caller))
+    }
 }
 
 impl<A: App, K: Kind<A>> Form<A> for Or<K> {
@@ -234,7 +257,7 @@ impl<A: App, K: Kind<A>> Form<A> for Or<K> {
             Some(token) => parse(&self.0, &token, caller),
             None => self
                 .0
-                .parse(self.1, caller)
+                .parse(&self.0.left_out(Cow::Borrowed(self.1), caller), caller)
                 .map_err(|fault| Fault::end(fault.what)),
         }
     }

@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use super::commands::{English, keys_in_code};
-use crate::command::args::Role;
+use crate::command::args::{Role, Shape};
 use crate::command::spec::{Command, Commands, SenderKind, all};
 use crate::command::{App, Group};
 #[cfg(feature = "config")]
@@ -116,7 +116,10 @@ impl<'a> Reference<'a> {
                     format!("- {} – {help}{kind}", code(&format!("-{letter}")))
                 }
                 (Role::Ignored(_), _) | (_, None) => continue,
-                (_, Some(kind)) => format!("- {} – {kind}", code(param.name)),
+                (_, Some(kind)) => {
+                    let setting = setting(param.shape);
+                    format!("- {} – {kind}{setting}", code(param.name))
+                }
             };
             self.line(&line);
         }
@@ -254,6 +257,16 @@ impl<'a> Reference<'a> {
             "{shown} is out of date, write it with\n    {how}{place}"
         );
     }
+}
+
+/// Which setting the default of an argument is, if any.
+fn setting<A: App>(shape: &dyn Shape<A>) -> String {
+    #[cfg(feature = "config")]
+    if let Some(preset) = shape.preset() {
+        return format!(", default in the setting {}", code(preset.name()));
+    }
+    let _ = shape;
+    String::new()
 }
 
 /// Text as code in Markdown.

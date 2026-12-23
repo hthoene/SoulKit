@@ -14,15 +14,12 @@ use soulkit::command::{
 use soulkit::files::Problem;
 use soulkit::message::{Message, Tone};
 use soulkit::pos::BlockPos;
-use soulkit::texts;
-use soulshale_plugin::{
-    Ctx, Load, Location, Mode, Player, Result, Uuid, WorldHandle, data_dir, info, plugins,
-    scheduler, server, warn,
-};
+use soulshale_plugin::{Ctx, Load, Mode, Result, data_dir, scheduler};
 
 use crate::register::{Names, Runs, Source};
 use crate::texts::Texts;
-use crate::{target, worlds};
+use crate::who::{self, Who};
+use crate::worlds;
 
 /// An effect of a command that is any call into the server; what it answers is shown to the
 /// sender. For plugins that do not need their effects as data. [`act`] makes one.
@@ -164,9 +161,7 @@ impl<A: App> Kit<A> {
 
     /// Writes problems to the log.
     pub fn log(&self, problems: &[Problem]) {
-        for problem in problems {
-            warn!("{}", self.shared.texts.plain(&problem.message()));
-        }
+        self.shared.texts.log(problems);
     }
 }
 
@@ -180,17 +175,10 @@ impl<A: App> Shared<A> {
 
     /// Reads the texts an admin has changed. Touches files.
     fn read_texts(&self) -> Vec<Problem> {
-        let failed = |error| Problem::of("lang", Message::text(format!("{error}")));
-        let folder = match data_dir() {
-            Ok(folder) => folder.join("lang"),
-            Err(error) => return vec![failed(error)],
-        };
-        let (changed, mut problems) = texts::load(&folder);
-        match self.texts.change(&changed) {
-            Ok(unknown) => problems.extend(unknown),
-            Err(error) => problems.push(failed(error)),
+        match data_dir() {
+            Ok(folder) => self.texts.read(&folder.join("lang")),
+            Err(error) => vec![Problem::of("lang", Message::text(error.to_string()))],
         }
-        problems
     }
 
     /// Does what a command answered.
@@ -199,7 +187,7 @@ impl<A: App> Shared<A> {
             Outcome::Reply(lines) => ask.later().send(lines),
             Outcome::Own(effect) => ask.later().send((self.perform)(effect, ask)?),
             Outcome::Later(job) => {
-                let (shared, source) = (Arc::clone(self), ask.source);
+                let (shared, source) = (Arc::clone(self), ask.who.source());
                 scheduler::run_async(move || {
                     let ask = Ask::new(&shared, source, None);
                     if let Err(error) = shared.carry_out(run::go_on(job, &ask), &ask) {
@@ -250,26 +238,23 @@ impl<A: App> Runs<A> for Runner<A> {
 /// The sender of a command on the server, as commands and effects see them.
 pub struct Ask<'a, A: App> {
     shared: &'a Shared<A>,
-    source: Source,
-    ctx: Option<&'a Ctx<'a>>,
+    who: Who<'a>,
     own: OnceCell<A::Own>,
 }
 
 impl<A: App> fmt::Debug for Ask<'_, A> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Ask")
-            .field("source", &self.source)
-            .field("ctx", &self.ctx)
+            .field("who", &self.who)
             .finish_non_exhaustive()
     }
 }
 
 impl<'a, A: App> Ask<'a, A> {
-    const fn new(shared: &'a Shared<A>, source: Source, ctx: Option<&'a Ctx<'a>>) -> Self {
+    fn new(shared: &'a Shared<A>, source: Source, ctx: Option<&'a Ctx<'a>>) -> Self {
         Self {
             shared,
-            source,
-            ctx,
+            who: Who::new(source, ctx),
             own: OnceCell::new(),
         }
     }
@@ -277,81 +262,41 @@ impl<'a, A: App> Ask<'a, A> {
     /// The context of the callback; `None` in the background, after
     /// [`Outcome::Later`].
     pub const fn ctx(&self) -> Option<&'a Ctx<'a>> {
-        self.ctx
+        self.who.ctx()
     }
 
     /// For answers that come after the call.
     pub fn later(&self) -> Reply {
-        self.shared.reply(self.source.sender)
+        self.shared.reply(self.who.sender())
     }
 
     fn here(&self) -> Here<'a> {
         Here {
-            ctx: self.ctx,
+            ctx: self.ctx(),
             reply: self.later(),
-        }
-    }
-
-    fn player(&self) -> Option<Player> {
-        match self.source.sender {
-            Sender::Player(uuid) => Some(Player::new(Uuid::from_u128(uuid))),
-            _ => None,
-        }
-    }
-
-    /// Where a player is and looks. On their owner that is now, elsewhere what their world told
-    /// at the end of its last tick, which is nothing right after they have joined.
-    fn body(&self) -> Option<Location> {
-        let player = self.player()?;
-        let exact = self
-            .ctx
-            .map(|ctx| ctx.player(player.uuid()).entity().location());
-        if let Some(Ok(at)) = exact {
-            return Some(at);
-        }
-        let at = player.position().ok()?;
-        Some(Location {
-            world: at.world,
-            pos: at.pos,
-            yaw: at.yaw,
-            pitch: at.pitch,
-        })
-    }
-
-    fn place(&self) -> Option<(WorldHandle, BlockPos)> {
-        match self.source.sender {
-            Sender::Player(_) => self.body().map(|at| (at.world, worlds::block(at.pos))),
-            _ => self.source.place,
         }
     }
 }
 
 impl<A: App> Caller<A> for Ask<'_, A> {
     fn sender(&self) -> Sender {
-        self.source.sender
+        self.who.sender()
     }
 
     fn may(&self, node: &str) -> bool {
-        // The console may do everything, and so may others once the plugin serves them.
-        self.player()
-            .is_none_or(|player| player.has_permission(node).unwrap_or(false))
+        self.who.may(node)
     }
 
     fn position(&self) -> Option<BlockPos> {
-        self.place().map(|(_, at)| at)
+        self.who.position()
     }
 
     fn view(&self) -> Option<View> {
-        let at = self.body()?;
-        Some(View {
-            yaw: at.yaw,
-            pitch: at.pitch,
-        })
+        self.who.view()
     }
 
     fn world(&self) -> Option<String> {
-        let (world, _) = self.place()?;
-        worlds::name(soulshale_plugin::World(world)).map(|world| world.id)
+        self.who.world()
     }
 
     fn worlds(&self) -> Vec<WorldName> {
@@ -359,35 +304,20 @@ impl<A: App> Caller<A> for Ask<'_, A> {
     }
 
     fn players(&self) -> Vec<OnlinePlayer> {
-        let players = Player::online().unwrap_or_default().into_iter();
-        let named = players.filter_map(|player| {
-            Some(OnlinePlayer {
-                id: player.uuid().to_u128(),
-                name: player.name().ok()?,
-            })
-        });
-        named.collect()
+        who::online()
+    }
+
+    fn player(&self, name: &str) -> Option<OnlinePlayer> {
+        who::find(name)
     }
 
     fn own(&self) -> &A::Own {
         self.own
-            .get_or_init(|| (self.shared.own)(self.source.sender))
+            .get_or_init(|| (self.shared.own)(self.who.sender()))
     }
 
     fn about(&self) -> About {
-        let mut plugins = plugins().unwrap_or_default().into_iter();
-        let version = plugins.find(|(id, _)| id == self.shared.id);
-        let server = server::version().map(|server| {
-            format!(
-                "{} {} for Minecraft {}",
-                server.software, server.software_version, server.game
-            )
-        });
-        About {
-            version: version.map_or_else(String::new, |(_, version)| version),
-            format: target::FORMAT,
-            server: server.unwrap_or_default(),
-        }
+        who::about(self.shared.id)
     }
 
     fn reload_texts(&self) -> Vec<Problem> {
@@ -430,14 +360,6 @@ pub struct Reply {
 impl Reply {
     /// Shows them lines; what is for no player goes to the log.
     pub fn send(&self, lines: Vec<Message>) {
-        for line in lines {
-            if let Sender::Player(uuid) = self.to {
-                let uuid = Uuid::from_u128(uuid);
-                // Fails only when the player has left.
-                let _ = Player::new(uuid).send(self.texts.text(&line, Some(uuid)));
-            } else {
-                info!("{}", self.texts.plain(&line));
-            }
-        }
+        self.texts.send(self.to, lines);
     }
 }

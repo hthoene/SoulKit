@@ -84,6 +84,20 @@ pub struct Source {
     pub place: Option<(WorldHandle, BlockPos)>,
 }
 
+impl From<Sender> for Source {
+    /// A sender without what the server told about the line. Of command blocks the place is known
+    /// all the same.
+    fn from(sender: Sender) -> Self {
+        let place = match sender {
+            Sender::Block(world, [x, y, z]) => {
+                Some((worlds::by_number(world), BlockPos::new(x, y, z)))
+            }
+            _ => None,
+        };
+        Self { sender, place }
+    }
+}
+
 impl Source {
     fn new(
         sender: soulshale_plugin::Sender,

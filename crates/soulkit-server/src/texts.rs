@@ -4,16 +4,19 @@
 //! library's own texts and those an admin has changed. Every text goes through here, so this is
 //! also where an admin's markup and the placeholders of other plugins are read.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use serde_json::{Map, Value, json};
+use soulkit::command::Sender;
 use soulkit::files::Problem;
 use soulkit::message::{Click, Content, Message, Tone};
 use soulkit::texts::{self, Overrides};
-use soulshale_plugin::{Result, Text, Uuid, services, translations};
+use soulshale_plugin::{Player, Result, Text, Uuid, info, services, translations, warn};
 
 /// The language of the console and of players whose language has no texts.
 const LOCALE: &str = "en_us";
@@ -28,12 +31,16 @@ pub enum Markup {
     Legacy,
 }
 
+/// Keys texts had earlier and those they have now, both without the plugin's name.
+pub type Renamed = &'static [(&'static str, &'static str)];
+
 /// The texts of a plugin.
 #[derive(Debug)]
 pub struct Texts {
     /// What stands before the keys in the language files.
     plugin: &'static str,
     is_legacy: AtomicBool,
+    renamed: OnceLock<Renamed>,
     /// The texts of the package that an admin has changed, by language and key.
     originals: Mutex<BTreeMap<(String, String), String>>,
 }
@@ -44,6 +51,7 @@ impl Texts {
         Self {
             plugin,
             is_legacy: AtomicBool::new(false),
+            renamed: OnceLock::new(),
             originals: Mutex::new(BTreeMap::new()),
         }
     }
@@ -52,6 +60,11 @@ impl Texts {
     pub fn read_markup_as(&self, markup: Markup) {
         self.is_legacy
             .store(markup == Markup::Legacy, Ordering::Relaxed);
+    }
+
+    /// Texts an admin has changed under an earlier key go on counting. Once, before they are read.
+    pub fn rename(&self, renamed: Renamed) {
+        self.renamed.get_or_init(|| renamed);
     }
 
     /// The message as the server takes it, for this player if it is for one: placeholders of
@@ -142,9 +155,66 @@ impl Texts {
         translations::register(LOCALE, &texts::json(&missing))
     }
 
+    /// Tells somebody something; what is for no player goes to the log.
+    pub fn send(&self, to: Sender, lines: Vec<Message>) {
+        for line in lines {
+            if let Sender::Player(uuid) = to {
+                let uuid = Uuid::from_u128(uuid);
+                // Fails only when the player has left.
+                let _ = Player::new(uuid).send(self.text(&line, Some(uuid)));
+            } else {
+                info!("{}", self.plain(&line));
+            }
+        }
+    }
+
+    /// Writes problems to the log.
+    pub fn log(&self, problems: &[Problem]) {
+        for problem in problems {
+            warn!("{}", self.plain(&problem.message()));
+        }
+    }
+
+    /// Reads the texts an admin has changed from a folder, see [`soulkit::texts::load`], and
+    /// answers with what is wrong. Touches files.
+    pub fn read(&self, folder: &Path) -> Vec<Problem> {
+        let (changed, mut problems) = texts::load(folder);
+        match self.change(&changed) {
+            Ok(unknown) => problems.extend(unknown),
+            Err(error) => problems.push(Problem::of("lang", Message::text(error.to_string()))),
+        }
+        problems
+    }
+
+    /// The key a text has now.
+    fn now<'k>(&self, key: &'k str) -> Cow<'k, str> {
+        let own = key.strip_prefix(self.plugin);
+        let own = own.and_then(|key| key.strip_prefix('.'));
+        let mut renamed = self.renamed.get().copied().unwrap_or_default().iter();
+        renamed
+            .find(|(before, _)| own == Some(*before))
+            .map_or(Cow::Borrowed(key), |(_, now)| self.full(now).into())
+    }
+
+    /// The changed texts by the keys they have now. One changed under both keeps the present one.
+    fn by_present_keys(&self, changed: &Overrides) -> Overrides {
+        let changed = changed.iter().map(|(locale, changed)| {
+            let mut texts = changed.clone();
+            for (key, text) in changed {
+                if let Cow::Owned(now) = self.now(key) {
+                    texts.remove(key);
+                    texts.entry(now).or_insert_with(|| text.clone());
+                }
+            }
+            (locale.clone(), texts)
+        });
+        changed.collect()
+    }
+
     /// Replaces texts by those of an admin; earlier changes that are gone are taken back.
     /// Answers with the texts that do not exist.
     pub fn change(&self, changed: &Overrides) -> Result<Vec<Problem>> {
+        let changed = &self.by_present_keys(changed);
         let mut problems = Vec::new();
         let mut originals = self
             .originals
@@ -284,5 +354,27 @@ mod tests {
         assert_eq!(plain("<gold>Hi <b>you</b>, &6friend"), "Hi you, &6friend");
         texts.read_markup_as(Markup::Legacy);
         assert_eq!(plain("&6Hi &lyou<b>"), "Hi you<b>");
+    }
+
+    #[test]
+    fn a_text_changed_under_its_earlier_key_counts() {
+        let texts = Texts::new("zoo");
+        texts.rename(&[("help.title", "common.help.title"), ("fed", "feed.done")]);
+        let changed = |pairs: &[(&str, &str)]| {
+            let pairs = pairs.iter().map(|&(k, t)| (k.to_owned(), t.to_owned()));
+            Overrides::from([("de".to_owned(), pairs.collect())])
+        };
+        let given = [
+            ("zoo.help.title", "Befehle"),
+            ("zoo.fed", "alt"),
+            ("zoo.feed.done", "neu"),
+            ("fed", "nicht unser"),
+        ];
+        let expected = [
+            ("zoo.common.help.title", "Befehle"),
+            ("zoo.feed.done", "neu"),
+            ("fed", "nicht unser"),
+        ];
+        assert_eq!(texts.by_present_keys(&changed(&given)), changed(&expected));
     }
 }

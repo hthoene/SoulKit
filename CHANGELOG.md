@@ -2,6 +2,14 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.1 (2026-12-23)
+
+- `soulkit_server::Who`: what the server knows about whoever typed a command, for plugins that run their commands themselves; `who::{online, find, about}` for the rest of a `Caller`.
+- `Texts::rename`: texts an admin has changed go on counting after their key has changed. `Texts::{read, send, log}` do without `Kit` what it does.
+- `command::caller::WithOwn`: a sender for whom something else counts as `App::Own`.
+- `config::Part::new` and `Entry::new` for sections written by hand. `check_settings` no longer asks for a comment above a section, only above each setting.
+- `OnePlayer` asks the server for the name instead of going through everybody.
+
 ## 0.1.0 (2026-12-23)
 
 The first version. Needs Soulshale 0.1.0-beta.37 or newer.

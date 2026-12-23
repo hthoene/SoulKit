@@ -7,7 +7,7 @@ use super::rule::Whole;
 use crate::files::Problem;
 
 /// Settings that belong together: a whole file or a table in one. Made by
-/// [`settings!`](crate::settings).
+/// [`settings!`](crate::settings), or by hand where names or defaults are not known before.
 pub trait Section: Clone + Default + Send + Sync + 'static {
     /// What they are for, as it stands in the file.
     const ABOUT: &'static str;
@@ -95,7 +95,7 @@ pub struct Entry {
 }
 
 impl Part {
-    #[doc(hidden)]
+    /// For a [`Section`] that is written by hand, such as one with names an admin chooses.
     pub fn new(path: &str, about: &'static str, entries: Vec<Entry>) -> Self {
         Self {
             path: path.to_owned(),
@@ -106,7 +106,8 @@ impl Part {
 }
 
 impl Entry {
-    #[doc(hidden)]
+    /// For a [`Section`] that is written by hand; `value` is TOML, as
+    /// [`Rule::write`](super::Rule::write) makes it.
     pub fn new(field: &str, about: &'static str, value: String) -> Self {
         Self {
             name: super::key("", field),

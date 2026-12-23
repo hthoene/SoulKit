@@ -75,6 +75,7 @@ flowchart TD
 | `register` | names, permissions and suggestions at the server; usable without `Kit` | SoulEdit `input` |
 | `texts` | a `Message` as the server takes it, for players and for the console | SoulEdit `common::texts` |
 | `background` | workers with urgent work first; `Soon` for saving | SoulEdit `common::exec::background`; `Soon` is new |
+| `who` | what the server knows about whoever typed a command | SoulEdit `server` |
 | `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
 | `worlds` | loaded worlds by id or folder; positions between SDK and library | SoulEdit `server` |
 
@@ -425,7 +426,8 @@ impl<A: App> Kit<A> {
 - **Any plugin type, both kinds of threading.** `load` needs neither the plugin's type nor its state, because `Kit` holds what it needs itself **[T]**. A plugin with `threading = "serialized"` works like a `concurrent` one.
 - **Options of `Kit`:** without the names that can be switched off (`familiar`), and answering to one and two slashes alike, as editors do.
 - **`Ask`** is `Caller` on the server and gives an effect the context of the callback; an `Act` gets it as `Here`, which does not know the plugin's type. After `Outcome::Later` there is no context, since the effect then runs in the background. `later()` of both gives a `Reply`, for answers that come after the call.
-- **Without `Kit`:** `register::Names` registers the names of the commands and keeps those the server gave the plugin; whoever runs its commands itself implements `register::Runs` for it.
+- **Without `Kit`:** `register::Names` registers the names of the commands and keeps those the server gave the plugin; whoever runs its commands itself implements `register::Runs` for it. `Who` answers what `Caller` asks about the sender, `Texts` sends and logs.
+- **A text key that changes** is named in `Texts::rename`, so that what admins have changed under the old key goes on counting.
 - **Where a player is** comes from the owner's context if there is one. From elsewhere Soulshale tells what their world published at the end of its last tick, which is nothing in the first moment after joining.
 - **No own lock is held during a call into the server,** as in SoulEdit.
 
@@ -510,8 +512,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.0" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.1" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.1" }
 ```
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

@@ -11,6 +11,7 @@ mod using;
 
 use std::fmt::Debug;
 
+use soulkit_protect::Action;
 use soulkit_server::sdk::event::{EventKind, ResourcesReloaded};
 use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Ctx, Load, Priority, Result};
 
@@ -39,12 +40,80 @@ pub enum Topic {
     Copy,
     /// Players changing what is in a frame.
     Frame,
-    /// Beings that come out of spawn eggs.
+    /// Beings that come out of spawn eggs aimed at water or lava.
     Hatch,
     /// Players who crack ice, or go out in snow or water when they burn.
     Pass,
     /// Players placing things such as armour stands, and breaking frames and paintings.
     Thing,
+}
+
+impl Topic {
+    /// What its handlers ask for. If nothing has a say in any of these, they can rest. Of actions
+    /// that carry something one example stands here.
+    pub const fn actions(self) -> &'static [Action] {
+        match self {
+            Self::Break => &[Action::Break, Action::SplitChest],
+            Self::Place => &[Action::Place, Action::JoinChest],
+            Self::Bucket => &[Action::Break, Action::Place],
+            Self::Fertilize => &[Action::Fertilize, Action::FertilizeGround],
+            Self::Use => &[
+                Action::Light,
+                Action::LightTnt,
+                Action::Rework,
+                Action::ShearBlock,
+                Action::Operate,
+                Action::OpenContainer,
+                Action::UseAnvil,
+                Action::AdjustBlock,
+                Action::PutOutCandle,
+                Action::LightCandle,
+                Action::PutOutCampfire,
+                Action::EditSign,
+                Action::DyeSign,
+                Action::PutBook,
+                Action::FillCauldron,
+                Action::EmptyCauldron,
+                Action::FillComposter,
+                Action::FillPortalFrame,
+                Action::TurnStatue,
+                Action::Sleep,
+                Action::UseAnchor,
+                Action::UseBlock,
+                Action::PressPlate,
+                Action::CrossTripwire,
+                Action::SetOffSensor,
+                Action::TiltDripleaf,
+                Action::LightOre,
+                Action::Trample,
+                Action::SpawnBeing,
+                Action::PlaceThing,
+            ],
+            Self::UseBeing => &[
+                Action::UseBeing,
+                Action::Trade,
+                Action::LightCreeper,
+                Action::GiveToAllay,
+                Action::Mount,
+                Action::OpenContainer,
+                Action::OpenMinecart,
+                Action::UseInteraction,
+                Action::ChangeArmorStand,
+                Action::UseKnot,
+            ],
+            Self::TakeBook => &[Action::TakeBook],
+            Self::OpenMount => &[Action::OpenContainer],
+            Self::Copy => &[Action::CopyBlock],
+            Self::Frame => &[Action::TurnFrame, Action::ChangeFrame],
+            Self::Hatch => &[Action::SpawnInFluid],
+            Self::Pass => &[Action::PutOutSelf, Action::Trample],
+            Self::Thing => &[
+                Action::PlaceThing,
+                Action::PlaceVehicle,
+                Action::BreakHanging,
+            ],
+        }
+    }
 }
 
 /// Subscribes to everything that is asked for. Belongs into `load`. What can rest goes into

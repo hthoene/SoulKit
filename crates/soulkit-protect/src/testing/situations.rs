@@ -30,7 +30,7 @@ pub enum How {
 }
 
 impl Situation {
-    const fn new(
+    pub(super) const fn new(
         name: &'static str,
         action: Action,
         subject: Subject,
@@ -52,7 +52,7 @@ impl Situation {
         Self::new(name, action, PLAYER, THERE)
     }
 
-    const fn from(mut self, x: i32) -> Self {
+    pub(super) const fn from(mut self, x: i32) -> Self {
         self.case.from = Some(at(x));
         self
     }
@@ -64,11 +64,11 @@ impl Situation {
 }
 
 /// All places of the tables lie in one row, since a border is a border.
-const fn at(x: i32) -> BlockPos {
+pub(super) const fn at(x: i32) -> BlockPos {
     BlockPos::new(x, 64, 5)
 }
 
-const PLAYER: Subject = Subject::Player(ANNA);
+pub(super) const PLAYER: Subject = Subject::Player(ANNA);
 
 /// Breaking, placing, moving and blowing up blocks. The blocks from x = 0 to 15 are Anna's, those
 /// from 20 to 35 Ben's, those in between belong to nobody, and nothing is protected at 5000.

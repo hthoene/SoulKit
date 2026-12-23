@@ -2,10 +2,11 @@
 
 use std::fmt::Debug;
 
+use soulkit::pos::BlockPos;
 use soulkit_protect::{Action, BlockState, Case, What};
 use soulkit_server::sdk::abi::events::bucket_action;
 use soulkit_server::sdk::event::{
-    BlockBreak, BlockFertilize, BlockPlace, BucketEvent, PlayerBlockEvent, PlayerBucket,
+    BlockBreak, BlockFertilize, BlockPlace, BucketEvent, Event as _, PlayerBlockEvent, PlayerBucket,
 };
 use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result};
 
@@ -19,27 +20,43 @@ where
     T: Copy + Debug + From<Topic>,
 {
     handlers.add::<BlockBreak>(Topic::Break, |protects, ctx, event| {
-        change(protects, ctx, event, Action::Break);
+        change(protects, ctx, event, [Action::Break, Action::SplitChest]);
     })?;
     handlers.add::<BlockPlace>(Topic::Place, |protects, ctx, event| {
-        change(protects, ctx, event, Action::Place);
+        change(protects, ctx, event, [Action::Place, Action::JoinChest]);
     })?;
     handlers.add::<PlayerBucket>(Topic::Bucket, bucket)?;
     handlers.add::<BlockFertilize>(Topic::Fertilize, fertilize)
 }
 
-/// The event names one block. The other half of a door or a bed comes and goes with it.
+/// The event names one block. The other half of a door or a bed comes and goes with it. That of a
+/// double chest stays, so it is a question of its own: the second of the two actions.
 fn change<P: Protects>(
     protects: &P,
     ctx: &Ctx<'_>,
     event: &mut PlayerBlockEvent<'_>,
-    action: Action,
+    [action, chest]: [Action; 2],
 ) {
     let state = BlockState(event.state());
-    let places = protects.kept().catalog().halves(state, block(event.pos()));
-    let case = Case::new(action, What::Block(state));
+    let catalog = protects.kept().catalog();
+    let places = catalog.halves(state, block(event.pos()));
+    let is_container = catalog.is_container(state);
+    drop(catalog);
     let (world, player) = (event.world(), event.player());
-    refuse::player(protects, ctx, event, world, case, places.as_slice(), player);
+    let what = What::Block(state);
+    let mut ask = |action, places: &[BlockPos]| {
+        let case = Case::new(action, what);
+        refuse::player(protects, ctx, event, world, case, places, player);
+        !event.is_cancelled()
+    };
+    match places.as_slice() {
+        [own, other] if is_container => {
+            let _ = ask(action, &[*own]) && ask(chest, &[*other]);
+        }
+        both => {
+            ask(action, both);
+        }
+    }
 }
 
 fn bucket<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut BucketEvent<'_>) {

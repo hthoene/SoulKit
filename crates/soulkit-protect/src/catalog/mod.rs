@@ -6,10 +6,13 @@
 //! | `blocks` | what reacts to a click, an item or a step |
 //! | `held` | what is in a hand |
 //! | `beings` | what a click on a being is |
+//! | `nature` | what grows, melts and flows by itself, and how far trees reach |
+//! | `machines` | hoppers, dispensers and the like, and where they give things |
+//! | `dispensed` | what a dispenser does with an item |
 //! | `read` | [`Source`]: names, tags and numbers of a server, and [`Catalog::new`] |
 //!
 //! The lists name blocks, items and beings, or better Minecraft's tags. When the server has
-//! started, two bytes per block state and two small tables are made from them, so a handler finds
+//! started, three bytes per block state and some small tables are made from them, so a handler finds
 //! out with one look.
 //!
 //! ```
@@ -49,10 +52,15 @@
 
 mod beings;
 mod blocks;
+mod dispensed;
 mod held;
+mod machines;
+mod nature;
 mod read;
 
 pub use beings::{Kind, Look};
 pub use blocks::Halves;
 pub use held::Held;
+pub use machines::Machine;
+pub use nature::Reach;
 pub use read::{Catalog, Source};

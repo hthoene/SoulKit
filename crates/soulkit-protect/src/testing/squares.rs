@@ -86,7 +86,6 @@ impl Squares {
             }
         };
         match case.action {
-            Action::UseWorkstation | Action::Trade => Ok(()),
             Action::Break
             | Action::Place
             | Action::Light
@@ -122,7 +121,10 @@ impl Squares {
             | Action::LightOre
             | Action::Trample
             | Action::PutOutSelf
+            | Action::JoinChest
+            | Action::SplitChest
             | Action::SpawnBeing
+            | Action::SpawnInFluid
             | Action::UseBeing
             | Action::LightCreeper
             | Action::GiveToAllay
@@ -135,11 +137,47 @@ impl Squares {
             | Action::UseKnot
             | Action::BreakHanging
             | Action::PlaceThing
-            | Action::PlaceVehicle => match case.subject {
+            | Action::PlaceVehicle
+            | Action::MoveItem
+            | Action::Land
+            | Action::BurstWind
+            | Action::FlowWater
+            | Action::FlowLava
+            | Action::GrowTree => match case.subject {
                 Subject::Player(player) if self.owners.get(&square) == Some(&player) => Ok(()),
                 Subject::Place(block) => reaches(block),
                 Subject::Player(_) | Subject::Unknown => Err(Why::NotYours),
             },
+            // It says neither where it comes from nor who is behind it.
+            // Everybody may do the first two.
+            Action::UseWorkstation
+            | Action::Trade
+            | Action::HardenLava
+            | Action::HardenConcrete
+            | Action::SpreadFire
+            | Action::Burn
+            | Action::LightByLava
+            | Action::LightByLightning
+            | Action::GrowCrop
+            | Action::GrowKelp
+            | Action::GrowVine
+            | Action::GrowRock
+            | Action::SpreadGrass
+            | Action::SpreadMycelium
+            | Action::SpreadMushroom
+            | Action::SpreadSculk
+            | Action::SettleSnow
+            | Action::MeltSnow
+            | Action::FreezeWater
+            | Action::MeltIce
+            | Action::FreezeUnderfoot
+            | Action::MeltFrostedIce
+            | Action::TrailSnow
+            | Action::DecayLeaves
+            | Action::WeatherCopper
+            | Action::DryCoral
+            | Action::DryFarmland
+            | Action::MoistenFarmland => Ok(()),
             Action::PushBlock | Action::Explode => reaches(case.from.unwrap_or(place)),
         }
     }
@@ -182,7 +220,7 @@ impl Spot for &Squares {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{BLOCKS, USING, answers};
+    use crate::testing::{BLOCKS, MACHINES, NATURE, USING, answers};
 
     #[test]
     fn blocks() {
@@ -264,5 +302,54 @@ mod tests {
             ]
             .map(|(name, answer)| (name, answer.to_owned()))
         );
+    }
+
+    #[test]
+    fn machines() {
+        let squares = Squares::example();
+        assert_eq!(
+            answers(&squares, MACHINES),
+            [
+                ("a hopper takes from a chest at home", "yes"),
+                ("a hopper takes from a chest next door", "no: Crosses"),
+                (
+                    "a hopper in between takes from a chest at home",
+                    "no: Crosses"
+                ),
+                ("a hopper far away takes from a chest there", "yes"),
+                (
+                    "a hopper minecart takes from a chest at home",
+                    "no: NotYours"
+                ),
+                ("a dispenser places water over the edge", "no: Path"),
+                ("a dispenser launches a boat at home", "yes"),
+                ("a dispenser lights TNT next door", "no: Crosses"),
+                ("a dispenser bursts a wind charge at home", "yes"),
+                ("sand from home lands at home", "yes"),
+                ("sand from in between lands at home", "no: Crosses"),
+                ("sand from home lands in between", "no: Path"),
+                ("sand from nowhere lands at home", "no: NotYours"),
+                ("water flows at home", "yes"),
+                ("water flows from in between into a home", "no: Crosses"),
+                ("lava flows from home to next door", "no: Crosses"),
+                ("a tree grows at home", "yes"),
+                ("a tree grows over the edge", "no: Path"),
+            ]
+            .map(|(name, answer)| (name, answer.to_owned()))
+        );
+    }
+
+    /// What has no source cannot be judged by where it comes from.
+    #[test]
+    fn nature() {
+        let squares = Squares::example();
+        for (name, answer) in answers(&squares, NATURE) {
+            let is_between = name.ends_with("in between");
+            assert_eq!(
+                answer,
+                if is_between { "no: Path" } else { "yes" },
+                "{name}"
+            );
+        }
     }
 }

@@ -52,7 +52,7 @@ fn hatch<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntitySpawnEvent<
     };
     let place = event.at();
     let being = thing(protects, event.entity(), event.kind());
-    let case = Case::new(Action::SpawnBeing, What::Being(being));
+    let case = Case::new(Action::SpawnInFluid, What::Being(being));
     let at = [worlds::block(place.pos)];
     refuse::player(protects, ctx, event, place.world, case, &at, player);
 }

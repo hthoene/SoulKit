@@ -7,6 +7,7 @@
 //! | [`catalog`] | which action a click on a block or being is, and where the other half of a block is |
 //! | [`cause`] | who is behind an arrow, burning TNT, a mob |
 //! | [`case`] | one thing that is about to happen: action, subject, what it is about |
+//! | [`effect`] | what a place does with a player who is there, and how it is taken back |
 //! | [`ground`] | what a plugin implements to answer |
 //! | [`ask`] | the way from a case and its places to the answer |
 //! | [`few`] | a short list without memory of its own, for the places of a question |
@@ -61,13 +62,14 @@ pub mod ask;
 pub mod case;
 pub mod catalog;
 pub mod cause;
+pub mod effect;
 pub mod few;
 pub mod ground;
 pub mod state;
 #[cfg(feature = "testing")]
 pub mod testing;
 
-pub use action::Action;
+pub use action::{Action, Blast, Mob, Origin, Shot, Thing};
 pub use case::{Being, BlockState, Case, Subject, What};
 pub use catalog::Catalog;
 pub use few::Few;

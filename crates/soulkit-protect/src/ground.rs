@@ -28,6 +28,12 @@ pub trait Spot {
     /// Whether it may happen at all of these places. One refusal refuses.
     fn may(&self, case: &Case, places: &[BlockPos]) -> Result<(), Self::Why>;
 
+    /// The answer for one place, or `None` if nothing there has a say after all, so that others
+    /// may answer. Asked for questions of other plugins; by default whatever permits has a say.
+    fn answer(&self, case: &Case, place: BlockPos) -> Option<Result<(), Self::Why>> {
+        Some(self.may(case, &[place]))
+    }
+
     /// Each place on its own: `stay` gets the index of each one where it may not happen. An error
     /// refuses all of it, whatever `stay` got before.
     fn sift(

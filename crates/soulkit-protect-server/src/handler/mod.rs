@@ -3,10 +3,15 @@
 //! All of them run early and skip what another plugin has prevented already, so that later ones,
 //! such as loggers, see the outcome.
 
+mod beings;
 mod blocks;
 mod dispensers;
+mod explosions;
 mod falling;
+mod fighting;
 mod hoppers;
+mod hurting;
+mod items;
 mod nature;
 mod passing;
 mod pistons;
@@ -18,7 +23,7 @@ mod using;
 
 use std::fmt::Debug;
 
-use soulkit_protect::Action;
+use soulkit_protect::{Action, Blast, Mob, Origin, Shot, Thing};
 use soulkit_server::sdk::event::{EventKind, ResourcesReloaded};
 use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Ctx, Load, Priority, Result};
 
@@ -31,6 +36,22 @@ pub enum Topic {
     Break,
     /// Players placing blocks.
     Place,
+    /// Explosions, also of what nobody has lit.
+    Explosion,
+    /// Players, beings and things being hurt.
+    Hurt,
+    /// Shots that change a block or light TNT.
+    Shoot,
+    /// Beings that appear.
+    Appear,
+    /// Beings that change blocks.
+    ChangeBlock,
+    /// Empty boats and minecarts on the move.
+    Roll,
+    /// Players walking into boats and minecarts.
+    Push,
+    /// Portals that travellers make.
+    Portal,
     /// Players filling and emptying buckets.
     Bucket,
     /// Players using bone meal.
@@ -53,6 +74,10 @@ pub enum Topic {
     Pass,
     /// Players placing things such as armour stands, and breaking frames and paintings.
     Thing,
+    /// Players and beings taking up items.
+    PickUp,
+    /// Players dropping items.
+    Drop,
     /// Pistons moving and breaking blocks.
     Piston,
     /// Items going from one container to another.
@@ -99,6 +124,30 @@ impl Topic {
     /// that carry something one example stands here.
     pub const fn actions(self) -> &'static [Action] {
         match self {
+            Self::Explosion => EXPLODE,
+            Self::Hurt => HURT,
+            Self::Shoot => &[
+                Action::Shoot(Shot::Operates),
+                Action::Shoot(Shot::Breaks),
+                Action::Shoot(Shot::Lights),
+                Action::TiltDripleaf,
+                Action::LightTnt,
+                Action::PressPlate,
+                Action::CrossTripwire,
+            ],
+            Self::Appear => &[
+                Action::Appear(Origin::Nature),
+                Action::Appear(Origin::Spawner),
+                Action::Appear(Origin::Egg),
+                Action::Appear(Origin::Dispenser),
+                Action::Appear(Origin::Breeding),
+                Action::Appear(Origin::Plugin),
+                Action::Appear(Origin::Tame),
+            ],
+            Self::ChangeBlock => CHANGE,
+            Self::Roll => &[Action::RollVehicle],
+            Self::Push => &[Action::PushVehicle],
+            Self::Portal => &[Action::MakePortal],
             Self::Break => &[Action::Break, Action::SplitChest],
             Self::Place => &[Action::Place, Action::JoinChest],
             Self::Bucket => &[Action::Break, Action::Place],
@@ -153,6 +202,8 @@ impl Topic {
             Self::Frame => &[Action::TurnFrame, Action::ChangeFrame],
             Self::Hatch => &[Action::SpawnInFluid],
             Self::Pass => &[Action::PutOutSelf, Action::Trample],
+            Self::PickUp => &[Action::PickUp],
+            Self::Drop => &[Action::Drop],
             Self::Thing => &[
                 Action::PlaceThing,
                 Action::PlaceVehicle,
@@ -221,6 +272,63 @@ impl Topic {
     }
 }
 
+/// The damage of an explosion needs to know about the explosion, but not the other way round:
+/// whoever protects beings from it has a say in the explosion as well.
+const EXPLODE: &[Action] = &[
+    Action::Explode(Blast::Creeper),
+    Action::Explode(Blast::Tnt),
+    Action::Explode(Blast::Fireball),
+    Action::Explode(Blast::WitherSkull),
+    Action::Explode(Blast::Wither),
+    Action::Explode(Blast::Dragon),
+    Action::Explode(Blast::Breeze),
+    Action::Explode(Blast::WindCharge),
+    Action::Explode(Blast::Crystal),
+    Action::Explode(Blast::Other),
+];
+
+const HURT: &[Action] = &[
+    Action::HurtPlayer,
+    Action::HurtPlayerFrom,
+    Action::HurtAnimal,
+    Action::HurtTamed,
+    Action::HurtVillager,
+    Action::HurtMonster,
+    Action::HurtArmorStand,
+    Action::HurtCrystal,
+    Action::HurtVehicle,
+    Action::MobHurtsPlayer,
+    Action::HurtByFirework,
+    Action::SplashPotion,
+    Action::BreakHanging,
+    Action::DestroyThing(Thing::Frame),
+    Action::DestroyThing(Thing::Painting),
+    Action::DestroyThing(Thing::ArmorStand),
+    Action::HurtByBlast(Blast::Creeper),
+    Action::HurtByBlast(Blast::Tnt),
+    Action::HurtByBlast(Blast::Fireball),
+    Action::HurtByBlast(Blast::WitherSkull),
+    Action::HurtByBlast(Blast::Wither),
+    Action::HurtByBlast(Blast::Dragon),
+    Action::HurtByBlast(Blast::Breeze),
+    Action::HurtByBlast(Blast::WindCharge),
+    Action::HurtByBlast(Blast::Crystal),
+    Action::HurtByBlast(Blast::Other),
+];
+
+const CHANGE: &[Action] = &[
+    Action::MobBreaks(Mob::Enderman),
+    Action::MobBreaks(Mob::Ravager),
+    Action::MobBreaks(Mob::Wither),
+    Action::MobBreaks(Mob::DoorBreaker),
+    Action::MobBreaks(Mob::Other),
+    Action::MobPlaces(Mob::Enderman),
+    Action::MobPlaces(Mob::Other),
+    Action::MobChanges(Mob::Other),
+    Action::Trample,
+    Action::Shoot(Shot::Breaks),
+];
+
 /// Subscribes to everything that is asked for. Belongs into `load`. What can rest goes into
 /// `wake` and rests until the plugin wakes it; who comes and goes is always heard.
 pub fn register<P, T>(load: &mut Load<P, Concurrent>, wake: &mut Wake<T>) -> Result<()>
@@ -233,6 +341,9 @@ where
         .handle(|protects, _, _| protects.kept().reload())?;
     let mut handlers = Handlers { load, wake };
     blocks::register(&mut handlers)?;
+    explosions::register(&mut handlers)?;
+    fighting::register(&mut handlers)?;
+    beings::register(&mut handlers)?;
     using::register(&mut handlers)?;
     things::register(&mut handlers)?;
     passing::register(&mut handlers)?;
@@ -243,6 +354,7 @@ where
     nature::register(&mut handlers)?;
     sponges::register(&mut handlers)?;
     trees::register(&mut handlers)?;
+    items::register(&mut handlers)?;
     wake.rest(|_| false);
     Ok(())
 }

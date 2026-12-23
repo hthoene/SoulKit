@@ -5,7 +5,7 @@ use std::fmt::Debug;
 use soulkit::pos::BlockPos;
 
 use super::{ANNA, BEN};
-use crate::{Action, Case, Ground, Subject, What, ask};
+use crate::{Action, Blast, Case, Ground, Subject, What, ask};
 
 /// Somebody does something somewhere.
 #[derive(Clone, Copy, Debug)]
@@ -47,7 +47,7 @@ impl Situation {
     }
 
     /// A player does it to something of the neighbour.
-    const fn next_door(name: &'static str, action: Action) -> Self {
+    pub(super) const fn next_door(name: &'static str, action: Action) -> Self {
         const THERE: &[BlockPos] = &[at(25)];
         Self::new(name, action, PLAYER, THERE)
     }
@@ -57,7 +57,7 @@ impl Situation {
         self
     }
 
-    const fn each(mut self) -> Self {
+    pub(super) const fn each(mut self) -> Self {
         self.how = How::Each;
         self
     }
@@ -144,7 +144,7 @@ pub const BLOCKS: &[Situation] = &[
     .from(5000),
     Situation::new(
         "an explosion near the edge",
-        Action::Explode,
+        Action::Explode(Blast::Other),
         Subject::Player(BEN),
         &[at(14), at(15), at(16), at(20)],
     )
@@ -152,7 +152,7 @@ pub const BLOCKS: &[Situation] = &[
     .each(),
     Situation::new(
         "an explosion in between",
-        Action::Explode,
+        Action::Explode(Blast::Other),
         Subject::Unknown,
         &[at(15), at(16), at(20)],
     )

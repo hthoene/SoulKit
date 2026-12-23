@@ -1,0 +1,104 @@
+//! What is remembered of movement.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use soulkit_protect::effect::Effects;
+use soulkit_server::sdk::scheduler::TaskId;
+use soulkit_server::sdk::{ConcurrentPlugin, Load, Result};
+
+use super::notes::Notes;
+use super::{Place, stage};
+
+/// What [`Follows`](super::Follows) keeps for the whole server. Copies share it.
+#[derive(Clone, Debug)]
+pub struct Walks(Arc<Shared>);
+
+#[derive(Debug)]
+struct Shared {
+    /// The number of the event in which plugins talk to each other.
+    event: u32,
+    notes: Notes,
+    is_followed: AtomicBool,
+    /// Whether a look at everybody is about to happen.
+    is_looking: AtomicBool,
+}
+
+/// What is remembered of a player as long as they are online.
+#[derive(Debug, Default)]
+pub(crate) struct Walk {
+    /// Where they were last. Nobody knows as long as nobody follows them.
+    at: Mutex<Option<Place>>,
+    pub(crate) effects: Effects,
+    /// Counts the seconds for healing and feeding.
+    clock: Mutex<Option<TaskId>>,
+}
+
+/// What is behind a lock is whole at any time.
+pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Walks {
+    /// Belongs into `load`. The earlier game modes are noted down in `folder`, a file for each
+    /// player who has another one at the moment.
+    pub fn new<P: ConcurrentPlugin>(
+        load: &mut Load<P, soulkit_server::sdk::Concurrent>,
+        folder: PathBuf,
+    ) -> Result<Self> {
+        Ok(Self(Arc::new(Shared {
+            event: load.event_kind(stage::EVENT)?,
+            notes: Notes::new(folder),
+            is_followed: AtomicBool::new(false),
+            is_looking: AtomicBool::new(false),
+        })))
+    }
+
+    pub(super) fn event(&self) -> u32 {
+        self.0.event
+    }
+
+    pub(super) fn notes(&self) -> &Notes {
+        &self.0.notes
+    }
+
+    pub(super) fn is_followed(&self) -> bool {
+        self.0.is_followed.load(Ordering::Acquire)
+    }
+
+    pub(super) fn follow(&self, is_followed: bool) {
+        self.0.is_followed.store(is_followed, Ordering::Release);
+    }
+
+    /// Whether a look at everybody has to be started: `false` if one is about to happen.
+    pub(super) fn begin_look(&self) -> bool {
+        !self.0.is_looking.swap(true, Ordering::AcqRel)
+    }
+
+    /// The look happens now, so a change from here on needs another one.
+    pub(super) fn end_look(&self) {
+        self.0.is_looking.store(false, Ordering::Release);
+    }
+}
+
+impl Walk {
+    /// Remembers where the player is and answers where they were.
+    pub(super) fn reach(&self, at: Option<Place>) -> Option<Place> {
+        std::mem::replace(&mut *lock(&self.at), at)
+    }
+
+    /// Whether a clock runs.
+    pub(super) fn has_clock(&self) -> bool {
+        lock(&self.clock).is_some()
+    }
+
+    /// Takes another clock, or none, and ends the one before.
+    pub(super) fn set_clock(&self, clock: Option<TaskId>) {
+        let before = std::mem::replace(&mut *lock(&self.clock), clock);
+        if let Some(before) = before {
+            // It can have ended with the player.
+            let _ = before.cancel();
+        }
+    }
+}

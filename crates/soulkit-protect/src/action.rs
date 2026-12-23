@@ -116,12 +116,16 @@ pub enum Action {
     ChangeFrame,
     /// Taking a lead off the knot on a fence.
     UseKnot,
-    /// Breaking a frame, a painting or a knot.
+    /// Breaking a frame, a painting, a knot or a cushion.
     BreakHanging,
     /// Placing a frame, a painting, a knot, an armour stand, an end crystal or a cushion.
     PlaceThing,
     /// Placing a boat or minecart.
     PlaceVehicle,
+    /// Taking up an item or an arrow, also by an allay or another being.
+    PickUp,
+    /// Dropping an item.
+    Drop,
     /// A piston moves a block or breaks it; asked for its old and its new place.
     PushBlock,
     /// A hopper, dropper or crafter puts something into a container or takes it out.
@@ -192,8 +196,133 @@ pub enum Action {
     DryFarmland,
     /// Farmland becomes wetter or drier.
     MoistenFarmland,
-    /// An explosion destroys a block.
-    Explode,
+    /// An explosion destroys blocks. `from` is its centre, where it can be refused as a whole.
+    Explode(Blast),
+    /// An explosion hurts a being. `from` is its centre. Hurting this being is asked as well.
+    HurtByBlast(Blast),
+    /// Hurting a player, asked where they are.
+    HurtPlayer,
+    /// The same, asked where the attacker is.
+    HurtPlayerFrom,
+    /// Hurting a peaceful being that belongs to nobody.
+    HurtAnimal,
+    /// Hurting a being somebody has tamed.
+    HurtTamed,
+    /// Hurting a villager or a wandering trader.
+    HurtVillager,
+    /// Hurting a monster or a bat.
+    HurtMonster,
+    /// Hitting an armour stand.
+    HurtArmorStand,
+    /// Hitting an end crystal, which explodes.
+    HurtCrystal,
+    /// Hitting a boat or minecart, also without breaking it.
+    HurtVehicle,
+    /// A being that is no player hurts one, also with an arrow or by exploding.
+    MobHurtsPlayer,
+    /// A firework hurts a being. Hurting this being is asked as well.
+    HurtByFirework,
+    /// A splash or lingering potion bursts. Whom it harms is asked as hurting them.
+    SplashPotion,
+    /// A being appears.
+    Appear(Origin),
+    /// A being breaks a block.
+    MobBreaks(Mob),
+    /// A being puts a block somewhere.
+    MobPlaces(Mob),
+    /// A being makes another block of one.
+    MobChanges(Mob),
+    /// Something that is no player destroys a thing or takes what it holds.
+    DestroyThing(Thing),
+    /// Something shot or thrown changes a block.
+    Shoot(Shot),
+    /// Somebody who comes through a portal makes a new one.
+    MakePortal,
+    /// An empty boat or minecart rolls from one block to the next.
+    RollVehicle,
+    /// Pushing a boat or minecart by walking into it.
+    PushVehicle,
+}
+
+/// What explodes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Blast {
+    /// A creeper.
+    Creeper,
+    /// TNT, also in a minecart or in a sulfur cube.
+    Tnt,
+    /// The fireball of a ghast.
+    Fireball,
+    /// The skull of a wither.
+    WitherSkull,
+    /// A wither itself.
+    Wither,
+    /// An ender dragon.
+    Dragon,
+    /// The wind charge of a breeze.
+    Breeze,
+    /// The wind charge of a player or dispenser.
+    WindCharge,
+    /// An end crystal.
+    Crystal,
+    /// Everything else, such as a bed or a respawn anchor.
+    Other,
+}
+
+/// How a being comes into the world.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Origin {
+    /// By itself, or in any way that has no name here.
+    Nature,
+    /// From a spawner.
+    Spawner,
+    /// Somebody lets it out of an egg or a bucket.
+    Egg,
+    /// A dispenser does.
+    Dispenser,
+    /// Its parents had it.
+    Breeding,
+    /// A command or another plugin.
+    Plugin,
+    /// Anyhow, but it is tame already.
+    Tame,
+}
+
+/// Beings that change blocks, as far as they are told apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Mob {
+    /// An enderman.
+    Enderman,
+    /// A ravager.
+    Ravager,
+    /// A wither.
+    Wither,
+    /// Whoever breaks a door.
+    DoorBreaker,
+    /// Any other: a sheep eats grass, a silverfish hides.
+    Other,
+}
+
+/// Things that hang or stand somewhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Thing {
+    /// A frame, or what is in it.
+    Frame,
+    /// A painting.
+    Painting,
+    /// An armour stand.
+    ArmorStand,
+}
+
+/// What a shot does to a block.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Shot {
+    /// Sets it off: a target, a bell, a button.
+    Operates,
+    /// Breaks it: a pot, a chorus flower, dripstone.
+    Breaks,
+    /// Lights it: a candle, a campfire.
+    Lights,
 }
 
 impl Action {
@@ -208,7 +337,18 @@ impl Action {
                 | Self::TiltDripleaf
                 | Self::LightOre
                 | Self::Trample
+                | Self::Explode(_)
+                | Self::HurtByBlast(_)
+                | Self::MobHurtsPlayer
+                | Self::Appear(_)
+                | Self::MobBreaks(_)
+                | Self::MobPlaces(_)
+                | Self::MobChanges(_)
+                | Self::DestroyThing(_)
+                | Self::RollVehicle
+                | Self::PushVehicle
                 | Self::PutOutSelf
+                | Self::PickUp
         )
     }
 }

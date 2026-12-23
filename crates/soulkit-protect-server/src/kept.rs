@@ -3,20 +3,26 @@
 use std::fmt;
 use std::sync::Arc;
 
-use soulkit_protect::catalog::Source;
-use soulkit_protect::{Catalog, State};
+use soulkit_protect::catalog::{Life, Source};
+use soulkit_protect::{Catalog, State, Subject};
+use soulkit_server::sdk::abi::data::mob_category;
 use soulkit_server::sdk::{
     Key, Player, Result, raw, registry_entries, scheduler, tag_entries, warn,
 };
 
 use crate::Protects;
 use crate::players::Players;
+use crate::recent::{Past, Recent};
 
 /// What the handlers keep for a plugin: the players online and the catalog of blocks.
 pub struct Kept<P: Protects> {
     /// Who is online.
     pub players: Players<P::Why, P::Own>,
     catalog: Arc<State<Catalog>>,
+    /// The last explosions. The damage of each comes only after it.
+    pub(crate) blasts: Recent<Past, 64>,
+    /// The end crystals hit last, with whoever is behind it. They explode only afterwards.
+    pub(crate) crystals: Recent<(u128, Subject), 16>,
 }
 
 impl<P: Protects> Default for Kept<P> {
@@ -24,6 +30,8 @@ impl<P: Protects> Default for Kept<P> {
         Self {
             players: Players::default(),
             catalog: Arc::new(State::new(Catalog::default())),
+            blasts: Recent::default(),
+            crystals: Recent::default(),
         }
     }
 }
@@ -74,6 +82,15 @@ impl Source for Server {
 
     fn key(&self, name: &str) -> Option<u32> {
         Key::of(name).ok().map(Key::raw)
+    }
+
+    fn life(&self, being: &str) -> Life {
+        let kind = Key::of(being).and_then(|being| raw::data::entity_type(being.raw()));
+        match kind.map(|kind| kind.category) {
+            Ok(mob_category::MONSTER | mob_category::AMBIENT) => Life::Monster,
+            Ok(mob_category::MISC) | Err(_) => Life::Nothing,
+            Ok(_) => Life::Creature,
+        }
     }
 }
 

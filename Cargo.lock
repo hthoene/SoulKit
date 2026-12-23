@@ -3,6 +3,10 @@
 version = 4
 
 [[package]]
+name = "alloc-counter"
+version = "0.1.2"
+
+[[package]]
 name = "anyhow"
 version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -171,7 +175,7 @@ dependencies = [
 
 [[package]]
 name = "soulkit"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde_json",
  "soulkit",
@@ -180,7 +184,7 @@ dependencies = [
 
 [[package]]
 name = "soulkit-server"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde_json",
  "soulkit",
@@ -301,7 +305,7 @@ checksum = "ebc1c04c71510c7f702b52b7c350734c9ff1295c464a03335b00bb84fc54f853"
 
 [[package]]
 name = "warps"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",

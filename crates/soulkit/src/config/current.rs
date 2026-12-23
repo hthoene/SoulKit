@@ -3,7 +3,7 @@
 use std::fs;
 use std::io::{self, ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use super::Section;
 use super::missing::{Missing, changed, missing};
@@ -38,6 +38,8 @@ use crate::message::{Message, Tone};
 pub struct Current<S> {
     path: PathBuf,
     now: RwLock<Arc<S>>,
+    /// Held while the file is read or changed, so that no change is lost.
+    file: Mutex<()>,
 }
 
 impl<S: Section> Current<S> {
@@ -47,6 +49,7 @@ impl<S: Section> Current<S> {
         let mut current = Self {
             path,
             now: RwLock::default(),
+            file: Mutex::default(),
         };
         let (settings, problems) = load(&current.path, &current.name());
         current.now = RwLock::new(Arc::new(settings));
@@ -62,11 +65,65 @@ impl<S: Section> Current<S> {
     /// Reads the file again. If anything is wrong, the old settings stay as a whole. Adds nothing
     /// to a file, since somebody may be editing it just now. Touches files.
     pub fn reload(&self) -> Vec<Problem> {
+        let _file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
         let (settings, problems) = read(&self.path, &self.name());
         if problems.is_empty() {
-            *self.now.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(settings);
+            self.set(settings);
         }
         problems
+    }
+
+    /// Changes settings, in the file as [`change`] does and in force, for a command that sets one.
+    /// If a value is wrong or the file cannot be written, nothing changes and the problems say
+    /// why. If only an unusual file has no place for a setting, it holds until the next start.
+    /// Touches files.
+    ///
+    /// ```
+    /// # let folder = soulkit::testing::folder("current-change-example");
+    /// # soulkit::settings! {
+    /// #     /// Settings of the zoo.
+    /// #     struct Zoo {
+    /// #         /// Whether it is open.
+    /// #         open: bool = true => soulkit::config::Switch,
+    /// #     }
+    /// # }
+    /// use soulkit::config::Current;
+    ///
+    /// let (settings, _) = Current::<Zoo>::open(folder.join("config.toml"));
+    /// let problems = settings.change(|zoo| zoo.open = false);
+    /// assert!(problems.is_empty() && !settings.get().open);
+    /// ```
+    pub fn change(&self, make: impl FnOnce(&mut S)) -> Vec<Problem> {
+        let _file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
+        let from = self.get();
+        let mut to = S::clone(&from);
+        make(&mut to);
+        // As the file will say it, so the rules are asked, and sections with free names take over
+        // what has changed in the one they fall back on.
+        let (to, mut problems) = S::parse(&self.name(), &to.text());
+        if !problems.is_empty() {
+            for problem in &mut problems {
+                problem.line = None;
+            }
+            return problems;
+        }
+        match change(&self.path, &*from, &to) {
+            Err(error) => vec![Problem::failed(self.name(), &error)],
+            Ok(left) => {
+                self.set(to);
+                let left = left.into_iter().map(|key| {
+                    let what = Message::new("common.config.no-place");
+                    let mut problem = Problem::of(self.name(), what);
+                    problem.key = key;
+                    problem
+                });
+                left.collect()
+            }
+        }
+    }
+
+    fn set(&self, settings: S) {
+        *self.now.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(settings);
     }
 
     fn name(&self) -> String {
@@ -271,6 +328,29 @@ mod tests {
             }
             assert_eq!(fs::read_to_string(&path).unwrap(), text);
         }
+    }
+
+    #[test]
+    fn a_change_holds_at_once_and_after_a_reload() {
+        let path = folder("current-change").join("config.toml");
+        fs::write(&path, "config-version = 1\nnumber = 5 # mine\n").unwrap();
+        let (current, _) = Current::<Settings>::open(path.clone());
+        assert_eq!(current.change(|settings| settings.number = 6), []);
+        assert_eq!(current.get().number, 6);
+        let text = "config-version = 1\nnumber = 6 # mine\n";
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+        assert_eq!((current.reload(), current.get().number), (vec![], 6));
+
+        let problems = current.change(|settings| settings.number = 10);
+        assert_eq!(
+            (problems[0].key.as_str(), problems[0].line),
+            ("number", None)
+        );
+        assert_eq!(current.get().number, 6);
+        fs::write(&path, "number = ").unwrap();
+        assert_eq!(current.change(|settings| settings.number = 7).len(), 1);
+        assert_eq!(current.get().number, 6);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "number = ");
     }
 
     #[test]

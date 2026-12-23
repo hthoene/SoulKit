@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use super::section::{Entry, Part, VERSION_KEY, comment};
+use super::section::{Entry, Part, VERSION_KEY, below, comment, is_within};
 
 /// What was missing in a file.
 #[derive(Debug)]
@@ -24,7 +24,9 @@ pub(super) struct Missing {
 /// Finds the shipped settings a file does not name. `None` if there are none or if it is no TOML.
 pub(super) fn missing(text: &str, shipped: &[Part]) -> Option<Missing> {
     let file = Layout::of(text)?;
-    let new = file.add(shipped, |part| file.missing(part));
+    let new = file.add(shipped, |part| {
+        Some(file.missing(part)).filter(|entries| !entries.is_empty())
+    });
     (!new.settings.is_empty()).then(|| {
         let (keys, settings) = (new.keys.clone(), new.settings.clone());
         let text = Some(new.into_text(&file)).filter(|new| holds_all(text, new, &settings));
@@ -62,20 +64,23 @@ pub(super) fn changed(text: &str, from: &[Part], to: &[Part]) -> Option<Changed>
         }
     }
     let file = Layout::of(&new)?;
+    let is_new_table =
+        |part: &&Part| part.is_listed && !from.iter().any(|old| old.path == part.path);
     let additions = file.add(to, |part| {
-        let is_new = |entry: &&Entry| !file.names(&part.key(entry));
-        let entries = part.entries.iter().filter(is_new);
-        if part.is_whole && !file.names(&part.path) {
-            let is_changed = |entry: &Entry| wanted.contains_key(&part.key(entry));
-            let is_changed = part.entries.iter().any(is_changed);
-            return entries.filter(|_| is_changed).collect();
-        }
-        let is_wanted = |entry: &&Entry| wanted.contains_key(&part.key(entry));
-        entries.filter(is_wanted).collect()
+        let is_wanted = |entry: &Entry| wanted.contains_key(&part.key(entry));
+        // A table that only comes as a whole comes with all of its settings.
+        let is_whole = part.is_whole && !file.names(&part.path);
+        let is_changed = is_whole && part.entries.iter().any(is_wanted);
+        let is_new = |entry: &Entry| !file.names(&part.key(entry));
+        let entries = part.entries.iter();
+        let entries = entries.filter(|entry| is_new(entry) && (is_changed || is_wanted(entry)));
+        let entries: Vec<_> = entries.collect();
+        let is_new_table = is_new_table(&part) && !file.names(&part.path);
+        (!entries.is_empty() || is_new_table).then_some(entries)
     });
     let settings = additions.settings.clone();
     let mut result = new.clone();
-    if !settings.is_empty() {
+    if !additions.lines.is_empty() {
         let added = additions.into_text(&file);
         if holds_all(&new, &added, &settings) {
             result = added;
@@ -86,24 +91,31 @@ pub(super) fn changed(text: &str, from: &[Part], to: &[Part]) -> Option<Changed>
         leaves.any(|leaf| leaf.key == *key && result.get(leaf.value..leaf.end) == Some(value))
     };
     let left = wanted.iter().filter(|(key, value)| !is_there(key, value));
-    let left = left.map(|(key, _)| key.clone()).collect();
+    let has_table = |part: &&Part| {
+        let mut leaves = leaves(&result).into_iter().flatten();
+        leaves.any(|leaf| is_within(&leaf.key, &part.path))
+    };
+    let tables = to.iter().filter(is_new_table);
+    let tables = tables.filter(|part| !has_table(part));
+    let left = left.map(|(key, _)| key.clone());
+    let left = left.chain(tables.map(|part| part.path.clone())).collect();
     Some(Changed { text: result, left })
 }
 
 impl Layout<'_> {
-    /// The settings `wanted` names of each table, with their places in the file.
+    /// The settings `wanted` names of each table, with their places in the file. A table with an
+    /// empty list gets its header.
     fn add<'p>(
         &self,
         shipped: &'p [Part],
-        wanted: impl Fn(&'p Part) -> Vec<&'p Entry>,
+        wanted: impl Fn(&'p Part) -> Option<Vec<&'p Entry>>,
     ) -> Additions {
         let file = self;
         let mut new = Additions::default();
         for (index, part) in shipped.iter().enumerate() {
-            let entries = wanted(part);
-            if entries.is_empty() {
+            let Some(entries) = wanted(part) else {
                 continue;
-            }
+            };
             if part.is_whole {
                 new.keys.push(part.path.clone());
             } else {
@@ -126,7 +138,9 @@ impl Layout<'_> {
                 }
             } else if let Some((block, last)) = file.dotted(&part.path) {
                 let table = &file.blocks[block].path;
-                let prefix = part.path.strip_prefix(table.as_str()).unwrap_or(&part.path);
+                let prefix = part.header.strip_prefix(table.as_str());
+                let prefix = prefix.or_else(|| part.path.strip_prefix(table.as_str()));
+                let prefix = prefix.unwrap_or(&part.header);
                 let prefix = format!("{}.", prefix.trim_start_matches('.'));
                 for entry in entries {
                     let at = file.after_earlier(block, part, entry).unwrap_or(last);
@@ -135,7 +149,7 @@ impl Layout<'_> {
             } else {
                 let mut table = String::from("\n");
                 comment(&mut table, part.about);
-                let _ = writeln!(table, "[{}]", part.path);
+                let _ = writeln!(table, "[{}]", part.header);
                 table.extend(entries.iter().map(|entry| written(entry, "")));
                 new.push(file.end_before(index, shipped), table, Kind::Table);
             }
@@ -266,20 +280,6 @@ fn leaves(text: &str) -> Option<Vec<Leaf>> {
     collect(text, "", table, &mut leaves);
     leaves.sort_by_key(|leaf| leaf.start);
     Some(leaves)
-}
-
-fn below(above: &str, key: &str) -> String {
-    if above.is_empty() {
-        key.to_owned()
-    } else {
-        format!("{above}.{key}")
-    }
-}
-
-/// Whether a key is that of a table or stands below it.
-fn is_within(key: &str, table: &str) -> bool {
-    let rest = key.strip_prefix(table);
-    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
 }
 
 /// The file as it stands there.

@@ -311,7 +311,7 @@ impl<R: Rule> Rule for Table<R> {
     }
 }
 
-fn bare_or_quoted(key: &str) -> String {
+pub(super) fn bare_or_quoted(key: &str) -> String {
     let is_bare = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
     if !key.is_empty() && key.bytes().all(is_bare) {
         key.to_owned()

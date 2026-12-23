@@ -9,6 +9,7 @@
 //! | [`case`] | one thing that is about to happen: action, subject, what it is about |
 //! | [`ground`] | what a plugin implements to answer |
 //! | [`ask`] | the way from a case and its places to the answer |
+//! | [`few`] | a short list without memory of its own, for the places of a question |
 //! | [`state`] | a state that is read without a lock and replaced as a whole |
 //!
 //! A plugin implements [`Ground`] for its rules, `soulkit-protect-server` asks them:
@@ -60,6 +61,7 @@ pub mod ask;
 pub mod case;
 pub mod catalog;
 pub mod cause;
+pub mod few;
 pub mod ground;
 pub mod state;
 #[cfg(feature = "testing")]
@@ -68,5 +70,6 @@ pub mod testing;
 pub use action::Action;
 pub use case::{Being, BlockState, Case, Subject, What};
 pub use catalog::Catalog;
+pub use few::Few;
 pub use ground::{Ground, Spot};
 pub use state::{Follow, State};

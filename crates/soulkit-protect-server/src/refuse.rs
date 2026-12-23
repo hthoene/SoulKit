@@ -2,10 +2,10 @@
 
 use std::time::Instant;
 
-use soulkit::pos::BlockPos;
-use soulkit_protect::{Case, Subject, ask};
+use soulkit::pos::{BlockBox, BlockPos};
+use soulkit_protect::{Action, Case, Ground as _, Subject, ask};
 use soulkit_server::sdk::event::Event;
-use soulkit_server::sdk::{Ctx, WorldHandle};
+use soulkit_server::sdk::{Ctx, Uuid, WorldHandle};
 
 use crate::{Protects, Refusal};
 
@@ -33,6 +33,58 @@ pub fn all<'e, P: Protects>(
     }
 }
 
+/// The same for something a player does with their own hands.
+#[inline]
+pub fn player<'e, P: Protects>(
+    protects: &P,
+    ctx: &Ctx<'_>,
+    event: &mut impl Event<'e>,
+    world: WorldHandle,
+    case: Case,
+    places: &[BlockPos],
+    player: Uuid,
+) {
+    let who = || Subject::Player(player.to_u128());
+    all(protects, ctx, event, world, case, places, who);
+}
+
+/// Cancels the event unless it may happen everywhere in this box. `at` is what counts as its place
+/// for whoever is told.
+pub fn whole<'e, P: Protects>(
+    protects: &P,
+    ctx: &Ctx<'_>,
+    event: &mut impl Event<'e>,
+    world: WorldHandle,
+    mut case: Case,
+    (within, at): (BlockBox, BlockPos),
+    who: impl FnOnce() -> Subject,
+) {
+    let answer = protects.ground(world, |ground| ask::whole(ground, &mut case, within, who));
+    if let Some(why) = refused(protects, world, &case, &[at], answer) {
+        event.cancel();
+        let refusal = Refusal {
+            world,
+            case: &case,
+            places: &[at],
+            why,
+        };
+        report(protects, ctx, &refusal);
+    }
+}
+
+/// Whether something has a say in this action in a box. For handlers that have to find out more
+/// from the server before they can ask.
+#[inline]
+pub fn is_asked<P: Protects>(
+    protects: &P,
+    world: WorldHandle,
+    action: Action,
+    within: BlockBox,
+) -> bool {
+    let is_asked = |ground: &P::Ground<'_>| ground.spot(action, within).is_some();
+    protects.ground(world, is_asked).unwrap_or(false)
+}
+
 /// Why it may not happen at these places; `None` if it may.
 #[inline]
 pub fn check<P: Protects>(
@@ -43,6 +95,18 @@ pub fn check<P: Protects>(
     who: impl FnOnce() -> Subject,
 ) -> Option<P::Why> {
     let answer = protects.ground(world, |ground| ask::all(ground, case, places, who));
+    refused(protects, world, case, places, answer)
+}
+
+/// Why it is refused, unless the player may do it all the same.
+#[inline]
+fn refused<P: Protects>(
+    protects: &P,
+    world: WorldHandle,
+    case: &Case,
+    places: &[BlockPos],
+    answer: Option<Result<(), P::Why>>,
+) -> Option<P::Why> {
     let why = answer?.err()?;
     let is_overruled = || {
         let Subject::Player(player) = case.subject else {
@@ -87,8 +151,8 @@ fn told<P: Protects>(protects: &P, refusal: &Refusal<'_, P::Why>, now: Instant) 
 mod tests {
     use std::time::Duration;
 
+    use soulkit_protect::What;
     use soulkit_protect::testing::{ANNA, BEN, Squares, Why};
-    use soulkit_protect::{Action, What};
 
     use super::*;
     use crate::{Kept, Told};

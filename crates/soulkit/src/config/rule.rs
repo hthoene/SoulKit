@@ -7,7 +7,7 @@ use toml::de::DeValue;
 
 use super::reader::Reader;
 use crate::message::Message;
-use crate::palette::Color;
+use crate::palette::{Color, NotColor, Style};
 
 /// What a setting may be: how its value is read and written. A plugin adds its own rules by
 /// implementing this.
@@ -233,11 +233,7 @@ impl Rule for ChatColor {
     type Value = Option<Color>;
 
     fn read(&self, value: &Value<'_>) -> Result<Option<Color>, Message> {
-        let text = value.as_str().unwrap_or_default();
-        if text == NO_COLOR {
-            return Ok(None);
-        }
-        let color = text.parse().map(Some);
+        let color = color(value.as_str().unwrap_or_default());
         color.map_err(|_| Message::new("common.config.not-color").arg(Color::NAMES.join(", ")))
     }
 
@@ -246,8 +242,39 @@ impl Rule for ChatColor {
     }
 }
 
+/// A [`Style`] of the chat: a colour as for [`ChatColor`], with ` bold` behind it if it is.
+#[derive(Clone, Copy, Debug)]
+pub struct ChatStyle;
+
+impl Rule for ChatStyle {
+    type Value = Style;
+
+    fn read(&self, value: &Value<'_>) -> Result<Style, Message> {
+        let text = value.as_str().unwrap_or_default();
+        let bold = text.strip_suffix(BOLD);
+        let is_bold = bold.is_some();
+        let color = color(bold.unwrap_or(text)).map(|color| Style { color, is_bold });
+        color.map_err(|_| Message::new("common.config.not-style").arg(Color::NAMES.join(", ")))
+    }
+
+    fn write(&self, value: &Style) -> String {
+        let color = value.color.map_or(NO_COLOR.to_owned(), |c| c.to_string());
+        quoted(&(color + if value.is_bold { BOLD } else { "" }))
+    }
+}
+
 /// How a tone without a colour is written.
 const NO_COLOR: &str = "none";
+/// What stands behind the colour of a bold tone.
+const BOLD: &str = " bold";
+
+/// Reads a colour or `none`.
+fn color(text: &str) -> Result<Option<Color>, NotColor> {
+    if text == NO_COLOR {
+        return Ok(None);
+    }
+    text.parse().map(Some)
+}
 
 /// A list of values that follow the same rule, at most so many.
 #[derive(Clone, Copy, Debug)]
@@ -370,6 +397,9 @@ mod tests {
         comes_back(&Id, String::new(), &"minecraft:stone".to_owned());
         for color in [None, Some(Color::DarkRed), Some(Color::Rgb(0x00_12_ff))] {
             comes_back(&ChatColor, Some(Color::Gold), &color);
+            for is_bold in [false, true] {
+                comes_back(&ChatStyle, Style::NONE, &Style { color, is_bold });
+            }
         }
         comes_back(&List(Text, 2), vec![], &vec!["x".into(), String::new()]);
         let named = |names: &[&str]| names.iter().map(|&n| (n.to_owned(), 3)).collect();
@@ -391,6 +421,10 @@ mod tests {
         let gold = Some(Color::Gold);
         for wrong in ["a = 'golden'", "a = 5"] {
             assert_eq!(read(&ChatColor, gold, wrong), (gold, not("color")));
+            assert_eq!(
+                read(&ChatStyle, Style::NONE, wrong),
+                (Style::NONE, not("style"))
+            );
         }
         let list = List(Whole(0, 9), 2);
         assert_eq!(

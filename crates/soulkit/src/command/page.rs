@@ -40,7 +40,8 @@ pub fn page_turned<T>(
             let arrow = Message::text(arrow);
             if (1..=pages).contains(&to) {
                 let click = Click::Run(turn(to));
-                arrow.tone(Tone::Accent).click(click)
+                let explained = Message::new("common.show-page").arg(to);
+                arrow.tone(Tone::Accent).click(click).hover(explained)
             } else {
                 arrow.tone(Tone::Quiet)
             }

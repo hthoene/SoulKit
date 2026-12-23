@@ -2,6 +2,14 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.14 (2026-12-24)
+
+- What can be clicked explains itself when somebody points at it: "Click to run /warp home", from the language files. `Message::hover` gives a message an explanation of its own, also without a click, and `Message::explanation` answers with the one that shows. The console shows none. `Message` has the field `hover` for it.
+- Bold text: `palette::Style` is a colour and whether it is bold, `Palette::with_style` and `Palette::style` give and answer with it, and the rule `config::ChatStyle` reads `"red bold"` as well as all that `ChatColor` takes. A part with a colour of its own is bold only if its own look says so.
+- `Tone::Alert`: the word in front of a refusal, red and bold in the default palette.
+- `testing::English::text` also checks the texts of explanations.
+- New texts: `common.click.copy`, `common.click.run`, `common.click.suggest`, `common.show-page`, `common.config.not-style`.
+
 ## 0.1.13 (2026-12-24)
 
 - `soulkit_server::PlayerData` and `soulkit::records`: a small file with data of the plugin for each player. It is read when they come, saved soon after a change and forgotten once they have left. `get` and `change` are for the tick and never wait for a file; `get_any` and `change_any` are for players who are not in the game, too, off the tick. `on_loaded` does something as soon as the data is there.

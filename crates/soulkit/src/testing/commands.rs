@@ -255,6 +255,9 @@ impl English {
     }
 
     fn check(&self, message: &Message) {
+        if let Some(explanation) = message.explanation() {
+            self.check(&explanation);
+        }
         match &message.content {
             Content::Text(_) | Content::Markup(_) => {}
             Content::Parts(parts) => parts.iter().for_each(|part| self.check(part)),

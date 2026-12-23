@@ -63,7 +63,7 @@ flowchart TD
 | `polygon` | ground plan of a polygon: which blocks of a row lie inside | the edges and rows of SoulEdit's `shape::polygon`, without `BlockSet` | always |
 | `selection` | what a player has selected, as a text between plugins: read, written, and the request to set it | new, for SoulEdit and SoulGuard | always |
 | `message` | `Message`, `Tone`, `Click`; `Text` for crates that only name a key | SoulEdit `message`, `shared::Text` | always |
-| `palette` | `Color`, `Palette`: which colour each `Tone` has | new, from what players know of the originals | always |
+| `palette` | `Color`, `Style`, `Palette`: how each `Tone` looks | new, from what players know of the originals | always |
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
 | `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
 | `records` | a file with data of the plugin for each player: its states in memory and on disk, unknown fields | SoulEdit `session::store` without history and clipboard, written anew | always |
@@ -422,7 +422,8 @@ The SDK has a configuration of its own (`Load::config`). It does not name the li
 - **`Message::markup(text)`** is new: a text an admin or somebody with the permission has written, such as a greeting. The server side reads its colours (MiniMessage or the old codes, as the plugin says) and then fills in placeholders of other plugins through Soulshale's service: in this order, so that a value, such as a nickname, cannot add markup of its own. A placeholder inside a colour gradient is therefore not filled in, because the gradient takes the text apart. SoulGuard needs it for greetings and refusals.
 - **The library's own texts,** about 50, live under `common.` and come in English with the library. At the start `soulkit-server` registers those the plugin's language files do not have, as `<plugin>.common.…`. So they appear under the plugin's name, admins can change them in the same place as all others, and a plugin that wants another wording puts the key into its own file. Texts of SoulEdit that name its own commands stay there; the library's wording is neutral.
 - **Changed texts** in `plugins/<plugin>/lang/<locale>.json` work as in SoulEdit: read at the start and at a reload, unknown keys are reported.
-- **Colours by the kind of message:** a message names a `Tone` (a result, a mistake, a hint, a heading, a label, a value …), never a colour. The plugin gives the colours in one place, `Texts::use_palette(Palette::new().with(tone, color))`, at any time and so again after a reload; without it the neutral `Palette::default` holds. A whole message without a tone is a result and gets the colour of `Tone::Plain`; a part without one looks like the message around it. An admin's markup is left as it is. The rule `config::ChatColor` reads a colour from the settings, so that a plugin can offer its palette there. `Message::heading` is the title of a list; if the palette has a colour for `Tone::Line`, it stands between two lines.
+- **Colours by the kind of message:** a message names a `Tone` (a result, a mistake, a hint, a heading, a label, a value …), never a colour. The plugin gives the colours in one place, `Texts::use_palette(Palette::new().with(tone, color))`, at any time and so again after a reload; without it the neutral `Palette::default` holds. A whole message without a tone is a result and gets the colour of `Tone::Plain`; a part without one looks like the message around it. An admin's markup is left as it is. The rule `config::ChatStyle` reads a colour from the settings, with ` bold` behind it for bold text, so that a plugin can offer its palette there; `config::ChatColor` reads a colour alone. A part with a colour of its own in a bold message is bold only if its own look says so. `Message::heading` is the title of a list; if the palette has a colour for `Tone::Line`, it stands between two lines.
+- **What can be clicked explains itself** when somebody points at it: that a click runs, writes or copies something, and what. These texts come with the library; `Message::hover` gives a message another one, such as "Click to travel to home". They are keys like all others, so an admin can change them, and nothing is built for a message that has no click.
 - The console and remote consoles get the text without colours. The SDK of beta.37 cannot send an answer to a remote console's connection, only to the log; the next one can (`commands` 1.9), and SoulKit follows with it.
 
 ---
@@ -563,8 +564,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.13" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.13" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.14" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.14" }
 ```
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

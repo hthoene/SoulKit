@@ -32,7 +32,9 @@ pub const COMMAND: Command = Command::new(&["warps"], "warps.use", |given, call|
     let names = places.keys().enumerate().flat_map(|(index, name)| {
         let comma = (index > 0).then(|| Message::text(", "));
         let run = Click::Run(format!("/warp \"{name}\""));
-        let name = Message::text(name).tone(Tone::Accent).click(run);
+        let explained = Message::new("list.travel").arg(name.as_str());
+        let name = Message::text(name).tone(Tone::Accent);
+        let name = name.click(run).hover(explained);
         comma.into_iter().chain([name])
     });
     let list = if places.is_empty() {

@@ -16,7 +16,11 @@ tests() { [ $# = 0 ] || cargo test --locked "${@/#/--package=}"; }
 documentation() { RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps; }
 
 pids=()
-step "clippy for WASM" wasm clippy --workspace -- -D warnings & pids+=($!)
+{
+    step "clippy for WASM" wasm clippy --workspace -- -D warnings &&
+        step "soulkit without its features" \
+            wasm clippy --package soulkit --no-default-features -- -D warnings
+} & pids+=($!)
 {
     step "clippy" cargo clippy --locked --workspace --all-targets -- -D warnings &&
         step "tests of ${packages[*]:-nothing}" tests "${packages[@]}" &&

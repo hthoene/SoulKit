@@ -13,6 +13,8 @@ publish = false
 [workspace.dependencies]
 soulkit = { path = "crates/soulkit" }
 serde_json = "1.0.157"
+# Settings: the parser alone, since values are read with their line.
+toml = { version = "1.2.3", default-features = false, features = ["std", "parse"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

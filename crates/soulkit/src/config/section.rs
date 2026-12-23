@@ -1,0 +1,208 @@
+//! Settings that belong together: a whole file or a part of it.
+
+use std::fmt::Write as _;
+
+use super::reader::Reader;
+use super::rule::Whole;
+use crate::files::Problem;
+
+/// Settings that belong together: a whole file or a table in one. Made by
+/// [`settings!`](crate::settings).
+pub trait Section: Clone + Default + Send + Sync + 'static {
+    /// What they are for, as it stands in the file.
+    const ABOUT: &'static str;
+
+    /// The newest `config-version` the plugin knows, for the settings of a whole file.
+    const VERSION: u32 = 1;
+
+    /// Replaces what the file names below `path`; the path of the whole file is empty.
+    fn read(&mut self, reader: &mut Reader<'_>, path: &str);
+
+    /// The settings with their present values, in the order of the file.
+    fn parts(&self, path: &str) -> Vec<Part>;
+
+    /// Reads the text of a file. What it does not name or names wrongly keeps its default.
+    fn parse(file: &str, text: &str) -> (Self, Vec<Problem>) {
+        Self::read_over(&Self::default(), file, text)
+    }
+
+    /// Reads the text of a file that names only what differs from `base`, such as the settings of
+    /// one world.
+    fn read_over(base: &Self, file: &str, text: &str) -> (Self, Vec<Problem>) {
+        let mut reader = Reader::new(file, text);
+        let mut settings = base.clone();
+        let mut version = Self::VERSION;
+        reader.read("config-version", &mut version, &Whole(1, Self::VERSION));
+        settings.read(&mut reader, "");
+        (settings, reader.finish())
+    }
+
+    /// A whole file with the present values and a comment above each.
+    fn text(&self) -> String {
+        let mut out = String::new();
+        for part in self.parts("") {
+            comment(&mut out, part.about);
+            if part.path.is_empty() {
+                out.push_str("\n# The format of this file. Do not change it.\n");
+                let _ = writeln!(out, "config-version = {}", Self::VERSION);
+            } else if !part.entries.is_empty() {
+                let _ = writeln!(out, "[{}]", part.path);
+            }
+            for entry in &part.entries {
+                if part.path.is_empty() {
+                    out.push('\n');
+                }
+                comment(&mut out, entry.about);
+                let _ = writeln!(out, "{} = {}", entry.name, entry.value);
+            }
+            out.push('\n');
+        }
+        out.truncate(out.trim_end().len());
+        out.push('\n');
+        out
+    }
+}
+
+fn comment(out: &mut String, about: &str) {
+    for line in about.lines() {
+        out.push_str(format!("# {}", line.trim_start_matches(' ')).trim_end());
+        out.push('\n');
+    }
+}
+
+/// The settings of one table, without those of the tables in it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Part {
+    /// The table; empty for the beginning of the file.
+    pub path: String,
+    /// What the settings are for.
+    pub about: &'static str,
+    /// The settings.
+    pub entries: Vec<Entry>,
+}
+
+/// A setting as it stands in the file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Entry {
+    /// Its key in its table.
+    pub name: String,
+    /// What it does.
+    pub about: &'static str,
+    /// Its value as TOML.
+    pub value: String,
+}
+
+impl Part {
+    #[doc(hidden)]
+    pub fn new(path: &str, about: &'static str, entries: Vec<Entry>) -> Self {
+        Self {
+            path: path.to_owned(),
+            about,
+            entries,
+        }
+    }
+}
+
+impl Entry {
+    #[doc(hidden)]
+    pub fn new(field: &str, about: &'static str, value: String) -> Self {
+        Self {
+            name: super::key("", field),
+            about,
+            value,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Id, Switch};
+    use super::*;
+    use crate::settings;
+    use crate::testing::check_settings;
+
+    settings! {
+        /// Food for the animals.
+        struct Food {
+            /// Portions a day.
+            portions: u8 = 3 => Whole(1, 9),
+            drinks: Drinks,
+        }
+    }
+
+    settings! {
+        /// And what they drink.
+        struct Drinks {
+            /// From where.
+            source: String = "minecraft:water".to_owned() => Id,
+        }
+    }
+
+    settings! {
+        /// Settings of the zoo.
+        /// Read once a day.
+        struct Zoo {
+            food: Food,
+            /// Whether it is open.
+            ///
+            /// Not at night.
+            is_open: bool = true => Switch,
+        }
+    }
+
+    const TEXT: &str = r#"# Settings of the zoo.
+# Read once a day.
+
+# The format of this file. Do not change it.
+config-version = 1
+
+# Whether it is open.
+#
+# Not at night.
+is-open = true
+
+# Food for the animals.
+[food]
+# Portions a day.
+portions = 3
+
+# And what they drink.
+[food.drinks]
+# From where.
+source = "minecraft:water"
+"#;
+
+    #[test]
+    fn the_file_shows_every_setting_with_its_comment() {
+        assert_eq!(Zoo::default().text(), TEXT);
+        check_settings::<Zoo>();
+    }
+
+    #[test]
+    fn a_file_is_read_over_other_values() {
+        let (base, _) = Zoo::parse("", "is-open = false\nfood.portions = 5");
+        let (world, problems) = Zoo::read_over(&base, "", "[food.drinks]\nsource = 'honey'");
+        assert_eq!(problems, []);
+        assert_eq!((world.is_open, world.food.portions), (false, 5));
+        assert_eq!(world.food.drinks.source, "minecraft:honey");
+    }
+
+    #[test]
+    fn mistakes_have_key_and_line() {
+        let text = "config-version = 2\n[food]\nportions = 0\ndrinks.source = 1\nportion = 1";
+        let (zoo, problems) = Zoo::parse("zoo.toml", text);
+        assert_eq!(zoo, Zoo::default());
+        let shown: Vec<_> = problems.iter().map(|p| (p.line, p.key.as_str())).collect();
+        assert_eq!(
+            shown,
+            [
+                (Some(1), "config-version"),
+                (Some(3), "food.portions"),
+                (Some(4), "food.drinks.source"),
+                (Some(5), "food.portion"),
+            ]
+        );
+    }
+}

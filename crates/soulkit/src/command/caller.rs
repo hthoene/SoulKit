@@ -1,0 +1,127 @@
+//! Whoever typed a command, and what commands and argument types may ask about them.
+
+use super::App;
+use crate::files::Problem;
+use crate::pos::BlockPos;
+
+/// Who runs a command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Sender {
+    /// The console.
+    Console,
+    /// A player by UUID.
+    Player(u128),
+    /// A command block: its world as a number of this server run, and its place.
+    Block(u64, [i32; 3]),
+    /// Somebody a command block, a function or the console runs commands as.
+    Entity(u128),
+}
+
+/// The sender of a command and the server around them. No answer waits for a file or a world.
+///
+/// `soulkit-server` implements it for a real server, `soulkit::testing` for tests. Whoever
+/// implements it as well has to expect new methods in every version.
+pub trait Caller<A: App> {
+    /// Who it is.
+    fn sender(&self) -> Sender;
+
+    /// Whether the sender has a permission. The console has all.
+    fn may(&self, node: &str) -> bool;
+
+    /// The block the sender's feet are in; `None` for senders without a place.
+    fn position(&self) -> Option<BlockPos>;
+
+    /// Where a player looks; `None` for all others.
+    fn view(&self) -> Option<View>;
+
+    /// The id of the world the sender is in; `None` for the console.
+    fn world(&self) -> Option<String>;
+
+    /// The loaded worlds.
+    fn worlds(&self) -> Vec<WorldName>;
+
+    /// Everybody in the game.
+    fn players(&self) -> Vec<OnlinePlayer>;
+
+    /// The player in the game with this name, in any case.
+    fn player(&self, name: &str) -> Option<OnlinePlayer> {
+        let mut players = self.players().into_iter();
+        players.find(|player| player.name.eq_ignore_ascii_case(name))
+    }
+
+    /// What the plugin's commands may use: the same for all of one typed line.
+    fn own(&self) -> &A::Own;
+
+    /// Which build of the plugin runs where.
+    fn about(&self) -> About;
+
+    /// Reads the texts an admin has changed again and answers with what is wrong. Touches files,
+    /// so only for [`Outcome::Later`](super::run::Outcome::Later).
+    fn reload_texts(&self) -> Vec<Problem>;
+}
+
+/// Where a player looks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct View {
+    /// Degrees around the vertical axis: 0 south, 90 west.
+    pub yaw: f32,
+    /// Degrees from the horizon: -90 up, 90 down.
+    pub pitch: f32,
+}
+
+impl View {
+    /// The direction as a vector of length 1.
+    pub fn vector(self) -> [f64; 3] {
+        let (yaw, pitch) = (
+            f64::from(self.yaw).to_radians(),
+            f64::from(self.pitch).to_radians(),
+        );
+        [
+            -yaw.sin() * pitch.cos(),
+            -pitch.sin(),
+            yaw.cos() * pitch.cos(),
+        ]
+    }
+}
+
+/// The names of a world.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorldName {
+    /// The id of its dimension, such as `minecraft:overworld`.
+    pub id: String,
+    /// The name of its folder.
+    pub folder: String,
+}
+
+/// A player in the game.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OnlinePlayer {
+    /// The UUID.
+    pub id: u128,
+    /// The name.
+    pub name: String,
+}
+
+/// Which build of a plugin runs on which server.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct About {
+    /// The plugin's version.
+    pub version: String,
+    /// The build's format: native or WASM.
+    pub format: &'static str,
+    /// Name and version of the server.
+    pub server: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_view_points_where_the_player_looks() {
+        let rounded = |yaw, pitch| View { yaw, pitch }.vector().map(|n| n.round() + 0.0);
+        assert_eq!(rounded(0.0, 0.0), [0.0, 0.0, 1.0]);
+        assert_eq!(rounded(90.0, 0.0), [-1.0, 0.0, 0.0]);
+        assert_eq!(rounded(45.0, -90.0), [0.0, 1.0, 0.0]);
+    }
+}

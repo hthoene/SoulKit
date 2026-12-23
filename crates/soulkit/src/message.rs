@@ -185,6 +185,16 @@ fn fill(pattern: &str, out: &mut String, arg: &mut dyn FnMut(usize, &mut String)
     out.push_str(rest);
 }
 
+/// How many arguments a pattern of a language file takes.
+#[cfg(any(test, feature = "testing"))]
+pub(crate) fn places(pattern: &str) -> usize {
+    let mut places = 0;
+    fill(pattern, &mut String::new(), &mut |index, _| {
+        places = places.max(index + 1);
+    });
+    places
+}
+
 impl From<Text> for Message {
     fn from(text: Text) -> Self {
         text.args.into_iter().fold(Self::new(text.key), Self::arg)

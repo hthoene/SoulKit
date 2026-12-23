@@ -1,0 +1,430 @@
+//! Descriptions of commands. Registration, permissions, usage and help are derived from them.
+
+use std::collections::BTreeMap;
+use std::fmt::{Debug, Formatter, Write as _};
+use std::marker::PhantomData;
+
+use super::App;
+use super::args::{Param, Role};
+use super::run::Run;
+use crate::message::Message;
+
+/// Every command of a plugin, in areas: `&[region::COMMANDS, general::COMMANDS]`.
+pub type Commands<A, R = Run<A>> = &'static [&'static [&'static Command<A, R>]];
+
+/// The commands of all areas, one after the other.
+pub fn all<A: App, R>(
+    commands: Commands<A, R>,
+) -> impl Iterator<Item = &'static Command<A, R>> + Clone {
+    commands.iter().flat_map(|area| area.iter().copied())
+}
+
+/// Commands that share a first word: `/group command`.
+///
+/// Its fields are there to be read; [`Group::new`] and what follows it make one.
+#[non_exhaustive]
+pub struct Group<A: App> {
+    /// The first word and its aliases, without the slash the player types.
+    pub names: &'static [&'static str],
+    /// Aliases that can be switched off.
+    pub familiar: &'static [&'static str],
+    /// Whatever else a group takes will belong to the plugin, such as arguments before the
+    /// command.
+    app: PhantomData<fn() -> A>,
+}
+
+impl<A: App> Group<A> {
+    /// A group with its first word and aliases for it, without the slash the player types.
+    pub const fn new(names: &'static [&'static str]) -> Self {
+        Self {
+            names,
+            familiar: &[],
+            app: PhantomData,
+        }
+    }
+
+    /// Aliases that can be switched off.
+    #[must_use]
+    pub const fn familiar(mut self, names: &'static [&'static str]) -> Self {
+        self.familiar = names;
+        self
+    }
+
+    /// The first word as typed: `/group`.
+    pub fn typed(&self) -> String {
+        format!("/{}", self.names.first().copied().unwrap_or_default())
+    }
+
+    /// Whether a word is the group's name or an alias, with or without slashes.
+    pub fn is_called(&self, name: &str) -> bool {
+        let name = name.trim_start_matches('/');
+        self.names.contains(&name) || self.familiar.contains(&name)
+    }
+}
+
+/// Groups are told apart by their names, since a constant has no place of its own in memory.
+impl<A: App> PartialEq for Group<A> {
+    fn eq(&self, other: &Self) -> bool {
+        self.names == other.names
+    }
+}
+
+impl<A: App> Eq for Group<A> {}
+
+impl<A: App> Debug for Group<A> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Group").field(&self.names).finish()
+    }
+}
+
+/// A command of the plugin `A`; `R` is what it runs.
+///
+/// Its fields are there to be read; [`Command::new`] and what follows it make one, so that a
+/// field more changes no command.
+#[non_exhaustive]
+pub struct Command<A: App, R: 'static = Run<A>> {
+    /// The group it belongs to; `None` for a command of its own.
+    pub group: Option<&'static Group<A>>,
+    /// Name and aliases, without the slash the player types: one word each.
+    pub names: &'static [&'static str],
+    /// Names of its own, outside of the group, that can be switched off.
+    pub familiar: &'static [&'static str],
+    /// The permission it needs. Operators have it by default.
+    pub permission: &'static str,
+    /// Whether the command itself asks for the permission.
+    pub asks_itself: bool,
+    /// Who can use it.
+    pub sender: SenderKind,
+    /// The beginning of its text keys: `<text>.help`, and `<text>.flag-a` for each flag.
+    pub text: &'static str,
+    /// Its arguments, declared with [`arguments!`](crate::arguments).
+    pub params: &'static [Param<A>],
+    /// What it runs.
+    pub run: R,
+}
+
+impl<A: App, R> Debug for Command<A, R> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Command")
+            .field("group", &self.group)
+            .field("names", &self.names)
+            .field("permission", &self.permission)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Who can use a command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SenderKind {
+    /// Everybody.
+    Any,
+    /// Only players in the game.
+    Player,
+}
+
+impl<A: App> Command<A> {
+    /// A command of its own for everybody, without arguments: names, permission and what it does.
+    pub const fn new(
+        names: &'static [&'static str],
+        permission: &'static str,
+        run: Run<A>,
+    ) -> Self {
+        Self::with(names, permission, run)
+    }
+}
+
+impl<A: App, R> Command<A, R> {
+    /// The same for a plugin that runs its commands itself. `R` has to be known where it is
+    /// called: the types of a closure's arguments come from it.
+    pub const fn with(names: &'static [&'static str], permission: &'static str, run: R) -> Self {
+        Self {
+            group: None,
+            names,
+            familiar: &[],
+            permission,
+            asks_itself: false,
+            sender: SenderKind::Any,
+            text: "",
+            params: &[],
+            run,
+        }
+    }
+
+    /// Puts it into a group.
+    #[must_use]
+    pub const fn within(mut self, group: &'static Group<A>) -> Self {
+        self.group = Some(group);
+        self
+    }
+
+    /// The beginning of its text keys: `<text>.help`, and `<text>.flag-a` for each flag.
+    #[must_use]
+    pub const fn text(mut self, text: &'static str) -> Self {
+        self.text = text;
+        self
+    }
+
+    /// Its arguments, declared with [`arguments!`](crate::arguments).
+    #[must_use]
+    pub const fn takes(mut self, params: &'static [Param<A>]) -> Self {
+        self.params = params;
+        self
+    }
+
+    /// Only players in the game can use it.
+    #[must_use]
+    pub const fn player(mut self) -> Self {
+        self.sender = SenderKind::Player;
+        self
+    }
+
+    /// The command asks for its permission itself, because that depends on its arguments. The
+    /// permission named here only stands in the help.
+    #[must_use]
+    pub const fn asks_itself(mut self) -> Self {
+        self.asks_itself = true;
+        self
+    }
+
+    /// Names of its own, outside of the group, that can be switched off.
+    #[must_use]
+    pub const fn familiar(mut self, names: &'static [&'static str]) -> Self {
+        self.familiar = names;
+        self
+    }
+}
+
+impl<A: App, R> Command<A, R> {
+    /// The command as typed by its first name: `//name` or `/group name`.
+    pub fn typed(&self) -> String {
+        let name = self.names.first().copied().unwrap_or_default();
+        match self.group.and_then(|group| group.names.first()) {
+            Some(group) => format!("/{group} {name}"),
+            None => format!("/{name}"),
+        }
+    }
+
+    /// The arguments as shown to players: `<pattern> [count=1] [-a] [-m <mask>]`.
+    pub fn usage(&self) -> String {
+        let mut usage = String::new();
+        for param in self.params {
+            let name = param.name;
+            // Writing to a string cannot fail.
+            let _ = match param.shape.role() {
+                Role::Required => write!(usage, " <{name}>"),
+                Role::Optional => write!(usage, " [{name}]"),
+                Role::Default(text) => write!(usage, " [{name}={text}]"),
+                Role::Many => write!(usage, " [{name}…]"),
+                Role::Switch(letter) => write!(usage, " [-{letter}]"),
+                Role::Setting(letter) => write!(usage, " [-{letter} <{name}>]"),
+                Role::Ignored(_) => Ok(()),
+            };
+        }
+        usage
+    }
+
+    /// What it does, in one sentence.
+    pub fn help(&self) -> Message {
+        Message::new(format!("{}.help", self.text))
+    }
+
+    /// What a flag does.
+    pub fn flag_help(&self, letter: char) -> Message {
+        Message::new(format!("{}.flag-{letter}", self.text))
+    }
+
+    /// Whether a sender with these permissions sees it in lists. Commands that ask for their
+    /// permission themselves are shown to everybody.
+    pub fn is_shown(&self, may: impl FnOnce(&str) -> bool) -> bool {
+        self.asks_itself || may(self.permission)
+    }
+
+    /// Whether a name, with or without slashes, is one of its own.
+    pub fn is_called(&self, name: &str) -> bool {
+        let name = name.trim_start_matches('/');
+        let mut names = self.names.iter().chain(self.familiar);
+        !name.is_empty() && names.any(|own| own.trim_start_matches('/') == name)
+    }
+}
+
+/// What a first word stands for.
+#[derive(Debug)]
+pub enum Root<A: App, R: 'static = Run<A>> {
+    /// One command.
+    Command(&'static Command<A, R>),
+    /// A group with its commands.
+    Group(&'static Group<A>, Vec<&'static Command<A, R>>),
+}
+
+/// All first words a plugin answers to, without the slash the player types.
+pub type Roots<A, R = Run<A>> = BTreeMap<String, Root<A, R>>;
+
+impl<A: App, R> Root<A, R> {
+    /// The command a line runs, and where its arguments start. `rest` is everything behind the
+    /// first word; a group needs a space behind the name of its command.
+    pub fn command(&self, rest: &str) -> Option<(&'static Command<A, R>, usize)> {
+        match self {
+            Self::Command(command) => Some((command, 0)),
+            Self::Group(_, commands) => {
+                let (name, _) = rest.split_once(' ')?;
+                let command = commands.iter().find(|c| c.names.contains(&name))?;
+                Some((command, name.len() + 1))
+            }
+        }
+    }
+}
+
+/// Whether names that can be switched off are wanted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Familiar {
+    /// All names.
+    With,
+    /// Only the plugin's own.
+    Without,
+}
+
+/// Whether a command typed with one slash more is the same one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Slashes {
+    /// Only as named: `warp` is `/warp`, `/set` is `//set`.
+    AsNamed,
+    /// As editors do: `warp` is also `//warp`, unless that is another command.
+    OneOrTwo,
+}
+
+/// The first words of some commands.
+pub fn roots<A: App, R>(
+    commands: impl Iterator<Item = &'static Command<A, R>>,
+    familiar: Familiar,
+    slashes: Slashes,
+) -> Roots<A, R> {
+    let mut roots = BTreeMap::new();
+    // `/size` and `//size` can be two commands. Names as declared go before those with a slash
+    // more.
+    let mut doubled = Vec::new();
+    let wanted = |names: &'static [&'static str]| match familiar {
+        Familiar::With => names,
+        Familiar::Without => &[],
+    };
+    for command in commands {
+        let own = if command.group.is_none() {
+            command.names
+        } else {
+            &[]
+        };
+        for name in wanted(command.familiar).iter().chain(own) {
+            roots.insert((*name).to_owned(), Root::Command(command));
+            doubled.extend(with_two_slashes(name, slashes).map(|name| (name, command)));
+        }
+        let Some(group) = command.group else {
+            continue;
+        };
+        let names = group.names.iter().chain(wanted(group.familiar));
+        for name in names.flat_map(|name| spellings(name, slashes)) {
+            let root = roots
+                .entry(name)
+                .or_insert_with(|| Root::Group(group, Vec::new()));
+            if let Root::Group(_, commands) = root {
+                commands.push(command);
+            }
+        }
+    }
+    for (name, command) in doubled {
+        roots.entry(name).or_insert(Root::Command(command));
+    }
+    roots
+}
+
+/// The names as registered: `schem` also as `/schem` if both `/schem` and `//schem` shall work.
+fn spellings(name: &str, slashes: Slashes) -> impl Iterator<Item = String> {
+    std::iter::once(name.to_owned()).chain(with_two_slashes(name, slashes))
+}
+
+/// Names made of symbols only exist as they are.
+fn with_two_slashes(name: &str, slashes: Slashes) -> Option<String> {
+    let is_word = name.starts_with(char::is_alphanumeric);
+    (slashes == Slashes::OneOrTwo && is_word).then(|| format!("/{name}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::args::Switch;
+    use super::super::bare::Bare;
+    use super::*;
+    use crate::arguments;
+
+    type Double = Command<Bare, fn(&str, u32) -> usize>;
+
+    const GROUP: Group<Bare> = Group::new(&["group", "g"]).familiar(&["old"]);
+
+    arguments! {
+        #[allow(dead_code, reason = "only its description is looked at")]
+        struct Input for Bare {
+            twice: bool = Switch('t'),
+        }
+    }
+
+    const PLAIN: Double = Double::with(&["/plain"], "x.plain", |text, more| {
+        text.len() + usize::try_from(more).unwrap()
+    });
+    const BUILT: Double = Double::with(&["a", "b"], "x.a", |text, _| text.len())
+        .within(&GROUP)
+        .text("x.a")
+        .takes(Input::PARAMS)
+        .player()
+        .asks_itself()
+        .familiar(&["c"]);
+
+    #[test]
+    fn what_was_not_said_has_a_default() {
+        assert_eq!(
+            (PLAIN.typed(), PLAIN.usage()),
+            ("//plain".into(), String::new())
+        );
+        assert_eq!((PLAIN.group, PLAIN.sender), (None, SenderKind::Any));
+        assert!(!PLAIN.asks_itself && !PLAIN.is_shown(|_| false));
+        assert_eq!((PLAIN.run)("abc", 2), 5);
+
+        assert_eq!(
+            (BUILT.typed(), BUILT.usage()),
+            ("/group a".into(), " [-t]".into())
+        );
+        assert_eq!(
+            (BUILT.group, BUILT.sender),
+            (Some(&GROUP), SenderKind::Player)
+        );
+        assert!(BUILT.is_shown(|_| false));
+        assert_eq!(BUILT.flag_help('t'), Message::new("x.a.flag-t"));
+        assert!(BUILT.is_called("//c") && !BUILT.is_called("plain"));
+    }
+
+    #[test]
+    fn first_words_follow_from_the_names() {
+        const SIZE: Double = Double::with(&["size"], "x.size", |_, _| 0);
+        const OTHER_SIZE: Double = Double::with(&["/size"], "x.other", |_, _| 0);
+        const ALL: Commands<Bare, fn(&str, u32) -> usize> =
+            &[&[&PLAIN, &BUILT], &[&SIZE, &OTHER_SIZE]];
+        let names = |familiar, slashes| -> Vec<String> {
+            roots(all(ALL), familiar, slashes).into_keys().collect()
+        };
+        assert_eq!(
+            names(Familiar::Without, Slashes::AsNamed),
+            ["/plain", "/size", "g", "group", "size"]
+        );
+        assert_eq!(
+            names(Familiar::With, Slashes::OneOrTwo),
+            [
+                "/c", "/g", "/group", "/old", "/plain", "/size", "c", "g", "group", "old", "size"
+            ]
+        );
+        let roots = roots(all(ALL), Familiar::With, Slashes::OneOrTwo);
+        let permission = |first: &str, rest: &str| {
+            let (command, start) = roots[first].command(rest)?;
+            Some((command.permission, start))
+        };
+        assert_eq!(permission("/size", ""), Some(("x.other", 0)));
+        assert_eq!(permission("group", "b -t"), Some(("x.a", 2)));
+        assert_eq!(permission("group", "b"), None);
+    }
+}

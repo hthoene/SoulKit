@@ -92,7 +92,7 @@ impl<'a> Reference<'a> {
     }
 
     fn command<A: App, R: 'static>(&mut self, command: &'static Command<A, R>) {
-        let usage = code(&format!("{}{}", command.typed(), command.usage()));
+        let usage = code(&command.syntax());
         let help = self.prose(&command.help());
         self.line(&format!("\n### {usage}\n\n{help}\n"));
 

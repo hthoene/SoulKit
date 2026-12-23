@@ -19,7 +19,7 @@ use std::path::PathBuf;
 pub(crate) use commands::keys_in_code;
 #[cfg(feature = "commands")]
 pub use commands::{
-    English, Somebody, Typed, check_commands, check_random_lines, complete_line, type_line,
+    English, Somebody, Typed, agree, check_commands, check_random_lines, complete_line, type_line,
 };
 #[cfg(feature = "commands")]
 pub use reference::{Reference, code};

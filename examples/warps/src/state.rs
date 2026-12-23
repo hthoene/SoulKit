@@ -1,15 +1,16 @@
 //! The warps and the settings.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
-use soulkit::config::{Current, Whole};
+use soulkit::config::{Current, Named, Whole};
 use soulkit::files::{self, Problem};
 use soulkit::message::Message;
+use soulkit::pos::BlockPos;
 use soulkit::settings;
 use soulkit_server::{Soon, Wait};
 
@@ -19,12 +20,22 @@ const WAIT: Wait = Wait {
 };
 
 settings! {
-    /// Settings of Warps. `/warps reload` reads them again.
-    pub struct Settings {
+    /// How players travel to a warp that does not say otherwise.
+    pub struct Travel {
         /// Seconds between typing /warp and the teleport.
         delay_seconds: u32 = 0 => Whole(0, 60),
+    }
+}
+
+settings! {
+    /// Settings of Warps. `/warps reload` reads them again.
+    pub struct Settings {
         /// Warps there may be at most.
         most_warps: u32 = 100 => Whole(1, 10_000),
+        defaults: Travel,
+        /// A section for each warp that differs from [defaults], such as [warps.home].
+        /// `/editwarp home delay 3` writes one.
+        warps: Named<Travel> => defaults,
     }
 }
 
@@ -35,6 +46,33 @@ pub struct Place {
     pub at: [f64; 3],
     pub yaw: f32,
     pub pitch: f32,
+    /// The UUID of the player who has set it or got it.
+    #[serde(default)]
+    pub owner: Option<String>,
+    /// The UUIDs of those who may use it besides the owner; without a list everybody.
+    #[serde(default)]
+    pub guests: Option<BTreeSet<String>>,
+}
+
+impl Place {
+    /// Whether a player may travel there.
+    pub fn admits(&self, player: u128) -> bool {
+        let id = uuid(player);
+        let is_guest = |guests: &BTreeSet<String>| guests.contains(&id);
+        self.owner.as_ref() == Some(&id) || self.guests.as_ref().is_none_or(is_guest)
+    }
+
+    /// Whether somebody in this block stands on it.
+    pub fn is_in(&self, world: &str, at: BlockPos) -> bool {
+        let middle = [at.x, at.y, at.z].map(|n| f64::from(n) + 0.5);
+        let mut pairs = self.at.into_iter().zip(middle);
+        self.world == world && pairs.all(|(at, middle)| (at - middle).abs() <= 0.5)
+    }
+}
+
+/// A UUID as `warps.json` has it, since a number of that size is none in JSON.
+pub fn uuid(player: u128) -> String {
+    format!("{player:032x}")
 }
 
 type Places = BTreeMap<String, Place>;

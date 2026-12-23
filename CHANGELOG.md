@@ -2,8 +2,17 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## 0.1.11 (2026-12-24)
+## 0.1.12 (2026-12-24)
 
+- `scripts/check.sh` builds its packages with a profile of its own, `checks`, into `target/checks/dist/`: thin instead of fat LTO, never for a release. A plugin that takes this over needs `[profile.checks]` in its `Cargo.toml`.
+
+## 0.1.11 (2026-12-23)
+
+- `Call::confirm` and `command::confirm`: a command asks the sender or another player before it goes on. `Command::confirm` makes the command that agrees. After the answer the first command runs again from its beginning, and only with the same stamp does the answer count.
+- `command::players::SomePlayers`: players by name or UUID who need not be in the game, several with commas, `*` for everybody. `Caller::find_player` and `Caller::player_name` ask for one; a plugin with a `Caller` of its own finds only players in the game until it implements them, for instance with `who::known` and `who::name`.
+- For tests: `testing::agree` is the answer of another player, and `Somebody` has the fields `absent` and `question`.
+- `command::Before`: an argument between the names of group and command, `/zoo pen-3 feed`, for the commands that declare one. `Command::syntax` is the whole line as shown to players. A plugin that implements `register::Runs` itself and wants such commands also implements `run_in` and `suggest_in`.
+- Names of several words in a group, `set home`. If there is a command `set` as well, the longer name counts.
 - `config::Named`: sections with names an admin chooses, such as `[worlds.arena]`. What a section does not say is as in another section of the same settings, `worlds: Named<World> => world_defaults`, or as in a base from another file. Only what a section says itself is written.
 - `Current::change` changes settings for a command: in force at once and in the file, where comments and all other values stay. A value the rules refuse changes nothing.
 

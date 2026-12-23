@@ -11,9 +11,12 @@ ID=$(python3 scripts/project.py id) || exit 1
 # The packer of the same soulshale-wasm commit as the guest in Cargo.lock, built once.
 # A debug build: it is ready sooner, and packing takes no time.
 packer() {
-    [ -x "$PACKER" ] || CARGO_TARGET_DIR=$TARGET/tools cargo install --debug --locked \
-        --root "${PACKER%/bin/*}" --git https://github.com/hthoene/soulshale-wasm --rev "$REV" \
-        soulshale-wasm-pack
+    local rev root
+    rev=$(python3 scripts/project.py wasm-rev) || return 1
+    root=${XDG_CACHE_HOME:-$HOME/.cache}/soulshale-plugin-tools/$rev
+    PACKER=$root/bin/soulshale-wasm
+    [ -x "$PACKER" ] || CARGO_TARGET_DIR=$TARGET/tools cargo install --debug --locked --root "$root" \
+        --git https://github.com/hthoene/soulshale-wasm --rev "$rev" soulshale-wasm-pack
 }
 
 native() {
@@ -21,12 +24,7 @@ native() {
 }
 
 component() {
-    local REV PACKER pids=()
-    REV=$(python3 scripts/project.py wasm-rev) || return 1
-    PACKER=${XDG_CACHE_HOME:-$HOME/.cache}/soulshale-plugin-tools/$REV/bin/soulshale-wasm
-    packer & pids+=($!)
-    wasm build --profile "$PROFILE" -p "$ID" & pids+=($!)
-    all "${pids[@]}" && python3 scripts/bundle.py wasm "$PACKER"
+    packer && wasm build --profile "$PROFILE" -p "$ID" && python3 scripts/bundle.py wasm "$PACKER"
 }
 
 case ${1:-} in

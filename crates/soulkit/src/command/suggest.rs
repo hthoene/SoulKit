@@ -6,7 +6,8 @@ use super::App;
 use super::args::{Param, Role, assign, is_flags};
 use super::caller::Caller;
 use super::kind::Rest;
-use super::line::{Token, split};
+use super::line::{Brackets, Token, split};
+use super::spec::{Command, Commands, Group, members, named};
 
 /// Texts that can replace the end of a line.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -67,33 +68,80 @@ impl<'a> Offers<'a> {
             self.found.push((self.from, text.to_owned()));
         }
     }
+
+    /// What was found, with where each text goes. `rest` says that they are part of a longer text.
+    fn into_places(self, current: &Token<'_>, rest: bool) -> Vec<(usize, String)> {
+        let begun = is_begun(current);
+        let places = self.found.into_iter().map(|(at, text)| {
+            let at = match at {
+                0 => current.start,
+                at if begun => current.start + 1 + at,
+                at => current.place(at),
+            };
+            if at > current.start || rest {
+                return (at, text);
+            }
+            (at, quote(current.raw, text))
+        });
+        places.collect()
+    }
+}
+
+/// Whether a player has begun with a quote, which is not part of the text yet.
+fn is_begun(token: &Token<'_>) -> bool {
+    token.open == Some(token.start) && token.raw.starts_with(['"', '\''])
+}
+
+/// What a player means so far.
+fn typed<'a>(token: &Token<'a>) -> Cow<'a, str> {
+    if is_begun(token) {
+        Cow::Borrowed(&token.raw[1..])
+    } else {
+        token.text()
+    }
+}
+
+/// The piece at the end of a line, which can still grow, and those in front of it.
+fn last_piece(line: &str, brackets: Brackets) -> (Vec<Token<'_>>, Token<'_>) {
+    let mut tokens = split(line, brackets);
+    let last = tokens.pop_if(|last| last.end() == line.len());
+    let nothing = Token {
+        start: line.len(),
+        raw: "",
+        open: None,
+        verbatim: false,
+        brackets,
+    };
+    (tokens, last.unwrap_or(nothing))
 }
 
 /// Whether a text begins like the typed one, or one of its words does: `pla` finds
 /// `minecraft:oak_planks`.
 fn matches(text: &str, typed: &str) -> bool {
-    let begins = |text: &str| {
-        text.get(..typed.len())
-            .is_some_and(|start| start.eq_ignore_ascii_case(typed))
-    };
-    begins(text)
+    begins(text, typed)
         || text
             .match_indices([':', '_', '/'])
-            .any(|(at, _)| begins(&text[at + 1..]))
+            .any(|(at, _)| begins(&text[at + 1..], typed))
+}
+
+fn begins(text: &str, typed: &str) -> bool {
+    text.get(..typed.len())
+        .is_some_and(|start| start.eq_ignore_ascii_case(typed))
 }
 
 /// What can stand at the end of a line of arguments.
 pub fn suggest<A: App>(params: &[Param<A>], line: &str, caller: &dyn Caller<A>) -> Suggestions {
-    let mut tokens = split(line, A::BRACKETS);
-    let current = tokens
-        .pop_if(|last| last.end() == line.len())
-        .unwrap_or(Token {
-            start: line.len(),
-            raw: "",
-            open: None,
-            verbatim: false,
-            brackets: A::BRACKETS,
-        });
+    suggest_behind(None, params, line, caller)
+}
+
+/// The same with what stands in front of the command.
+fn suggest_behind<A: App>(
+    front: Option<Token<'_>>,
+    params: &[Param<A>],
+    line: &str,
+    caller: &dyn Caller<A>,
+) -> Suggestions {
+    let (tokens, current) = last_piece(line, A::BRACKETS);
     let Ok(before) = assign(params, line, &tokens, 1, caller) else {
         return Suggestions::default();
     };
@@ -101,7 +149,10 @@ pub fn suggest<A: App>(params: &[Param<A>], line: &str, caller: &dyn Caller<A>) 
         let given = before
             .given(params)
             .map(|(param, token)| (param, token.text()));
-        given.collect::<Vec<_>>()
+        let is_front = |param: &&Param<A>| param.shape.role() == Role::Before;
+        let front = front.zip(params.iter().find(is_front));
+        let front = front.map(|(token, param)| (param.name, token.text()));
+        given.chain(front).collect::<Vec<_>>()
     };
     let kind = |param: usize| params.get(param).and_then(|param| param.shape.kind());
     if let Some((param, start)) = before.rest {
@@ -113,13 +164,7 @@ pub fn suggest<A: App>(params: &[Param<A>], line: &str, caller: &dyn Caller<A>) 
         return collect(line, found.map(|(at, text)| (start + at, text)).collect());
     }
 
-    // The quote a player has begun with is not part of the text yet.
-    let begun = current.open == Some(current.start) && current.raw.starts_with(['"', '\'']);
-    let typed = if begun {
-        Cow::Borrowed(&current.raw[1..])
-    } else {
-        current.text()
-    };
+    let typed = typed(&current);
     let mut offers = Offers::new(&typed, earlier());
     let mut rest = false;
     let mut flags = Vec::new();
@@ -142,7 +187,7 @@ pub fn suggest<A: App>(params: &[Param<A>], line: &str, caller: &dyn Caller<A>) 
         }
         if !dash {
             for (index, param) in params.iter().enumerate().skip(before.next) {
-                if param.shape.role().letter().is_some() {
+                if !param.shape.role().has_place() {
                     continue;
                 }
                 if let Some(kind) = kind(index) {
@@ -156,18 +201,92 @@ pub fn suggest<A: App>(params: &[Param<A>], line: &str, caller: &dyn Caller<A>) 
             }
         }
     }
-    let found = offers.found.into_iter().map(|(at, text)| {
-        let at = match at {
-            0 => current.start,
-            at if begun => current.start + 1 + at,
-            at => current.place(at),
-        };
-        if at > current.start || rest {
-            return (at, text);
+    let mut found = offers.into_places(&current, rest);
+    found.extend(flags);
+    collect(line, found)
+}
+
+/// What can stand at the end of a line behind the name of a group: the names of its commands the
+/// sender may use, their arguments, and what can stand in front of a command.
+pub fn suggest_in<A: App, R>(
+    commands: Commands<A, R>,
+    group: &'static Group<A>,
+    line: &str,
+    caller: &dyn Caller<A>,
+) -> Suggestions {
+    let shown = members(commands, group);
+    let shown: Vec<_> = shown
+        .filter(|command| command.is_shown(|node| caller.may(node)))
+        .collect();
+    let mut found = next_words(&shown, line, 0);
+    found.extend(arguments_of(&shown, None, line, 0, caller));
+    let (before, current) = last_piece(line, A::BRACKETS);
+    if let Some(&front) = before.first() {
+        if found.is_empty() && named(shown.iter().copied(), line).is_none() {
+            let behind = line.get(front.end()..).unwrap_or_default();
+            let start = line.len() - behind.trim_start().len();
+            let takes_it: Vec<_> = shown.into_iter().filter(|c| c.before().is_some()).collect();
+            found.extend(next_words(&takes_it, line, start));
+            found.extend(arguments_of(&takes_it, Some(front), line, start, caller));
         }
-        (at, quote(current.raw, text))
-    });
-    collect(line, found.chain(flags).collect())
+        return collect(line, found);
+    }
+    let mut names = Vec::new();
+    for param in shown.iter().filter_map(|command| command.before()) {
+        if names.contains(&param.name) {
+            continue;
+        }
+        names.push(param.name);
+        if let Some(kind) = param.shape.kind() {
+            let typed = typed(&current);
+            let mut offers = Offers::new(&typed, Vec::new());
+            kind.suggest(caller, &mut offers);
+            found.extend(offers.into_places(&current, false));
+        }
+    }
+    collect(line, found)
+}
+
+/// How the name of a command that begins at `start` can go on, word by word.
+fn next_words<A: App, R>(
+    commands: &[&'static Command<A, R>],
+    line: &str,
+    start: usize,
+) -> Vec<(usize, String)> {
+    let typed = line.get(start..).unwrap_or_default();
+    let word = typed.rfind(' ').map_or(0, |at| at + 1);
+    let mut found = Vec::new();
+    for name in commands.iter().flat_map(|command| command.names) {
+        if !name.starts_with(&typed[..word]) {
+            continue;
+        }
+        let next = name[word..].split(' ').next().unwrap_or_default();
+        let next = (start + word, next.to_owned());
+        if begins(&next.1, &typed[word..]) && !found.contains(&next) {
+            found.push(next);
+        }
+    }
+    found
+}
+
+/// What can stand behind the name of a command that begins at `start`, if one stands there.
+fn arguments_of<A: App, R>(
+    commands: &[&'static Command<A, R>],
+    front: Option<Token<'_>>,
+    line: &str,
+    start: usize,
+    caller: &dyn Caller<A>,
+) -> Vec<(usize, String)> {
+    let typed = line.get(start..).unwrap_or_default();
+    let words = typed.rfind(' ').map_or("", |at| &typed[..=at]);
+    let Some((command, end)) = named(commands.iter().copied(), words) else {
+        return Vec::new();
+    };
+    let start = start + end + 1;
+    let arguments = line.get(start..).unwrap_or_default();
+    let found = suggest_behind(front, command.params, arguments, caller);
+    let texts = found.texts.into_iter();
+    texts.map(|text| (start + found.start, text)).collect()
 }
 
 /// Puts a text into quotes if it needs them or the player has begun with one.

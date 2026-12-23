@@ -19,8 +19,16 @@ impl<T: Copy + Default, const N: usize> Few<T, N> {
     /// An empty list.
     #[inline]
     pub fn new() -> Self {
+        Self::filled(T::default())
+    }
+}
+
+impl<T: Copy, const N: usize> Few<T, N> {
+    /// An empty list of something without a default. The filler never shows up.
+    #[inline]
+    pub const fn filled(filler: T) -> Self {
         Self {
-            first: [T::default(); N],
+            first: [filler; N],
             len: 0,
             all: Vec::new(),
         }

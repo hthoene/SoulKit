@@ -139,6 +139,8 @@ impl Squares {
             | Action::PlaceThing
             | Action::PlaceVehicle
             | Action::MoveItem
+            | Action::TakeItem
+            | Action::SoakUp
             | Action::Land
             | Action::BurstWind
             | Action::FlowWater

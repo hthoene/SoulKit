@@ -3,8 +3,6 @@
 //! A click is decided when it begins: for most blocks and beings no other event follows. What
 //! places a block, a boat or a fluid is asked for then, and not here.
 
-use std::fmt::Debug;
-
 use soulkit_protect::catalog::{Held, Kind, Look};
 use soulkit_protect::{Action, Being, BlockState, Case, What};
 use soulkit_server::sdk::abi::events::{interact, menu_flag};
@@ -16,7 +14,7 @@ use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result, Uuid};
 use soulkit_server::worlds;
 
 use super::read::{beside, block, held, what_is_at};
-use super::{Handlers, Topic, things};
+use super::{Handlers, IsTopic, Topic, things};
 use crate::{Protects, refuse};
 
 const MAIN_HAND: &str = "weapon.mainhand";
@@ -29,7 +27,7 @@ const TRADING: &str = "minecraft:merchant";
 pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
 where
     P: Protects + ConcurrentPlugin,
-    T: Copy + Debug + From<Topic>,
+    T: IsTopic,
 {
     handlers.add::<PlayerInteract>(Topic::Use, use_block)?;
     handlers.add::<PlayerInteractEntity>(Topic::UseBeing, use_being)?;

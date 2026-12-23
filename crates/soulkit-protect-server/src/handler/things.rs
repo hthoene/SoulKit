@@ -1,8 +1,5 @@
 //! Frames, paintings, armour stands, boats and other things players place, change and break.
 
-use std::cell::Cell;
-use std::fmt::Debug;
-
 use soulkit_protect::{Action, Being, Case, What};
 use soulkit_server::sdk::abi::events::{gameplay_action, item_frame_action, spawn_reason};
 use soulkit_server::sdk::event::{
@@ -11,15 +8,16 @@ use soulkit_server::sdk::event::{
 };
 use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result, Uuid};
 use soulkit_server::worlds;
+use std::cell::Cell;
 
 use super::read::{beside, block, named, what_is_at};
-use super::{Handlers, Topic};
+use super::{Handlers, IsTopic, Topic};
 use crate::{Protects, refuse};
 
 pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
 where
     P: Protects + ConcurrentPlugin,
-    T: Copy + Debug + From<Topic>,
+    T: IsTopic,
 {
     handlers.add::<PlayerItemFrameChange>(Topic::Frame, frame)?;
     handlers.add::<EntitySpawn>(Topic::Hatch, hatch)?;

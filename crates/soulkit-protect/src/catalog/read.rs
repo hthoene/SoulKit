@@ -149,6 +149,12 @@ impl Catalog {
         }
     }
 
+    /// How far bone meal on this block can reach; `None` if it changes only the block itself.
+    #[inline]
+    pub fn fertile(&self, block: BlockState) -> Option<Reach> {
+        self.class(block).is_ground().then_some(nature::FERTILE)
+    }
+
     /// Where a block is that lies here: both halves of a door, a bed, a tall plant, a double chest.
     #[inline]
     pub fn halves(&self, block: BlockState, at: BlockPos) -> Halves {

@@ -1,9 +1,8 @@
 //! Blocks changed by players: broken, placed, taken or poured with a bucket, grown with bone meal.
 
-use std::fmt::Debug;
-
 use soulkit::pos::BlockPos;
-use soulkit_protect::{Action, BlockState, Case, What};
+use soulkit_protect::catalog::Held;
+use soulkit_protect::{Action, BlockState, Case, Subject, What};
 use soulkit_server::sdk::abi::events::bucket_action;
 use soulkit_server::sdk::event::{
     BlockBreak, BlockFertilize, BlockPlace, BucketEvent, Event as _, PlayerBlockEvent, PlayerBucket,
@@ -11,18 +10,22 @@ use soulkit_server::sdk::event::{
 use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result};
 
 use super::read::{block, held, named, what_is_at};
-use super::{Handlers, Topic};
+use super::{Handlers, IsTopic, Topic};
 use crate::{Protects, refuse};
 
 pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
 where
     P: Protects + ConcurrentPlugin,
-    T: Copy + Debug + From<Topic>,
+    T: IsTopic,
 {
     handlers.add::<BlockBreak>(Topic::Break, |protects, ctx, event| {
         change(protects, ctx, event, [Action::Break, Action::SplitChest]);
     })?;
     handlers.add::<BlockPlace>(Topic::Place, |protects, ctx, event| {
+        // Lighting something has questions of its own, which other handlers ask.
+        if held(&protects.kept().catalog(), event.item()) == Held::Lighter {
+            return;
+        }
         change(protects, ctx, event, [Action::Place, Action::JoinChest]);
     })?;
     handlers.add::<PlayerBucket>(Topic::Bucket, bucket)?;
@@ -80,6 +83,23 @@ fn fertilize<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PlayerBlockEv
     let state = BlockState(event.state());
     let catalog = protects.kept().catalog();
     let case = Case::new(catalog.fertilized(state), What::Block(state));
+    // The event does not name what grows, so all of it may as soon as it may everywhere.
+    if let Some(reach) = catalog.fertile(state) {
+        drop(catalog);
+        let at = block(event.pos());
+        let who = || Subject::Player(player.to_u128());
+        let world = event.world();
+        refuse::whole(
+            protects,
+            ctx,
+            event,
+            world,
+            case,
+            (reach.around(at), at),
+            who,
+        );
+        return;
+    }
     let places = catalog.halves(state, block(event.pos()));
     drop(catalog);
     let world = event.world();

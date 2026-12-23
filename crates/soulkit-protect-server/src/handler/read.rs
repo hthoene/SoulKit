@@ -45,3 +45,14 @@ pub(super) fn held(catalog: &Catalog, item: ItemRef<'_>) -> Held {
 pub(super) fn named(player: Uuid) -> Option<Uuid> {
     (player.to_u128() != 0).then_some(player)
 }
+
+/// The block at a place; `None` if the server does not say it, as where nothing is loaded.
+pub(super) fn state_at(ctx: &Ctx<'_>, world: WorldHandle, at: BlockPos) -> Option<BlockState> {
+    let at = sdk::BlockPos {
+        x: at.x,
+        y: at.y,
+        z: at.z,
+    };
+    let state = ctx.world(world).block(at).ok()?;
+    Some(BlockState(state.0))
+}

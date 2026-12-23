@@ -1,5 +1,7 @@
 //! What grows, forms, melts and flows by itself, and how far a tree can reach.
 
+use soulkit::pos::{BlockBox, BlockPos};
+
 use crate::Action;
 
 /// Blocks of one kind.
@@ -19,16 +21,29 @@ pub(super) struct Row {
     pub trees: Option<[Reach; 2]>,
 }
 
-/// How far a tree can reach from its sapling, in blocks.
+/// How far something can reach from the block where it begins, in blocks: a tree from its sapling,
+/// bone meal from the ground it is used on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Reach {
     /// In all four directions.
     pub side: i32,
-    /// Above the sapling.
+    /// Above the block.
     pub up: i32,
     /// Below it.
     pub down: i32,
 }
+
+impl Reach {
+    /// The box it can reach from this block.
+    pub fn around(self, block: BlockPos) -> BlockBox {
+        let Self { side, up, down } = self;
+        let low = block.offset([-side, -down, -side]);
+        BlockBox::new(low, block.offset([side, up, side]))
+    }
+}
+
+/// Bone meal on the ground wanders seven steps to the side and as many up or down.
+pub(super) const FERTILE: Reach = reach(7, 8, 7);
 
 const NOTHING: Row = Row {
     blocks: &[],

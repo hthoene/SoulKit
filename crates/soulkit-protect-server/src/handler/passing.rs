@@ -1,7 +1,5 @@
 //! What players do to blocks by only being there. Plates and the like are in `using`.
 
-use std::fmt::Debug;
-
 use soulkit_protect::{Action, BlockState, Case, Subject, What};
 use soulkit_server::sdk::abi::events::cauldron_reason;
 use soulkit_server::sdk::event::{
@@ -10,13 +8,13 @@ use soulkit_server::sdk::event::{
 use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result, Uuid};
 
 use super::read::{block, what_is_at};
-use super::{Handlers, Topic};
+use super::{Handlers, IsTopic, Topic};
 use crate::{Protects, refuse};
 
 pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
 where
     P: Protects + ConcurrentPlugin,
-    T: Copy + Debug + From<Topic>,
+    T: IsTopic,
 {
     handlers.add::<CauldronLevelChange>(Topic::Pass, cauldron)?;
     handlers.add::<EntityChangeBlock>(Topic::Pass, change)

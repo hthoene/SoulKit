@@ -4,9 +4,16 @@
 //! such as loggers, see the outcome.
 
 mod blocks;
+mod dispensers;
+mod falling;
+mod hoppers;
+mod nature;
 mod passing;
+mod pistons;
 mod read;
+mod sponges;
 mod things;
+mod trees;
 mod using;
 
 use std::fmt::Debug;
@@ -46,7 +53,46 @@ pub enum Topic {
     Pass,
     /// Players placing things such as armour stands, and breaking frames and paintings.
     Thing,
+    /// Pistons moving and breaking blocks.
+    Piston,
+    /// Items going from one container to another.
+    MoveItem,
+    /// Hoppers taking up items that lie around.
+    TakeItem,
+    /// Sponges soaking up water.
+    SoakUp,
+    /// Dispensers doing something with what is in front of them.
+    Dispense,
+    /// Falling blocks that land.
+    Land,
+    /// Fluids flowing.
+    Flow,
+    /// Fires that begin.
+    Ignite,
+    /// Blocks burning away.
+    Burn,
+    /// Plants and stones growing.
+    Grow,
+    /// Blocks spreading to others.
+    Spread,
+    /// Blocks forming, such as snow, ice and stone.
+    Form,
+    /// Blocks melting and fading.
+    Fade,
+    /// Leaves decaying.
+    Decay,
+    /// Farmland getting wet.
+    Moisten,
+    /// Blocks beings leave behind where they walk.
+    Trail,
+    /// Trees growing.
+    GrowTree,
 }
+
+/// What handlers are registered for: [`Topic`], or a type of the plugin with topics of its own.
+pub trait IsTopic: Copy + Debug + From<Topic> {}
+
+impl<T: Copy + Debug + From<Topic>> IsTopic for T {}
 
 impl Topic {
     /// What its handlers ask for. If nothing has a say in any of these, they can rest. Of actions
@@ -112,6 +158,65 @@ impl Topic {
                 Action::PlaceVehicle,
                 Action::BreakHanging,
             ],
+            Self::Piston => &[Action::PushBlock],
+            Self::MoveItem => &[Action::MoveItem],
+            Self::TakeItem => &[Action::TakeItem],
+            Self::SoakUp => &[Action::SoakUp],
+            Self::Dispense => &[
+                Action::Place,
+                Action::Break,
+                Action::Light,
+                Action::LightTnt,
+                Action::Fertilize,
+                Action::BurstWind,
+                Action::PlaceVehicle,
+                Action::PlaceThing,
+                Action::SpawnBeing,
+                Action::UseBeing,
+            ],
+            Self::Land => &[Action::Land],
+            Self::Flow => &[Action::FlowWater, Action::FlowLava],
+            Self::Ignite => &[
+                Action::Light,
+                Action::LightByLava,
+                Action::LightByLightning,
+                Action::SpreadFire,
+            ],
+            Self::Burn => &[Action::Burn],
+            Self::Grow => &[
+                Action::GrowCrop,
+                Action::GrowKelp,
+                Action::GrowVine,
+                Action::GrowRock,
+            ],
+            Self::Spread => &[
+                Action::GrowCrop,
+                Action::GrowKelp,
+                Action::GrowVine,
+                Action::GrowRock,
+                Action::SpreadGrass,
+                Action::SpreadMycelium,
+                Action::SpreadMushroom,
+                Action::SpreadSculk,
+            ],
+            Self::Form => &[
+                Action::HardenLava,
+                Action::HardenConcrete,
+                Action::SettleSnow,
+                Action::FreezeWater,
+                Action::WeatherCopper,
+            ],
+            Self::Fade => &[
+                Action::MeltSnow,
+                Action::MeltIce,
+                Action::MeltFrostedIce,
+                Action::DryCoral,
+                Action::DryFarmland,
+            ],
+            Self::Decay => &[Action::DecayLeaves],
+            Self::Moisten => &[Action::MoistenFarmland],
+            Self::Trail => &[Action::TrailSnow, Action::FreezeUnderfoot],
+            Self::GrowTree => &[Action::GrowTree],
         }
     }
 }
@@ -121,7 +226,7 @@ impl Topic {
 pub fn register<P, T>(load: &mut Load<P, Concurrent>, wake: &mut Wake<T>) -> Result<()>
 where
     P: Protects + ConcurrentPlugin,
-    T: Copy + Debug + From<Topic>,
+    T: IsTopic,
 {
     players::register(load)?;
     load.on::<ResourcesReloaded>()
@@ -131,6 +236,13 @@ where
     using::register(&mut handlers)?;
     things::register(&mut handlers)?;
     passing::register(&mut handlers)?;
+    pistons::register(&mut handlers)?;
+    hoppers::register(&mut handlers)?;
+    dispensers::register(&mut handlers)?;
+    falling::register(&mut handlers)?;
+    nature::register(&mut handlers)?;
+    sponges::register(&mut handlers)?;
+    trees::register(&mut handlers)?;
     wake.rest(|_| false);
     Ok(())
 }
@@ -144,7 +256,7 @@ struct Handlers<'a, P, T> {
 impl<P, T> Handlers<'_, P, T>
 where
     P: Protects + ConcurrentPlugin,
-    T: Copy + Debug + From<Topic>,
+    T: IsTopic,
 {
     fn add<E: EventKind>(
         &mut self,

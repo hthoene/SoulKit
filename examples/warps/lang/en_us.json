@@ -1,0 +1,17 @@
+{
+  "warps.delwarp.done": "The warp %s is gone.",
+  "warps.delwarp.help": "Deletes a warp.",
+  "warps.kind.warp": "the name of a warp",
+  "warps.list.about": "Warps %s (%s) on %s",
+  "warps.list.help": "Lists all warps, or reads settings and texts again.",
+  "warps.list.names": "Warps: %s",
+  "warps.list.none": "There are no warps yet. /setwarp makes one.",
+  "warps.no-warp": "There is no warp with this name.",
+  "warps.setwarp.done": "%s is a warp now.",
+  "warps.setwarp.full": "There are %s warps already, and config.toml allows no more.",
+  "warps.setwarp.help": "Makes the place where you stand a warp, or moves one there.",
+  "warps.store.damaged": "The file cannot be read (%s). It is now called %s, and there are no warps.",
+  "warps.warp.going": "You are on your way to %s.",
+  "warps.warp.help": "Takes you to a warp.",
+  "warps.warp.world-gone": "The world of this warp is not loaded."
+}

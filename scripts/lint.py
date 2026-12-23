@@ -7,7 +7,7 @@ import re
 import sys
 import tomllib
 
-from project import LOCKED, ROOT, run
+from project import ID, LOCKED, PLUGIN, ROOT, run
 
 MAX_LINES = 1500
 # The one file that may ask for the target.
@@ -29,11 +29,20 @@ SHARED = [
     "deny.toml",
     "rust-toolchain.toml",
     "rustfmt.toml",
+    "scripts/bundle.py",
     "scripts/env.sh",
     "scripts/lint.py",
+    "scripts/package.sh",
     "scripts/project.py",
 ]
 CONVENTIONS = "docs/CONVENTIONS.md"
+NATIVE_TARGETS = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+    "x86_64-apple-darwin",
+    "aarch64-apple-darwin",
+]
 
 problems = []
 
@@ -86,6 +95,31 @@ def check_manifests():
                 problem(where, "needs `#![forbid(unsafe_code)]` in src/lib.rs")
 
 
+    if tomllib.loads((PLUGIN / "package/wasm-plugin.toml").read_text())["id"] != ID:
+        problem(PLUGIN.relative_to(ROOT) / "package/wasm-plugin.toml", "another id than plugin.toml")
+    abi = [p["source"] for p in LOCKED if p["name"] == "soulshale-abi"]
+    if len(abi) != 1:
+        problem("Cargo.lock", f"SDK and WASM guest name different Soulshale commits: {abi}")
+
+
+def check_native_tree():
+    """The native build must not even know a WASM crate."""
+
+    def wasm_crates(target):
+        tree = run(
+            "cargo", "tree", "--locked", "-p", ID, "-e", "normal,build", "--prefix=none",
+            "--target", target,
+        )  # fmt: skip
+        names = {line.split()[0] for line in tree.splitlines() if line}
+        return sorted(n for n in names if re.search(r"wasm|wasi|^wit-", n))
+
+    for target in NATIVE_TARGETS:
+        if found := wasm_crates(target):
+            problem(target, f"the native build depends on {', '.join(found)}")
+    if not wasm_crates("wasm32-wasip2"):
+        problem("wasm32-wasip2", "the check of the native tree no longer recognises WASM crates")
+
+
 def first_part(folder):
     """The conventions that hold for every repository."""
     return (folder / CONVENTIONS).read_text().split("\n# Part 1", 1)[-1].split("\n# Part 2", 1)[0]
@@ -107,6 +141,7 @@ def check_shared():
 
 check_files()
 check_manifests()
+check_native_tree()
 check_shared()
 print("\n".join(problems))
 sys.exit(bool(problems))

@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""A real Soulshale server with the example, in a new world below target/server.
+
+usage: server.py run [--wasm]                     starts it with its console; `stop` ends it
+       server.py test                             tries both builds: commands, texts, settings
+       server.py measure [--wasm] <command>...    tick time and peak memory after each command
+
+Builds the packages first; SKIP_BUILD=1 uses those in dist/. By starting the server you accept
+Minecraft's EULA (https://aka.ms/MinecraftEULA). `measure` needs Linux. If LOADBOT names the
+program of Soulshale's tools/loadbot, `test` also joins as a player, who sets a warp, gets it
+suggested and travels.
+"""
+
+import hashlib
+import json
+import os
+import pathlib
+import platform
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+
+from project import ID, ROOT, TARGET, VERSION
+
+RELEASE = "0.1.0-beta.37"
+GAME = "26.4.1"
+BUILDS = {
+    ("Linux", "x86_64"): ("linux-x86_64-gnu", "1c89b55b904649b6e1d160b6be7161126d87b208adec51a63cdd19e04cc08d07"),
+    ("Linux", "aarch64"): ("linux-aarch64-gnu", "93605025e48b80b645493877165017e8bda3067b419289570ae265ff8ca82e9e"),
+    ("Darwin", "arm64"): ("macos-aarch64", "f8fe2aa81c0c3d17a5dfa1fe5e606b31776c77caf7825bc8b212df9f2880ee41"),
+    ("Darwin", "x86_64"): ("macos-x86_64", "9d3f91f9381fcc69be8f90be861d65f921322d9ba568ed1acb31fffeb10c02ac"),
+}
+SETTINGS = """online-mode=false
+level-type=minecraft\\:flat
+level-seed=1
+gamemode=creative
+allow-flight=true
+spawn-protection=0
+spawn-monsters=false
+max-tick-time=-1
+pause-when-empty-seconds=-1
+"""
+CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "soulshale-plugin-tools"
+START_SECONDS = 120
+STOP_SECONDS = 60
+
+
+def server_program():
+    """The pinned release, downloaded once and checked."""
+    key = (platform.system(), platform.machine())
+    if key not in BUILDS:
+        sys.exit(f"no server build for {key}")
+    build, sha256 = BUILDS[key]
+    name = f"soulshale-{RELEASE}-mc{GAME}-{build}"
+    program = CACHE / name
+    if not program.exists():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        url = f"https://github.com/hthoene/soulshale/releases/download/v{RELEASE}%2Bmc{GAME}/{name}"
+        print(f"downloading {url}", flush=True)
+        with urllib.request.urlopen(url) as answer:
+            content = answer.read()
+        if hashlib.sha256(content).hexdigest() != sha256:
+            sys.exit(f"{name}: the download has another SHA-256 than expected")
+        part = program.with_suffix(f".{os.getpid()}")
+        part.write_bytes(content)
+        part.chmod(0o755)
+        part.replace(program)
+    return program
+
+
+class Server:
+    """A running server; its console output is kept in console.log and in `lines`."""
+
+    def __init__(self, wasm, console=False):
+        kind = "wasm" if wasm else "native"
+        self.folder = TARGET / "server" / kind
+        # Minecraft's data stays unpacked for the next start, everything else is new.
+        for entry in self.folder.glob("*"):
+            if entry.name != "cache":
+                shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+        plugins = self.folder / "plugins" / "wasm" if wasm else self.folder / "plugins"
+        plugins.mkdir(parents=True)
+        shutil.copy(ROOT / "dist" / f"{ID}.{'wasm' if wasm else 'soul'}", plugins)
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = 25565 if console else free.getsockname()[1]
+        (self.folder / "eula.txt").write_text("eula=true\n")
+        (self.folder / "server.properties").write_text(f"server-port={port}\n{SETTINGS}")
+        self.lines = []
+        self.news = threading.Condition()
+        self.process = subprocess.Popen(
+            [server_program()],
+            cwd=self.folder,
+            stdin=None if console else subprocess.PIPE,
+            stdout=None if console else subprocess.PIPE,
+            stderr=None if console else subprocess.STDOUT,
+            text=True,
+            errors="replace",
+        )
+        if not console:
+            threading.Thread(target=self.read, daemon=True).start()
+            self.wait_for(r"Done \(", START_SECONDS)
+
+    def read(self):
+        with open(self.folder / "console.log", "w") as log:
+            for line in self.process.stdout:
+                line = re.sub(r"\x1b\[[0-9;]*m", "", line.rstrip())
+                print(line, file=log, flush=True)
+                with self.news:
+                    self.lines.append(line)
+                    self.news.notify_all()
+
+    def wait_for(self, pattern, seconds, start=0):
+        """The first line from `start` on that matches."""
+
+        def find():
+            return next((l for l in self.lines[start:] if re.search(pattern, l)), None)
+
+        with self.news:
+            if self.news.wait_for(find, seconds):
+                return find()
+        self.process.kill()
+        tail = "\n".join(self.lines[-30:])
+        sys.exit(f"no line like {pattern!r} within {seconds} s:\n{tail}")
+
+    def ask(self, command, pattern, seconds=10):
+        start = len(self.lines)
+        self.process.stdin.write(command + "\n")
+        self.process.stdin.flush()
+        return self.wait_for(pattern, seconds, start)
+
+    def stop(self):
+        self.process.stdin.write("stop\n")
+        self.process.stdin.flush()
+        try:
+            code = self.process.wait(STOP_SECONDS)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            sys.exit(f"the server did not stop within {STOP_SECONDS} s")
+        if code:
+            sys.exit(f"the server ended with {code}, see {self.folder / 'console.log'}")
+
+    def memory_mb(self, field):
+        status = pathlib.Path(f"/proc/{self.process.pid}/status").read_text()
+        return int(re.search(rf"{field}:\s+(\d+)", status)[1]) // 1024
+
+    def reset_peak(self):
+        pathlib.Path(f"/proc/{self.process.pid}/clear_refs").write_text("5")
+
+
+def report(*words):
+    # In one piece, since both builds are tried at the same time.
+    sys.stdout.write(" ".join(str(word) for word in words) + "\n")
+    sys.stdout.flush()
+
+
+def test():
+    # Side by side: most of the time is the start of the servers.
+    failed = []
+
+    def one(wasm):
+        try:
+            test_build(wasm)
+        except SystemExit as end:
+            failed.append(end)
+            report("FAILED", "WASM:" if wasm else "native:", end)
+
+    threads = [threading.Thread(target=one, args=(wasm,)) for wasm in (False, True)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    if failed:
+        sys.exit(1)
+
+
+def test_build(wasm):
+    build = "WASM" if wasm else "native"
+    server = Server(wasm)
+
+    def ask(command, pattern):
+        report("ok ", build, server.ask(command, pattern))
+
+    ask("warps", rf"{re.escape(VERSION)} \({build}\) on Soulshale {re.escape(RELEASE)} for Minecraft {GAME}")
+    ask("warps", "There are no warps yet")
+    # A text of the library, and the marked line.
+    ask("delwarp home", "delwarp home ← here")
+    settings = next((server.folder / "plugins").rglob("config.toml"))
+    right = settings.read_text()
+    settings.write_text(right.replace("most-warps = 100", "most-warps = 0"))
+    ask("warps reload", r"config\.toml:\d+: most-warps: Must be a whole number from 1 to 10000")
+    settings.write_text(right)
+    texts = settings.parent / "lang"
+    texts.mkdir()
+    changed = {"warps.list.none": "Nothing here.", "warps.common.usage": "Like this: %s", "warps.x": ""}
+    (texts / "en_us.json").write_text(json.dumps(changed))
+    ask("warps reload", r"lang/en_us\.json: warps\.x: There is no such text")
+    ask("warps", "Nothing here")
+    ask("delwarp home", "Like this: /delwarp <warp>")
+    if bot := os.environ.get("LOADBOT"):
+        at = test_player(server, bot, build)
+        saved = json.loads((settings.parent / "warps.json").read_text())
+        if list(saved) != ["home"] or any(abs(a - b) > 0.1 for a, b in zip(at, saved["home"]["at"])):
+            sys.exit(f"the player is at {at}, but the warps are {saved}")
+        report("ok ", build, "saved, and the player is there")
+    server.stop()
+    report("ok ", build, "stopped")
+
+
+def texts_in(line):
+    """The words of a chat line as the bot prints it; nothing for its other lines."""
+
+    def words(part):
+        match part:
+            case str():
+                yield part
+            case list():
+                for each in part:
+                    yield from words(each)
+            case dict():
+                for key in ("text", "translate", "with", "extra"):
+                    yield from words(part.get(key, []))
+
+    return list(words(json.loads(line).get("json", []))) if line.startswith('{"bot"') else []
+
+
+def test_player(server, bot, build):
+    port = re.search(r"server-port=(\d+)", (server.folder / "server.properties").read_text())[1]
+    lines, news = [], threading.Condition()
+    player = subprocess.Popen(
+        [bot, "--port", port, "--movement", "still", "--prefix", "Anna", "--log-chat"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+    )  # fmt: skip
+
+    def read():
+        for line in player.stdout:
+            if line.startswith('{"attacks"'):
+                continue
+            with news:
+                lines.append("".join(texts_in(line)) or line.rstrip())
+                news.notify_all()
+
+    def say(text, pattern):
+        start = len(lines)
+        tell(f"say {text}")
+        if text.startswith("!tab"):
+            # The bot keeps suggestions until it is asked for them.
+            time.sleep(1)
+            tell("say !view")
+        find = lambda: next((l for l in lines[start:] if re.search(pattern, l)), None)
+        with news:
+            if not news.wait_for(find, 10):
+                sys.exit(f"no answer like {pattern!r} to {text}:\n" + "\n".join(lines[-15:]))
+        report("ok ", build, find())
+
+    def tell(text):
+        player.stdin.write(text + "\n")
+        player.stdin.flush()
+
+    threading.Thread(target=read, daemon=True).start()
+    try:
+        start = len(server.lines)
+        tell("target 1")
+        joined = r"(Anna\w*)\[.* logged in with entity"
+        name = re.search(joined, server.wait_for(joined, 30, start))[1]
+        server.ask(f"op {name}", name)
+        say("/setwarp home", "home is a warp now")
+        say("!tab /warp h", "suggestions .*home")
+        server.ask(f"tp {name} 100 100 100", "eleported")
+        say("/warp home", "on your way to home")
+        # Until the warps are saved.
+        time.sleep(2)
+        at = server.ask(f"data get entity {name} Pos", r"entity data: \[")
+        return [float(n) for n in re.findall(r"(-?[\d.]+)d", at.split("data: ")[1])]
+    finally:
+        player.kill()
+
+
+def measure(wasm, commands):
+    server = Server(wasm)
+    for command in commands:
+        server.reset_peak()
+        before = server.memory_mb("VmRSS")
+        start = len(server.lines)
+        server.process.stdin.write(command + "\n")
+        server.process.stdin.flush()
+        # `tick query` covers the last 100 ticks, so they shall all be ticks after the command.
+        time.sleep(5.5)
+        for line in server.lines[start:]:
+            print("   ", line)
+        ticks = server.ask("tick query", r"[Pp]ercentiles")
+        print(f"{command}: {ticks.split(': ', 1)[1]}")
+        print(f"{command}: peak memory {server.memory_mb('VmHWM')} MiB, {before} MiB before", flush=True)
+    server.stop()
+
+
+def main():
+    match sys.argv[1:]:
+        case ["run" | "test" | "measure" as mode, *rest]:
+            wasm = "--wasm" in rest
+            commands = [a for a in rest if a != "--wasm"]
+        case _:
+            sys.exit(__doc__)
+    if not os.environ.get("SKIP_BUILD"):
+        only = [] if mode == "test" else ["--wasm" if wasm else "--native"]
+        subprocess.run([ROOT / "scripts/package.sh", *only], check=True)
+    if mode == "run":
+        Server(wasm, console=True).process.wait()
+    elif mode == "test":
+        test()
+    else:
+        measure(wasm, commands)
+
+
+if __name__ == "__main__":
+    main()

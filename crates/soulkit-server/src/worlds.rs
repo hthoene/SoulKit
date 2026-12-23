@@ -1,0 +1,104 @@
+//! Worlds and positions between the SDK and `soulkit`.
+
+use soulkit::command::caller::WorldName;
+use soulkit::pos::BlockPos;
+use soulshale_plugin::{Vec3, World, WorldHandle, raw};
+
+/// Id and folder of a loaded world.
+pub fn name(world: World) -> Option<WorldName> {
+    let names = raw::strings(|name| {
+        world.info(|info| {
+            name(&info.dimension);
+            name(&info.folder);
+        })
+    });
+    let [id, folder] = names.ok()?.try_into().ok()?;
+    Some(WorldName { id, folder })
+}
+
+/// The names of all loaded worlds.
+pub fn all() -> Vec<WorldName> {
+    let worlds = World::all().unwrap_or_default();
+    worlds.into_iter().filter_map(name).collect()
+}
+
+/// The loaded world with this id, such as `minecraft:overworld`, or this folder.
+pub fn find(name: &str) -> Option<World> {
+    let mut by_folder = None;
+    for world in World::all().ok()? {
+        let Some(found) = self::name(world) else {
+            continue;
+        };
+        if found.id == name {
+            return Some(world);
+        }
+        if found.folder == name {
+            by_folder = Some(world);
+        }
+    }
+    by_folder
+}
+
+/// The block a position is in.
+///
+/// ```
+/// use soulkit::pos::BlockPos;
+/// use soulkit_server::sdk::Vec3;
+/// use soulkit_server::worlds;
+///
+/// let at = Vec3 { x: 0.5, y: 64.0, z: -0.5 };
+/// assert_eq!(worlds::block(at), BlockPos::new(0, 64, -1));
+/// ```
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "a cast to a smaller number stops at its limits"
+)]
+pub fn block(at: Vec3) -> BlockPos {
+    BlockPos::new(
+        at.x.floor() as i32,
+        at.y.floor() as i32,
+        at.z.floor() as i32,
+    )
+}
+
+/// A block as the SDK takes it.
+pub const fn sdk_block(at: BlockPos) -> soulshale_plugin::BlockPos {
+    soulshale_plugin::BlockPos {
+        x: at.x,
+        y: at.y,
+        z: at.z,
+    }
+}
+
+/// The number [`Sender::Block`](soulkit::command::Sender::Block) names a world by.
+pub const fn number(world: WorldHandle) -> u64 {
+    // `u64::from` is not const.
+    (world.index as u64) << 32 | world.generation as u64
+}
+
+/// The world with such a number.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the number holds two of 32 bits"
+)]
+pub const fn by_number(world: u64) -> WorldHandle {
+    WorldHandle {
+        index: (world >> 32) as u32,
+        generation: world as u32,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn worlds_come_back_from_their_numbers() {
+        let world = WorldHandle {
+            index: 3,
+            generation: u32::MAX,
+        };
+        let back = by_number(number(world));
+        assert_eq!((back.index, back.generation), (3, u32::MAX));
+    }
+}

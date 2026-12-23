@@ -1,0 +1,38 @@
+use soulkit::arguments;
+use soulkit::command::Required;
+use soulkit::command::kind::Word;
+use soulkit::message::Message;
+
+use crate::state::Place;
+use crate::{Command, Warps};
+
+arguments! {
+    struct Input for Warps {
+        name: String = Required(Word),
+    }
+}
+
+pub const COMMAND: Command = Command::new(&["setwarp"], "warps.set", |given, call| {
+    let name = Input::read(given)?.name;
+    let at = call.position()?;
+    let view = call.caller().view();
+    let place = Place {
+        world: call.world(None)?,
+        // The middle of the block.
+        at: [f64::from(at.x) + 0.5, f64::from(at.y), f64::from(at.z) + 0.5],
+        yaw: view.map_or(0.0, |view| view.yaw),
+        pitch: view.map_or(0.0, |view| view.pitch),
+    };
+    let state = call.own();
+    let most = state.settings.get().most_warps;
+    let mut places = state.places();
+    if places.len() >= most as usize && !places.contains_key(&name) {
+        return Err(Message::new("setwarp.full").arg(most).into());
+    }
+    places.insert(name.clone(), place);
+    drop(places);
+    state.saving.ask();
+    Ok(Message::new("setwarp.done").arg(name).into())
+})
+.text("setwarp")
+.takes(Input::PARAMS);

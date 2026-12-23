@@ -117,10 +117,10 @@ pub const COMMAND: Command = Command::new(&["warp"], "warps.use", |given, call| 
     let name = Input::read(given)?.warp;
     let (player, to) = (Uuid::from_u128(call.player()?), call.own().place(&name)?);
     let ticks = u64::from(call.own().settings.get().delay_seconds) * 20;
-    Ok(Outcome::Own(Box::new(move |_| {
+    Ok(act(move |_| {
         scheduler::run_on(Owner::of_entity(player), ticks, move |ctx| ctx.entity(player).teleport(&to))?;
         Ok(vec![Message::new("warp.going").arg(name)])
-    })))
+    }))
 })
 .text("warp")
 .takes(Input::PARAMS);
@@ -395,7 +395,7 @@ The SDK has a configuration of its own (`Load::config`). It does not name the li
 
 - **Keys in code have no plugin name:** `Message::new("warp.going")` is `warps.warp.going` in the language files. The name comes in at one place, in `soulkit-server`.
 - **Arguments are never interpreted,** neither as markup nor as a placeholder, so a player's name or input cannot colour or fill in anything.
-- **`Message::markup(text)`** is new: a text an admin or somebody with the permission has written, such as a greeting. The server side reads its colours (MiniMessage or the old codes, as the plugin says) and fills in placeholders of other plugins through Soulshale's service. SoulGuard needs it for greetings and refusals.
+- **`Message::markup(text)`** is new: a text an admin or somebody with the permission has written, such as a greeting. The server side reads its colours (MiniMessage or the old codes, as the plugin says) and then fills in placeholders of other plugins through Soulshale's service: in this order, so that a value, such as a nickname, cannot add markup of its own. A placeholder inside a colour gradient is therefore not filled in, because the gradient takes the text apart. SoulGuard needs it for greetings and refusals.
 - **The library's own texts,** about 50, live under `common.` and come in English with the library. At the start `soulkit-server` registers those the plugin's language files do not have, as `<plugin>.common.…`. So they appear under the plugin's name, admins can change them in the same place as all others, and a plugin that wants another wording puts the key into its own file. Texts of SoulEdit that name its own commands stay there; the library's wording is neutral.
 - **Changed texts** in `plugins/<plugin>/lang/<locale>.json` work as in SoulEdit: read at the start and at a reload, unknown keys are reported.
 - The console and remote consoles get the text without colours. The SDK of beta.37 cannot send an answer to a remote console's connection, only to the log; the next one can (`commands` 1.9), and SoulKit follows with it.
@@ -415,14 +415,18 @@ impl<A: App> Kit<A> {
     pub fn load<P, M: Mode<P>>(&self, load: &mut Load<P, M>) -> Result<()>;
     pub fn enable(&self) -> Result<()>;
     pub fn send(&self, to: Sender, lines: Vec<Message>);
-    pub fn texts(&self) -> &Texts;
+    pub fn texts(&self) -> &Arc<Texts>;
     pub fn log(&self, problems: &[Problem]);
 }
 ```
 
+`act(…)` makes the outcome of a command from a call into the server; without it the compiler cannot tell the type of the closure.
+
 - **Any plugin type, both kinds of threading.** `load` needs neither the plugin's type nor its state, because `Kit` holds what it needs itself **[T]**. A plugin with `threading = "serialized"` works like a `concurrent` one.
 - **Options of `Kit`:** without the names that can be switched off (`familiar`), and answering to one and two slashes alike, as editors do.
-- **`Ask`** is `Caller` on the server and gives an effect the context of the callback. `Ask::later()` is a copy without the context, for answers that come after the call.
+- **`Ask`** is `Caller` on the server and gives an effect the context of the callback; an `Act` gets it as `Here`, which does not know the plugin's type. After `Outcome::Later` there is no context, since the effect then runs in the background. `later()` of both gives a `Reply`, for answers that come after the call.
+- **Without `Kit`:** `register::Names` registers the names of the commands and keeps those the server gave the plugin; whoever runs its commands itself implements `register::Runs` for it.
+- **Where a player is** comes from the owner's context if there is one. From elsewhere Soulshale tells what their world published at the end of its last tick, which is nothing in the first moment after joining.
 - **No own lock is held during a call into the server,** as in SoulEdit.
 
 **Background work.** `scheduler::run_async` of the SDK is enough for one job now and then, and the library does not wrap it. `Background` is for plugins with a stream of jobs: a fixed number of workers, urgent jobs first. It has no threads of its own and costs nothing without work.
@@ -430,12 +434,12 @@ impl<A: App> Kit<A> {
 **`Soon`: once for many changes.** SoulEdit saves sessions some seconds after a change, SoulGuard its regions, SoulPlots its plots.
 
 ```rust
-let saving = Soon::new(Wait { quiet: secs(1), most: secs(10) }, move || store.save());
+let saving = Soon::new("warps.json", Wait { quiet: secs(1), most: secs(10) }, move || store.save());
 saving.ask();       // after each change, from any thread; cheap
 saving.finish();    // in `disable`: does what is still open, and waits for it
 ```
 
-The work runs in the background, once `quiet` has passed without a new request, at the latest after `most`. If it fails, the console says so once and it runs again after `most`. Between requests there is no task.
+The work runs in the background, once `quiet` has passed without a new request, at the latest after `most`. If it fails, the console says once that the file cannot be written, and it runs again after `most`. Between requests there is no task.
 
 **Native and WASM.** One file, `target`, holds every difference:
 
@@ -564,7 +568,7 @@ Two rules of part 1 change with it: shared code lives in SoulKit instead of belo
 |---|---|
 | `scripts/quick-check.sh` (for landing) | conventions, formatting, licences; clippy for native and `wasm32-wasip2`; `soulkit` also without its default features; tests with documentation examples; `cargo doc` without warnings |
 | `scripts/check.sh` | all of that, security advisories, both packages of the example |
-| `scripts/server.py test` | the example on a real server, both builds: a command, a suggestion, a changed text, a wrong setting |
+| `scripts/server.py test` | the example on a real server, both builds: a command, a changed text, a wrong setting; with a player from Soulshale's `tools/loadbot` also a suggestion, a teleport and saving |
 
 `lint.py` additionally checks part 2 above, that SDK and guest name the same Soulshale commit, and that the example's native build contains no WASM crate.
 
@@ -635,12 +639,10 @@ Steps 1 and 2 land together, then step 3. **When:** directly after the library a
 
 | Assumption | Matters for | Confirmed by |
 |---|---|---|
-| Flushing and swapping files works in the WASM sandbox | `files`, `Soon` | step 6; otherwise WASM swaps without flushing |
-| Registering 50 texts at the start takes well below a millisecond | 5 | step 6 |
 | Positions stay as quick in another crate | 9.3 | SoulEdit's benchmarks, step 1 of 10.2 |
 | `Soon` with `quiet` and `most` also suits SoulPlots | 6 | SoulPlots' plan |
 
-Tried and found to work **[T]**: the typed `App` with library and own argument types, a sender that borrows from the callback, a wider trait such as SoulEdit's `Host`, constant descriptions with the builder, `settings!` with sections; and with the real SDK, registration for both kinds of threading and a WASM component whose guest comes only from the library.
+Tried and found to work **[T]**: flushing and swapping files in the WASM sandbox; registering the library's texts at the start, 0.4 ms native and 0.7 ms as WASM; the typed `App` with library and own argument types, a sender that borrows from the callback, a wider trait such as SoulEdit's `Host`, constant descriptions with the builder, `settings!` with sections; and with the real SDK, registration for both kinds of threading and a WASM component whose guest comes only from the library.
 
 **Gaps in Soulshale.** None blocks the first version, and none is worked around.
 

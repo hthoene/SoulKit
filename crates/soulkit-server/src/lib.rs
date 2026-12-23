@@ -1,0 +1,73 @@
+//! Connects a plugin built with `soulkit` to a Soulshale server, the same way for the native
+//! build and for WASM.
+//!
+//! | Module | For |
+//! |---|---|
+//! | [`kit`] | a plugin's commands, texts and data tied together: all that most plugins need |
+//! | [`register`] | names, permissions and suggestions alone, for a plugin that runs its commands itself |
+//! | [`texts`] | messages as the server takes them, and the texts an admin has changed |
+//! | [`background`] | a stream of jobs off the tick, urgent ones first |
+//! | [`soon`] | saving once for many changes |
+//! | [`worlds`] | worlds and positions between the SDK and `soulkit` |
+//! | [`target`] | the difference between native and WASM |
+//!
+//! It hands the SDK on as [`sdk`], so that a plugin names one version only: that of SoulKit.
+//!
+//! ```no_run
+//! use soulkit::command::{App, Command, Commands};
+//! use soulkit::message::Message;
+//! use soulkit_server::sdk::{self, prelude::*};
+//! use soulkit_server::{Act, Kit};
+//!
+//! struct Hello;
+//!
+//! impl App for Hello {
+//!     type Own = ();
+//!     type Effect = Act;
+//! }
+//!
+//! const HELLO: soulkit::command::Command<Hello> =
+//!     soulkit::command::Command::new(&["hello"], "hello.use", |_, _| {
+//!         Ok(Message::new("hello.answer").into())
+//!     })
+//!     .text("hello");
+//! const COMMANDS: Commands<Hello> = &[&[&HELLO]];
+//!
+//! struct HelloPlugin(Kit<Hello>);
+//!
+//! impl Plugin for HelloPlugin {
+//!     fn load(load: &mut Load<Self>) -> Result<Self> {
+//!         let kit = Kit::new("hello", COMMANDS, |_| ());
+//!         kit.load(load)?;
+//!         Ok(Self(kit))
+//!     }
+//!     fn enable(&mut self, _: &Ctx<'_>) -> Result<()> {
+//!         self.0.enable()
+//!     }
+//! }
+//!
+//! sdk::export_plugin!(HelloPlugin);
+//! # fn main() {}
+//! ```
+
+#![forbid(unsafe_code)]
+
+pub mod background;
+pub mod kit;
+pub mod register;
+pub mod soon;
+pub mod target;
+pub mod texts;
+pub mod worlds;
+
+/// The plugin in the README has to compile.
+#[cfg(doctest)]
+#[doc = include_str!("../../../README.md")]
+struct Readme;
+
+pub use background::Background;
+pub use kit::{Act, Ask, Here, Kit, Reply, act};
+pub use soon::{Soon, Wait};
+pub use soulshale_plugin as sdk;
+pub use target::by_target;
+pub use texts::Texts;

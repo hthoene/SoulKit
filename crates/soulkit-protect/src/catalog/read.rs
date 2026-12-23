@@ -5,7 +5,10 @@ use std::collections::{HashMap, HashSet};
 use soulkit::pos::BlockPos;
 
 use super::blocks::{self, Class, Halves, property};
-use super::{Held, Kind, beings, held};
+use super::dispensed::{self, Dispensed};
+use super::machines::Machines;
+use super::nature::{self, Reach};
+use super::{Held, Kind, Machine, beings, held};
 use crate::{Action, BlockState};
 
 const BLOCKS: &str = "minecraft:block";
@@ -30,7 +33,11 @@ pub trait Source {
 pub struct Catalog {
     /// By the number of the state.
     classes: Box<[Class]>,
+    /// The numbers of rows of [`nature::ROWS`], beginning with one, by the number of the state.
+    natures: Box<[u8]>,
+    machines: Machines,
     held: HashMap<u32, Held>,
+    dispensed: HashMap<u32, Dispensed>,
     kinds: HashMap<u32, Kind>,
     water: BlockState,
     lava: BlockState,
@@ -46,11 +53,12 @@ impl Catalog {
         );
         let mut catalog = Self {
             held,
+            dispensed: numbers(source, ITEMS, dispensed::ROWS, &mut unknown),
             kinds,
             ..Self::default()
         };
         let known = Blocks::read(source, &mut unknown);
-        let mut classes = Vec::new();
+        let (mut classes, mut natures) = (Vec::new(), Vec::new());
         // The states of a block follow each other.
         let mut name = String::new();
         let mut block = Block::default();
@@ -67,9 +75,11 @@ impl Catalog {
                     _ => {}
                 }
             }
+            catalog.machines.read(BlockState(number), this, properties);
+            natures.push(block.nature);
             classes.push(block.class(properties));
         }
-        catalog.classes = classes.into();
+        (catalog.classes, catalog.natures) = (classes.into(), natures.into());
         (catalog, unknown)
     }
 
@@ -134,6 +144,69 @@ impl Catalog {
         self.class(block).halves(at)
     }
 
+    /// What it is when this block comes into being or grows by itself; `None` if nobody has to
+    /// be asked for it.
+    #[inline]
+    pub fn appears(&self, block: BlockState) -> Option<Action> {
+        self.nature(block)?.appears
+    }
+
+    /// What it is when this block fades, melts or dries.
+    #[inline]
+    pub fn vanishes(&self, block: BlockState) -> Option<Action> {
+        self.nature(block)?.vanishes
+    }
+
+    /// What it is when this fluid flows somewhere; `None` if it is none.
+    #[inline]
+    pub fn flows(&self, block: BlockState) -> Option<Action> {
+        self.nature(block)?.flows
+    }
+
+    /// Whether something falls through it: air and fluids.
+    #[inline]
+    pub fn is_passable(&self, block: BlockState) -> bool {
+        self.nature(block).is_some_and(|row| row.is_passable)
+    }
+
+    /// How far the tree of this sapling can reach; `None` if it becomes none. `are_four` says
+    /// whether it stands with three more of its kind in a square, and is asked only where it
+    /// matters.
+    pub fn tree(&self, sapling: BlockState, are_four: impl FnOnce() -> bool) -> Option<Reach> {
+        let [one, four] = self.nature(sapling)?.trees?;
+        Some(if one != four && are_four() { four } else { one })
+    }
+
+    /// Whether both are saplings of the same kind, however far they have grown.
+    pub fn is_same_sapling(&self, one: BlockState, other: BlockState) -> bool {
+        let row = |BlockState(state): BlockState| self.natures.get(state as usize);
+        let is_sapling = self.nature(one).is_some_and(|row| row.trees.is_some());
+        is_sapling && row(one) == row(other)
+    }
+
+    /// The hopper, dispenser and so on in this state, and the step to the block in front of it.
+    #[inline]
+    pub fn machine(&self, block: BlockState) -> Option<(Machine, [i32; 3])> {
+        self.machines.get(block)
+    }
+
+    /// What a dispenser does with an item, given by its number, at a block; `None` if the item is
+    /// dropped or shot.
+    pub fn dispensed(&self, item: u32, block: BlockState) -> Option<Action> {
+        match *self.dispensed.get(&item)? {
+            Dispensed::Does(action) => Some(action),
+            Dispensed::Uses(held, action) => self
+                .clicked(block, held, || false)
+                .filter(|&click| click == action),
+        }
+    }
+
+    #[inline]
+    fn nature(&self, BlockState(state): BlockState) -> Option<&'static nature::Row> {
+        let row = *self.natures.get(state as usize)?;
+        nature::ROWS.get(usize::from(row).checked_sub(1)?)
+    }
+
     #[inline]
     fn class(&self, BlockState(state): BlockState) -> Class {
         let class = self.classes.get(state as usize);
@@ -148,6 +221,7 @@ struct Blocks {
     rows: HashMap<String, Vec<(usize, &'static str)>>,
     /// What does not depend on a row.
     others: HashMap<String, Class>,
+    natures: HashMap<String, u8>,
 }
 
 /// What holds for all states of a block.
@@ -155,6 +229,7 @@ struct Blocks {
 struct Block<'a> {
     rows: &'a [(usize, &'static str)],
     other: Class,
+    nature: u8,
 }
 
 impl Blocks {
@@ -182,10 +257,17 @@ impl Blocks {
             let class = others.entry(block).or_default();
             *class = class.ground();
         }
+        let mut natures = HashMap::new();
+        for (row, number) in nature::ROWS.iter().zip(1..) {
+            for block in row.blocks.iter().flat_map(|&pattern| find(pattern)) {
+                natures.entry(block).or_insert(number);
+            }
+        }
         Self {
             names,
             rows,
             others,
+            natures,
         }
     }
 
@@ -197,6 +279,7 @@ impl Blocks {
         Block {
             rows: self.rows.get(name).map_or(&[], Vec::as_slice),
             other: other.with(by_name.unwrap_or_default()),
+            nature: self.natures.get(name).copied().unwrap_or_default(),
         }
     }
 }
@@ -233,7 +316,8 @@ fn numbers<T: Copy>(
     numbers
 }
 
-/// What a name means, a tag after `#`, or an ending after `*`. Notes what is unknown.
+/// What a name means, a tag after `#`, an ending after `*` or a beginning before it. Notes what is
+/// unknown.
 fn find(
     source: &impl Source,
     registry: &str,
@@ -245,6 +329,10 @@ fn find(
         source.tag(registry, &format!("{NAMESPACE}{tag}"))
     } else if let Some(ending) = pattern.strip_prefix('*') {
         let fits = |name: &&String| name.starts_with(NAMESPACE) && name.ends_with(ending);
+        Some(names.iter().filter(fits).cloned().collect())
+    } else if let Some(beginning) = pattern.strip_suffix('*') {
+        let beginning = format!("{NAMESPACE}{beginning}");
+        let fits = |name: &&String| name.starts_with(&beginning);
         Some(names.iter().filter(fits).cloned().collect())
     } else {
         let name = format!("{NAMESPACE}{pattern}");
@@ -264,7 +352,8 @@ mod tests {
     /// A server with a few of everything. The names stand in for the real tags.
     struct Few(Vec<&'static str>);
 
-    const TAGS: [(&str, &[&str]); 8] = [
+    const TAGS: [(&str, &[&str]); 9] = [
+        ("air", &["air"]),
         ("doors", &["oak_door", "copper_door"]),
         ("beds", &["red_bed"]),
         ("pressure_plates", &["stone_pressure_plate"]),
@@ -274,12 +363,13 @@ mod tests {
         ("dirt", &["dirt"]),
         ("axes", &["iron_axe"]),
     ];
-    const ITEMS_AND_BEINGS: [&str; 5] = [
+    const ITEMS_AND_BEINGS: [&str; 6] = [
         "iron_axe",
         "cow_spawn_egg",
         "pig",
         "oak_chest_boat",
         "chest_minecart",
+        "glowstone",
     ];
 
     impl Source for Few {
@@ -420,6 +510,66 @@ mod tests {
         assert_eq!(catalog.fertilized(chest), Action::Fertilize);
         assert_eq!(catalog.fluid(Held::Lava), BlockState(5));
         assert_eq!(catalog.fluid(Held::Other), BlockState(4));
+    }
+
+    #[test]
+    fn nature_is_told_apart_by_the_block() {
+        let states = [
+            "air",
+            "water[level=3]",
+            "lava[level=0]",
+            "stone",
+            "farmland[moisture=0]",
+            "exposed_copper",
+            "ice",
+        ];
+        let catalog = Catalog::new(&Few(states.into())).0;
+        let of = |number| {
+            let block = BlockState(number);
+            let changes = (catalog.appears(block), catalog.vanishes(block));
+            (changes, catalog.flows(block), catalog.is_passable(block))
+        };
+        assert_eq!(of(0), ((None, None), None, true));
+        assert_eq!(of(1), ((None, None), Some(A::FlowWater), true));
+        assert_eq!(of(2), ((None, None), Some(A::FlowLava), true));
+        assert_eq!(of(3), ((Some(A::HardenLava), None), None, false));
+        assert_eq!(of(4), ((None, Some(A::DryFarmland)), None, false));
+        assert_eq!(of(5), ((Some(A::WeatherCopper), None), None, false));
+        let ice = (Some(A::FreezeWater), Some(A::MeltIce));
+        assert_eq!(of(6), (ice, None, false));
+        assert_eq!(of(7), ((None, None), None, false));
+    }
+
+    #[test]
+    fn only_some_saplings_care_for_three_more() {
+        let catalog = Catalog::new(&Few(vec!["oak_sapling", "spruce_sapling", "stone"])).0;
+        let nobody = || panic!("asked for the others");
+        let [oak, spruce, stone] = [0, 1, 2].map(BlockState);
+        assert!(catalog.tree(oak, nobody).is_some() && catalog.tree(stone, nobody).is_none());
+        let [one, four] = [false, true].map(|are| catalog.tree(spruce, || are).unwrap());
+        assert!(one.side < four.side && one.up < four.up);
+    }
+
+    #[test]
+    fn machines_know_their_front() {
+        let catalog = Catalog::new(&Few(vec![
+            "stone",
+            "crafter[crafting=false,orientation=down_east,triggered=false]",
+            "hopper[enabled=true,facing=west]",
+        ]))
+        .0;
+        let [stone, crafter, hopper] = [0, 1, 2].map(|state| catalog.machine(BlockState(state)));
+        assert_eq!(stone, None);
+        assert_eq!(crafter, Some((Machine::Crafter, [0, -1, 0])));
+        assert_eq!(hopper, Some((Machine::Hopper, [-1, 0, 0])));
+    }
+
+    #[test]
+    fn a_dispenser_uses_some_items_only_on_their_blocks() {
+        let catalog = Catalog::new(&Few(vec!["stone", "respawn_anchor[charges=0]"])).0;
+        let does = |item, state| catalog.dispensed(item, BlockState(state));
+        assert_eq!([does(0, 0), does(1, 0)], [None, Some(A::SpawnBeing)]);
+        assert_eq!([does(5, 0), does(5, 1)], [None, Some(A::UseAnchor)]);
     }
 
     #[test]

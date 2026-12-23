@@ -7,6 +7,7 @@ mod blocks;
 
 use std::fmt::Debug;
 
+use soulkit_protect::Action;
 use soulkit_server::sdk::event::{EventKind, ResourcesReloaded};
 use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Ctx, Load, Priority, Result};
 
@@ -19,6 +20,17 @@ pub enum Topic {
     Break,
     /// Players placing blocks.
     Place,
+}
+
+impl Topic {
+    /// What its handlers ask for. If nothing has a say in any of these, they can rest. Of actions
+    /// that carry something one example stands here.
+    pub const fn actions(self) -> &'static [Action] {
+        match self {
+            Self::Break => &[Action::Break],
+            Self::Place => &[Action::Place],
+        }
+    }
 }
 
 /// Subscribes to everything that is asked for. Belongs into `load`. What can rest goes into

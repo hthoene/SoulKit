@@ -35,6 +35,11 @@ pub trait Protects: Send + Sync + Sized + 'static {
     /// It has been prevented, by whomever. The place for side effects other than a message.
     fn refused(&self, _: &Ctx<'_>, _: &Refusal<'_, Self::Why>) {}
 
+    /// Whether a falling block that may not land drops as an item. Otherwise it disappears.
+    fn drops_fallen(&self, _: &Refusal<'_, Self::Why>) -> bool {
+        true
+    }
+
     /// Whether the player is to be told. `last` is what they were told last. Never asked for
     /// [silent](soulkit_protect::Action::is_silent) actions.
     fn tells(&self, _: &Refusal<'_, Self::Why>, last: Option<Told<Self::Why>>) -> bool {

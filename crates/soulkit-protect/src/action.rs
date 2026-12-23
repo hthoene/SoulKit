@@ -114,8 +114,72 @@ pub enum Action {
     PlaceThing,
     /// Placing a boat or minecart.
     PlaceVehicle,
-    /// A piston moves a block; asked for its old and its new place.
+    /// A piston moves a block or breaks it; asked for its old and its new place.
     PushBlock,
+    /// A hopper, dropper or crafter puts something into a container or takes it out.
+    MoveItem,
+    /// A falling block becomes a block again.
+    Land,
+    /// A wind charge bursts.
+    BurstWind,
+    /// Water flows somewhere, also where it washes a block away.
+    FlowWater,
+    /// Lava flows somewhere.
+    FlowLava,
+    /// Lava becomes stone, cobblestone, obsidian or basalt.
+    HardenLava,
+    /// Concrete powder hardens in water.
+    HardenConcrete,
+    /// Fire spreads.
+    SpreadFire,
+    /// Fire burns a block away.
+    Burn,
+    /// Lava lights a fire.
+    LightByLava,
+    /// Lightning lights a fire.
+    LightByLightning,
+    /// A sapling, mushroom or fungus becomes a tree.
+    GrowTree,
+    /// Crops, stems, sugar cane, cactus, bamboo, berries, cocoa, nether wart or chorus grow.
+    GrowCrop,
+    /// Kelp grows.
+    GrowKelp,
+    /// Vines of all kinds grow.
+    GrowVine,
+    /// Dripstone, icicles or amethyst grow.
+    GrowRock,
+    /// Grass spreads.
+    SpreadGrass,
+    /// Mycelium spreads.
+    SpreadMycelium,
+    /// Mushrooms spread.
+    SpreadMushroom,
+    /// Sculk spreads, or something grows from it.
+    SpreadSculk,
+    /// Snow settles.
+    SettleSnow,
+    /// Snow melts.
+    MeltSnow,
+    /// Water freezes.
+    FreezeWater,
+    /// Ice melts.
+    MeltIce,
+    /// Water freezes under somebody's enchanted boots.
+    FreezeUnderfoot,
+    /// Such ice melts.
+    MeltFrostedIce,
+    /// A snow golem leaves snow behind.
+    TrailSnow,
+    /// Leaves without a tree decay.
+    DecayLeaves,
+    /// Copper weathers.
+    WeatherCopper,
+    /// Coral dies without water.
+    DryCoral,
+    /// Farmland becomes dirt because it is dry.
+    DryFarmland,
+    /// Farmland becomes wetter or drier.
+    MoistenFarmland,
     /// An explosion destroys a block.
     Explode,
 }

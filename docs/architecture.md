@@ -1,0 +1,641 @@
+# SoulKit: architecture
+
+What the library offers, how a plugin uses it, and how it grows. Basis: the code of SoulEdit's `main` at `5801e70`, SoulGuard's architecture plan, and Soulshale's documentation and SDK at `a609e2e` (beta.37) and `628c2a696` (`dev`). State: 2026-12-23. There is no library code yet; the sketches show names and shapes, details may still change while building.
+
+**Marks**
+
+| Mark | Meaning |
+|---|---|
+| **[T]** | Tried: a throwaway crate with these signatures compiled and ran, or was built and packed for WASM. |
+| **[A]** | Assumption. Section 11 says who confirms it. |
+
+## Contents
+
+0. The design in ten sentences
+1. Crates, modules, features
+2. How a plugin uses it: three examples
+3. Commands
+4. Settings
+5. Messages and texts
+6. The server side
+7. Now, later, never
+8. Versions and compatibility
+9. Conventions, checks, tests, documentation
+10. Order of the work: the library, then SoulEdit
+11. Open assumptions and gaps in Soulshale
+
+---
+
+## 0. The design in ten sentences
+
+1. SoulKit does what every plugin with commands has to do and what Soulshale's SDK leaves to the plugin: reading typed lines, explaining mistakes, suggestions, help, checked settings, changeable texts, safe files, background work.
+2. Two crates: `soulkit` knows no server and is tested without one; `soulkit-server` connects it to Soulshale.
+3. A plugin describes each command, setting and message once, in one place; usage, help, suggestions, checks and the settings file come from that description.
+4. A plugin's own argument types reach its own data through a type the compiler checks, not through `dyn Any`.
+5. Each layer can be used without the ones above it, so a plugin with special needs, such as SoulEdit, replaces a layer instead of fighting it.
+6. What a plugin does not use costs nothing at run time: no task, no thread, no table; the linker drops it.
+7. Native and WASM come from the same code; the difference is one file in `soulkit-server`, decided at compile time, and a plugin never asks for the target.
+8. The library brings the SDK with it, so a plugin names one version, that of SoulKit.
+9. Nothing in it names a plugin, its permissions, its texts or its types; a check enforces that.
+10. New parts arrive as new modules when a second plugin really needs them; section 7 says where they will fit.
+
+---
+
+## 1. Crates, modules, features
+
+```mermaid
+flowchart TD
+    plugin["your plugin (cdylib)"]
+    own["your plugin's crates without a server<br/>(optional)"]
+    server["soulkit-server<br/>registration, texts, background, worlds"]
+    kit["soulkit<br/>commands, settings, messages, files, positions"]
+    sdk["soulshale-plugin (SDK)"]
+    guest["soulshale-wasm-guest<br/>(wasm32 only)"]
+    plugin --> own --> kit
+    plugin --> server --> kit
+    server --> sdk
+    server -.-> guest
+```
+
+| `soulkit` | Holds | Comes from | Feature |
+|---|---|---|---|
+| `pos` | `BlockPos`, `SectionPos`, `ChunkPos`, `BlockIndex`, `BlockBox` | SoulEdit `core::common::pos` | always |
+| `polygon` | ground plan of a polygon: which blocks of a row lie inside | the edges and rows of SoulEdit's `shape::polygon`, without `BlockSet` | always |
+| `message` | `Message`, `Tone`, `Click`; `Text` for crates that only name a key | SoulEdit `message`, `shared::Text` | always |
+| `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
+| `files` | write a file so that a crash leaves the old or the new one; put a damaged one aside | SoulEdit `session::store`, 15 lines, plus flushing | always |
+| `command` | description, arguments, argument types, reading, suggestions, running, help, pages, directions, sender | SoulEdit `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction`, `caller`, and the parts of `run` and `general::help` that know nothing of editing | `commands` |
+| `config` | settings from TOML with key and line of each mistake; `settings!`; the settings in force | SoulEdit `config`, the general half of `settings` and `state` | `config` |
+| `testing` | a sender, a folder, random numbers, checks over all commands, settings and texts | SoulEdit `common::testing`, the general half of `testing` | `testing` |
+
+| `soulkit-server` | Holds | Comes from |
+|---|---|---|
+| `sdk` | the SDK, handed on | new |
+| `kit` | `Kit`: a plugin's commands, texts and data tied together | SoulEdit `input`, half of `server` |
+| `register` | names, permissions and suggestions at the server; usable without `Kit` | SoulEdit `input` |
+| `texts` | a `Message` as the server takes it, for players and for the console | SoulEdit `common::texts` |
+| `background` | workers with urgent work first; `Soon` for saving | SoulEdit `common::exec::background`; `Soon` is new |
+| `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
+| `worlds` | loaded worlds by id or folder; positions between SDK and library | SoulEdit `server` |
+
+**Features.** `commands` and `config` are on by default, `testing` is off and belongs into `dev-dependencies`. They exist to spare a small crate the TOML parser and compile time. At run time they make no difference: whatever a plugin does not call is not in its library. More features only for parts that bring an outside crate along.
+
+**Outside crates:** `toml` (parser only) and `serde_json`, both already in SoulEdit. Their types never appear in a public signature, so that a new version of them is not a change for plugins. The SDK is the exception, on purpose (8.2).
+
+**Decision: two crates.** One crate would tie every test to the SDK and let logic slip into places only a running server can test. One crate per topic (commands, settings, messages …) would mean more manifests and versions, and nothing gained: features and the linker already leave out what is unused, and the topics share `Message`.
+
+---
+
+## 2. How a plugin uses it: three examples
+
+### 2.1 A small plugin: warps
+
+Unrelated to SoulEdit and SoulGuard, one crate, the SDK's simple threading. This is the example that ships with the library (9.4). First what the plugin is to the library:
+
+```rust
+/// What the library has to know about the plugin.
+pub struct Warps;
+
+impl App for Warps {
+    type Own = Arc<State>;   // what its commands and argument types may use
+    type Effect = Act;       // what a command can want besides an answer: here, any call into the server
+}
+
+pub type Command = soulkit::command::Command<Warps>;
+```
+
+**One command** (`warp.rs`):
+
+```rust
+arguments! {
+    struct Input for Warps {
+        warp: String = Required(WarpName),
+    }
+}
+
+pub const COMMAND: Command = Command::new(&["warp"], "warps.use", |given, call| {
+    let name = Input::read(given)?.warp;
+    let (player, to) = (Uuid::from_u128(call.player()?), call.own().place(&name)?);
+    let ticks = u64::from(call.own().settings.get().delay_seconds) * 20;
+    Ok(Outcome::Own(Box::new(move |_| {
+        scheduler::run_on(Owner::of_entity(player), ticks, move |ctx| ctx.entity(player).teleport(&to))?;
+        Ok(vec![Message::new("warp.going").arg(name)])
+    })))
+})
+.text("warp")
+.takes(Input::PARAMS);
+```
+
+An argument type of its own, needed once for all commands that take a warp:
+
+```rust
+#[derive(Clone, Copy, Debug)]
+struct WarpName;
+
+impl Kind<Warps> for WarpName {
+    type Value = String;
+    fn parse(&self, text: &str, caller: &dyn Caller<Warps>) -> Result<String, Fault> {
+        if caller.own().has(text) { return Ok(text.to_owned()); }
+        Err(Fault::all(text, Message::new("no-warp")))
+    }
+    fn suggest(&self, caller: &dyn Caller<Warps>, offers: &mut Offers<'_>) {
+        caller.own().names().for_each(|name| offers.add(&name));
+    }
+    fn explain(&self) -> Message { Message::new("kind.warp") }
+}
+```
+
+**One setting:**
+
+```rust
+settings! {
+    /// Settings of Warps. `/warps reload` reads them again.
+    pub struct Settings {
+        /// Seconds between typing /warp and the teleport.
+        delay_seconds: u32 = 3 => Whole(0, 60),
+    }
+}
+```
+
+**One message:** a line in `lang/en_us.json`, `"warps.warp.going": "You are on your way to %s."`, and `Message::new("warp.going").arg(name)` where it is needed.
+
+**Once per plugin:**
+
+```rust
+struct WarpsPlugin { kit: Kit<Warps> }
+
+impl Plugin for WarpsPlugin {
+    fn load(load: &mut Load<Self>) -> Result<Self> {
+        let (state, problems) = State::open(&data_dir()?);
+        let state = Arc::new(state);
+        let kit = Kit::new("warps", COMMANDS, move |_| Arc::clone(&state));
+        kit.log(&problems);
+        kit.load(load)?;
+        Ok(Self { kit })
+    }
+    fn enable(&mut self, _: &Ctx<'_>) -> Result<()> { self.kit.enable() }
+}
+
+soulkit_server::sdk::export_plugin!(WarpsPlugin);
+```
+
+For this the plugin has, without another line: suggestions for warps and flags, `Usage: /warp <warp>`, a mark under the faulty word, "Only players in the game can use this command", the permission registered for operators, a commented `config.toml` written at the first start, wrong values reported with file, line and key, texts an admin can change per language, and the same as a WASM build.
+
+### 2.2 SoulGuard: three crates, own rules
+
+Its commands live in a crate without a server, so its effects are data, carried out by the plugin crate. `Own` is made once per command: the state of all regions at that moment, so one command sees one consistent state.
+
+```rust
+impl App for Guard {
+    type Own = Seen;         // the present `View` and what commands change it with
+    type Effect = Effect;    // enum: teleport, set a selection, …
+}
+
+arguments! {
+    struct Input for Guard {
+        region: String = Required(RegionName),
+        priority: i32 = Required(Whole(i32::MIN, i32::MAX)),
+        world: Option<String> = Setting('w', OneWorld),
+    }
+}
+
+pub const COMMAND: Command = Command::new(
+    &["setpriority", "priority", "pri"],
+    "soulguard.region.setpriority",
+    |given, call| {
+        let input = Input::read(given)?;
+        let region = access::region(call, call.world(input.world)?, &input.region)?;
+        region.set_priority(input.priority)?;
+        Ok(Message::new("region.setpriority.done").arg(input.region).arg(input.priority).into())
+    },
+)
+.within(&REGION)
+.asks_itself()               // the permission depends on the region
+.text("region.setpriority")
+.takes(Input::PARAMS);
+```
+
+A setting is one entry in `settings!`; the file of a world is read over the one of the server (4.2). What only SoulGuard knows, such as the setting's name in the original or which handlers it wakes, stays in SoulGuard's own list, and a test there compares both lists.
+
+### 2.3 SoulPlots: many players, own storage
+
+SoulPlots has no specification yet; this only checks that the shapes fit. Its commands change plots in memory, ask other players, and often need a player by name.
+
+```rust
+arguments! {
+    struct Input for Plots {
+        player: OnlinePlayer = Required(OnePlayer),
+    }
+}
+
+pub const COMMAND: Command = Command::new(&["trust"], "soulplots.trust", |given, call| {
+    let plot = call.own().plot_at(call.position()?)?;
+    let player = Input::read(given)?.player;
+    plot.trust(call.player()?, player.id)?;
+    call.own().saving.ask();
+    Ok(Message::new("trust.done").arg(player.name).into())
+})
+.within(&PLOT)
+.text("trust")
+.takes(Input::PARAMS);
+```
+
+### 2.4 What each has to write
+
+| | Warps | SoulGuard | SoulPlots | With the SDK alone |
+|---|---|---|---|---|
+| Once per plugin | 25 lines: `App`, `load`, `enable` | the same, plus one function that carries out its effects | the same | registration, reading of flags and quotes, suggestions, texts for the console, settings: SoulEdit has about 4,000 lines for this, tests included |
+| **One command** | description and body: 15 lines | 20 lines | 15 lines | tree, reading, usage, suggestions, messages by hand |
+| Its texts | 1 line of help, 1 per answer | the same | the same | the same |
+| **One setting** | 2 lines | 2 lines, plus its own list | 2 lines | field, default, range check, comment in the file, message with line |
+| **One message** | 1 line, 1 call | the same | the same | the same, without colours, clicks, and the console |
+| An argument type of its own | 15 lines | 15 lines | 15 lines | per command |
+
+**Findings from the comparison,** already part of the design: a plugin with one crate must not be forced into three (`Act`); a command must be able to ask for its permission itself; brackets in arguments and names with two slashes are habits of editors and must be off by default (3.2); a player by name is needed by everybody.
+
+---
+
+## 3. Commands
+
+### 3.1 Four layers
+
+| Layer | Part | A plugin replaces it when |
+|---|---|---|
+| Describing | `Command`, `Group`, `arguments!`, `Kind` | never |
+| Reading | `Reader`, `suggest`, `Fault` | never |
+| Running | `run`, `Call`, `Outcome`, `Failure`, `help` | its commands need more than `Call` offers |
+| Registering | `register` in `soulkit-server`, through the trait `Runs` | never |
+
+SoulEdit replaces the third: its commands wait for `//confirm`, need a loaded session and order edits. It describes commands as `Command<SoulEdit, Handler>` with a handler type of its own and implements `Runs`. The other plugins use `Kit`, which is `Runs` for the standard handler.
+
+```rust
+pub trait App: Sized + 'static {
+    /// What the plugin's commands and argument types may use, made once per typed line, when it is first asked for.
+    type Own: 'static;
+    /// What a command can want besides an answer.
+    type Effect: Send + 'static;
+
+    /// Which brackets keep spaces together; by default only quotes do.
+    const BRACKETS: Brackets = Brackets::Plain;
+    /// Whether a sender other than players and the console is served.
+    fn serves(_sender: Sender, _own: &Self::Own) -> bool { false }
+}
+
+pub struct Command<A: App, R: 'static = Run<A>> { … }
+pub type Run<A> = fn(&mut Reader<'_, A>, &Call<'_, A>) -> Answer<A>;
+pub type Answer<A> = Result<Outcome<A>, Failure>;
+
+#[non_exhaustive]
+pub enum Outcome<A: App> {
+    Reply(Vec<Message>),
+    Later(Job<A>),       // off the tick: files, long computing; answers then
+    Own(A::Effect),
+}
+
+#[non_exhaustive]
+pub enum Failure { Typed(Fault), Refused(Message) }
+```
+
+- **`Caller<A>`** is the sender as commands see it: `sender`, `may`, `position`, `view`, `world`, `worlds`, `players`, `own`, `about` (version, build, server), `reload_texts`. It is one trait because tests need a second implementation.
+- **`Call<A>`** adds what has an error message of its own: `player()?`, `position()?`, `world(named)?` (the world named by a flag, else the sender's, else "name a world"), and hands on `own()`.
+- **Permissions** are asked before a line is read. With `asks_itself()` the command does so later, and its node only stands in help and reference.
+- **Mistakes** carry the place in the line and a key, never a finished sentence.
+- **An argument type sees the sender, not the other arguments.** The name of something in the world of `-w` is therefore looked up in the body, as in 2.2.
+
+**Decision: a builder for descriptions.** `Command::new` takes the three things that must not be forgotten: names, permission, body. Everything else has a default and can grow without breaking a plugin. As a plain structure, each new field would have to be added to every command of every plugin. The body's type must stand fixed in `new`, otherwise the compiler cannot tell the types of `given` and `call` **[T]**; a plugin with a handler type of its own starts with `Command::with`.
+
+### 3.2 Own argument types: typed
+
+Commands need argument types that ask the plugin: a region, a warp, a pattern. Section 2.2 of SoulGuard's plan proposed `Caller::own() -> &dyn Any`. **Decision: a type parameter instead, `Caller<A>::own() -> &A::Own`.**
+
+| | `&dyn Any` | `App::Own` |
+|---|---|---|
+| A wrong or forgotten type | shows when a player types the command | does not compile |
+| What an author writes | a cast and an answer for the case that it fails, in each type | nothing |
+| Works for an author who knows neither SoulEdit nor SoulGuard | only with a rule in the documentation | the compiler explains it |
+| Data that borrows from a callback | impossible | impossible in `Own`, but possible in a wider trait of the plugin, as SoulEdit's `Host` **[T]** |
+| Speed | one more check per use | none; the same indirect calls as SoulEdit has today |
+| Price | none | `for Warps` in `arguments!`, `<Warps>` at own types |
+
+The argument against it was that the parameter would run through every command of SoulEdit. Counted today: 8 argument types of its own change one line each; 27 lists of arguments stay as they are behind a macro of five lines that adds `for SoulEdit`.
+
+The library's own types work for every plugin: `impl<A: App> Kind<A> for Whole<T>`. One plugin has one `A`, so nothing is compiled twice.
+
+**Rules that belong to one plugin stay switchable.** SoulEdit reads `stone[a=b, c=d]` as one piece and answers to `/schem` and `//schem` alike. For a warp called `home(1` that would be wrong. So brackets are `App::BRACKETS`, and doubled slashes are an option of `register`; both are off by default.
+
+### 3.3 Argument types in the first version
+
+`Whole`, `Decimal`, `Choice`, `SWITCH`, `Word`, `Words`, `CommandLine`, `Radii`, `Coordinates`, `Offset`, `OneDirection`, `Directions`, `OneWorld`, `PAGE` as in SoulEdit; new: `OnePlayer`, an online player by name, with suggestions. SoulEdit looks it up by hand in `Call::whose`.
+
+Positions of an argument stay: `Required`, `Optional`, `Or`, `Many`, `Switch`, `Setting`, `Ignored`.
+
+### 3.4 Ready-made commands
+
+Every plugin has the same three. The library offers their content, not the commands, because names, groups and permissions are the plugin's:
+
+| Function | Answer |
+|---|---|
+| `help::list`, `help::explain`, `help::Topic` | the commands somebody may use, in pages; one command with arguments, flags, aliases, permission |
+| `config::reloaded` | what changed or what was wrong after reading settings and texts again |
+| `Call::about` | version, build, server |
+
+A group typed without a command shows its list by itself.
+
+---
+
+## 4. Settings
+
+### 4.1 One entry per setting
+
+```rust
+settings! {
+    /// How players travel.
+    pub struct Travel {
+        /// Seconds between typing the command and the teleport.
+        /// 0 means at once.
+        delay_seconds: u32 = 3 => Whole(0, 60),
+        /// Who may travel between worlds.
+        between_worlds: Who = Who::Everybody => Choice(&[("everybody", Who::Everybody), ("nobody", Who::Nobody)]),
+    }
+}
+
+settings! {
+    /// Settings of the plugin.
+    pub struct Settings {
+        travel: Travel,          // a section: [travel]
+        /// Warps a player may have.
+        most_warps: u32 = 10 => Whole(1, 1000),
+    }
+}
+```
+
+This gives the structure with typed fields, its defaults, the reading with key and line of each mistake, and the text of the shipped file with the comments. Keys are the field names with hyphens. **[T]** for structure, defaults, reading, nesting and text.
+
+- **`Rule`** says what a value may be: `Switch`, `Whole`, `Decimal`, `Choice`, `Text`, `Id`, `List(rule, most)`, `Table(rule, most)` for entries with free names such as limit groups. A plugin adds its own by implementing `Rule` with `read` and `write`.
+- `config-version` is added by the library. A version newer than the plugin knows is a mistake like any other.
+- `Section::entries()` lists key, comment and default, for a reference in the documentation and for tests.
+
+**Decision: a macro.** By hand, a setting stands in four places: field, default, reading, shipped file; SoulEdit has a test only to keep them together. SoulGuard has about 100 settings and had planned such a macro for itself. `Reader`, on which the macro rests, stays public: SoulEdit's limits need it, and a plugin with unusual settings can use it directly.
+
+### 4.2 Reading and changing
+
+- `Current<S>` holds the settings in force: `open` reads the file and writes it first if there is none; `get` hands out the present ones; `reload` replaces them as a whole, or keeps the old ones if anything is wrong.
+- A file can be read **over** existing values: `Settings::read_over(&base, …)`. SoulGuard's files per world hold only what differs.
+- A wrong value never stops the server: at the start its default holds, at a reload the old settings stay.
+- Whoever reads settings on a hot path keeps what it needs in its own state; `Current::get` is meant for once per command.
+
+The SDK has a configuration of its own (`Load::config`). It does not name the line of a mistake, does not notice unknown keys and has no defaults with checks, so it is not used here.
+
+---
+
+## 5. Messages and texts
+
+- **Keys in code have no plugin name:** `Message::new("warp.going")` is `warps.warp.going` in the language files. The name comes in at one place, in `soulkit-server`.
+- **Arguments are never interpreted,** neither as markup nor as a placeholder, so a player's name or input cannot colour or fill in anything.
+- **`Message::markup(text)`** is new: a text an admin or somebody with the permission has written, such as a greeting. The server side reads its colours (MiniMessage or the old codes, as the plugin says) and fills in placeholders of other plugins through Soulshale's service. SoulGuard needs it for greetings and refusals.
+- **The library's own texts,** about 50, live under `common.` and come in English with the library. At the start `soulkit-server` registers those the plugin's language files do not have, as `<plugin>.common.…`. So they appear under the plugin's name, admins can change them in the same place as all others, and a plugin that wants another wording puts the key into its own file. Texts of SoulEdit that name its own commands stay there; the library's wording is neutral.
+- **Changed texts** in `plugins/<plugin>/lang/<locale>.json` work as in SoulEdit: read at the start and at a reload, unknown keys are reported.
+- The console and remote consoles get the text without colours. An answer given at once goes to the sender's connection, not only to the log.
+
+---
+
+## 6. The server side
+
+```rust
+impl<A: App> Kit<A> {
+    /// A plugin whose effects are calls into the server.
+    pub fn new(id: &'static str, commands: Commands<A>, own: impl Fn(Sender) -> A::Own + …) -> Self
+    where A: App<Effect = Act>;
+    /// A plugin with effects of its own, and the function that carries them out.
+    pub fn with(id, commands, own, perform: impl Fn(A::Effect, &Ask<'_, A>) -> Result<Vec<Message>> + …) -> Self;
+
+    pub fn load<P, M: Mode<P>>(&self, load: &mut Load<P, M>) -> Result<()>;
+    pub fn enable(&self) -> Result<()>;
+    pub fn send(&self, to: Sender, lines: Vec<Message>);
+    pub fn texts(&self) -> &Texts;
+    pub fn log(&self, problems: &[Problem]);
+}
+```
+
+- **Any plugin type, both kinds of threading.** `load` needs neither the plugin's type nor its state, because `Kit` holds what it needs itself **[T]**. A plugin with `threading = "serialized"` works like a `concurrent` one.
+- **Options of `Kit`:** without the names that can be switched off (`familiar`), and answering to one and two slashes alike, as editors do.
+- **`Ask`** is `Caller` on the server and gives an effect the context of the callback. `Ask::later()` is a copy without the context, for answers that come after the call.
+- **No own lock is held during a call into the server,** as in SoulEdit.
+
+**Background work.** `scheduler::run_async` of the SDK is enough for one job now and then, and the library does not wrap it. `Background` is for plugins with a stream of jobs: a fixed number of workers, urgent jobs first. It has no threads of its own and costs nothing without work.
+
+**`Soon`: once for many changes.** SoulEdit saves sessions some seconds after a change, SoulGuard its regions, SoulPlots its plots.
+
+```rust
+let saving = Soon::new(Wait { quiet: secs(1), most: secs(10) }, move || store.save());
+saving.ask();       // after each change, from any thread; cheap
+saving.finish();    // in `disable`: does what is still open, and waits for it
+```
+
+The work runs in the background, once `quiet` has passed without a new request, at the latest after `most`. If it fails, the console says so once and it runs again after `most`. Between requests there is no task.
+
+**Native and WASM.** One file, `target`, holds every difference:
+
+| | Native | WASM |
+|---|---|---|
+| Workers | as many as asked for; half of the cores, at most 8, by default | 1 |
+| Jobs per call | until there are none | 1, so that the worlds get a turn |
+| Suggestions | from the event, off the tick | from the command tree, because an admin has to allow a WASM plugin the event |
+| Entry points of the guest | not there | linked by `soulkit-server`; the plugin has no line for it **[T]** |
+
+`by_target(native, wasm)` is a `const fn` for the rare value a plugin itself wants to differ, such as SoulEdit's memory bound of 256 or 32 MiB. The compiler knows the result, so the other branch is not in the build.
+
+---
+
+## 7. Now, later, never
+
+A part enters the library when a second plugin really needs it. Until then its place is named here and nothing is built for it.
+
+### 7.1 First version
+
+Everything of section 1. Each part has two users among SoulEdit, SoulGuard and the example, except these, taken in with a reason:
+
+| Part | Reason |
+|---|---|
+| `Background` | only SoulEdit uses it, but it is the part that hides the difference to WASM |
+| `polygon` | SoulEdit and SoulGuard must agree on every block of an edge, so there must be one version |
+| `Radii`, `Offset`, diagonal directions | come along with SoulEdit's argument types; leaving them out would split tested files |
+
+### 7.2 Later
+
+| Part | Comes with | Where it fits | Why not now |
+|---|---|---|---|
+| **Data per player** on disk: loading at joining, saving after changes, order of reading and writing, damaged files put aside, deleting after some days | SoulPlots, or the first plugin with homes | new module `records` in `soulkit` (the states of a record, files), and `players` in `soulkit-server` (joining, leaving, `Soon`), taken from SoulEdit's `session::store` without its history | SoulGuard keeps only an earlier game mode per player, with an order of writing of its own; with one user the border between general and SoulEdit's own part would be a guess. SoulEdit's version is tested and waits there. |
+| **Confirming** a command | SoulPlots | a new `Failure::Confirm`; `Kit` remembers one waiting command per sender | only SoulEdit has it today, tied to its sessions |
+| **Reference** of commands, permissions and settings as Markdown | the first release that generates one, of SoulEdit or SoulGuard | `reference` in `soulkit`, from `Command` and `Section::entries` | needs the real pages to know their form |
+| **Renamed settings** | the first renamed setting | an option of an entry in `settings!` | nothing has been renamed |
+| Players who are offline, by name | SoulGuard's owners and members, then a second user | a `Kind` that gives the name; looking it up off the tick with the SDK | SoulGuard first shows what is general |
+| Lengths of time (`3d12h`), sums of money | the first plugin with them | one `Kind` and one `Rule` each | no user |
+| Texts on hovering, titles, bars | the second plugin with them | fields of `Message`, functions of `Kit` | no user |
+| Other languages of the library's texts | when somebody translates them | `lang/<locale>.json` of the library | English only is a project rule |
+
+None of these breaks a plugin: new modules, new variants of enums marked `#[non_exhaustive]`, new builder functions with a default, new methods with a default.
+
+### 7.3 Not in the library
+
+| | Reason |
+|---|---|
+| Tasks at a time or in intervals | `scheduler::run_on` and `every` of the SDK do it in one line |
+| Money, permission groups, placeholders, protection | Soulshale has common contracts for them; a second layer would only hide them |
+| Menus, scoreboards, boss bars, items, packets | the SDK has them |
+| Databases | a plugin that needs one chooses it; storage in files covers our own |
+| Block states, sections, masks, patterns, NBT, schematics | SoulEdit's subject; if SoulPlots needs schematics, SoulEdit's core is the place |
+| Limits by permission or by group | SoulEdit asks permissions, SoulGuard groups; the common part is a line |
+| Regions, flags, plots | the subject of one plugin each |
+| Its own event system or its own asynchronous runtime | Soulshale has both; a second one would cost speed and clarity |
+
+---
+
+## 8. Versions and compatibility
+
+### 8.1 How a plugin names the library
+
+```toml
+[dependencies]
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.0" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.0" }
+```
+
+- Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
+- A plugin updates when it wants to. The library is linked into each plugin, so plugins with different versions run side by side on one server.
+- Not on crates.io for now: a crate there may not depend on a git repository, and the SDK is only available that way (gap 1 in section 11).
+
+### 8.2 The SDK
+
+`soulkit-server` names the SDK and the WASM guest, on the same Soulshale commit, and hands the SDK on as `soulkit_server::sdk`. A plugin uses it from there and does not name the SDK itself. A second commit of the SDK in one build would mean two incompatible sets of the same types. A plugin that does name it, as SoulEdit does today, has to name the same commit; `scripts/lint.py` checks that.
+
+- **The SDK decides the oldest server a plugin runs on.** SoulKit therefore stays on the oldest release it can use and moves on only when a plugin needs something newer. README and changelog say which server each version needs.
+- **A plugin needs a newer SDK:** the library gets a new version with it, a change of two lines and a run of the checks. Other plugins stay where they are.
+- `soulkit` does not depend on the SDK. Crates without a server are not affected by such a change.
+
+### 8.3 What counts as breaking
+
+Versions follow SemVer. Below 1.0 a breaking change raises the middle number, everything else the last one. 1.0 comes when SoulEdit and SoulGuard are released with the library and SoulPlots has shown that it fits a third time.
+
+| Breaking | Not breaking |
+|---|---|
+| removing or renaming something public, changing a signature | new modules, functions, argument types, rules |
+| another Soulshale commit in `soulkit-server` | a new variant of an enum marked `#[non_exhaustive]` |
+| **a text key** under `common.` removed or with other arguments, because admins change texts by key | other wording of a text |
+| a line, a setting or a file that was accepted before and is now refused or means something else | a clearer message, a mistake found earlier in a line that was wrong anyway |
+| a newer minimum version of Rust | a new version of an outside crate, since none is visible |
+| a new required method of a trait plugins implement (`App`, `Kind`, `Rule`, `Runs`) | a new method with a default |
+
+`Caller` is implemented by the library and its test sender. Whoever implements it as well accepts new methods in any version; its documentation says so. The fields of `Command` are readable, but only the builder is covered by this promise.
+
+Each breaking entry in `CHANGELOG.md` says what to change in a plugin. If a change can keep the old name for one version, it does, marked `#[deprecated]`.
+
+---
+
+## 9. Conventions, checks, tests, documentation
+
+### 9.1 Conventions and shared files
+
+`docs/CONVENTIONS.md`, part 1, holds for SoulKit as for every plugin. Part 2 of SoulKit:
+
+- **Nothing of one plugin:** no names, permissions, keys, texts or types of a plugin in `crates/`.
+- **A second user first.** A change that adds a part names the two plugins that use it, or stands in 7.1.
+- **Every public item** has a sentence, every module and macro an example that compiles.
+- **No outside type in a public signature** except the SDK's in `soulkit-server`.
+- **`soulkit` never touches** clock, thread or server; `#![forbid(unsafe_code)]` in both crates.
+- Only `target.rs` asks for the target.
+
+**SoulKit becomes the home of the files all repositories share:** part 1 of the conventions, `scripts/`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, `rust-toolchain.toml`. They stay copies in each repository, because a check must run without fetching anything first. So that the copies do not drift apart, `lint.py` of a plugin compares them with the SoulKit commit the plugin names, which Cargo has fetched anyway, and says which file to take over. What differs per repository is read from its manifests.
+
+Two rules of part 1 change with it: shared code lives in SoulKit instead of below `common/`, and the difference between native and WASM lies in `soulkit-server` instead of `common::exec`.
+
+### 9.2 Checks
+
+| Script | What |
+|---|---|
+| `scripts/quick-check.sh` (for landing) | conventions, formatting, licences; clippy for native and `wasm32-wasip2`; `soulkit` also without its default features; tests with documentation examples; `cargo doc` without warnings |
+| `scripts/check.sh` | all of that, security advisories, both packages of the example |
+| `scripts/server.py test` | the example on a real server, both builds: a command, a suggestion, a changed text, a wrong setting |
+
+`lint.py` additionally checks part 2 above, that SDK and guest name the same Soulshale commit, and that the example's native build contains no WASM crate.
+
+### 9.3 Tests
+
+SoulEdit's tests of these files move along. The library also gives plugins what they would otherwise write themselves:
+
+| `soulkit::testing` | For |
+|---|---|
+| `Somebody` | a sender for tests: place, view, permissions, `Own` |
+| `type_line` | types a line and gives the answer in English |
+| `check_commands` | names are unique, every text exists and is used, defaults are valid, flags do not collide |
+| `check_random_lines` | no command panics on random lines |
+| `check_settings` | every entry has a comment; the shipped file, read again, gives the defaults |
+| `Rng`, `folder` | repeatable random numbers, an empty folder |
+
+Each is one line in a plugin's test.
+
+**Speed.** `pos` is the only part on hot paths. Its small functions are marked `#[inline]`, so that they stay as quick across the border of a crate as within SoulEdit's core; SoulEdit's switch states its benchmarks before and after (10.2). A command line, settings and texts are handled once per typed line. While nobody types, a plugin with `Kit` has one handler for suggestions and no task.
+
+### 9.4 Documentation and example
+
+- **README:** what it is, which server each version needs, a plugin in 40 lines, where to go on.
+- **`cargo doc`** is the reference. Each module begins with its task and an example.
+- **`examples/warps`**, about 200 lines: `/warp`, `/setwarp`, `/delwarp`, `/warps [reload]`, two settings, saving with `Soon`, tests. It is a member of the workspace, so it always compiles. It is the check that the library also fits somebody who knows neither SoulEdit nor SoulGuard, and it is what a new plugin is copied from.
+
+*Decision: an example, but no separate template.* A template would be a second plugin to keep up to date.
+
+---
+
+## 10. Order of the work
+
+### 10.1 The library (package K1)
+
+One developer, one piece: the parts depend on each other, and the example at the end shows whether they fit. Nothing in SoulEdit changes.
+
+| Step | Goal | Done when |
+|---|---|---|
+| 1 | Workspace, shared files, checks | the quick check runs, and PlainBoard uses it for landing |
+| 2 | `pos`, `polygon`, `message`, `texts`, `files`, with their tests | |
+| 3 | `command` with `App`, builder, typed `Caller`, `OnePlayer`; `run` and `help` | SoulEdit's tests of these files pass; 2.1 compiles as a documentation example |
+| 4 | `config` with `Rule` and `settings!` | text and defaults agree; damaged files do no harm |
+| 5 | `soulkit-server` | |
+| 6 | `testing`, `examples/warps`, README, changelog, tag `v0.1.0` | the example works in both builds on a real server |
+
+SoulGuard's foundation (its package G1) needs steps 1 to 5, its core only steps 1 and 2.
+
+**What is copied** is taken from SoulEdit's `main` on that day. Texts and comments that name SoulEdit's commands get neutral wording.
+
+### 10.2 SoulEdit switches over (package K2)
+
+| Step | What | Effect on open branches |
+|---|---|---|
+| **0** | SoulEdit's own `common::spec` gets the builder `Command::new(…)` in the form of 3.1. New commands are written with it from then on. About 40 lines; possible at any time, best **before** the next packages with many commands. | none: the old form still works |
+| **1** | SoulEdit names SoulKit. The moved files become one line each (`pub use soulkit::command::args::*;`), so imports stay. A small macro `arguments!` adds `for SoulEdit`. The 8 own argument types change one line. `Runs` is implemented, `common/exec` disappears, the memory bound uses `by_target`. | branches that touch files below `common` or write a new argument type; both are rare |
+| **2** | The commands that still have the old form, 37 today, get the builder, by a script and in one commit. | a branch that changes such a file's description; so at a moment when none is open. Whoever comes later changes the head of a file. |
+| **3** | The one-line files and the texts that are now in the library are removed. | none |
+
+Steps 1 to 3 land one after the other, each complete. **When:** directly after the library and before SoulEdit's next wave of commands, not only before a release. Today 37 files describe commands; most commands are still to come, and every one written in the old form has to be changed later.
+
+**Proof that nothing got worse:** all of SoulEdit's tests unchanged, its benchmarks before and after, and the list of its text keys before and after, because admins may have changed texts by key.
+
+**Until then:** a bug found in a copied file is fixed in both. K2 keeps the list. Apart from step 0, SoulEdit's copies get no new features.
+
+---
+
+## 11. Open assumptions and gaps in Soulshale
+
+| Assumption | Matters for | Confirmed by |
+|---|---|---|
+| Flushing and swapping files works in the WASM sandbox | `files`, `Soon` | step 6; otherwise WASM swaps without flushing |
+| Registering 50 texts at the start takes well below a millisecond | 5 | step 6 |
+| Positions stay as quick in another crate | 9.3 | SoulEdit's benchmarks, step 1 of 10.2 |
+| `Soon` with `quiet` and `most` also suits SoulPlots | 6 | SoulPlots' plan |
+
+Tried and found to work **[T]**: the typed `App` with library and own argument types, a sender that borrows from the callback, a wider trait such as SoulEdit's `Host`, constant descriptions with the builder, `settings!` with sections; and with the real SDK, registration for both kinds of threading and a WASM component whose guest comes only from the library.
+
+**Gaps in Soulshale.** None blocks the first version, and none is worked around.
+
+| | Today | Use case | Proposal |
+|---|---|---|---|
+| **1** The SDK is not on crates.io | It can only be named by a git commit, and Cargo treats two commits as two different crates. | A library and a plugin must name exactly the same commit. Any library for Soulshale plugins, not only this one, therefore forces its SDK on every plugin and cannot be published on crates.io itself. | Publish `soulshale-abi`, `soulshale-keys` and `soulshale-plugin` on crates.io with each release. Cargo then chooses one SDK that suits both, since minor versions only add. |
+| **2** Whose command is it? | `commands.server_commands` lists name, permission and level, but not the plugin. `Load::command` does not say that a name was taken. | A plugin that answers suggestions through `TabComplete` must know which names it really got. Comparing permissions does not work for a group, which has none. | A field with the owner's plugin id in `ServerCommand`, or a list of the names not given as the result of `Load::command`. Until then a group whose name another plugin has could get our suggestions, never our commands. |

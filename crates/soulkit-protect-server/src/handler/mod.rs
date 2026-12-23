@@ -7,6 +7,7 @@ mod blocks;
 mod dispensers;
 mod falling;
 mod hoppers;
+mod items;
 mod nature;
 mod passing;
 mod pistons;
@@ -53,6 +54,10 @@ pub enum Topic {
     Pass,
     /// Players placing things such as armour stands, and breaking frames and paintings.
     Thing,
+    /// Players and beings taking up items.
+    PickUp,
+    /// Players dropping items.
+    Drop,
     /// Pistons moving and breaking blocks.
     Piston,
     /// Items going from one container to another.
@@ -153,6 +158,8 @@ impl Topic {
             Self::Frame => &[Action::TurnFrame, Action::ChangeFrame],
             Self::Hatch => &[Action::SpawnInFluid],
             Self::Pass => &[Action::PutOutSelf, Action::Trample],
+            Self::PickUp => &[Action::PickUp],
+            Self::Drop => &[Action::Drop],
             Self::Thing => &[
                 Action::PlaceThing,
                 Action::PlaceVehicle,
@@ -243,6 +250,7 @@ where
     nature::register(&mut handlers)?;
     sponges::register(&mut handlers)?;
     trees::register(&mut handlers)?;
+    items::register(&mut handlers)?;
     wake.rest(|_| false);
     Ok(())
 }

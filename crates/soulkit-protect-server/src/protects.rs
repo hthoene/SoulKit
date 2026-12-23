@@ -9,7 +9,7 @@ use soulkit_server::sdk::{Ctx, WorldHandle};
 use crate::Kept;
 
 /// How long nobody is told again after a refusal, unless the plugin wants it otherwise.
-const QUIET: Duration = Duration::from_millis(500);
+pub(crate) const QUIET: Duration = Duration::from_millis(500);
 
 /// A plugin that protects places. Its main type implements this; the handlers ask it from every
 /// thread that ticks a world.

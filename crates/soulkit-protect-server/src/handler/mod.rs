@@ -4,6 +4,7 @@
 //! such as loggers, see the outcome.
 
 mod blocks;
+mod items;
 mod passing;
 mod read;
 mod things;
@@ -46,6 +47,10 @@ pub enum Topic {
     Pass,
     /// Players placing things such as armour stands, and breaking frames and paintings.
     Thing,
+    /// Players and beings taking up items.
+    PickUp,
+    /// Players dropping items.
+    Drop,
 }
 
 impl Topic {
@@ -107,6 +112,8 @@ impl Topic {
             Self::Frame => &[Action::TurnFrame, Action::ChangeFrame],
             Self::Hatch => &[Action::SpawnInFluid],
             Self::Pass => &[Action::PutOutSelf, Action::Trample],
+            Self::PickUp => &[Action::PickUp],
+            Self::Drop => &[Action::Drop],
             Self::Thing => &[
                 Action::PlaceThing,
                 Action::PlaceVehicle,
@@ -131,6 +138,7 @@ where
     using::register(&mut handlers)?;
     things::register(&mut handlers)?;
     passing::register(&mut handlers)?;
+    items::register(&mut handlers)?;
     wake.rest(|_| false);
     Ok(())
 }

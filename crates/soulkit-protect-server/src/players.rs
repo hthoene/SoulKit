@@ -9,6 +9,7 @@ use soulkit_protect::State;
 use soulkit_server::sdk::event::{PlayerJoin, PlayerLeave};
 use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Load, Priority, Result};
 
+use crate::movement::Walk;
 use crate::{Protects, Told};
 
 /// The players online. `W` is why something is refused, `O` what the plugin itself remembers of
@@ -29,6 +30,8 @@ pub struct Online<W, O> {
     pub own: O,
     /// What they were told last. Only the world they are in comes here.
     last: Mutex<Option<(W, Instant)>>,
+    /// Where they are, and what holds for them there.
+    pub(crate) walk: Walk,
 }
 
 impl<W, O> Default for Players<W, O> {
@@ -57,6 +60,11 @@ impl<W, O> Players<W, O> {
         self.online.read().len()
     }
 
+    /// Everybody who is online.
+    pub fn all(&self) -> Vec<u128> {
+        self.online.read().keys().copied().collect()
+    }
+
     fn change(&self, edit: impl FnOnce(&mut HashMap<u128, Arc<Online<W, O>>>)) {
         let Ok(()) = self.online.change(&(), |online| {
             let mut online = online.clone();
@@ -73,6 +81,7 @@ impl<W, O> Players<W, O> {
             name: name.into(),
             own: O::default(),
             last: Mutex::new(None),
+            walk: Walk::default(),
         });
         self.change(|online| {
             online.insert(player, new);

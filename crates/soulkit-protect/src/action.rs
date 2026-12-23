@@ -122,6 +122,10 @@ pub enum Action {
     PlaceThing,
     /// Placing a boat or minecart.
     PlaceVehicle,
+    /// Taking up an item or an arrow, also by an allay or another being.
+    PickUp,
+    /// Dropping an item.
+    Drop,
     /// A piston moves a block or breaks it; asked for its old and its new place.
     PushBlock,
     /// A hopper, dropper or crafter puts something into a container or takes it out.
@@ -205,6 +209,7 @@ impl Action {
                 | Self::LightOre
                 | Self::Trample
                 | Self::PutOutSelf
+                | Self::PickUp
         )
     }
 }

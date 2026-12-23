@@ -6,6 +6,7 @@
 //! |---|---|
 //! | [`protects`] | what the plugin gives and is told |
 //! | [`handler`] | the events, one file per topic |
+//! | [`movement`] | who reaches another block, whether they may, and what holds for them there |
 //! | [`wake`] | which handlers rest |
 //! | [`refuse`] | preventing something, and what follows; also for the plugin's own handlers |
 //! | [`players`] | who is online |
@@ -76,11 +77,13 @@
 
 pub mod handler;
 pub mod kept;
+pub mod movement;
 pub mod players;
 pub mod protects;
 pub mod refuse;
 pub mod wake;
 
 pub use kept::Kept;
+pub use movement::Follows;
 pub use protects::{Protects, Refusal, Told};
 pub use wake::Wake;

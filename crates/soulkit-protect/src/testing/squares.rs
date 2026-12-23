@@ -115,6 +115,8 @@ impl Squares {
             | Action::UseBlock
             | Action::CopyBlock
             | Action::PressPlate
+            | Action::PickUp
+            | Action::Drop
             | Action::CrossTripwire
             | Action::SetOffSensor
             | Action::TiltDripleaf

@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 
 use soulshale_plugin::{Ctx, Owner, error, info, scheduler};
 
+use crate::target::SLICE;
+
 const TICK: Duration = Duration::from_millis(50);
 
 /// How long [`Soon`] waits.
@@ -37,7 +39,8 @@ pub struct Soon(Arc<Shared>);
 
 struct Shared {
     what: &'static str,
-    work: Box<dyn Fn() -> Result<(), String> + Send + Sync>,
+    /// Does the next piece and answers whether there are more.
+    work: Box<dyn Fn() -> Result<bool, String> + Send + Sync>,
     started: Instant,
     plan: Mutex<Plan>,
     /// Told when the work has ended.
@@ -50,6 +53,16 @@ impl Soon {
         what: &'static str,
         wait: Wait,
         work: impl Fn() -> Result<(), E> + Send + Sync + 'static,
+    ) -> Self {
+        Self::pieces(what, wait, move || work().map(|()| false))
+    }
+
+    /// The same for work in pieces: `work` does the next one and answers whether there are more.
+    /// In the sandbox the server gets a turn between.
+    pub(crate) fn pieces<E: Display>(
+        what: &'static str,
+        wait: Wait,
+        work: impl Fn() -> Result<bool, E> + Send + Sync + 'static,
     ) -> Self {
         Self(Arc::new(Shared {
             what,
@@ -81,7 +94,7 @@ impl Soon {
         if plan.begin_now() {
             drop(plan);
             // After a failure there is no later.
-            let _ = self.0.work();
+            let _ = self.0.work(None);
             plan = self.0.plan();
         }
         // A server that sleeps stops the plugin with its tasks and wakes the same one again.
@@ -121,16 +134,28 @@ impl Shared {
         let next = match step {
             Step::Nothing => None,
             Step::Wait(delay) => Some(delay),
-            Step::Work => self.work(),
+            Step::Work => self.work(SLICE),
         };
         if let Some(delay) = next {
             self.schedule(delay);
         }
     }
 
-    /// Works, and answers when to look again.
-    fn work(&self) -> Option<Duration> {
-        let result = (self.work)();
+    /// Works, no longer than the slice if there is one, and answers when to look again.
+    fn work(&self, slice: Option<Duration>) -> Option<Duration> {
+        let slice = slice.map(|slice| (Instant::now(), slice));
+        let result = loop {
+            match (self.work)() {
+                Ok(true) if slice.is_some_and(|(start, slice)| start.elapsed() >= slice) => {
+                    let next = self.plan().paused(self.now());
+                    self.ended.notify_all();
+                    return next;
+                }
+                Ok(true) => {}
+                Ok(false) => break Ok(()),
+                Err(e) => break Err(e),
+            }
+        };
         let mut plan = self.plan();
         let had_failed = plan.has_failed;
         let next = plan.ended(self.now(), result.is_ok());
@@ -231,6 +256,13 @@ impl Plan {
         true
     }
 
+    /// The work goes on after a turn of the server. Answers when.
+    fn paused(&mut self, now: Duration) -> Option<Duration> {
+        self.is_working = false;
+        self.asked = Some((now, now));
+        self.task(now)
+    }
+
     /// The work has ended. Answers when a task has to look again.
     fn ended(&mut self, now: Duration, is_done: bool) -> Option<Duration> {
         self.is_working = false;
@@ -292,6 +324,33 @@ mod tests {
         assert!(plan.begin_now());
         assert_eq!(plan.ended(secs(4), true), None);
         assert_eq!(plan.due(secs(5)), Step::Nothing);
+    }
+
+    #[test]
+    fn work_in_pieces_goes_on_at_once_and_ends_with_the_plugin() {
+        let mut plan = plan();
+        plan.ask(secs(0));
+        assert_eq!(plan.due(secs(2)), Step::Work);
+        assert_eq!(plan.paused(secs(2)), Some(secs(0)));
+        // A request meanwhile does not put it off.
+        assert_eq!(plan.ask(secs(2)), None);
+        assert_eq!(plan.due(secs(2)), Step::Work);
+
+        let left = Mutex::new(3);
+        let soon = Soon::pieces("x", plan.wait, move || {
+            let mut left = left.lock().unwrap();
+            *left -= 1;
+            if *left == 0 { Err("the end") } else { Ok(true) }
+        });
+        soon.0.plan().ask(secs(0));
+        // Three pieces, one a turn, and the last one fails.
+        for _ in 0..2 {
+            assert_eq!(soon.0.plan().due(secs(9)), Step::Work);
+            assert_eq!(soon.0.work(Some(secs(0))), Some(secs(0)));
+            assert!(!soon.0.plan().has_failed);
+        }
+        soon.finish();
+        assert!(soon.0.plan().has_failed);
     }
 
     #[test]

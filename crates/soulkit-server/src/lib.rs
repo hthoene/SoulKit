@@ -8,6 +8,7 @@
 //! | [`texts`] | messages as the server takes them, and the texts an admin has changed |
 //! | [`background`] | a stream of jobs off the tick, urgent ones first |
 //! | [`soon`] | saving once for many changes |
+//! | [`players`] | data for each player, in memory and as files |
 //! | [`who`] | what the server knows about whoever typed a command |
 //! | [`worlds`] | worlds and positions between the SDK and `soulkit` |
 //! | [`target`] | the difference between native and WASM |
@@ -55,6 +56,7 @@
 
 pub mod background;
 pub mod kit;
+pub mod players;
 pub mod register;
 pub mod soon;
 pub mod target;
@@ -69,6 +71,7 @@ struct Readme;
 
 pub use background::Background;
 pub use kit::{Act, Ask, Here, Kit, Reply, act};
+pub use players::PlayerData;
 pub use soon::{Soon, Wait};
 pub use soulshale_plugin as sdk;
 pub use target::by_target;

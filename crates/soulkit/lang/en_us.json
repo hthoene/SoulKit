@@ -69,6 +69,7 @@
   "common.page": "%s Page %s of %s %s",
   "common.player-without-name": "unknown (%s)",
   "common.players-only": "Only players in the game can use this command.",
+  "common.records.damaged": "The file cannot be read (%s). It is now called %s, and the player starts anew.",
   "common.reload.done": "Settings and texts are up to date.",
   "common.reload.kept": "The settings have errors, so the old ones stay in force:",
   "common.reload.texts": "The settings are up to date, but texts have errors:",

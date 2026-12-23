@@ -30,6 +30,42 @@ pub fn each<G: Ground>(
     spot(ground, case, places, who).map_or(Ok(()), |spot| spot.sift(case, places, stay))
 }
 
+/// So many places of a whole box are asked for at once.
+const AT_ONCE: usize = 64;
+
+/// Whether it may happen everywhere in a box, such as a tree that could grow anywhere there. That
+/// takes a while for a large box, but only if something lies there.
+pub fn whole<G: Ground>(
+    ground: &G,
+    case: &mut Case,
+    within: BlockBox,
+    who: impl FnOnce() -> Subject,
+) -> Result<(), G::Why> {
+    let around = case
+        .from
+        .map_or(within, |from| within.union(&BlockBox::new(from, from)));
+    let Some(spot) = ground.spot(case.action, around) else {
+        return Ok(());
+    };
+    case.subject = who();
+    let (min, max) = (within.min(), within.max());
+    let mut places = [min; AT_ONCE];
+    let mut count = 0;
+    for y in min.y..=max.y {
+        for z in min.z..=max.z {
+            for x in min.x..=max.x {
+                places[count] = BlockPos::new(x, y, z);
+                count += 1;
+                if count == AT_ONCE {
+                    spot.may(case, &places)?;
+                    count = 0;
+                }
+            }
+        }
+    }
+    spot.may(case, &places[..count])
+}
+
 fn spot<'a, G: Ground>(
     ground: &'a G,
     case: &mut Case,
@@ -71,6 +107,18 @@ mod tests {
         let here = [BlockPos::new(5, 64, 5)];
         assert_eq!(all(&Squares::example(), &mut case, &here, who), Ok(()));
         assert_eq!(case.subject, Subject::Player(ANNA));
+    }
+
+    #[test]
+    fn a_whole_box_is_asked_to_its_last_block() {
+        let ask = |x| {
+            let mut case = Case::new(Action::Break, What::Nothing);
+            let within = BlockBox::new(BlockPos::new(0, 60, 0), BlockPos::new(x, 70, 15));
+            whole(&Squares::example(), &mut case, within, || {
+                Subject::Player(ANNA)
+            })
+        };
+        assert!(ask(15).is_ok() && ask(16).is_err());
     }
 
     #[test]

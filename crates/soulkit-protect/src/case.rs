@@ -3,6 +3,7 @@
 use soulkit::pos::BlockPos;
 
 use crate::Action;
+use crate::catalog::Kind;
 
 /// What happens: who does what to what. Where, stands beside it, because it can be many places.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -42,12 +43,25 @@ impl Case {
 pub enum What {
     /// Nothing in particular, such as all blocks around an explosion.
     Nothing,
-    /// A block: the one broken, the one to be placed.
+    /// A block: the one broken, the one to be placed, the fluid of a bucket.
     Block(BlockState),
+    /// A being or thing: the horse, the frame, the armour stand to be placed.
+    Being(Being),
+}
+
+/// Something in the world that is no block.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Being {
+    /// What kind it is for a protection.
+    pub kind: Kind,
+    /// The server's number for its type, valid until it stops.
+    pub number: u32,
+    /// Its UUID.
+    pub id: u128,
 }
 
 /// The server's number of a block state, valid until it stops.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct BlockState(pub u32);
 
 /// Who or what is behind something.

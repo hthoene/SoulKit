@@ -30,7 +30,7 @@ pub enum How {
 }
 
 impl Situation {
-    const fn new(
+    pub(super) const fn new(
         name: &'static str,
         action: Action,
         subject: Subject,
@@ -46,7 +46,13 @@ impl Situation {
         }
     }
 
-    const fn from(mut self, x: i32) -> Self {
+    /// A player does it to something of the neighbour.
+    const fn next_door(name: &'static str, action: Action) -> Self {
+        const THERE: &[BlockPos] = &[at(25)];
+        Self::new(name, action, PLAYER, THERE)
+    }
+
+    pub(super) const fn from(mut self, x: i32) -> Self {
         self.case.from = Some(at(x));
         self
     }
@@ -58,11 +64,11 @@ impl Situation {
 }
 
 /// All places of the tables lie in one row, since a border is a border.
-const fn at(x: i32) -> BlockPos {
+pub(super) const fn at(x: i32) -> BlockPos {
     BlockPos::new(x, 64, 5)
 }
 
-const PLAYER: Subject = Subject::Player(ANNA);
+pub(super) const PLAYER: Subject = Subject::Player(ANNA);
 
 /// Breaking, placing, moving and blowing up blocks. The blocks from x = 0 to 15 are Anna's, those
 /// from 20 to 35 Ben's, those in between belong to nobody, and nothing is protected at 5000.
@@ -162,12 +168,7 @@ pub const USING: &[Situation] = &[
         PLAYER,
         &[at(5)],
     ),
-    Situation::new(
-        "a player opens a chest next door",
-        Action::OpenContainer,
-        PLAYER,
-        &[at(25)],
-    ),
+    Situation::next_door("a player opens a chest next door", Action::OpenContainer),
     Situation::new(
         "a player opens a chest far away",
         Action::OpenContainer,
@@ -180,18 +181,71 @@ pub const USING: &[Situation] = &[
         PLAYER,
         &[at(15), at(16)],
     ),
-    Situation::new(
+    Situation::next_door(
         "a player uses a crafting table next door",
         Action::UseWorkstation,
-        PLAYER,
-        &[at(25)],
     ),
-    Situation::new(
-        "a player steps on a plate next door",
-        Action::PressPlate,
-        PLAYER,
-        &[at(25)],
+    Situation::next_door("a player steps on a plate next door", Action::PressPlate),
+    Situation::next_door("a player presses a button next door", Action::Operate),
+    Situation::next_door(
+        "a player walks through a tripwire next door",
+        Action::CrossTripwire,
     ),
+    Situation::next_door("a player sets off a sensor next door", Action::SetOffSensor),
+    Situation::next_door(
+        "a burning player goes out in powder snow next door",
+        Action::PutOutSelf,
+    ),
+    Situation::next_door("a player lights a candle next door", Action::LightCandle),
+    Situation::next_door("a player puts out a candle next door", Action::PutOutCandle),
+    Situation::next_door("a player lights a campfire next door", Action::Light),
+    Situation::next_door(
+        "a player puts out a campfire next door",
+        Action::PutOutCampfire,
+    ),
+    Situation::next_door(
+        "a player uses bone meal on wheat next door",
+        Action::Fertilize,
+    ),
+    Situation::next_door(
+        "a player uses bone meal on grass next door",
+        Action::FertilizeGround,
+    ),
+    Situation::next_door("a player tills next door", Action::Rework),
+    Situation::next_door("a player writes on a sign next door", Action::EditSign),
+    Situation::next_door("a player dyes a sign next door", Action::DyeSign),
+    Situation::next_door(
+        "a player takes the book of a lectern next door",
+        Action::TakeBook,
+    ),
+    Situation::next_door(
+        "a player copies a chest with its contents next door",
+        Action::CopyBlock,
+    ),
+    Situation::next_door(
+        "a player turns what is in a frame next door",
+        Action::TurnFrame,
+    ),
+    Situation::next_door("a player breaks a frame next door", Action::BreakHanging),
+    Situation::next_door(
+        "a player takes a lead off its knot next door",
+        Action::UseKnot,
+    ),
+    Situation::next_door(
+        "a player clicks an interaction next door",
+        Action::UseInteraction,
+    ),
+    Situation::next_door("a player trades next door", Action::Trade),
+    Situation::next_door("a player mounts a horse next door", Action::Mount),
+    Situation::next_door(
+        "a player dresses an armour stand next door",
+        Action::ChangeArmorStand,
+    ),
+    Situation::next_door(
+        "a player places an armour stand next door",
+        Action::PlaceThing,
+    ),
+    Situation::next_door("a player places a boat next door", Action::PlaceVehicle),
 ];
 
 /// The names of situations with what some rules answer: `yes`, `no: <why>`, or `all but <index>…`

@@ -2,10 +2,15 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## 0.1.4 (2026-12-23)
+## 0.1.5 (2026-12-23)
 
 - `palette::{Color, Palette}` and `Texts::use_palette`: a plugin decides in one place which colour each `Tone` has. `config::ChatColor` reads a colour from the settings.
 - `Tone::{Neutral, Heading, Label, Value, Command, Place, Saved, Line}` and `Message::heading`. Help, usages, pages and mistakes of settings use them. Without a palette the usage after a mistake is red, and in lists what a command does is no longer gray.
+- `command::page::page_turned`: pages of a list for a command that takes the page in another way than with `-p`.
+
+## 0.1.4 (2026-12-23)
+
+- `soulkit::selection`: what a player has selected as a short text, and the request to set it, so that a plugin with regions can use the selection of an editor without a common version.
 
 ## 0.1.3 (2026-12-23)
 

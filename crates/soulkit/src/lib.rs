@@ -8,6 +8,7 @@
 //! |---|---|
 //! | [`pos`] | positions of blocks, sections and chunks, boxes of blocks |
 //! | [`polygon`] | which columns of blocks lie inside a polygon |
+//! | [`selection`] | what a player has selected, as a text between plugins |
 //! | `command` | describing, reading, running and explaining commands, with the feature `commands` |
 //! | `config` | settings from a TOML file, with the feature `config` |
 //! | [`message`] | texts for players with arguments, colours and clicks |
@@ -27,6 +28,7 @@ pub mod message;
 pub mod palette;
 pub mod polygon;
 pub mod pos;
+pub mod selection;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub mod texts;

@@ -61,6 +61,7 @@ flowchart TD
 |---|---|---|---|
 | `pos` | `BlockPos`, `SectionPos`, `ChunkPos`, `BlockIndex`, `BlockBox` | SoulEdit `core::common::pos` | always |
 | `polygon` | ground plan of a polygon: which blocks of a row lie inside | the edges and rows of SoulEdit's `shape::polygon`, without `BlockSet` | always |
+| `selection` | what a player has selected, as a text between plugins: read, written, and the request to set it | new, for SoulEdit and SoulGuard | always |
 | `message` | `Message`, `Tone`, `Click`; `Text` for crates that only name a key | SoulEdit `message`, `shared::Text` | always |
 | `palette` | `Color`, `Palette`: which colour each `Tone` has | new, from what players know of the originals | always |
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
@@ -517,8 +518,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.4" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.4" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.5" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.5" }
 ```
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

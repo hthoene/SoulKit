@@ -11,8 +11,9 @@ use soulkit::config::{Current, Named, Whole};
 use soulkit::files::{self, Problem};
 use soulkit::message::Message;
 use soulkit::pos::BlockPos;
+use soulkit::records::Record;
 use soulkit::settings;
-use soulkit_server::{Soon, Wait};
+use soulkit_server::{PlayerData, Soon, Wait, players};
 
 const WAIT: Wait = Wait {
     quiet: Duration::from_secs(1),
@@ -75,6 +76,24 @@ pub fn uuid(player: u128) -> String {
     format!("{player:032x}")
 }
 
+/// What the plugin remembers of a player, in the game or not.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct Traveller {
+    /// The warp a `/warp` without a name leads to.
+    pub favourite: Option<String>,
+}
+
+impl Record for Traveller {
+    fn read(json: &str) -> Result<Self, String> {
+        serde_json::from_str(json).map_err(|error| error.to_string())
+    }
+
+    fn write(&self) -> Result<String, String> {
+        serde_json::to_string(self).map_err(|error| error.to_string())
+    }
+}
+
 type Places = BTreeMap<String, Place>;
 
 /// What all commands share.
@@ -83,6 +102,8 @@ pub struct State {
     pub settings: Current<Settings>,
     /// Asked after each change of the warps.
     pub saving: Soon,
+    /// A file for each player in the folder `players`.
+    pub travellers: PlayerData<Traveller>,
     places: Arc<Mutex<Places>>,
 }
 
@@ -98,6 +119,7 @@ impl State {
         let state = Self {
             settings,
             saving: Soon::new("warps.json", WAIT, move || save(&file, &saved)),
+            travellers: PlayerData::new("warps", folder.join("players"), players::WAIT),
             places,
         };
         (state, problems)

@@ -5,7 +5,7 @@ use soulkit::message::Message;
 
 use crate::{Command, Warps};
 
-soulkit::area! { Command: confirm, delay, delwarp, give, invite, setwarp, warp, warps }
+soulkit::area! { Command: confirm, delay, delwarp, favourite, give, invite, setwarp, warp, warps }
 
 /// All commands of the plugin.
 pub const ALL: Commands<Warps> = &[COMMANDS];
@@ -156,6 +156,36 @@ mod tests {
             ["Everybody can travel to home now."]
         );
         assert!(admits(4));
+    }
+
+    #[test]
+    fn a_favourite_is_remembered_for_players_in_the_game_and_others() {
+        let folder = folder("warps-favourite");
+        let anna = Somebody::player(Arc::new(State::open(&folder).0));
+        let typed = |line: &str| type_line(ALL, line, &anna, &english());
+        typed("/setwarp home");
+        // Anna has come, Cleo is not in the game.
+        let travellers = anna.own.travellers.records();
+        travellers.join(1);
+        travellers.load(1).unwrap();
+        let nothing = typed("/warp").lines;
+        assert_eq!(
+            nothing[0],
+            "You have no favourite warp. Name one: /warp home"
+        );
+        assert_eq!(
+            typed("/editwarp home favourite Anna,Cleo").lines,
+            ["/warp takes 2 players to home now."]
+        );
+        assert!(typed("/warp").effect.is_some());
+        assert_eq!(travellers.count(), 1);
+
+        anna.own.travellers.finish();
+        let again = State::open(&folder).0;
+        for player in [1, 3] {
+            let traveller = again.travellers.get_any(player).unwrap();
+            assert_eq!(traveller.favourite.as_deref(), Some("home"));
+        }
     }
 
     #[test]

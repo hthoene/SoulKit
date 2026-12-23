@@ -28,6 +28,14 @@ Deletes a warp.
 - `warp` – the name of a warp
 - Permission: `warps.set`
 
+### `/editwarp [warp] favourite <players>`
+
+Makes a warp the one that /warp takes players to if they name none.
+
+- `warp` – the name of a warp
+- `players` – players by name or UUID, several with commas: Kim,Lee
+- Permission: `warps.set`
+
 ### `/editwarp [warp] give <to>`
 
 Gives a warp to another player, who has to agree.
@@ -51,9 +59,9 @@ Makes the place where you stand a warp, or moves one there.
 - `name` – a text; put it in quotes if it contains spaces
 - Permission: `warps.set`
 
-### `/warp <warp>`
+### `/warp [warp]`
 
-Takes you to a warp.
+Takes you to a warp, or to your favourite one.
 
 - `warp` – the name of a warp
 - Permission: `warps.use`
@@ -71,7 +79,7 @@ Lists all warps, or reads settings and texts again.
 | Permission | Default | Allows |
 |---|---|---|
 | `warps.reload` | operators | Reading settings and texts again. |
-| `warps.set` | operators | `/editwarp delay`, `/delwarp`, `/editwarp give`, `/editwarp invite`, `/setwarp` |
+| `warps.set` | operators | `/editwarp delay`, `/delwarp`, `/editwarp favourite`, `/editwarp give`, `/editwarp invite`, `/setwarp` |
 | `warps.use` | operators | `/editwarp confirm`, `/warp`, `/warps` |
 
 ## Settings

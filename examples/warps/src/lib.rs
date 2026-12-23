@@ -1,5 +1,5 @@
 //! The example of SoulKit: `/warp`, `/setwarp`, `/delwarp`, `/warps [reload]` and the group
-//! `/editwarp [warp]` with `delay`, `invite`, `give` and `confirm`.
+//! `/editwarp [warp]` with `delay`, `favourite`, `give`, `invite` and `confirm`.
 //!
 //! A plugin has one type that says what its commands may use ([`Warps`]), one file per command
 //! below `commands`, its data and settings in `state`, and this file, which connects them to the
@@ -12,7 +12,8 @@ mod state;
 
 use std::sync::Arc;
 
-use soulkit::command::App;
+use soulkit::command::{App, Sender};
+use soulkit::message::Message;
 use soulkit_server::sdk::{self, data_dir, prelude::*};
 use soulkit_server::{Act, Kit};
 
@@ -43,15 +44,25 @@ impl Plugin for WarpsPlugin {
         let kit = Kit::new("warps", commands::ALL, move |_| Arc::clone(&own));
         kit.log(&problems);
         kit.load(load)?;
+        state.travellers.load(load)?;
+        let texts = Arc::clone(kit.texts());
+        state.travellers.on_loaded(move |player, traveller| {
+            if let Some(warp) = &traveller.favourite {
+                let hello = Message::new("favourite.hello").arg(warp.as_str());
+                texts.send(Sender::Player(player), vec![hello]);
+            }
+        });
         Ok(Self { kit, state })
     }
 
     fn enable(&mut self, _: &Ctx<'_>) -> Result<()> {
-        self.kit.enable()
+        self.kit.enable()?;
+        self.state.travellers.enable()
     }
 
     fn disable(&mut self, _: &Ctx<'_>) -> Result<()> {
         self.state.saving.finish();
+        self.state.travellers.finish();
         Ok(())
     }
 }

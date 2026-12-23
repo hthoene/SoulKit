@@ -5,6 +5,10 @@
   "warps.delwarp.done": "The warp %s is gone.",
   "warps.delwarp.help": "Deletes a warp.",
   "warps.delwarp.sure": "Delete the warp %s?",
+  "warps.favourite.done": "/warp takes %s players to %s now.",
+  "warps.favourite.failed": "The favourite of a player cannot be changed: %s",
+  "warps.favourite.hello": "/warp takes you to %s.",
+  "warps.favourite.help": "Makes a warp the one that /warp takes players to if they name none.",
   "warps.give.done": "%s belongs to %s now.",
   "warps.give.help": "Gives a warp to another player, who has to agree.",
   "warps.give.sure": "Do you want to have the warp %s?",
@@ -23,7 +27,8 @@
   "warps.setwarp.help": "Makes the place where you stand a warp, or moves one there.",
   "warps.store.damaged": "The file cannot be read (%s). It is now called %s, and there are no warps.",
   "warps.warp.going": "You are on your way to %s.",
-  "warps.warp.help": "Takes you to a warp.",
+  "warps.warp.help": "Takes you to a warp, or to your favourite one.",
+  "warps.warp.no-favourite": "You have no favourite warp. Name one: /warp home",
   "warps.warp.not-invited": "You are not invited to %s.",
   "warps.warp.world-gone": "The world of this warp is not loaded."
 }

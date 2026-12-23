@@ -1,6 +1,6 @@
 # SoulKit
 
-Shared building blocks for native [Soulshale](https://soulshale.org) plugins, written in Rust: commands, settings, messages, positions and safe files. A plugin describes each command and each setting once; reading, mistakes with their place, suggestions, help, the settings file and the registration at the server follow from that, for the native `.soul` package and for WASM from the same code.
+Shared building blocks for native [Soulshale](https://soulshale.org) plugins, written in Rust: commands, settings, messages, positions, safe files and data per player. A plugin describes each command and each setting once; reading, mistakes with their place, suggestions, help, the settings file and the registration at the server follow from that, for the native `.soul` package and for WASM from the same code.
 
 | SoulKit | Oldest server | Rust |
 |---|---|---|
@@ -12,8 +12,8 @@ Shared building blocks for native [Soulshale](https://soulshale.org) plugins, wr
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.12" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.12" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.13" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.13" }
 ```
 
 `src/lib.rs`:
@@ -73,13 +73,13 @@ And `lang/en_us.json`: `{ "dice.roll.help": "Rolls a die.", "dice.roll.done": "Y
 
 ## Where to go on
 
-- [`examples/warps`](examples/warps) is a whole plugin with arguments of its own, settings, saving and tests. Copy it to start one. `scripts/package.sh` builds its packages into `dist/`, `scripts/server.py run` starts a server with it.
+- [`examples/warps`](examples/warps) is a whole plugin with arguments of its own, settings, saving, data per player and tests. Copy it to start one. `scripts/package.sh` builds its packages into `dist/`, `scripts/server.py run` starts a server with it.
 - `cargo doc --open` is the reference; each module begins with an example.
 - The [design](docs/architecture.md) says what belongs into the library, what will come, and what counts as a breaking change. [CHANGELOG.md](CHANGELOG.md) says what changed.
 
 | Crate | Holds |
 |---|---|
-| `soulkit` | commands, settings, messages, positions, files; knows no server and is tested without one. Features: `commands` and `config` (on), `testing` for `dev-dependencies` |
+| `soulkit` | commands, settings, messages, positions, files, data per player; knows no server and is tested without one. Features: `commands` and `config` (on), `testing` for `dev-dependencies` |
 | `soulkit-server` | the connection to Soulshale, and its SDK as `soulkit_server::sdk` |
 
 ## Check

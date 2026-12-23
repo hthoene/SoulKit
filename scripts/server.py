@@ -48,6 +48,8 @@ pause-when-empty-seconds=-1
 CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "soulshale-plugin-tools"
 START_SECONDS = 120
 STOP_SECONDS = 60
+# Somebody who has never been on the server.
+ABSENT = "00000000-0000-4000-8000-000000000001"
 
 
 def server_program():
@@ -213,6 +215,11 @@ def test_build(wasm):
         if list(saved) != ["home"] or any(abs(a - b) > 0.1 for a, b in zip(at, saved["home"]["at"])):
             sys.exit(f"the player is at {at}, but the warps are {saved}")
         report("ok ", build, "saved, and the player is there")
+        favourite = json.loads((settings.parent / "players" / f"{ABSENT}.json").read_text())
+        if favourite != {"favourite": "home"}:
+            sys.exit(f"the file of a player who is not in the game has {favourite}")
+        report("ok ", build, "saved for a player who is not in the game")
+        test_return(server, bot, build)
     server.stop()
     report("ok ", build, "stopped")
 
@@ -234,13 +241,35 @@ def texts_in(line):
     return list(words(json.loads(line).get("json", []))) if line.startswith('{"bot"') else []
 
 
-def test_player(server, bot, build):
+def start_player(server, bot):
     port = re.search(r"server-port=(\d+)", (server.folder / "server.properties").read_text())[1]
-    lines, news = [], threading.Condition()
-    player = subprocess.Popen(
+    return subprocess.Popen(
         [bot, "--port", port, "--movement", "still", "--prefix", "Anna", "--log-chat"],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )  # fmt: skip
+
+
+def test_return(server, bot, build):
+    """The player comes back and is told what the plugin has remembered."""
+    server.wait_for(r"Anna\w* lost connection", 30)
+    player = start_player(server, bot)
+    end = threading.Timer(30, player.kill)
+    end.start()
+    try:
+        player.stdin.write("target 1\n")
+        player.stdin.flush()
+        hello = "/warp takes you to home."
+        if not any(hello in "".join(texts_in(line)) for line in player.stdout):
+            sys.exit("the player who is back is not greeted")
+        report("ok ", build, hello)
+    finally:
+        end.cancel()
+        player.kill()
+
+
+def test_player(server, bot, build):
+    lines, news = [], threading.Condition()
+    player = start_player(server, bot)
 
     def read():
         for line in player.stdout:
@@ -287,7 +316,8 @@ def test_player(server, bot, build):
         say("/editwarp confirm", "You have agreed")
         server.wait_for("home belongs to", 10, start)
         server.ask(f"tp {name} 100 100 100", "eleported")
-        say("/warp home", "on your way to home")
+        say(f"/editwarp home favourite {name},{ABSENT}", "takes 2 players to home now")
+        say("/warp", "on your way to home")
         # Until the warps are saved.
         time.sleep(2)
         at = server.ask(f"data get entity {name} Pos", r"entity data: \[")

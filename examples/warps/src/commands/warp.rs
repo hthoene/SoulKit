@@ -1,5 +1,5 @@
 use soulkit::arguments;
-use soulkit::command::Required;
+use soulkit::command::Optional;
 use soulkit::message::{Message, Tone};
 use soulkit_server::sdk::prelude::*;
 use soulkit_server::{act, worlds};
@@ -9,13 +9,15 @@ use crate::{Command, Warps};
 
 arguments! {
     struct Input for Warps {
-        warp: String = Required(WarpName),
+        warp: Option<String> = Optional(WarpName),
     }
 }
 
 pub const COMMAND: Command = Command::new(&["warp"], "warps.use", |given, call| {
-    let name = Input::read(given)?.warp;
     let id = call.player()?;
+    let favourite = || call.own().travellers.get(id)?.favourite.clone();
+    let name = Input::read(given)?.warp.or_else(favourite);
+    let name = name.ok_or_else(|| Message::new("warp.no-favourite"))?;
     let place = call.own().places().get(&name).cloned();
     let place = place.ok_or_else(|| Message::new("no-warp"))?;
     if !place.admits(id) {

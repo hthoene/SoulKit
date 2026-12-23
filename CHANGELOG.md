@@ -2,6 +2,12 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.13 (2026-12-24)
+
+- `soulkit_server::PlayerData` and `soulkit::records`: a small file with data of the plugin for each player. It is read when they come, saved soon after a change and forgotten once they have left. `get` and `change` are for the tick and never wait for a file; `get_any` and `change_any` are for players who are not in the game, too, off the tick. `on_loaded` does something as soon as the data is there.
+- A damaged file is put aside and named in the log, one that cannot be read stays as it is, and fields a later version of the plugin has written survive.
+- New text: `common.records.damaged`.
+
 ## 0.1.12 (2026-12-24)
 
 - `scripts/check.sh` builds its packages with a profile of its own, `checks`, into `target/checks/dist/`: thin instead of fat LTO, never for a release. A plugin that takes this over needs `[profile.checks]` in its `Cargo.toml`.

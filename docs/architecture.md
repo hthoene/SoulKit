@@ -66,6 +66,7 @@ flowchart TD
 | `palette` | `Color`, `Palette`: which colour each `Tone` has | new, from what players know of the originals | always |
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
 | `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
+| `records` | a file with data of the plugin for each player: its states in memory and on disk, unknown fields | SoulEdit `session::store` without history and clipboard, written anew | always |
 | `command` | description, arguments, argument types, reading, suggestions, running, help, pages, directions, sender | SoulEdit `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction`, `caller`, and the parts of `run` and `general::help` that know nothing of editing | `commands` |
 | `config` | settings from TOML with key and line of each mistake; `settings!`; the settings in force | SoulEdit `config`, the general half of `settings` and `state` | `config` |
 | `testing` | a sender, a folder, random numbers, checks over all commands, settings and texts, the reference of a plugin as Markdown | SoulEdit `common::testing`, the general half of `testing` | `testing` |
@@ -77,6 +78,7 @@ flowchart TD
 | `register` | names, permissions and suggestions at the server; usable without `Kit` | SoulEdit `input` |
 | `texts` | a `Message` as the server takes it, for players and for the console | SoulEdit `common::texts` |
 | `background` | workers with urgent work first; `Soon` for saving | SoulEdit `common::exec::background`; `Soon` is new |
+| `players` | `PlayerData`: the records of players who come, leave or are not in the game | SoulEdit `players`, without what is about editing |
 | `who` | what the server knows about whoever typed a command | SoulEdit `server` |
 | `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
 | `worlds` | loaded worlds by id or folder; positions between SDK and library | SoulEdit `server` |
@@ -465,6 +467,38 @@ saving.finish();    // in `disable`: does what is still open, and waits for it
 
 The work runs in the background, once `quiet` has passed without a new request, at the latest after `most`. If it fails, the console says once that the file cannot be written, and it runs again after `most`. Between requests there is no task.
 
+**`PlayerData`: data for each player.** The plugin says what it keeps by implementing `Record`, two lines with serde; the library does the rest.
+
+```rust
+let data = PlayerData::<Traveller>::new("warps", folder.join("players"), players::WAIT);
+data.load(load)?;                                 // follows who comes and leaves
+data.get(player);                                 // Option<Arc<Traveller>>, for the tick
+data.change(player, |t| t.favourite = None);      // for the tick, saved soon
+data.change_any(player, |t| t.favourite = None)?; // also for who is not in the game; touches files
+data.finish();                                    // in `disable`
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> Unread: joins, or is asked for with any
+    Unread --> Same: file read, or damaged and put aside
+    Same --> Changed: change
+    Changed --> Same: written
+    Unread --> Gone: has left
+    Same --> Gone: has left
+    Gone --> [*]
+```
+
+- **The tick never waits for a file.** Each record has two locks: one for its file, held only in the background, and one for the data, held for a moment. `get` hands out an `Arc`, so nothing is locked while the plugin looks at it. In the moment between joining and reading there is no data; `on_loaded` runs when it is there.
+- **One order per player.** Reading and writing hold the lock of the file, and whoever finds a record that has just been forgotten looks again, so changes from several threads all count.
+- **Players who are not in the game** are read, changed, written and forgotten in one call, so that a command can say what went wrong. If writing fails, the change stays in memory and is tried again.
+- **Memory:** players in the game, and those who have left until they are saved. If files cannot be written, at most 1,024 players who are not in the game are kept before `change_any` refuses more; what players did in the game is never thrown away.
+- **Files:** `<folder>/<uuid>.json`, replaced as a whole. A damaged one is put aside and named in the log. One that cannot be read for another reason stays, the player has no data meanwhile, and the next attempt reads it again. With `players::WAIT` a crash costs at most the last five seconds, longer only if the disk does not keep up.
+- **Later versions:** fields `Record::read` does not know are found by comparing the file with what `Record::write` makes of it. They are kept and written again, also within objects that still exist, but not within lists. A field a plugin has given up belongs into `Record::OLD`, or it would count as one of a later version.
+- **In the sandbox** saving goes on for 2 ms before the server gets a turn.
+
+*Decision: text between library and plugin.* `Record` reads and writes JSON as text instead of asking for serde's traits, so that no outside crate is part of the interface (1). It costs a second parsing of a small file, in the background, and only if it is not exactly what this version writes.
+
 **Native and WASM.** One file, `target`, holds every difference:
 
 | | Native | WASM |
@@ -490,6 +524,7 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 |---|---|
 | `Background` | only SoulEdit uses it, but it is the part that hides the difference to WASM |
 | `Before`, names of several words, `SomePlayers`, `confirm`, `Named`, `Current::change` | SoulPlots needs all of them before its first command and is planned with them; the example is the second user |
+| `records`, `PlayerData` | SoulPlots keeps the switches of its players, grants and seen notices in it; the example is the second user, and SoulEdit's sessions can follow |
 | `polygon` | SoulEdit and SoulGuard must agree on every block of an edge, so there must be one version |
 | `Radii`, `Offset`, diagonal directions | come along with SoulEdit's argument types; leaving them out would split tested files |
 
@@ -497,7 +532,7 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 
 | Part | Comes with | Where it fits | Why not now |
 |---|---|---|---|
-| **Data per player** on disk: loading at joining, saving after changes, order of reading and writing, damaged files put aside, deleting after some days | SoulPlots, or the first plugin with homes | new module `records` in `soulkit` (the states of a record, files), and `players` in `soulkit-server` (joining, leaving, `Soon`), taken from SoulEdit's `session::store` without its history | SoulGuard keeps only an earlier game mode per player, with an order of writing of its own; with one user the border between general and SoulEdit's own part would be a guess. SoulEdit's version is tested and waits there. |
+| **Data per player:** deleting what nobody has used for some days, a folder for each player instead of a file | SoulEdit, when its sessions move here | `Records` | SoulPlots needs neither: grants stay |
 | **Reading YAML** of another plugin | the first plugin that takes over settings | the plugin itself, or a feature of its own if a second one needs it | it brings an outside crate along |
 | **Renamed settings** | the first renamed setting | an option of an entry in `settings!` | nothing has been renamed |
 | Lengths of time (`3d12h`), sums of money | the first plugin with them | one `Kind` and one `Rule` each | no user |
@@ -528,8 +563,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.12" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.12" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.13" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.13" }
 ```
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
@@ -612,7 +647,7 @@ Each is one line in a plugin's test.
 
 - **README:** what it is, which server each version needs, a plugin in 40 lines, where to go on.
 - **`cargo doc`** is the reference. Each module begins with its task and an example.
-- **`examples/warps`**, about 200 lines: `/warp`, `/setwarp`, `/delwarp`, `/warps [reload]`, two settings, saving with `Soon`, tests. It is a member of the workspace, so it always compiles. It is the check that the library also fits somebody who knows neither SoulEdit nor SoulGuard, and it is what a new plugin is copied from.
+- **`examples/warps`**, about 200 lines: `/warp`, `/setwarp`, `/delwarp`, `/warps [reload]`, two settings, saving with `Soon`, a favourite warp for each player with `PlayerData`, tests. It is a member of the workspace, so it always compiles. It is the check that the library also fits somebody who knows neither SoulEdit nor SoulGuard, and it is what a new plugin is copied from.
 
 *Decision: an example, but no separate template.* A template would be a second plugin to keep up to date.
 

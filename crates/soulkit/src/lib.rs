@@ -15,6 +15,7 @@
 //! | [`palette`] | which colour each kind of message has |
 //! | [`texts`] | the library's own texts and those an admin has changed |
 //! | [`files`] | files that survive a crash |
+//! | [`records`] | a small file with data of the plugin for each player |
 //! | `testing` | help for tests, with the feature `testing` |
 
 #![forbid(unsafe_code)]
@@ -28,6 +29,7 @@ pub mod message;
 pub mod palette;
 pub mod polygon;
 pub mod pos;
+pub mod records;
 pub mod selection;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

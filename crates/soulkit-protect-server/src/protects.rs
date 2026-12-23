@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use soulkit::pos::BlockPos;
 use soulkit_protect::{Case, Ground};
-use soulkit_server::sdk::{Ctx, WorldHandle};
+use soulkit_server::sdk::{Ctx, EntityMut, Location, WorldHandle};
 
 use crate::Kept;
 
@@ -38,6 +38,12 @@ pub trait Protects: Send + Sync + Sized + 'static {
     /// Whether a falling block that may not land drops as an item. Otherwise it disappears.
     fn drops_fallen(&self, _: &Refusal<'_, Self::Why>) -> bool {
         true
+    }
+
+    /// The place a being belongs to, and in which world, when nobody is behind it. That is where it
+    /// is, unless the plugin wants it otherwise. `None`: nobody knows.
+    fn place_of(&self, being: &EntityMut<'_>) -> Option<Location> {
+        being.location().ok()
     }
 
     /// Whether the player is to be told. `last` is what they were told last. Never asked for

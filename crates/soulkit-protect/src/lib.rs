@@ -1,0 +1,64 @@
+//! For plugins that protect places: what is done there, by whom, and the question whether it may
+//! be. Everything that can be decided without a server.
+//!
+//! | Module | For |
+//! |---|---|
+//! | [`action`] | what can be done |
+//! | [`case`] | one thing that is about to happen: action, subject, what it is about |
+//! | [`ground`] | what a plugin implements to answer |
+//! | [`ask`] | the way from a case and its places to the answer |
+//!
+//! A plugin implements [`Ground`] for its rules, `soulkit-protect-server` asks them:
+//!
+//! ```
+//! use soulkit::pos::{BlockBox, BlockPos};
+//! use soulkit_protect::{Action, Case, Ground, Spot, Subject, What, ask};
+//!
+//! /// Protects everything below a height from everybody.
+//! struct Bedrock(i32);
+//!
+//! /// Why not: here there is only one reason.
+//! #[derive(Clone, Copy, Debug, PartialEq)]
+//! struct TooDeep;
+//!
+//! impl Ground for Bedrock {
+//!     type Why = TooDeep;
+//!     type Spot<'a> = &'a Self;
+//!
+//!     fn spot(&self, _: Action, within: BlockBox) -> Option<&Self> {
+//!         (within.min().y < self.0).then_some(self)
+//!     }
+//! }
+//!
+//! impl Spot for &Bedrock {
+//!     type Why = TooDeep;
+//!
+//!     fn may(&self, _: &Case, places: &[BlockPos]) -> Result<(), TooDeep> {
+//!         if places.iter().any(|at| at.y < self.0) { Err(TooDeep) } else { Ok(()) }
+//!     }
+//!
+//!     fn sift(&self, _: &Case, places: &[BlockPos], mut stay: impl FnMut(usize)) -> Result<(), TooDeep> {
+//!         let deep = places.iter().enumerate().filter(|(_, at)| at.y < self.0);
+//!         deep.for_each(|(index, _)| stay(index));
+//!         Ok(())
+//!     }
+//! }
+//!
+//! let mut case = Case::new(Action::Break, What::Nothing);
+//! let place = BlockPos::new(0, -60, 0);
+//! let answer = ask::all(&Bedrock(-50), &mut case, &[place], || Subject::Player(1));
+//! assert_eq!(answer, Err(TooDeep));
+//! ```
+
+#![forbid(unsafe_code)]
+
+pub mod action;
+pub mod ask;
+pub mod case;
+pub mod ground;
+#[cfg(feature = "testing")]
+pub mod testing;
+
+pub use action::Action;
+pub use case::{BlockState, Case, Subject, What};
+pub use ground::{Ground, Spot};

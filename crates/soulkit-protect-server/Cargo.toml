@@ -1,0 +1,20 @@
+[package]
+name = "soulkit-protect-server"
+description = "Asks a plugin that protects places before something happens on a Soulshale server, and prevents what it refuses."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+soulkit.workspace = true
+soulkit-protect.workspace = true
+soulkit-server.workspace = true
+
+[dev-dependencies]
+soulkit-protect = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

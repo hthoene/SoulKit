@@ -1,0 +1,6 @@
+# The manifest of the WASM build. `scripts/package.sh` fills in the version.
+id = "warps"
+name = "Warps"
+version = "@version@"
+description = "Places players can travel to by name. The example of SoulKit."
+website = "https://github.com/hthoene/SoulKit"

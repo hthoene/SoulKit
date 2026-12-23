@@ -43,8 +43,10 @@ pub enum Held {
     SpawnEgg,
     /// A cushion, which is placed as a being.
     Cushion,
-    /// What is put on a being instead of mounting it: a saddle, a harness, a lead, a name tag.
+    /// A saddle or a harness, which is put on a being that has none.
     Gear,
+    /// A lead or a name tag, which a being gets instead of being mounted.
+    Tag,
 }
 
 /// The items of each kind. If one is in several, the first one counts.
@@ -67,5 +69,6 @@ pub(super) const ROWS: &[(Held, &[&str])] = &[
     (Held::PowderSnow, &["powder_snow_bucket"]),
     (Held::SpawnEgg, &["*_spawn_egg"]),
     (Held::Cushion, &["#cushions"]),
-    (Held::Gear, &["saddle", "#harnesses", "lead", "name_tag"]),
+    (Held::Gear, &["saddle", "#harnesses"]),
+    (Held::Tag, &["lead", "name_tag"]),
 ];

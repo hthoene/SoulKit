@@ -61,6 +61,7 @@ flowchart TD
 |---|---|---|---|
 | `pos` | `BlockPos`, `SectionPos`, `ChunkPos`, `BlockIndex`, `BlockBox` | SoulEdit `core::common::pos` | always |
 | `polygon` | ground plan of a polygon: which blocks of a row lie inside | the edges and rows of SoulEdit's `shape::polygon`, without `BlockSet` | always |
+| `selection` | what a player has selected, as a text between plugins: read, written, and the request to set it | new, for SoulEdit and SoulGuard | always |
 | `message` | `Message`, `Tone`, `Click`; `Text` for crates that only name a key | SoulEdit `message`, `shared::Text` | always |
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
 | `files` | write a file so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
@@ -515,8 +516,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.2" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.2" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.3" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.3" }
 ```
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

@@ -9,17 +9,21 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError, RwLock};
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use soulkit::command::Sender;
 use soulkit::files::Problem;
 use soulkit::message::{Click, Content, Message, Tone};
+use soulkit::palette::Palette;
 use soulkit::texts::{self, Overrides};
 use soulshale_plugin::{Player, Result, Text, Uuid, info, services, translations, warn};
 
 /// The language of the console and of players whose language has no texts.
 const LOCALE: &str = "en_us";
+
+/// How many hyphens and letters fill a line of the chat beside a heading, about.
+const LINE: usize = 45;
 
 /// How [`Message::markup`] is read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +44,8 @@ pub struct Texts {
     /// What stands before the keys in the language files.
     plugin: &'static str,
     is_legacy: AtomicBool,
+    /// `None` until the plugin gives one.
+    palette: RwLock<Option<Palette>>,
     renamed: OnceLock<Renamed>,
     /// The texts of the package that an admin has changed, by language and key.
     originals: Mutex<BTreeMap<(String, String), String>>,
@@ -51,6 +57,7 @@ impl Texts {
         Self {
             plugin,
             is_legacy: AtomicBool::new(false),
+            palette: RwLock::new(None),
             renamed: OnceLock::new(),
             originals: Mutex::new(BTreeMap::new()),
         }
@@ -62,6 +69,12 @@ impl Texts {
             .store(markup == Markup::Legacy, Ordering::Relaxed);
     }
 
+    /// Sets the colours of all messages, at any time; [`Palette::default`] until then.
+    pub fn use_palette(&self, palette: Palette) {
+        let mut now = self.palette.write().unwrap_or_else(PoisonError::into_inner);
+        *now = Some(palette);
+    }
+
     /// Texts an admin has changed under an earlier key go on counting. Once, before they are read.
     pub fn rename(&self, renamed: Renamed) {
         self.renamed.get_or_init(|| renamed);
@@ -70,13 +83,39 @@ impl Texts {
     /// The message as the server takes it, for this player if it is for one: placeholders of
     /// other plugins depend on them.
     pub fn text(&self, message: &Message, player: Option<Uuid>) -> Text {
-        Text::json(self.component(message, player).to_string())
+        let palette = *self.palette.read().unwrap_or_else(PoisonError::into_inner);
+        let palette = palette.unwrap_or_default();
+        let mut component = self.component(message, player, &palette);
+        if message.tone == Tone::Heading {
+            component = self.between_lines(message, component, &palette);
+        }
+        // An admin's own markup alone decides how it looks.
+        if message.tone == Tone::Plain && !matches!(message.content, Content::Markup(_)) {
+            paint(&mut component, Tone::Plain, &palette);
+        }
+        Text::json(component.to_string())
     }
 
-    fn component(&self, message: &Message, player: Option<Uuid>) -> Value {
+    /// A heading with a line on both sides that fills the width of the chat. Its length follows
+    /// the English text, since only the server knows the player's.
+    fn between_lines(&self, message: &Message, heading: Value, palette: &Palette) -> Value {
+        let letters = self.plain(message).chars().count();
+        let hyphens = LINE.saturating_sub(letters) / 2;
+        if palette.color(Tone::Line).is_none() || hyphens == 0 {
+            return heading;
+        }
+        let mut line = json!({ "text": "-".repeat(hyphens), "strikethrough": true });
+        paint(&mut line, Tone::Line, palette);
+        let space = json!({ "text": " " });
+        json!({ "text": "", "extra": [line, space, heading, space, line] })
+    }
+
+    fn component(&self, message: &Message, player: Option<Uuid>, palette: &Palette) -> Value {
         let each = |parts: &[Message]| -> Vec<_> {
             let parts = parts.iter();
-            parts.map(|part| self.component(part, player)).collect()
+            parts
+                .map(|part| self.component(part, player, palette))
+                .collect()
         };
         let mut component = match &message.content {
             Content::Text(text) => json!({ "text": text }),
@@ -92,8 +131,11 @@ impl Texts {
             // Without a text rather than without an answer.
             _ => json!({ "text": "" }),
         };
-        if let Value::Object(component) = &mut component {
-            style(component, message);
+        if message.tone != Tone::Plain {
+            paint(&mut component, message.tone, palette);
+        }
+        if let (Some(click), Value::Object(component)) = (&message.click, &mut component) {
+            component.extend(event(click));
         }
         component
     }
@@ -254,29 +296,28 @@ impl Texts {
     }
 }
 
-/// Puts colour and click of a message on its component.
-fn style(component: &mut Map<String, Value>, message: &Message) {
-    let color = match message.tone {
-        Tone::Error | Tone::Marked => Some("red"),
-        Tone::Quiet => Some("gray"),
-        Tone::Accent => Some("aqua"),
-        _ => None,
+/// Gives a component the look of a tone.
+fn paint(component: &mut Value, tone: Tone, palette: &Palette) {
+    let Value::Object(component) = component else {
+        return;
     };
-    if let Some(color) = color {
-        component.insert("color".to_owned(), color.into());
+    if let Some(color) = palette.color(tone) {
+        component.insert("color".to_owned(), color.to_string().into());
     }
-    if message.tone == Tone::Marked {
+    if tone == Tone::Marked {
         component.insert("underlined".to_owned(), true.into());
     }
-    let click = match &message.click {
-        Some(Click::Run(command)) => json!({ "action": "run_command", "command": command }),
-        Some(Click::Suggest(command)) => {
-            json!({ "action": "suggest_command", "command": command })
-        }
-        Some(Click::Copy(text)) => json!({ "action": "copy_to_clipboard", "value": text }),
-        _ => return,
+}
+
+/// What a click does, as a field of a component.
+fn event(click: &Click) -> Option<(String, Value)> {
+    let click = match click {
+        Click::Run(command) => json!({ "action": "run_command", "command": command }),
+        Click::Suggest(command) => json!({ "action": "suggest_command", "command": command }),
+        Click::Copy(text) => json!({ "action": "copy_to_clipboard", "value": text }),
+        _ => return None,
     };
-    component.insert("click_event".to_owned(), click);
+    Some(("click_event".to_owned(), click))
 }
 
 /// Shows a function every text of a component in the order they are read; not those that only
@@ -316,6 +357,7 @@ fn without_markup(message: &Message, read: &dyn Fn(&str) -> String) -> Message {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use soulkit::palette::Color;
     use soulshale_plugin::{ClickEvent, Component, TextColor};
 
     fn json(message: &Message) -> Value {
@@ -335,6 +377,38 @@ mod tests {
         ]);
         let expected: Value = serde_json::from_str(Text::from(expected).as_str()).unwrap();
         assert_eq!(json(&message), expected);
+    }
+
+    #[test]
+    fn the_palette_colors_whole_messages_and_headings() {
+        let texts = Texts::new("zoo");
+        let palette = Palette::new().with(Tone::Plain, Some(Color::Green));
+        let palette = palette.with(Tone::Error, Some(Color::Rgb(0xff_00_00)));
+        texts.use_palette(palette.with(Tone::Heading, Some(Color::White)));
+        let json = |message: &Message| -> Value {
+            serde_json::from_str(texts.text(message, None).as_str()).unwrap()
+        };
+        let fed = json(&Message::new("fed").arg("cat"));
+        assert_eq!(
+            (&fed["color"], &fed["with"][0]["color"]),
+            (&"green".into(), &Value::Null)
+        );
+        assert_eq!(
+            json(&Message::text("x").tone(Tone::Error))["color"],
+            "#ff0000"
+        );
+        assert_eq!(json(&Message::markup("x"))["color"], Value::Null);
+        let title = Message::text("Zoos").heading();
+        assert_eq!(json(&title)["color"], "white");
+
+        texts.use_palette(palette.with(Tone::Line, Some(Color::Gold)));
+        let between = &json(&title)["extra"];
+        assert_eq!(between[0], between[4]);
+        assert_eq!(between[0]["color"], "gold");
+        assert_eq!(between[0]["text"].as_str().unwrap().len(), 20);
+        assert_eq!(texts.plain(&title), "Zoos");
+        let long = Message::text("x".repeat(LINE)).heading();
+        assert_eq!(json(&long)["extra"][0]["text"], "x".repeat(LINE));
     }
 
     #[test]

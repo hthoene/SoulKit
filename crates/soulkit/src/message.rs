@@ -50,21 +50,43 @@ pub enum Content {
     Parts(Vec<Message>),
 }
 
-/// How a message looks.
+/// What kind of message it is, or a part of one. The plugin's
+/// [`Palette`](crate::palette::Palette) has the colour of each.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Tone {
-    /// As the message around it.
+    /// As the message around it; a whole message is a result: what a command has done or found.
     #[default]
     Plain,
     /// Something went wrong.
     Error,
     /// The faulty place in what the player typed.
     Marked,
-    /// Less important.
+    /// Less important: hints, explanations.
     Quiet,
-    /// Something to notice or to click.
+    /// Something to notice or to click, such as the name of an entry in a list.
     Accent,
+    /// Text that is neither a result nor a hint, such as what stands behind a name in a list.
+    Neutral,
+    /// The title of a list, see [`Message::heading`].
+    Heading,
+    /// What a value belongs to, and the brackets of a usage.
+    Label,
+    /// A value that stands out in its line.
+    Value,
+    /// A command that is named for the player to type or click.
+    Command,
+    /// Where something is.
+    Place,
+    /// The name of something players have saved.
+    Saved,
+    /// The lines on both sides of a heading. Without a colour there are none.
+    Line,
+}
+
+impl Tone {
+    /// How many there are. `Line` stays the last one.
+    pub(crate) const COUNT: usize = Self::Line as usize + 1;
 }
 
 /// What a click on a message does.
@@ -124,6 +146,12 @@ impl Message {
     pub fn tone(mut self, tone: Tone) -> Self {
         self.tone = tone;
         self
+    }
+
+    /// The message as the title of a list. What has a tone of its own keeps it.
+    #[must_use]
+    pub fn heading(self) -> Self {
+        Self::join([self]).tone(Tone::Heading)
     }
 
     /// The same message with a click.

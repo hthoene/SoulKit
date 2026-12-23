@@ -56,7 +56,7 @@ impl Problem {
             parts.push(Message::text(format!("{}: ", self.key)));
         }
         parts.push(self.what.clone());
-        Message::join(parts)
+        Message::join(parts).tone(Tone::Error)
     }
 }
 

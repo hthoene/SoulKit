@@ -11,6 +11,7 @@
 //! | `command` | describing, reading, running and explaining commands, with the feature `commands` |
 //! | `config` | settings from a TOML file, with the feature `config` |
 //! | [`message`] | texts for players with arguments, colours and clicks |
+//! | [`palette`] | which colour each kind of message has |
 //! | [`texts`] | the library's own texts and those an admin has changed |
 //! | [`files`] | files that survive a crash |
 //! | `testing` | help for tests, with the feature `testing` |
@@ -23,6 +24,7 @@ pub mod command;
 pub mod config;
 pub mod files;
 pub mod message;
+pub mod palette;
 pub mod polygon;
 pub mod pos;
 #[cfg(any(test, feature = "testing"))]

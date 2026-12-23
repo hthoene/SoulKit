@@ -21,7 +21,7 @@ pub fn page<T>(
     if page == 0 || page > pages {
         return Err(Fault::end(Message::new("common.last-page").arg(pages)));
     }
-    let mut out = vec![title.tone(Tone::Accent)];
+    let mut out = vec![title.heading()];
     out.extend(items.iter().skip(start).take(LINES).map(line));
     if pages > 1 {
         let turn = |arrow: &str, to: usize| {
@@ -36,9 +36,11 @@ pub fn page<T>(
         out.push(
             Message::new("common.page")
                 .arg(turn("«", page - 1))
-                .arg(page)
-                .arg(pages)
-                .arg(turn("»", page + 1)),
+                .arg(Message::from(page).tone(Tone::Value))
+                .arg(Message::from(pages).tone(Tone::Value))
+                .arg(turn("»", page + 1))
+                .tone(Tone::Label)
+                .heading(),
         );
     }
     Ok(out)

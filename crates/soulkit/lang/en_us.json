@@ -1,4 +1,5 @@
 {
+  "common.config.not-color": "Must be a colour in quotes: %s, any other as \"#ffaa00\", or \"none\".",
   "common.config.not-decimal": "Must be a number from %s to %s.",
   "common.config.not-id": "Must be an id such as \"minecraft:stone\".",
   "common.config.not-list": "Must be a list in brackets with at most %s values.",

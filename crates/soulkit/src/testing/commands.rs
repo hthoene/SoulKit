@@ -147,7 +147,10 @@ impl<A: App> Caller<A> for Somebody<A> {
 
 /// The English texts of a plugin and the library; by default only those of the library.
 #[derive(Clone, Debug, Default)]
-pub struct English(BTreeMap<String, String>);
+pub struct English {
+    texts: BTreeMap<String, String>,
+    renamed: &'static [(&'static str, &'static str)],
+}
 
 impl English {
     /// Reads the files `en_us.json` in a folder and the folders in it. The keys in them begin
@@ -177,11 +180,22 @@ impl English {
                 assert!(before.is_none(), "{shown}: {key} exists twice");
             }
         }
-        Self(own)
+        Self {
+            texts: own,
+            renamed: &[],
+        }
+    }
+
+    /// The keys the plugin gives to `Texts::rename`. [`check_commands`] then knows that the old
+    /// ones have no text.
+    #[must_use]
+    pub const fn renamed(mut self, keys: &'static [(&'static str, &'static str)]) -> Self {
+        self.renamed = keys;
+        self
     }
 
     fn pattern(&self, key: &str) -> Option<&str> {
-        let own = self.0.get(key).map(String::as_str);
+        let own = self.texts.get(key).map(String::as_str);
         own.or_else(|| texts::own(key))
     }
 
@@ -354,7 +368,7 @@ fn check_names<A: App, R>(commands: Commands<A, R>) {
 }
 
 fn check_texts<A: App, R>(commands: Commands<A, R>, english: &English, source: &Path) {
-    let texts: BTreeSet<&str> = english.0.keys().map(String::as_str).collect();
+    let texts: BTreeSet<&str> = english.texts.keys().map(String::as_str).collect();
     let areas = texts.iter().filter_map(|key| key.split('.').next());
     let mut used = keys_in_code(source, &areas.collect());
     used.retain(|key| texts::own(key).is_none());
@@ -373,6 +387,11 @@ fn check_texts<A: App, R>(commands: Commands<A, R>, english: &English, source: &
             }
             _ => None,
         }));
+    }
+    for (old, new) in english.renamed {
+        assert!(!texts.contains(old), "{old} has a text and a new key");
+        assert!(english.pattern(new).is_some(), "{new} has no text");
+        used.remove(*old);
     }
     let missing: Vec<_> = used
         .iter()
@@ -409,7 +428,7 @@ pub(crate) fn keys_in_code(folder: &Path, areas: &BTreeSet<&str>) -> BTreeSet<St
             for text in code.join("\n").split('"') {
                 let plain =
                     |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || "-.".contains(c);
-                let is_key = !text.is_empty() && text.chars().all(plain);
+                let is_key = !text.is_empty() && !text.ends_with('.') && text.chars().all(plain);
                 let area = text.split_once('.').map(|(area, _)| area);
                 let is_asked = before.ends_with("Message::new(");
                 if is_key && (is_asked || area.is_some_and(|area| areas.contains(area))) {

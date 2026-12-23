@@ -8,6 +8,8 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - `Texts::rename`: texts an admin has changed go on counting after their key has changed. `Texts::{read, send, log}` do without `Kit` what it does.
 - `command::caller::WithOwn`: a sender for whom something else counts as `App::Own`.
 - `config::Part::new` and `Entry::new` for sections written by hand. `check_settings` no longer asks for a comment above a section, only above each setting.
+- `testing::English::renamed` for `check_commands` of a plugin that renames texts.
+- `PROFILE=trial scripts/package.sh` builds packages for trying out much faster.
 - `OnePlayer` asks the server for the name instead of going through everybody.
 
 ## 0.1.0 (2026-12-23)

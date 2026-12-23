@@ -93,8 +93,6 @@ def check_manifests():
         if re.search(r"^soulkit|-(core|commands)$", crate["package"]["name"]):
             if "#![forbid(unsafe_code)]" not in (manifest.parent / "src/lib.rs").read_text():
                 problem(where, "needs `#![forbid(unsafe_code)]` in src/lib.rs")
-
-
     if tomllib.loads((PLUGIN / "package/wasm-plugin.toml").read_text())["id"] != ID:
         problem(PLUGIN.relative_to(ROOT) / "package/wasm-plugin.toml", "another id than plugin.toml")
     abi = [p["source"] for p in LOCKED if p["name"] == "soulshale-abi"]

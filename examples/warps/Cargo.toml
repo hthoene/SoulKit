@@ -1,0 +1,24 @@
+[package]
+name = "warps"
+description = "The example of SoulKit: places players can travel to by name."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+soulkit.workspace = true
+soulkit-server.workspace = true
+
+[dev-dependencies]
+soulkit = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,112 @@
+//! The commands, one file each, and the argument type they share.
+
+use soulkit::command::{Caller, Commands, Fault, Kind, Offers};
+use soulkit::message::Message;
+
+use crate::{Command, Warps};
+
+soulkit::area! { Command: delwarp, setwarp, warp, warps }
+
+/// All commands of the plugin.
+pub const ALL: Commands<Warps> = &[COMMANDS];
+
+/// The name of a warp.
+#[derive(Clone, Copy, Debug)]
+struct WarpName;
+
+impl Kind<Warps> for WarpName {
+    type Value = String;
+
+    fn parse(&self, text: &str, caller: &dyn Caller<Warps>) -> Result<String, Fault> {
+        if caller.own().places().contains_key(text) {
+            Ok(text.to_owned())
+        } else {
+            Err(Fault::all(text, Message::new("no-warp")))
+        }
+    }
+
+    fn suggest(&self, caller: &dyn Caller<Warps>, offers: &mut Offers<'_>) {
+        let places = caller.own().places();
+        places.keys().for_each(|name| offers.add(name));
+    }
+
+    fn explain(&self) -> Message {
+        Message::new("kind.warp")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use soulkit::testing::{
+        English, Somebody, check_commands, check_random_lines, check_settings, complete_line,
+        folder, type_line,
+    };
+
+    use super::*;
+    use crate::state::{Settings, State};
+
+    fn anna(test: &str) -> Somebody<Warps> {
+        let (state, problems) = State::open(&folder(test));
+        assert_eq!(problems, []);
+        Somebody::player(Arc::new(state))
+    }
+
+    fn english() -> English {
+        English::read("warps", concat!(env!("CARGO_MANIFEST_DIR"), "/lang"))
+    }
+
+    #[test]
+    fn warps_are_set_listed_and_deleted() {
+        let anna = anna("warps");
+        let (english, typed) = (english(), |line: &str| {
+            type_line(ALL, line, &anna, &english())
+        });
+        assert_eq!(typed("/setwarp home").lines, ["home is a warp now."]);
+        assert_eq!(anna.own.places()["home"].at, [10.5, 64.0, -4.5]);
+        assert_eq!(complete_line(ALL, "/warp h", &anna), ["/warp home"]);
+        assert!(typed("/warp home").effect.is_some());
+        assert_eq!(typed("/warps").lines[1], "Warps: home");
+        assert_eq!(typed("/delwarp home").lines, ["The warp home is gone."]);
+        let answer = type_line(ALL, "/warp home", &anna, &english).lines;
+        assert_eq!(
+            answer[..2],
+            ["There is no warp with this name.", "/warp home ← here"]
+        );
+    }
+
+    #[test]
+    fn warps_are_there_again_and_damaged_files_are_kept() {
+        let folder = folder("warps-saved");
+        let anna = Somebody::player(Arc::new(State::open(&folder).0));
+        type_line(ALL, "/setwarp home", &anna, &english());
+        anna.own.saving.finish();
+        let (state, problems) = State::open(&folder);
+        assert_eq!((state.places().len(), problems), (1, vec![]));
+
+        std::fs::write(folder.join("warps.json"), "{").unwrap();
+        let (state, problems) = State::open(&folder);
+        assert_eq!((state.places().len(), problems.len()), (0, 1));
+        assert!(folder.join("warps.json.damaged").exists());
+    }
+
+    #[test]
+    fn a_reload_needs_its_own_permission() {
+        let anna = anna("warps-reload");
+        let done = type_line(ALL, "/warps reload", &anna, &english()).lines;
+        assert_eq!(done, ["Settings and texts are up to date."]);
+        let anna = anna.without("warps.reload");
+        let refused = type_line(ALL, "/warps reload", &anna, &english()).lines;
+        assert_eq!(refused, ["Unknown command."]);
+    }
+
+    #[test]
+    fn descriptions_texts_and_settings_are_complete() {
+        let anna = anna("warps-check");
+        let source = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
+        check_commands(ALL, &anna, &english(), source);
+        check_random_lines(ALL, &anna, &["home", "reload"]);
+        check_settings::<Settings>();
+    }
+}

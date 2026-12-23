@@ -189,6 +189,18 @@ fn explained<A: App>(answer: Answer<A>, command: &'static Command<A>, line: &str
     }
 }
 
+/// Does the work of [`Outcome::Later`], off the tick, and gives what comes of it.
+pub fn go_on<A: App>(job: Job<A>, caller: &dyn Caller<A>) -> Outcome<A> {
+    job(caller).unwrap_or_else(|failure| {
+        // `run` has explained its failures already; this one is from elsewhere.
+        let what = match failure {
+            Failure::Typed(fault) => fault.what,
+            Failure::Refused(message) => message,
+        };
+        what.tone(Tone::Error).into()
+    })
+}
+
 /// Whether the sender may run a command; if not, what they are told.
 pub fn admit<A: App, R>(command: &Command<A, R>, caller: &dyn Caller<A>) -> Result<(), Message> {
     match caller.sender() {

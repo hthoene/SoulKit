@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What the scripts have to know about this repository, read from its manifests.
 
-usage: project.py affected
+usage: project.py id | wasm-rev | affected
 """
 
 import json
@@ -12,6 +12,11 @@ import sys
 import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+TARGET = ROOT / os.environ.get("CARGO_TARGET_DIR", "target")
+# The plugin of the repository, that is what has package/ and lang/. SoulKit has its example.
+PLUGIN = next(p.parent for p in [ROOT / "package", *ROOT.glob("examples/*/package")] if p.is_dir())
+ID = tomllib.loads((PLUGIN / "package/plugin.toml").read_text())["id"]
+VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
 LOCKED = tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
 
 
@@ -20,6 +25,11 @@ def run(*command):
     if done.returncode:
         sys.exit(f"{' '.join(command)} failed:\n{done.stderr}")
     return done.stdout
+
+
+def wasm_rev():
+    """The commit of soulshale-wasm the guest comes from."""
+    return next(p["source"].rsplit("#", 1)[1] for p in LOCKED if p["name"] == "soulshale-wasm-guest")
 
 
 def changed_files():
@@ -61,6 +71,12 @@ def affected():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] != ["affected"]:
-        sys.exit(__doc__)
-    print(*affected(), sep="\n", end="")
+    match sys.argv[1:]:
+        case ["id"]:
+            print(ID, end="")
+        case ["wasm-rev"]:
+            print(wasm_rev(), end="")
+        case ["affected"]:
+            print(*affected(), sep="\n", end="")
+        case _:
+            sys.exit(__doc__)

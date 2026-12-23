@@ -1,4 +1,4 @@
-//! Settings that came with a later version, brought into the file an admin has.
+//! Settings that came with a later version, or have changed, brought into the file an admin has.
 //!
 //! What stands in the file stays byte for byte; new lines come only between its lines, where the
 //! shipped file has them. A setting that is commented out counts as known, so it does not come
@@ -24,53 +24,124 @@ pub(super) struct Missing {
 /// Finds the shipped settings a file does not name. `None` if there are none or if it is no TOML.
 pub(super) fn missing(text: &str, shipped: &[Part]) -> Option<Missing> {
     let file = Layout::of(text)?;
-    let mut new = Additions::default();
-    for (index, part) in shipped.iter().enumerate() {
-        let entries = file.missing(part);
-        if entries.is_empty() {
-            continue;
-        }
-        if part.is_whole {
-            new.keys.push(part.path.clone());
-        } else {
-            let keys = entries.iter().map(|entry| part.key(entry));
-            new.keys.extend(keys);
-        }
-        new.count += entries.len();
-        if part.path.is_empty() {
-            for entry in entries {
-                let at = file.after_earlier(0, part, entry);
-                let at = at.unwrap_or_else(|| file.end_of(0));
-                new.push(at, format!("\n{}", written(entry, "")), true);
-            }
-        } else if let Some(block) = file.block(&part.path) {
-            for entry in entries {
-                let at = file.after_earlier(block, part, entry);
-                let at = at.unwrap_or(file.blocks[block].head);
-                new.push(at, written(entry, ""), false);
-            }
-        } else if let Some((block, last)) = file.dotted(&part.path) {
-            let table = &file.blocks[block].path;
-            let prefix = part.path.strip_prefix(table.as_str()).unwrap_or(&part.path);
-            let prefix = format!("{}.", prefix.trim_start_matches('.'));
-            for entry in entries {
-                let at = file.after_earlier(block, part, entry).unwrap_or(last);
-                new.push(at, written(entry, &prefix), false);
-            }
-        } else {
-            let mut table = String::from("\n");
-            comment(&mut table, part.about);
-            let _ = writeln!(table, "[{}]", part.path);
-            table.extend(entries.iter().map(|entry| written(entry, "")));
-            new.push(file.end_before(index, shipped), table, true);
-        }
-    }
+    let new = file.add(shipped, |part| file.missing(part));
     let count = new.count;
     (count > 0).then(|| {
         let (keys, new) = new.into_text(&file);
         let text = Some(new).filter(|new| holds_all(text, new, count));
         Missing { keys, text }
     })
+}
+
+/// A file with other values.
+#[derive(Debug)]
+pub(super) struct Changed {
+    pub text: String,
+    /// The keys that fit nowhere, such as those of a table on one line.
+    pub left: Vec<String>,
+}
+
+/// Brings the settings of `to` that differ from `from` into a file. `None` if it is no TOML.
+pub(super) fn changed(text: &str, from: &[Part], to: &[Part]) -> Option<Changed> {
+    let before = |part: &Part, entry: &Entry| {
+        let part = from.iter().find(|other| other.path == part.path)?;
+        let entry = part.entries.iter().find(|other| other.name == entry.name)?;
+        Some(entry.value.clone())
+    };
+    let wanted: BTreeMap<_, _> = to
+        .iter()
+        .flat_map(|part| part.entries.iter().map(move |entry| (part, entry)))
+        .filter(|(part, entry)| before(part, entry).as_ref() != Some(&entry.value))
+        .map(|(part, entry)| (part.key(entry), entry.value.as_str()))
+        .collect();
+    let old = leaves(text)?;
+    let mut new = text.to_owned();
+    // From the end, so that the places of the others stay.
+    for leaf in old.iter().rev().filter(|leaf| !leaf.is_empty_table) {
+        if let Some(value) = wanted.get(&leaf.key) {
+            new.replace_range(leaf.value..leaf.end, value);
+        }
+    }
+    let file = Layout::of(&new)?;
+    let additions = file.add(to, |part| {
+        let is_new = |entry: &&Entry| !file.names(&part.key(entry));
+        let entries = part.entries.iter().filter(is_new);
+        if part.is_whole && !file.names(&part.path) {
+            let is_changed = |entry: &Entry| wanted.contains_key(&part.key(entry));
+            let is_changed = part.entries.iter().any(is_changed);
+            return entries.filter(|_| is_changed).collect();
+        }
+        let is_wanted = |entry: &&Entry| wanted.contains_key(&part.key(entry));
+        entries.filter(is_wanted).collect()
+    });
+    let count = additions.count;
+    let mut result = new.clone();
+    if count > 0 {
+        let (_, added) = additions.into_text(&file);
+        if holds_all(&new, &added, count) {
+            result = added;
+        }
+    }
+    let is_there = |key: &String, value: &str| {
+        let mut leaves = leaves(&result).into_iter().flatten();
+        leaves.any(|leaf| leaf.key == *key && result.get(leaf.value..leaf.end) == Some(value))
+    };
+    let left = wanted.iter().filter(|(key, value)| !is_there(key, value));
+    let left = left.map(|(key, _)| key.clone()).collect();
+    Some(Changed { text: result, left })
+}
+
+impl Layout<'_> {
+    /// The settings `wanted` names of each table, with their places in the file.
+    fn add<'p>(
+        &self,
+        shipped: &'p [Part],
+        wanted: impl Fn(&'p Part) -> Vec<&'p Entry>,
+    ) -> Additions {
+        let file = self;
+        let mut new = Additions::default();
+        for (index, part) in shipped.iter().enumerate() {
+            let entries = wanted(part);
+            if entries.is_empty() {
+                continue;
+            }
+            if part.is_whole {
+                new.keys.push(part.path.clone());
+            } else {
+                let keys = entries.iter().map(|entry| part.key(entry));
+                new.keys.extend(keys);
+            }
+            new.count += entries.len();
+            if part.path.is_empty() {
+                for entry in entries {
+                    let at = file.after_earlier(0, part, entry);
+                    let at = at.unwrap_or_else(|| file.end_of(0));
+                    new.push(at, format!("\n{}", written(entry, "")), true);
+                }
+            } else if let Some(block) = file.block(&part.path) {
+                for entry in entries {
+                    let at = file.after_earlier(block, part, entry);
+                    let at = at.unwrap_or(file.blocks[block].head);
+                    new.push(at, written(entry, ""), false);
+                }
+            } else if let Some((block, last)) = file.dotted(&part.path) {
+                let table = &file.blocks[block].path;
+                let prefix = part.path.strip_prefix(table.as_str()).unwrap_or(&part.path);
+                let prefix = format!("{}.", prefix.trim_start_matches('.'));
+                for entry in entries {
+                    let at = file.after_earlier(block, part, entry).unwrap_or(last);
+                    new.push(at, written(entry, &prefix), false);
+                }
+            } else {
+                let mut table = String::from("\n");
+                comment(&mut table, part.about);
+                let _ = writeln!(table, "[{}]", part.path);
+                table.extend(entries.iter().map(|entry| written(entry, "")));
+                new.push(file.end_before(index, shipped), table, true);
+            }
+        }
+        new
+    }
 }
 
 /// A setting with its comment, as in the shipped file.
@@ -498,6 +569,59 @@ mod tests {
         let old = format!("{old}#source = 'honey'\n");
         assert!(added(&old).is_none());
         assert!(added("is-open = ").is_none());
+    }
+
+    fn changed_to(old: &str, change: impl FnOnce(&mut Zoo)) -> Changed {
+        let mut zoo = Zoo::default();
+        change(&mut zoo);
+        changed(old, &Zoo::default().parts(""), &zoo.parts("")).unwrap()
+    }
+
+    #[test]
+    fn changed_values_replace_the_old_ones_and_nothing_else() {
+        let change = |zoo: &mut Zoo| {
+            zoo.is_open = false;
+            zoo.food.portions = 5;
+            zoo.drinks.source = "minecraft:honey".to_owned();
+        };
+        let old = "# Mine.\nis-open  = true # summer\n[food]\n# portions = 1\nsweets = true\n";
+        let new = changed_to(old, change);
+        assert_eq!(
+            (new.text.as_str(), new.left),
+            (
+                "# Mine.\nis-open  = false # summer\n[food]\n# Portions a day.\n\
+                portions = 5\n# portions = 1\nsweets = true\n\n\
+                # What they drink.\n[drinks]\n# From where.\nsource = \"minecraft:honey\"\n",
+                vec![]
+            )
+        );
+        assert_eq!(changed_to(&new.text, change).text, new.text);
+        // A new file has only them.
+        let text = changed_to("", |zoo| zoo.visitors = 5).text;
+        assert_eq!(text, "# Visitors at once.\nvisitors = 5\n");
+
+        for old in [
+            "food.sweets = true",
+            "food.portions = 1",
+            "['food']\n\"portions\" = 2",
+        ] {
+            let new = changed_to(old, change);
+            let (zoo, problems) = Zoo::parse("", &new.text);
+            assert_eq!((zoo.food.portions, new.left, problems), (5, vec![], vec![]));
+        }
+    }
+
+    #[test]
+    fn changes_that_fit_nowhere_are_named() {
+        let old = "food = { sweets = true }\n";
+        let new = changed_to(old, |zoo| {
+            zoo.food.portions = 5;
+            zoo.visitors = 5;
+        });
+        assert_eq!(new.left, ["food.portions"]);
+        assert_eq!(Zoo::parse("", &new.text).0.visitors, 5);
+        assert!(new.text.contains(old));
+        assert!(changed("is-open = ", &[], &[]).is_none());
     }
 
     #[test]

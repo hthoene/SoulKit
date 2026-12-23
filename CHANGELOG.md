@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.9 (2026-12-23)
+
+- `config::change` writes changed settings into the file an admin has: old values are replaced, new ones come with their comment, everything else stays byte for byte. For commands that change settings, such as an import.
+
 ## 0.1.8 (2026-12-23)
 
 - `testing::Reference` writes a page in Markdown about all commands, permissions, settings and other lists of a plugin from the descriptions in its code, and fails a test when the file in the repository is out of date. `UPDATE_REFERENCE=1 cargo test --package=<crate> reference` writes it.

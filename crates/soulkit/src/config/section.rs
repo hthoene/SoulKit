@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use super::reader::Reader;
 use super::rule::Whole;
 use crate::files::Problem;
+use crate::message::Message;
 
 /// Settings that belong together: a whole file or a table in one. Made by
 /// [`settings!`](crate::settings), or by hand where names or defaults are not known before.
@@ -29,7 +30,16 @@ pub trait Section: Clone + Default + Send + Sync + 'static {
     /// Reads the text of a file that names only what differs from `base`, such as the settings of
     /// one world.
     fn read_over(base: &Self, file: &str, text: &str) -> (Self, Vec<Problem>) {
+        Self::read_part(base, file, text, &[])
+    }
+
+    /// As [`read_over`](Self::read_over), but some settings exist only in the main file. Their
+    /// keys, such as `commands.familiar-names`, are mistakes here.
+    fn read_part(base: &Self, file: &str, text: &str, only_main: &[&str]) -> (Self, Vec<Problem>) {
         let mut reader = Reader::new(file, text);
+        for key in only_main {
+            reader.refuse(key, Message::new("common.config.only-main"));
+        }
         let mut settings = base.clone();
         let mut version = Self::VERSION;
         reader.read("config-version", &mut version, &Whole(1, Self::VERSION));
@@ -188,6 +198,16 @@ source = "minecraft:water"
         assert_eq!(problems, []);
         assert_eq!((world.is_open, world.food.portions), (false, 5));
         assert_eq!(world.food.drinks.source, "minecraft:honey");
+    }
+
+    #[test]
+    fn settings_of_the_main_file_are_mistakes_in_others() {
+        let (base, _) = Zoo::parse("", "is-open = false");
+        let text = "is-open = true\nfood.portions = 5";
+        let (world, problems) = Zoo::read_part(&base, "world.toml", text, &["is-open"]);
+        assert_eq!((world.is_open, world.food.portions), (false, 5));
+        assert_eq!((problems.len(), problems[0].line), (1, Some(1)));
+        assert_eq!(problems[0].what, Message::new("common.config.only-main"));
     }
 
     #[test]

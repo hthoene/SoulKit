@@ -6,6 +6,7 @@
   "common.config.not-table": "Must be a table with at most %s entries.",
   "common.config.not-text": "Must be a text in quotes.",
   "common.config.not-whole": "Must be a whole number from %s to %s.",
+  "common.config.only-main": "This setting exists only for the whole server and belongs into the main file.",
   "common.config.syntax": "Cannot be read: %s",
   "common.config.unknown-key": "There is no such setting.",
   "common.config.unknown-text": "There is no such text.",

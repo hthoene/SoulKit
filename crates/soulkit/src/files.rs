@@ -10,7 +10,7 @@
 
 use std::ffi::OsString;
 use std::fs::{self, File};
-use std::io::{self, Write as _};
+use std::io::{self, BufWriter, Write as _};
 use std::path::{Path, PathBuf};
 
 use crate::message::{Message, Tone};
@@ -63,16 +63,102 @@ impl Problem {
 /// Writes a file and makes its folder. Whenever the server or the machine stops meanwhile, either
 /// the old file is there or the whole new one. Two calls for the same file must not overlap.
 pub fn write(path: &Path, content: &[u8]) -> io::Result<()> {
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
+    let mut new = NewFile::beside(path)?;
+    new.write_all(content)?;
+    new.finish()?.put(path)
+}
+
+/// A file that is written piece by piece beside the one it will replace. Until [`Finished::put`]
+/// the old one stays; a new one that is dropped before is deleted.
+///
+/// ```
+/// use std::io::Write as _;
+/// use soulkit::files::NewFile;
+///
+/// # let folder = soulkit::testing::folder("new-file-example");
+/// let path = folder.join("numbers.txt");
+/// let mut new = NewFile::beside(&path)?;
+/// for number in 0..1000 {
+///     writeln!(new, "{number}")?;
+/// }
+/// let new = new.finish()?;
+/// // The last moment to look at the old file.
+/// assert!(!path.exists());
+/// new.put(&path)?;
+/// assert!(path.exists());
+/// # Ok::<(), std::io::Error>(())
+/// ```
+#[derive(Debug)]
+pub struct NewFile {
+    // Closed before the part is deleted, which not every system allows for an open file.
+    file: BufWriter<File>,
+    part: Part,
+}
+
+/// A whole new file on the disk that is not yet in its place.
+#[derive(Debug)]
+pub struct Finished(Part);
+
+/// Deleted when dropped, unless it has got its place.
+#[derive(Debug)]
+struct Part(PathBuf);
+
+impl NewFile {
+    /// Begins a new version of a file and makes its folder. Two for the same file must not
+    /// overlap.
+    pub fn beside(path: &Path) -> io::Result<Self> {
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let part = beside(path, ".part");
+        let file = BufWriter::new(File::create(&part)?);
+        let part = Part(part);
+        Ok(Self { file, part })
     }
-    let part = beside(path, ".part");
-    let mut file = File::create(&part)?;
-    file.write_all(content)?;
-    // Otherwise the name could reach the disk before the content does.
-    file.sync_all()?;
-    drop(file);
-    fs::rename(part, path)
+
+    /// Brings everything to the disk.
+    pub fn finish(self) -> io::Result<Finished> {
+        // On a failure the file closes before the part is deleted.
+        let Self { part, mut file } = self;
+        file.flush()?;
+        // Otherwise the name could reach the disk before the content does.
+        file.get_ref().sync_all()?;
+        Ok(Finished(part))
+    }
+}
+
+impl io::Write for NewFile {
+    fn write(&mut self, content: &[u8]) -> io::Result<usize> {
+        self.file.write(content)
+    }
+
+    fn write_all(&mut self, content: &[u8]) -> io::Result<()> {
+        self.file.write_all(content)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+}
+
+impl Finished {
+    /// Puts it in its place, in one step, and replaces what is there. Another file of the same
+    /// folder is possible, too.
+    pub fn put(mut self, path: &Path) -> io::Result<()> {
+        fs::rename(&self.0.0, path)?;
+        // There is nothing left to delete.
+        self.0.0 = PathBuf::new();
+        Ok(())
+    }
+}
+
+impl Drop for Part {
+    fn drop(&mut self) {
+        if !self.0.as_os_str().is_empty() {
+            // What stays behind is replaced by the next one.
+            let _ = fs::remove_file(&self.0);
+        }
+    }
 }
 
 /// Puts a damaged file aside, so that a new one can take its place and nothing is lost. Answers
@@ -116,6 +202,22 @@ mod tests {
         fs::create_dir(beside(&path, ".part")).unwrap();
         assert!(write(&path, b"new").is_err());
         assert_eq!(fs::read(&path).unwrap(), b"old");
+    }
+
+    #[test]
+    fn a_new_file_that_is_given_up_leaves_nothing_behind() {
+        let folder = folder("files-dropped");
+        let path = folder.join("b.json");
+        write(&path, b"old").unwrap();
+        for is_finished in [false, true] {
+            let mut new = NewFile::beside(&path).unwrap();
+            new.write_all(&vec![b'x'; 20_000]).unwrap();
+            if is_finished {
+                drop(new.finish().unwrap());
+            }
+            assert_eq!(fs::read(&path).unwrap(), b"old");
+        }
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
     }
 
     #[test]

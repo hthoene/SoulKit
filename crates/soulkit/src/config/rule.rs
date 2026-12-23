@@ -7,6 +7,7 @@ use toml::de::DeValue;
 
 use super::reader::Reader;
 use crate::message::Message;
+use crate::palette::Color;
 
 /// What a setting may be: how its value is read and written. A plugin adds its own rules by
 /// implementing this.
@@ -223,6 +224,31 @@ impl Rule for Id {
     }
 }
 
+/// A colour of the chat for a [`Palette`](crate::palette::Palette): a name of the game,
+/// `#rrggbb`, or `none`.
+#[derive(Clone, Copy, Debug)]
+pub struct ChatColor;
+
+impl Rule for ChatColor {
+    type Value = Option<Color>;
+
+    fn read(&self, value: &Value<'_>) -> Result<Option<Color>, Message> {
+        let text = value.as_str().unwrap_or_default();
+        if text == NO_COLOR {
+            return Ok(None);
+        }
+        let color = text.parse().map(Some);
+        color.map_err(|_| Message::new("common.config.not-color").arg(Color::NAMES.join(", ")))
+    }
+
+    fn write(&self, value: &Option<Color>) -> String {
+        quoted(&value.map_or(NO_COLOR.to_owned(), |color| color.to_string()))
+    }
+}
+
+/// How a tone without a colour is written.
+const NO_COLOR: &str = "none";
+
 /// A list of values that follow the same rule, at most so many.
 #[derive(Clone, Copy, Debug)]
 pub struct List<R>(pub R, pub usize);
@@ -342,6 +368,9 @@ mod tests {
         comes_back(&Choice(&[("a", 1), ("b\"", 2)]), 1, &2);
         comes_back(&Text, String::new(), &"\\ \"é\"\n\t\u{7f}".to_owned());
         comes_back(&Id, String::new(), &"minecraft:stone".to_owned());
+        for color in [None, Some(Color::DarkRed), Some(Color::Rgb(0x00_12_ff))] {
+            comes_back(&ChatColor, Some(Color::Gold), &color);
+        }
         comes_back(&List(Text, 2), vec![], &vec!["x".into(), String::new()]);
         let named = |names: &[&str]| names.iter().map(|&n| (n.to_owned(), 3)).collect();
         for names in [&["vip", "a.b", "é \""][..], &[]] {
@@ -359,6 +388,10 @@ mod tests {
         assert_eq!(read(&Decimal(0.0, 1.0), 0.5, "a = 1").0, 1.0);
         assert_eq!(read(&Text, "x".into(), "a = 1"), ("x".into(), not("text")));
         assert_eq!(read(&Id, "x".into(), "a = 'A b'"), ("x".into(), not("id")));
+        let gold = Some(Color::Gold);
+        for wrong in ["a = 'golden'", "a = 5"] {
+            assert_eq!(read(&ChatColor, gold, wrong), (gold, not("color")));
+        }
         let list = List(Whole(0, 9), 2);
         assert_eq!(
             read(&list, vec![1], "a = [1, 2, 3]"),

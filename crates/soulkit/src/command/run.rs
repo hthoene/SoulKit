@@ -229,7 +229,9 @@ pub fn explain<A: App, R>(command: &Command<A, R>, line: &str, failure: &Failure
         Failure::Typed(fault) => vec![
             fault.what.clone().tone(Tone::Error),
             fault.mark(&command.typed(), line),
-            Message::new("common.usage").arg(help::usage(command)),
+            Message::new("common.usage")
+                .arg(help::usage(command))
+                .tone(Tone::Error),
         ],
     }
 }

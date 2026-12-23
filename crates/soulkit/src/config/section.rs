@@ -7,6 +7,9 @@ use super::rule::Whole;
 use crate::files::Problem;
 use crate::message::Message;
 
+/// The key of [`Section::VERSION`] in a file.
+pub(super) const VERSION_KEY: &str = "config-version";
+
 /// Settings that belong together: a whole file or a table in one. Made by
 /// [`settings!`](crate::settings), or by hand where names or defaults are not known before.
 pub trait Section: Clone + Default + Send + Sync + 'static {
@@ -42,7 +45,7 @@ pub trait Section: Clone + Default + Send + Sync + 'static {
         }
         let mut settings = base.clone();
         let mut version = Self::VERSION;
-        reader.read("config-version", &mut version, &Whole(1, Self::VERSION));
+        reader.read(VERSION_KEY, &mut version, &Whole(1, Self::VERSION));
         settings.read(&mut reader, "");
         (settings, reader.finish())
     }
@@ -54,7 +57,7 @@ pub trait Section: Clone + Default + Send + Sync + 'static {
             comment(&mut out, part.about);
             if part.path.is_empty() {
                 out.push_str("\n# The format of this file. Do not change it.\n");
-                let _ = writeln!(out, "config-version = {}", Self::VERSION);
+                let _ = writeln!(out, "{VERSION_KEY} = {}", Self::VERSION);
             } else if !part.entries.is_empty() {
                 let _ = writeln!(out, "[{}]", part.path);
             }
@@ -73,7 +76,7 @@ pub trait Section: Clone + Default + Send + Sync + 'static {
     }
 }
 
-fn comment(out: &mut String, about: &str) {
+pub(super) fn comment(out: &mut String, about: &str) {
     for line in about.lines() {
         out.push_str(format!("# {}", line.trim_start_matches(' ')).trim_end());
         out.push('\n');
@@ -90,6 +93,9 @@ pub struct Part {
     pub about: &'static str,
     /// The settings.
     pub entries: Vec<Entry>,
+    /// Whether they come into an existing file only together, see
+    /// [`only_together`](Self::only_together).
+    pub is_whole: bool,
 }
 
 /// A setting as it stands in the file.
@@ -111,6 +117,24 @@ impl Part {
             path: path.to_owned(),
             about,
             entries,
+            is_whole: false,
+        }
+    }
+
+    /// For a table whose names an admin chooses: where a file has it, only what stands there
+    /// counts, so nothing is added to it later. A file without it gets all of it.
+    #[must_use]
+    pub fn only_together(mut self) -> Self {
+        self.is_whole = true;
+        self
+    }
+
+    /// The whole key of a setting of this table.
+    pub(super) fn key(&self, entry: &Entry) -> String {
+        if self.path.is_empty() {
+            entry.name.clone()
+        } else {
+            format!("{}.{}", self.path, entry.name)
         }
     }
 }

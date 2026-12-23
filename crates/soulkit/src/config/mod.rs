@@ -43,9 +43,11 @@
 //! assert!(Settings::default().text().contains("\n# Warps a player may have.\nmost-warps = 10\n"));
 //! ```
 //!
-//! [`Current`] holds the settings in force and reads the file again.
+//! [`Current`] holds the settings in force and reads the file again. Settings that come with a later
+//! version of the plugin are added to the file an admin has; see [`load`].
 
 mod current;
+mod missing;
 mod reader;
 mod rule;
 mod section;
@@ -53,7 +55,7 @@ mod section;
 pub use crate::files::Problem;
 pub use current::{Current, load, load_part, reloaded};
 pub use reader::Reader;
-pub use rule::{Choice, Decimal, Id, List, Rule, Switch, Table, Text, Value, Whole};
+pub use rule::{ChatColor, Choice, Decimal, Id, List, Rule, Switch, Table, Text, Value, Whole};
 pub use section::{Entry, Part, Section};
 
 /// Declares settings: a structure whose fields are settings, `name: Type = default => Rule`, or

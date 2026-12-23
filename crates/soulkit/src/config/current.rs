@@ -1,12 +1,14 @@
 //! The settings in force.
 
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use super::Section;
-use crate::files::{self, Problem};
+use super::missing::{Missing, missing};
+use super::section::VERSION_KEY;
+use crate::files::{self, NewFile, Problem};
 use crate::message::{Message, Tone};
 
 /// The settings of a file that are in force.
@@ -39,14 +41,14 @@ pub struct Current<S> {
 }
 
 impl<S: Section> Current<S> {
-    /// Reads a file; writes it first if there is none. Wrong values keep their defaults. Touches
-    /// files.
+    /// Reads a file as [`load`] does: writes it if there is none, and adds the settings that came
+    /// with a later version of the plugin. Wrong values keep their defaults. Touches files.
     pub fn open(path: PathBuf) -> (Self, Vec<Problem>) {
         let mut current = Self {
             path,
             now: RwLock::default(),
         };
-        let (settings, problems) = current.load();
+        let (settings, problems) = load(&current.path, &current.name());
         current.now = RwLock::new(Arc::new(settings));
         (current, problems)
     }
@@ -57,26 +59,75 @@ impl<S: Section> Current<S> {
         Arc::clone(&self.now.read().unwrap_or_else(PoisonError::into_inner))
     }
 
-    /// Reads the file again. If anything is wrong, the old settings stay as a whole. Touches
-    /// files.
+    /// Reads the file again. If anything is wrong, the old settings stay as a whole. Adds nothing
+    /// to a file, since somebody may be editing it just now. Touches files.
     pub fn reload(&self) -> Vec<Problem> {
-        let (settings, problems) = self.load();
+        let (settings, problems) = read(&self.path, &self.name());
         if problems.is_empty() {
             *self.now.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(settings);
         }
         problems
     }
 
-    fn load(&self) -> (S, Vec<Problem>) {
+    fn name(&self) -> String {
         let name = self.path.file_name().unwrap_or_default();
-        load(&self.path, &name.to_string_lossy())
+        name.to_string_lossy().into_owned()
     }
 }
 
-/// Reads the settings of a file once; writes it first if there is none. `name` stands before
-/// each problem. For plugins that keep their settings themselves instead of in a [`Current`].
-/// Touches files.
+/// Reads the settings of a file at the start; writes it first if there is none. `name` stands
+/// before each problem. For plugins that keep their settings themselves instead of in a
+/// [`Current`]. Touches files.
+///
+/// Settings the file does not have, because they came with a later version of the plugin, are
+/// added with comment and default where the shipped file has them, and a
+/// [notice](Problem::is_notice) names them. Everything else stays byte for byte. A setting that is
+/// commented out, `# delay-seconds = 3`, does not come back. A file that is no TOML or belongs to
+/// a newer version of the plugin is left alone.
 pub fn load<S: Section>(path: &Path, name: &str) -> (S, Vec<Problem>) {
+    match fs::read_to_string(path) {
+        Ok(text) => {
+            let (settings, problems) = S::parse(name, &text);
+            let is_newer = problems.iter().any(|p| p.key == VERSION_KEY);
+            let missing = missing(&text, &S::default().parts("")).filter(|_| !is_newer);
+            let Some(Missing { keys, text: new }) = missing else {
+                return (settings, problems);
+            };
+            let keys = keys.join(", ");
+            let added = new.map(|new| add(path, &text, &new).map(|()| new));
+            let (mut problems, notice) = match added {
+                // Their lines have moved.
+                Some(Ok(new)) => (S::parse(name, &new).1, "common.config.added"),
+                Some(Err(error)) => {
+                    let failed = Problem::failed(name, &error);
+                    let problems = problems.into_iter().chain([failed]);
+                    (problems.collect(), "common.config.not-added")
+                }
+                None => (problems, "common.config.not-added"),
+            };
+            let notice = Message::new(notice).arg(keys).tone(Tone::Quiet);
+            problems.push(Problem::of(name, notice));
+            (settings, problems)
+        }
+        Err(_) => read(path, name),
+    }
+}
+
+/// Puts the new text in the place of the old one, unless somebody has changed the file meanwhile.
+fn add(path: &Path, old: &str, new: &str) -> io::Result<()> {
+    // Otherwise a link would be replaced instead of the file it leads to.
+    let path = fs::canonicalize(path)?;
+    let mut file = NewFile::beside(&path)?;
+    file.write_all(new.as_bytes())?;
+    let file = file.finish()?;
+    if fs::read(&path)? != old.as_bytes() {
+        return Err(ErrorKind::ResourceBusy.into());
+    }
+    file.put(&path)
+}
+
+/// Reads the settings of a file; writes it if there is none.
+fn read<S: Section>(path: &Path, name: &str) -> (S, Vec<Problem>) {
     match fs::read_to_string(path) {
         Ok(text) => S::parse(name, &text),
         Err(error) if error.kind() == ErrorKind::NotFound => {
@@ -158,6 +209,28 @@ mod tests {
         // At the start the right values of such a file count.
         let (current, problems) = Current::<Settings>::open(path);
         assert_eq!((current.get().number, problems.len()), (6, 1));
+    }
+
+    #[test]
+    fn a_file_of_an_earlier_version_gets_the_new_settings_at_the_start() {
+        let path = folder("current-added").join("config.toml");
+        fs::write(&path, "config-version = 1\nold = 5\n").unwrap();
+        let (current, problems) = Current::<Settings>::open(path.clone());
+        let shown: Vec<_> = problems.iter().map(|p| (p.is_notice(), p.line)).collect();
+        assert_eq!(shown, [(false, Some(6)), (true, None)]);
+        let text = "config-version = 1\n\n# A number.\nnumber = 1\n\nold = 5\n";
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+
+        // Neither while the server runs nor in the file of a newer version.
+        for text in ["", "config-version = 2\n"] {
+            fs::write(&path, text).unwrap();
+            if text.is_empty() {
+                assert_eq!(current.reload(), []);
+            } else {
+                assert_eq!(Current::<Settings>::open(path.clone()).1.len(), 1);
+            }
+            assert_eq!(fs::read_to_string(&path).unwrap(), text);
+        }
     }
 
     #[test]

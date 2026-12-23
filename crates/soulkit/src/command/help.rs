@@ -44,7 +44,7 @@ use super::page::page;
 use super::run::{Failure, Run};
 use super::spec::{Command, Commands, Group, all};
 use super::suggest::Offers;
-use crate::message::{Click, Message, Tone};
+use crate::message::{Click, Content, Message, Tone};
 
 /// What somebody asks help about.
 pub enum Topic<A: App, R: 'static = Run<A>> {
@@ -74,7 +74,7 @@ pub fn show<A: App, R>(
 ) -> Result<Vec<Message>, Failure> {
     Ok(match topic {
         None => {
-            let title = Message::new("common.help.title");
+            let title = Message::new("common.help.title").tone(Tone::Neutral);
             list(title, all(commands), number, again, caller)?
         }
         Some(&Topic::Group(group)) => {
@@ -82,6 +82,7 @@ pub fn show<A: App, R>(
             let again = format!("{again} {}", name.trim_start_matches('/'));
             let members = all(commands).filter(|command| command.group == Some(group));
             let title = Message::new("common.help.group").arg(name);
+            let title = title.tone(Tone::Neutral);
             list(title, members, number, &again, caller)?
         }
         Some(&Topic::Command(command)) => {
@@ -124,7 +125,7 @@ pub fn group<A: App, R>(
     shown.sort_by_key(|command| command.names);
     let title = Message::new("common.help.group").arg(group.typed());
     let lines = shown.into_iter().map(overview);
-    std::iter::once(title.tone(Tone::Accent))
+    std::iter::once(title.tone(Tone::Neutral).heading())
         .chain(lines)
         .collect()
 }
@@ -133,20 +134,29 @@ pub fn group<A: App, R>(
 fn overview<A: App, R>(command: &'static Command<A, R>) -> Message {
     Message::new("common.help.line")
         .arg(usage(command))
-        .arg(command.help().tone(Tone::Quiet))
+        .arg(command.help())
+        .tone(Tone::Neutral)
 }
 
 /// How a command is typed; a click puts it into the chat field.
 pub fn usage<A: App, R>(command: &Command<A, R>) -> Message {
     let typed = command.typed();
-    Message::text(format!("{typed}{}", command.usage()))
+    let usage = format!("{typed}{}", command.usage());
+    let is_bracket = |c: char| "<>[]".contains(c);
+    let parts = usage.split_inclusive(is_bracket).flat_map(|part| {
+        let name = part.trim_end_matches(is_bracket);
+        let bracket = Message::text(&part[name.len()..]).tone(Tone::Label);
+        [Message::text(name), bracket]
+    });
+    let is_empty = |part: &Message| matches!(&part.content, Content::Text(text) if text.is_empty());
+    Message::join(parts.filter(|part| !is_empty(part)))
         .tone(Tone::Accent)
         .click(Click::Suggest(format!("{typed} ")))
 }
 
 /// Everything about a command: usage, aliases, arguments, flags, permission.
 pub fn explain<A: App, R>(command: &'static Command<A, R>) -> Vec<Message> {
-    let mut lines = vec![usage(command), command.help()];
+    let mut lines = vec![usage(command), command.help().tone(Tone::Quiet)];
     let aliases: Vec<String> = command
         .names
         .iter()
@@ -155,7 +165,11 @@ pub fn explain<A: App, R>(command: &'static Command<A, R>) -> Vec<Message> {
         .map(|name| format!("/{name}"))
         .collect();
     if !aliases.is_empty() {
-        lines.push(Message::new("common.help.aliases").arg(aliases.join(", ")));
+        lines.push(
+            Message::new("common.help.aliases")
+                .arg(aliases.join(", "))
+                .tone(Tone::Quiet),
+        );
     }
     for param in command.params {
         let name = Message::text(param.name).tone(Tone::Accent);
@@ -168,14 +182,14 @@ pub fn explain<A: App, R>(command: &'static Command<A, R>) -> Vec<Message> {
                     .arg(flag)
                     .arg(command.flag_help(letter));
                 match kind {
-                    Some(kind) => Message::join([line, Message::text(" "), kind.tone(Tone::Quiet)]),
+                    Some(kind) => Message::join([line, Message::text(" "), kind]),
                     None => line,
                 }
             }
             (_, Some(kind)) => Message::new("common.help.line").arg(name).arg(kind),
             (_, None) => continue,
         };
-        lines.push(line);
+        lines.push(line.tone(Tone::Quiet));
     }
     lines.push(
         Message::new("common.help.permission")

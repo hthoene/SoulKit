@@ -15,19 +15,31 @@ pub fn page<T>(
     command: &str,
     line: impl FnMut(&T) -> Message,
 ) -> Result<Vec<Message>, Fault> {
+    page_turned(title, items, page, |to| format!("{command} -p {to}"), line)
+}
+
+/// The same for a command that takes the page in another way: `turn` answers with the whole line
+/// that shows a page.
+pub fn page_turned<T>(
+    title: Message,
+    items: &[T],
+    page: Option<usize>,
+    turn: impl Fn(usize) -> String,
+    line: impl FnMut(&T) -> Message,
+) -> Result<Vec<Message>, Fault> {
     let pages = items.len().div_ceil(LINES).max(1);
     let page = page.unwrap_or(1);
     let start = page.saturating_sub(1).saturating_mul(LINES);
     if page == 0 || page > pages {
         return Err(Fault::end(Message::new("common.last-page").arg(pages)));
     }
-    let mut out = vec![title.tone(Tone::Accent)];
+    let mut out = vec![title.heading()];
     out.extend(items.iter().skip(start).take(LINES).map(line));
     if pages > 1 {
-        let turn = |arrow: &str, to: usize| {
+        let arrow = |arrow: &str, to: usize| {
             let arrow = Message::text(arrow);
             if (1..=pages).contains(&to) {
-                let click = Click::Run(format!("{command} -p {to}"));
+                let click = Click::Run(turn(to));
                 arrow.tone(Tone::Accent).click(click)
             } else {
                 arrow.tone(Tone::Quiet)
@@ -35,10 +47,12 @@ pub fn page<T>(
         };
         out.push(
             Message::new("common.page")
-                .arg(turn("«", page - 1))
-                .arg(page)
-                .arg(pages)
-                .arg(turn("»", page + 1)),
+                .arg(arrow("«", page - 1))
+                .arg(Message::from(page).tone(Tone::Value))
+                .arg(Message::from(pages).tone(Tone::Value))
+                .arg(arrow("»", page + 1))
+                .tone(Tone::Label)
+                .heading(),
         );
     }
     Ok(out)
@@ -62,6 +76,15 @@ mod tests {
         assert_eq!(shown(2, None).unwrap(), ["title", "1", "2"]);
         assert_eq!(shown(0, None).unwrap(), ["title"]);
         assert_eq!(shown(8, None).unwrap().len(), 9);
+    }
+
+    #[test]
+    fn a_command_turns_its_pages_in_its_own_way() {
+        let items = [0; 9];
+        let turn = |to: usize| format!("/x {to} -a");
+        let lines = page_turned("title".into(), &items, None, turn, |&i| i.into()).unwrap();
+        let shown = format!("{:?}", lines.last().unwrap());
+        assert!(shown.contains("Run(\"/x 2 -a\")"), "{shown}");
     }
 
     #[test]

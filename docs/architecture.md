@@ -63,6 +63,7 @@ flowchart TD
 | `polygon` | ground plan of a polygon: which blocks of a row lie inside | the edges and rows of SoulEdit's `shape::polygon`, without `BlockSet` | always |
 | `selection` | what a player has selected, as a text between plugins: read, written, and the request to set it | new, for SoulEdit and SoulGuard | always |
 | `message` | `Message`, `Tone`, `Click`; `Text` for crates that only name a key | SoulEdit `message`, `shared::Text` | always |
+| `palette` | `Color`, `Palette`: which colour each `Tone` has | new, from what players know of the originals | always |
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
 | `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
 | `command` | description, arguments, argument types, reading, suggestions, running, help, pages, directions, sender | SoulEdit `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction`, `caller`, and the parts of `run` and `general::help` that know nothing of editing | `commands` |
@@ -387,6 +388,7 @@ This gives the structure with typed fields, its defaults, the reading with key a
 ### 4.2 Reading and changing
 
 - `Current<S>` holds the settings in force: `open` reads the file and writes it first if there is none; `get` hands out the present ones; `reload` replaces them as a whole, or keeps the old ones if anything is wrong.
+- **New settings reach existing files:** `open` and `load` add the settings a file does not name, with comment and default, where the shipped file has them, and log which. Every line that was there stays byte for byte, in its order. What an admin has commented out does not come back. A table with free names, `Part::only_together`, is added only if the file does not have it at all. `reload` adds nothing, since somebody may be editing the file; nor is anything added to a file that is no TOML or of a newer version. Before the new file takes the place of the old one it is read again: every old value has to be there unchanged.
 - A file can be read **over** existing values: `Settings::read_over(&base, …)`. SoulGuard's files per world hold only what differs. `load` and `load_part` read the files of a plugin that keeps its settings itself, and `read_part` refuses settings that exist only in the main file.
 - A wrong value never stops the server: at the start its default holds, at a reload the old settings stay.
 - Whoever reads settings on a hot path keeps what it needs in its own state; `Current::get` is meant for once per command.
@@ -402,6 +404,7 @@ The SDK has a configuration of its own (`Load::config`). It does not name the li
 - **`Message::markup(text)`** is new: a text an admin or somebody with the permission has written, such as a greeting. The server side reads its colours (MiniMessage or the old codes, as the plugin says) and then fills in placeholders of other plugins through Soulshale's service: in this order, so that a value, such as a nickname, cannot add markup of its own. A placeholder inside a colour gradient is therefore not filled in, because the gradient takes the text apart. SoulGuard needs it for greetings and refusals.
 - **The library's own texts,** about 50, live under `common.` and come in English with the library. At the start `soulkit-server` registers those the plugin's language files do not have, as `<plugin>.common.…`. So they appear under the plugin's name, admins can change them in the same place as all others, and a plugin that wants another wording puts the key into its own file. Texts of SoulEdit that name its own commands stay there; the library's wording is neutral.
 - **Changed texts** in `plugins/<plugin>/lang/<locale>.json` work as in SoulEdit: read at the start and at a reload, unknown keys are reported.
+- **Colours by the kind of message:** a message names a `Tone` (a result, a mistake, a hint, a heading, a label, a value …), never a colour. The plugin gives the colours in one place, `Texts::use_palette(Palette::new().with(tone, color))`, at any time and so again after a reload; without it the neutral `Palette::default` holds. A whole message without a tone is a result and gets the colour of `Tone::Plain`; a part without one looks like the message around it. An admin's markup is left as it is. The rule `config::ChatColor` reads a colour from the settings, so that a plugin can offer its palette there. `Message::heading` is the title of a list; if the palette has a colour for `Tone::Line`, it stands between two lines.
 - The console and remote consoles get the text without colours. The SDK of beta.37 cannot send an answer to a remote console's connection, only to the log; the next one can (`commands` 1.9), and SoulKit follows with it.
 
 ---
@@ -516,8 +519,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.4" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.4" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.6" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.6" }
 ```
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

@@ -45,6 +45,12 @@ impl Problem {
         Self::of(file, what)
     }
 
+    /// Whether it is nothing wrong but something to know, such as which settings were added to the
+    /// file. What such a one says is [quiet](Tone::Quiet).
+    pub fn is_notice(&self) -> bool {
+        self.what.tone == Tone::Quiet
+    }
+
     /// The problem as one line.
     pub fn message(&self) -> Message {
         let place = match self.line {
@@ -56,7 +62,12 @@ impl Problem {
             parts.push(Message::text(format!("{}: ", self.key)));
         }
         parts.push(self.what.clone());
-        Message::join(parts)
+        let tone = if self.is_notice() {
+            Tone::Quiet
+        } else {
+            Tone::Error
+        };
+        Message::join(parts).tone(tone)
     }
 }
 
@@ -143,8 +154,12 @@ impl io::Write for NewFile {
 
 impl Finished {
     /// Puts it in its place, in one step, and replaces what is there. Another file of the same
-    /// folder is possible, too.
+    /// folder is possible, too. The new one gets the permissions of the old one.
     pub fn put(mut self, path: &Path) -> io::Result<()> {
+        if let Ok(old) = fs::metadata(path) {
+            // Not every system has them; the content matters more.
+            let _ = fs::set_permissions(&self.0.0, old.permissions());
+        }
         fs::rename(&self.0.0, path)?;
         // There is nothing left to delete.
         self.0.0 = PathBuf::new();

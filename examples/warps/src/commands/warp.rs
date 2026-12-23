@@ -15,10 +15,15 @@ arguments! {
 
 pub const COMMAND: Command = Command::new(&["warp"], "warps.use", |given, call| {
     let name = Input::read(given)?.warp;
-    let player = Uuid::from_u128(call.player()?);
+    let id = call.player()?;
     let place = call.own().places().get(&name).cloned();
     let place = place.ok_or_else(|| Message::new("no-warp"))?;
-    let ticks = u64::from(call.own().settings.get().delay_seconds) * 20;
+    if !place.admits(id) {
+        return Err(Message::new("warp.not-invited").arg(name).into());
+    }
+    let settings = call.own().settings.get();
+    let ticks = u64::from(settings.warps.get_or_base(&name).delay_seconds) * 20;
+    let player = Uuid::from_u128(id);
     Ok(act(move |_| {
         let Some(world) = worlds::find(&place.world) else {
             return Ok(vec![Message::new("warp.world-gone").tone(Tone::Error)]);

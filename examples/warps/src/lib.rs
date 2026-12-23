@@ -1,4 +1,5 @@
-//! The example of SoulKit: `/warp`, `/setwarp`, `/delwarp` and `/warps [reload]`.
+//! The example of SoulKit: `/warp`, `/setwarp`, `/delwarp`, `/warps [reload]` and the group
+//! `/editwarp [warp]` with `delay`, `invite`, `give` and `confirm`.
 //!
 //! A plugin has one type that says what its commands may use ([`Warps`]), one file per command
 //! below `commands`, its data and settings in `state`, and this file, which connects them to the

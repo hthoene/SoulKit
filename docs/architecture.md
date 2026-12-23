@@ -298,7 +298,7 @@ pub enum Outcome<A: App> {
 }
 
 #[non_exhaustive]
-pub enum Failure { Typed(Fault), Refused(Message) }
+pub enum Failure { Typed(Fault), Refused(Message), Confirm(Box<Question>) }
 ```
 
 - **`Caller<A>`** is the sender as commands see it: `sender`, `may`, `position`, `view`, `world`, `worlds`, `players`, `own`, `about` (version, build, server), `reload_texts`. It is one trait because tests need a second implementation.
@@ -336,6 +336,12 @@ The library's own types work for every plugin: `impl<A: App> Kind<A> for Whole<T
 
 Positions of an argument stay: `Required`, `Optional`, `Or`, `Many`, `Switch`, `Setting`, `Ignored`.
 
+Since 0.1.11 also: `SomePlayers`, players by name or UUID who need not be in the game, several with commas, `*` for everybody if the command allows it. It gives names only. `PlayerNames::look_up` goes on at once if all of them are in the game, else in a job, where `Caller::find_player` asks the server and Mojang's service. One unknown name stops the whole command.
+
+**An argument in front of the command,** `/plot 3;-2 clear`, is the form `Before`, declared like all others by each command that takes one, so its value is typed and the usage, the help and the suggestions know it. The server's tree cannot describe it. A group with such a command therefore gets one more node, which takes every line that begins with no command, and `run::run_in` reads it. Groups without one are registered as before.
+
+**Names of several words** (`set home`) exist in groups only. The tree gets a node for each word; if `set` is a command as well, the longest name that fits counts.
+
 ### 3.4 Ready-made commands
 
 Every plugin has the same three. The library offers their content, not the commands, because names, groups and permissions are the plugin's:
@@ -347,6 +353,14 @@ Every plugin has the same three. The library offers their content, not the comma
 | `Call::about` | version, build, server |
 
 A group typed without a command shows its list by itself.
+
+### 3.5 Asking before a command goes on
+
+- A body calls `call.confirm(Question::new(text, stamp))?`. The stamp is whatever the answer depends on: for a plot its id, version and price. It is kept byte for byte, not as a sum, so two of them are never the same by chance.
+- `Question::by(player)` asks another player instead of the sender.
+- The plugin's `Command::confirm(names, permission)` agrees. Then the body **runs again from its beginning, as the one who typed it**: permission, money and limits are checked once more. If it arrives with another stamp, the answer does not count. A body may ask several questions in a row, also in a job (`Call::agreement`).
+- `Kit` keeps at most one open question for each who is asked, for the seconds the question names. An own question replaces the open one. A question from somebody else never does: whoever is about to agree would otherwise agree to something they have not read. If the one who asked has left, nothing happens.
+- Without a question nothing is stored and no task runs.
 
 ---
 
@@ -475,6 +489,7 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 | Part | Reason |
 |---|---|
 | `Background` | only SoulEdit uses it, but it is the part that hides the difference to WASM |
+| `Before`, names of several words, `SomePlayers`, `confirm`, `Named`, `Current::change` | SoulPlots needs all of them before its first command and is planned with them; the example is the second user |
 | `polygon` | SoulEdit and SoulGuard must agree on every block of an edge, so there must be one version |
 | `Radii`, `Offset`, diagonal directions | come along with SoulEdit's argument types; leaving them out would split tested files |
 
@@ -483,13 +498,8 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 | Part | Comes with | Where it fits | Why not now |
 |---|---|---|---|
 | **Data per player** on disk: loading at joining, saving after changes, order of reading and writing, damaged files put aside, deleting after some days | SoulPlots, or the first plugin with homes | new module `records` in `soulkit` (the states of a record, files), and `players` in `soulkit-server` (joining, leaving, `Soon`), taken from SoulEdit's `session::store` without its history | SoulGuard keeps only an earlier game mode per player, with an order of writing of its own; with one user the border between general and SoulEdit's own part would be a guess. SoulEdit's version is tested and waits there. |
-| **Confirming** a command, also by another player | SoulPlots | a new `Failure::Confirm` that names who has to agree; `Kit` remembers one waiting command per sender and runs its body again, so every check is made again | only SoulEdit has it today, tied to its sessions |
-| **An argument before the subcommand** (`/plot 3;-2 clear`) | SoulPlots | an option of `Group`, read before the command is looked up; its value reaches the body through `Call` | no other user |
-| **Names of two words** (`set home`) | SoulPlots | the names of a command in a group; today `check_commands` asks for one word, so no name changes its meaning | no other user |
-| **Several players in one argument**, also absent ones | SoulPlots | a `Kind` that gives names; the body looks them up in a `Job` | no other user |
 | **Reading YAML** of another plugin | the first plugin that takes over settings | the plugin itself, or a feature of its own if a second one needs it | it brings an outside crate along |
 | **Renamed settings** | the first renamed setting | an option of an entry in `settings!` | nothing has been renamed |
-| Players who are offline, by name | SoulGuard's owners and members, then a second user | a `Kind` that gives the name; looking it up off the tick with the SDK | SoulGuard first shows what is general |
 | Lengths of time (`3d12h`), sums of money | the first plugin with them | one `Kind` and one `Rule` each | no user |
 | **Protecting places:** from an event to the question "may this subject do this here?" and from the answer to the refusal; resting handlers, movement, effects on players | SoulPlots, before its first code; SoulGuard writes it | two crates of their own beside the present ones, `soulkit-protect` and `soulkit-protect-server`, as [SoulGuard's plan](https://github.com/hthoene/SoulGuard/blob/main/docs/architecture.md#24-protection-what-soulplots-shares) describes them in 2.4 to 2.8. They keep their names when they move here and then share version and tag. | while SoulGuard is written it changes daily together with SoulGuard; plugins that protect nothing never compile it |
 | Texts on hovering, titles, bars | the second plugin with them | fields of `Message`, functions of `Kit` | no user |
@@ -518,8 +528,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.10" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.10" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.11" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.11" }
 ```
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

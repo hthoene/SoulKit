@@ -86,7 +86,25 @@ impl Squares {
             }
         };
         match case.action {
-            Action::Break | Action::Place => match case.subject {
+            Action::UseWorkstation => Ok(()),
+            Action::Break
+            | Action::Place
+            | Action::Operate
+            | Action::OpenContainer
+            | Action::UseAnvil
+            | Action::AdjustBlock
+            | Action::PutOutCandle
+            | Action::EditSign
+            | Action::TurnStatue
+            | Action::Sleep
+            | Action::UseAnchor
+            | Action::UseBlock
+            | Action::PressPlate
+            | Action::CrossTripwire
+            | Action::SetOffSensor
+            | Action::TiltDripleaf
+            | Action::LightOre
+            | Action::Trample => match case.subject {
                 Subject::Player(player) if self.owners.get(&square) == Some(&player) => Ok(()),
                 Subject::Place(block) => reaches(block),
                 Subject::Player(_) | Subject::Unknown => Err(Why::NotYours),
@@ -133,7 +151,7 @@ impl Spot for &Squares {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{BLOCKS, answers};
+    use crate::testing::{BLOCKS, USING, answers};
 
     #[test]
     fn blocks() {
@@ -154,6 +172,22 @@ mod tests {
                 ("a piston far away pushes", "yes"),
                 ("an explosion near the edge", "all but 2, 3"),
                 ("an explosion in between", "no: Path"),
+            ]
+            .map(|(name, answer)| (name, answer.to_owned()))
+        );
+    }
+    #[test]
+    fn using() {
+        let squares = Squares::example();
+        assert_eq!(
+            answers(&squares, USING),
+            [
+                ("a player opens a chest at home", "yes"),
+                ("a player opens a chest next door", "no: NotYours"),
+                ("a player opens a chest far away", "yes"),
+                ("a player opens a double chest over the edge", "no: Path"),
+                ("a player uses a crafting table next door", "yes"),
+                ("a player steps on a plate next door", "no: NotYours"),
             ]
             .map(|(name, answer)| (name, answer.to_owned()))
         );

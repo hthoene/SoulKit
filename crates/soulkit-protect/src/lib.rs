@@ -4,6 +4,8 @@
 //! | Module | For |
 //! |---|---|
 //! | [`action`] | what can be done |
+//! | [`catalog`] | which action using a block is, and where its other half is |
+//! | [`cause`] | who is behind an arrow, burning TNT, a mob |
 //! | [`case`] | one thing that is about to happen: action, subject, what it is about |
 //! | [`ground`] | what a plugin implements to answer |
 //! | [`ask`] | the way from a case and its places to the answer |
@@ -56,6 +58,8 @@
 pub mod action;
 pub mod ask;
 pub mod case;
+pub mod catalog;
+pub mod cause;
 pub mod ground;
 pub mod state;
 #[cfg(feature = "testing")]
@@ -63,5 +67,6 @@ pub mod testing;
 
 pub use action::Action;
 pub use case::{BlockState, Case, Subject, What};
+pub use catalog::Catalog;
 pub use ground::{Ground, Spot};
 pub use state::{Follow, State};

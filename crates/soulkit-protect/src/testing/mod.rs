@@ -4,5 +4,5 @@
 mod situations;
 mod squares;
 
-pub use situations::{BLOCKS, How, Situation, answers};
+pub use situations::{BLOCKS, How, Situation, USING, answers};
 pub use squares::{ANNA, BEN, Squares, Why};

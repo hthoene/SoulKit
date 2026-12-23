@@ -213,7 +213,12 @@ impl Texts {
     /// Writes problems to the log.
     pub fn log(&self, problems: &[Problem]) {
         for problem in problems {
-            warn!("{}", self.plain(&problem.message()));
+            let line = self.plain(&problem.message());
+            if problem.is_notice() {
+                info!("{line}");
+            } else {
+                warn!("{line}");
+            }
         }
     }
 

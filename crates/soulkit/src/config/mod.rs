@@ -43,9 +43,11 @@
 //! assert!(Settings::default().text().contains("\n# Warps a player may have.\nmost-warps = 10\n"));
 //! ```
 //!
-//! [`Current`] holds the settings in force and reads the file again.
+//! [`Current`] holds the settings in force and reads the file again. Settings that come with a later
+//! version of the plugin are added to the file an admin has; see [`load`].
 
 mod current;
+mod missing;
 mod reader;
 mod rule;
 mod section;

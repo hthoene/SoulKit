@@ -1,5 +1,7 @@
 {
   "common.config.not-color": "Must be a colour in quotes: %s, any other as \"#ffaa00\", or \"none\".",
+  "common.config.added": "New settings were added with their defaults: %s",
+  "common.config.not-added": "New settings could not be added, their defaults hold: %s",
   "common.config.not-decimal": "Must be a number from %s to %s.",
   "common.config.not-id": "Must be an id such as \"minecraft:stone\".",
   "common.config.not-list": "Must be a list in brackets with at most %s values.",

@@ -388,6 +388,7 @@ This gives the structure with typed fields, its defaults, the reading with key a
 ### 4.2 Reading and changing
 
 - `Current<S>` holds the settings in force: `open` reads the file and writes it first if there is none; `get` hands out the present ones; `reload` replaces them as a whole, or keeps the old ones if anything is wrong.
+- **New settings reach existing files:** `open` and `load` add the settings a file does not name, with comment and default, where the shipped file has them, and log which. Every line that was there stays byte for byte, in its order. What an admin has commented out does not come back. A table with free names, `Part::only_together`, is added only if the file does not have it at all. `reload` adds nothing, since somebody may be editing the file; nor is anything added to a file that is no TOML or of a newer version. Before the new file takes the place of the old one it is read again: every old value has to be there unchanged.
 - A file can be read **over** existing values: `Settings::read_over(&base, …)`. SoulGuard's files per world hold only what differs. `load` and `load_part` read the files of a plugin that keeps its settings itself, and `read_part` refuses settings that exist only in the main file.
 - A wrong value never stops the server: at the start its default holds, at a reload the old settings stay.
 - Whoever reads settings on a hot path keeps what it needs in its own state; `Current::get` is meant for once per command.
@@ -518,8 +519,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.5" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.5" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.6" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.6" }
 ```
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

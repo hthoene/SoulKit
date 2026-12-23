@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use super::section::{Entry, Part, comment};
+use super::section::{Entry, Part, VERSION_KEY, comment};
 
 /// What was missing in a file.
 #[derive(Debug)]
@@ -87,15 +87,16 @@ fn holds_all(old: &str, new: &str, more: usize) -> bool {
         return false;
     };
     let value = |text: &str, leaf: &Leaf| text.get(leaf.value..leaf.end).map(str::to_owned);
-    let after: BTreeMap<_, _> = after
-        .iter()
-        .map(|leaf| (&leaf.key, value(new, leaf)))
-        .collect();
-    let is_kept = |leaf: &Leaf| after.get(&leaf.key) == Some(&value(old, leaf));
-    let settings = |leaves: &[Leaf]| leaves.iter().filter(|leaf| !leaf.is_empty_table).count();
-    before.iter().all(|leaf| leaf.is_empty_table || is_kept(leaf))
-        && after.len() - (after.len() - settings(&leaves(new).unwrap_or_default()))
-            == settings(&before) + more
+    let values = |text: &str, leaves: Vec<Leaf>| -> BTreeMap<_, _> {
+        let leaves = leaves.into_iter().filter(|leaf| !leaf.is_empty_table);
+        leaves
+            .map(|leaf| (value(text, &leaf), leaf.key))
+            .map(|(value, key)| (key, value))
+            .collect()
+    };
+    let (before, after) = (values(old, before), values(new, after));
+    let is_kept = |(key, value)| after.get(key) == Some(value);
+    before.iter().all(is_kept) && after.len() == before.len() + more
 }
 
 /// New lines and where they go.
@@ -345,7 +346,7 @@ impl<'a> Layout<'a> {
         let earlier = part.entries.iter().take_while(|other| *other != entry);
         let mut keys: Vec<_> = earlier.map(|other| part.key(other)).collect();
         if part.path.is_empty() {
-            keys.insert(0, "config-version".to_owned());
+            keys.insert(0, VERSION_KEY.to_owned());
         }
         let settings = &self.blocks[block].settings;
         let end = |key: &String| settings.iter().rfind(|(other, _)| is_within(other, key));
@@ -359,8 +360,8 @@ impl<'a> Layout<'a> {
     /// The place of a new table: behind the nearest one that stands before it in the shipped file,
     /// and behind what an admin has added to that, such as another group of limits.
     fn end_before(&self, index: usize, shipped: &[Part]) -> usize {
-        let earlier = shipped[..index].iter().rev();
-        let block = earlier.filter_map(|part| self.block(&part.path)).next();
+        let mut earlier = shipped[..index].iter().rev();
+        let block = earlier.find_map(|part| self.block(&part.path));
         let mut block = block.unwrap_or(0);
         let family = |path: &str| path.split('.').next().map(str::to_owned);
         while let Some(next) = self.blocks.get(block + 1) {
@@ -401,5 +402,115 @@ fn only_key(text: &str) -> Option<String> {
             DeValue::Table(next) => table = next,
             _ => return Some(path),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Id, Section, Switch, Whole};
+    use super::*;
+    use crate::settings;
+
+    settings! {
+        /// Food for the animals.
+        struct Food {
+            /// Portions a day.
+            portions: u8 = 3 => Whole(1, 9),
+            /// Whether there are sweets.
+            sweets: bool = false => Switch,
+        }
+    }
+
+    settings! {
+        /// What they drink.
+        struct Drinks {
+            /// From where.
+            source: String = "minecraft:water".to_owned() => Id,
+        }
+    }
+
+    settings! {
+        /// Settings of the zoo.
+        struct Zoo {
+            /// Whether it is open.
+            is_open: bool = true => Switch,
+            /// Visitors at once.
+            visitors: u8 = 9 => Whole(0, 99),
+            food: Food,
+            drinks: Drinks,
+        }
+    }
+
+    fn added(text: &str) -> Option<(Vec<String>, String)> {
+        let missing = missing(text, &Zoo::default().parts(""))?;
+        Some((missing.keys, missing.text.expect("fits")))
+    }
+
+    #[test]
+    fn new_settings_come_where_the_shipped_file_has_them() {
+        let old = "# My zoo!\nconfig-version = 1\nis-open   =  false # winter\n\n\
+            # Mine.\n[food]\nsweets = true\n";
+        let (keys, text) = added(old).unwrap();
+        assert_eq!(keys, ["visitors", "food.portions", "drinks.source"]);
+        assert_eq!(
+            text,
+            "# My zoo!\nconfig-version = 1\nis-open   =  false # winter\n\n\
+            # Visitors at once.\nvisitors = 9\n\n\
+            # Mine.\n[food]\n# Portions a day.\nportions = 3\nsweets = true\n\n\
+            # What they drink.\n[drinks]\n# From where.\nsource = \"minecraft:water\"\n"
+        );
+        let (zoo, problems) = Zoo::parse("", &text);
+        assert_eq!(
+            (zoo.is_open, zoo.food.sweets, problems),
+            (false, true, vec![])
+        );
+        assert!(added(&text).is_none(), "nothing is added twice");
+    }
+
+    #[test]
+    fn a_file_of_any_form_keeps_its_lines_and_gets_every_setting_once() {
+        let forms = [
+            "",
+            "\u{feff}is-open = false",
+            "is-open = false\r\n[food]\r\nsweets = true",
+            "food.sweets = true\nis-open = false",
+            "food = { sweets = true }",
+            "[drinks]\nsource = 'honey'\n[food]",
+            "visitors = [\n  1,\n  # is-open = 3\n]\n\n\n[food] # x\n\n",
+            "unknown = '''\n[food]\n'''\n[other.table]\na = 1",
+            "\"is-open\" = false\n['food']\n\"portions\" = 2",
+        ];
+        for old in forms {
+            let (keys, text) = added(old).unwrap_or_else(|| panic!("nothing missing in {old:?}"));
+            let mut lines = text.lines();
+            let is_kept = old.lines().all(|line| lines.any(|new| new == line));
+            assert!(is_kept, "{old:?} became {text:?}");
+            assert_eq!(old.contains("\r\n"), text.contains("\r\n"));
+            assert!(!text.replace("\r\n", "").contains('\r'));
+            assert!(!keys.is_empty() && added(&text).is_none(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn what_is_commented_out_or_no_toml_stays_so() {
+        let old =
+            "# is-open = true\n#visitors = 5\n[food]\n#portions = 1\n# sweets = 1\n#[drinks]\n";
+        let old = format!("{old}#source = 'honey'\n");
+        assert!(added(&old).is_none());
+        assert!(added("is-open = ").is_none());
+    }
+
+    #[test]
+    fn a_table_with_free_names_comes_only_as_a_whole() {
+        let entry = |name| Entry::new(name, "A vein.", "5".to_owned());
+        let part = Part::new("ores", "Ores.\n", vec![entry("coal"), entry("iron")]);
+        let shipped = [part.only_together()];
+        for old in ["[ores]\nclay = 3\n", "[ores]\n", "#[ores]\n"] {
+            assert!(missing(old, &shipped).is_none(), "{old:?}");
+        }
+        let new = missing("a = 1\n", &shipped).unwrap();
+        assert_eq!(new.keys, ["ores"]);
+        let text = "a = 1\n\n# Ores.\n[ores]\n# A vein.\ncoal = 5\n# A vein.\niron = 5\n";
+        assert_eq!(new.text.as_deref(), Some(text));
     }
 }

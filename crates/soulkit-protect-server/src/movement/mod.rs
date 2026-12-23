@@ -54,7 +54,8 @@ pub trait Follows: Clone + Send + Sync + 'static {
     fn is_same(&self, world: WorldHandle, from: BlockPos, to: BlockPos) -> bool;
 
     /// Whether the player may take this step. Asked for every step onto another block.
-    fn enter(&self, player: u128, step: &Step) -> std::result::Result<(), Why<Self>>;
+    fn enter(&self, ctx: &Ctx<'_>, player: u128, step: &Step)
+    -> std::result::Result<(), Why<Self>>;
 
     /// Whether the player is to be told that they may not. `last` is what they were told last.
     fn tells(&self, _: &Step, last: Option<Told<Why<Self>>>) -> bool {
@@ -390,7 +391,7 @@ where
 /// Whether the player may take this step. If not, they are told.
 #[inline]
 fn may<F: Follows>(follows: &F, ctx: &Ctx<'_>, player: u128, step: &Step) -> bool {
-    match follows.enter(player, step) {
+    match follows.enter(ctx, player, step) {
         Ok(()) => true,
         Err(why) => {
             refuse(follows, ctx, player, step, why);

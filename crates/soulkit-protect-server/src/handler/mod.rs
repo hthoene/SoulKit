@@ -1,7 +1,6 @@
 //! The events, one file per topic: event in, question to the plugin, prevented or not.
 //!
-//! All of them run early and skip what another plugin has prevented already, so that later ones,
-//! such as loggers, see the outcome.
+//! All of them are taken in by [`Handlers`].
 
 mod beings;
 mod blocks;
@@ -24,10 +23,10 @@ mod using;
 use std::fmt::Debug;
 
 use soulkit_protect::{Action, Blast, Mob, Origin, Shot, Thing};
-use soulkit_server::sdk::event::{EventKind, ResourcesReloaded};
-use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Ctx, Load, Priority, Result};
+use soulkit_server::sdk::event::ResourcesReloaded;
+use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Load, Result};
 
-use crate::{Protects, Wake, players};
+use crate::{Handlers, Protects, Wake, players};
 
 /// What a handler is for. The plugin says which of them it needs at the moment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -339,49 +338,31 @@ where
     players::register(load)?;
     load.on::<ResourcesReloaded>()
         .handle(|protects, _, _| protects.kept().reload())?;
-    let mut handlers = Handlers { load, wake };
-    blocks::register(&mut handlers)?;
-    explosions::register(&mut handlers)?;
-    fighting::register(&mut handlers)?;
-    beings::register(&mut handlers)?;
-    using::register(&mut handlers)?;
-    things::register(&mut handlers)?;
-    passing::register(&mut handlers)?;
-    pistons::register(&mut handlers)?;
-    hoppers::register(&mut handlers)?;
-    dispensers::register(&mut handlers)?;
-    falling::register(&mut handlers)?;
-    nature::register(&mut handlers)?;
-    sponges::register(&mut handlers)?;
-    trees::register(&mut handlers)?;
-    items::register(&mut handlers)?;
+    add_all(&mut Handlers::new(load, wake))?;
     wake.rest(|_| false);
     Ok(())
 }
 
-/// Where the topics register their handlers.
-struct Handlers<'a, P, T> {
-    load: &'a mut Load<P, Concurrent>,
-    wake: &'a mut Wake<T>,
-}
-
-impl<P, T> Handlers<'_, P, T>
+/// All handlers that can rest. [`register`] takes them in; called with [`Handlers::listing`] it
+/// says which there are.
+pub fn add_all<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
 where
     P: Protects + ConcurrentPlugin,
     T: IsTopic,
 {
-    fn add<E: EventKind>(
-        &mut self,
-        topic: Topic,
-        handle: impl Fn(&P, &Ctx<'_>, &mut E::Event<'_>) + Send + Sync + 'static,
-    ) -> Result<()> {
-        let on = self.load.on::<E>();
-        let on = on.priority(Priority::LOW).ignore_cancelled();
-        let subscription = on.handle(move |protects, ctx, event| {
-            handle(protects, ctx, event);
-            Ok(())
-        })?;
-        self.wake.add(topic.into(), subscription);
-        Ok(())
-    }
+    blocks::register(handlers)?;
+    explosions::register(handlers)?;
+    fighting::register(handlers)?;
+    beings::register(handlers)?;
+    using::register(handlers)?;
+    things::register(handlers)?;
+    passing::register(handlers)?;
+    pistons::register(handlers)?;
+    hoppers::register(handlers)?;
+    dispensers::register(handlers)?;
+    falling::register(handlers)?;
+    nature::register(handlers)?;
+    sponges::register(handlers)?;
+    trees::register(handlers)?;
+    items::register(handlers)
 }

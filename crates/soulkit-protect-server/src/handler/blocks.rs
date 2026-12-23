@@ -32,13 +32,29 @@ where
     handlers.add::<BlockFertilize>(Topic::Fertilize, fertilize)
 }
 
-/// The event names one block. The other half of a door or a bed comes and goes with it. That of a
-/// double chest stays, so it is a question of its own: the second of the two actions.
+/// The questions about a block with these halves. The other half of a door or a bed comes and goes
+/// with it. That of a double chest stays, so it is a question of its own: the second of the two
+/// actions. Without places there is no second question.
+pub(super) fn of_halves(
+    halves: &[BlockPos],
+    is_container: bool,
+    [action, chest]: [Action; 2],
+) -> [(Action, &[BlockPos]); 2] {
+    match halves {
+        [_, _] if is_container => {
+            let (own, other) = halves.split_at(1);
+            [(action, own), (chest, other)]
+        }
+        both => [(action, both), (chest, &[])],
+    }
+}
+
+/// The event names one block.
 fn change<P: Protects>(
     protects: &P,
     ctx: &Ctx<'_>,
     event: &mut PlayerBlockEvent<'_>,
-    [action, chest]: [Action; 2],
+    actions: [Action; 2],
 ) {
     let state = BlockState(event.state());
     let catalog = protects.kept().catalog();
@@ -47,18 +63,12 @@ fn change<P: Protects>(
     drop(catalog);
     let (world, player) = (event.world(), event.player());
     let what = What::Block(state);
-    let mut ask = |action, places: &[BlockPos]| {
+    for (action, places) in of_halves(places.as_slice(), is_container, actions) {
+        if places.is_empty() || event.is_cancelled() {
+            return;
+        }
         let case = Case::new(action, what);
         refuse::player(protects, ctx, event, world, case, places, player);
-        !event.is_cancelled()
-    };
-    match places.as_slice() {
-        [own, other] if is_container => {
-            let _ = ask(action, &[*own]) && ask(chest, &[*other]);
-        }
-        both => {
-            ask(action, both);
-        }
     }
 }
 

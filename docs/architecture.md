@@ -63,7 +63,7 @@ flowchart TD
 | `polygon` | ground plan of a polygon: which blocks of a row lie inside | the edges and rows of SoulEdit's `shape::polygon`, without `BlockSet` | always |
 | `message` | `Message`, `Tone`, `Click`; `Text` for crates that only name a key | SoulEdit `message`, `shared::Text` | always |
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
-| `files` | write a file so that a crash leaves the old or the new one; put a damaged one aside | SoulEdit `session::store`, 15 lines, plus flushing | always |
+| `files` | write a file so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
 | `command` | description, arguments, argument types, reading, suggestions, running, help, pages, directions, sender | SoulEdit `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction`, `caller`, and the parts of `run` and `general::help` that know nothing of editing | `commands` |
 | `config` | settings from TOML with key and line of each mistake; `settings!`; the settings in force | SoulEdit `config`, the general half of `settings` and `state` | `config` |
 | `testing` | a sender, a folder, random numbers, checks over all commands, settings and texts | SoulEdit `common::testing`, the general half of `testing` | `testing` |

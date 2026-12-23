@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""What the scripts have to know about this repository, read from its manifests.
+
+usage: project.py affected
+"""
+
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tomllib
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+LOCKED = tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
+
+
+def run(*command):
+    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+    if done.returncode:
+        sys.exit(f"{' '.join(command)} failed:\n{done.stderr}")
+    return done.stdout
+
+
+def changed_files():
+    """What differs from the main branch; None if that cannot be told."""
+    base = subprocess.run(
+        ["git", "merge-base", "HEAD", "origin/main"], cwd=ROOT, capture_output=True, text=True
+    ).stdout.strip()
+    if not base:
+        return None
+    tracked = run("git", "diff", "--name-only", base).split("\n")
+    new = run("git", "ls-files", "--others", "--exclude-standard").split("\n")
+    return [f for f in tracked + new if f]
+
+
+def affected():
+    """The crates a change can break: those it touches and all that depend on them. Every crate
+    if it touches a file that is not known to matter to some crates only."""
+    metadata = json.loads(run("cargo", "metadata", "--locked", "--no-deps", "--format-version=1"))
+    packages = {p["name"]: p for p in metadata["packages"]}
+    folders = {
+        str(pathlib.Path(p["manifest_path"]).parent.relative_to(ROOT)) + "/": name
+        for name, p in packages.items()
+    }
+    files = None if os.environ.get("CHECK_ALL") else changed_files()
+    if not files:
+        return sorted(packages)
+    hit = set()
+    for file in files:
+        owner = next((name for folder, name in folders.items() if file.startswith(folder)), None)
+        if owner:
+            hit.add(owner)
+        elif not file.startswith("docs/") and not file.endswith(".md"):
+            return sorted(packages)
+    while True:
+        users = {n for n, p in packages.items() if any(d["name"] in hit for d in p["dependencies"])}
+        if users <= hit:
+            return sorted(hit)
+        hit |= users
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["affected"]:
+        sys.exit(__doc__)
+    print(*affected(), sep="\n", end="")

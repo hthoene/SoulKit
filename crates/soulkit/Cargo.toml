@@ -1,0 +1,23 @@
+[package]
+name = "soulkit"
+description = "Building blocks of plugins that need no server: positions, messages, safe files."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# Senders, folders, random numbers and checks for the tests of a plugin.
+testing = []
+
+[dependencies]
+serde_json.workspace = true
+
+[dev-dependencies]
+# The examples in the documentation use it as well.
+soulkit = { path = ".", features = ["testing"] }
+
+[lints]
+workspace = true

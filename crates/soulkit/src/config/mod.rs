@@ -44,7 +44,7 @@
 //! ```
 //!
 //! [`Current`] holds the settings in force and reads the file again. Settings that come with a later
-//! version of the plugin are added to the file an admin has; see [`load`].
+//! version of the plugin are added to the file an admin has; see [`load`]. [`change`] writes other values into it.
 
 mod current;
 mod missing;
@@ -53,7 +53,7 @@ mod rule;
 mod section;
 
 pub use crate::files::Problem;
-pub use current::{Current, load, load_part, reloaded};
+pub use current::{Current, change, load, load_part, reloaded};
 pub use reader::Reader;
 pub use rule::{ChatColor, Choice, Decimal, Id, List, Rule, Switch, Table, Text, Value, Whole};
 pub use section::{Entry, Part, Section};

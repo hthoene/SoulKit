@@ -2,9 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## Unreleased
+## 0.1.9 (2026-12-23)
 
-- Settings that are added to an existing file no longer land in the wrong table when the file sets values of a table by keys such as `regions.wand = "stick"` without a header: they come in front of the new tables now.
+- `config::change` writes changed settings into the file an admin has: old values are replaced, new ones come with their comment, everything else stays byte for byte. For commands that change settings, such as an import.
+- Settings of a later version no longer end up in the wrong table of a file that writes others as `table.name = value`; such a setting stood below the header of a new table and did nothing.
 
 ## 0.1.8 (2026-12-23)
 

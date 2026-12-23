@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use super::Section;
-use super::missing::{Missing, missing};
+use super::missing::{Missing, changed, missing};
 use super::section::VERSION_KEY;
 use crate::files::{self, NewFile, Problem};
 use crate::message::{Message, Tone};
@@ -154,6 +154,46 @@ pub fn load_part<S: Section>(
         Err(error) if error.kind() == ErrorKind::NotFound => (base.clone(), Vec::new()),
         Err(error) => (base.clone(), vec![Problem::failed(name, &error)]),
     }
+}
+
+/// Brings the settings of `to` that differ from `from` into a file, for a command that changes
+/// settings. A value that is there is replaced, a new one comes with its comment where the shipped
+/// file has it, everything else stays byte for byte. Without a file one with only these settings
+/// is written, as for a single world. Answers the keys an unusual file has no place for. A file
+/// that is no TOML, or that somebody changes just now, is left alone and an error. Touches files.
+///
+/// ```
+/// # let folder = soulkit::testing::folder("change-example");
+/// soulkit::settings! {
+///     /// Settings of the zoo.
+///     struct Zoo {
+///         /// Whether it is open.
+///         open: bool = true => soulkit::config::Switch,
+///     }
+/// }
+///
+/// let path = folder.join("config.toml");
+/// std::fs::write(&path, "open = true # always")?;
+/// let left = soulkit::config::change(&path, &Zoo::default(), &Zoo { open: false })?;
+/// assert_eq!(std::fs::read_to_string(&path)?, "open = false # always");
+/// assert!(left.is_empty());
+/// # Ok::<(), std::io::Error>(())
+/// ```
+pub fn change<S: Section>(path: &Path, from: &S, to: &S) -> io::Result<Vec<String>> {
+    let old = match fs::read_to_string(path) {
+        Ok(old) => Some(old),
+        Err(error) if error.kind() == ErrorKind::NotFound => None,
+        Err(error) => return Err(error),
+    };
+    let text = old.as_deref().unwrap_or_default();
+    let new = changed(text, &from.parts(""), &to.parts(""));
+    let new = new.ok_or(ErrorKind::InvalidData)?;
+    match &old {
+        _ if new.text == text => {}
+        Some(old) => add(path, old, &new.text)?,
+        None => files::write(path, new.text.as_bytes())?,
+    }
+    Ok(new.left)
 }
 
 /// The answer of a command that has read settings and texts again: what was wrong with them.

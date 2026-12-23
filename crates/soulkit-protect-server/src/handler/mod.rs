@@ -11,6 +11,7 @@ mod falling;
 mod fighting;
 mod hoppers;
 mod hurting;
+mod items;
 mod nature;
 mod passing;
 mod pistons;
@@ -109,6 +110,10 @@ pub enum Topic {
     Trail,
     /// Trees growing.
     GrowTree,
+    /// Players and beings taking up items.
+    PickUp,
+    /// Players dropping items.
+    Drop,
 }
 
 /// What handlers are registered for: [`Topic`], or a type of the plugin with topics of its own.
@@ -199,6 +204,8 @@ impl Topic {
             Self::Frame => &[Action::TurnFrame, Action::ChangeFrame],
             Self::Hatch => &[Action::SpawnInFluid],
             Self::Pass => &[Action::PutOutSelf, Action::Trample],
+            Self::PickUp => &[Action::PickUp],
+            Self::Drop => &[Action::Drop],
             Self::Thing => &[
                 Action::PlaceThing,
                 Action::PlaceVehicle,
@@ -349,6 +356,7 @@ where
     nature::register(&mut handlers)?;
     sponges::register(&mut handlers)?;
     trees::register(&mut handlers)?;
+    items::register(&mut handlers)?;
     wake.rest(|_| false);
     Ok(())
 }

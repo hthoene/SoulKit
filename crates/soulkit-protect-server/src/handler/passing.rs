@@ -2,7 +2,7 @@
 
 use std::fmt::Debug;
 
-use soulkit_protect::{Action, BlockState, Case, What};
+use soulkit_protect::{Action, BlockState, Case, Subject, What};
 use soulkit_server::sdk::abi::events::cauldron_reason;
 use soulkit_server::sdk::event::{
     CauldronEvent, CauldronLevelChange, ChangeBlockEvent, EntityChangeBlock,
@@ -27,14 +27,21 @@ fn is_player<P: Protects>(protects: &P, entity: Uuid) -> bool {
 }
 
 fn cauldron<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut CauldronEvent<'_>) {
-    let player = event.entity();
-    if event.reason() != cauldron_reason::EXTINGUISH || !is_player(protects, player) {
+    if event.reason() != cauldron_reason::EXTINGUISH {
         return;
     }
+    let entity = event.entity();
+    let who = if is_player(protects, entity) {
+        Subject::Player(entity.to_u128())
+    } else {
+        // Often the event names nobody. Then nothing uses up protected water, which harms no
+        // member: the fire goes out all the same.
+        Subject::Unknown
+    };
     let what = What::Block(BlockState(event.old_state()));
     let (world, at) = (event.world(), [block(event.pos())]);
     let case = Case::new(Action::PutOutSelf, what);
-    refuse::player(protects, ctx, event, world, case, &at, player);
+    refuse::all(protects, ctx, event, world, case, &at, || who);
 }
 
 /// Of players it tells only of powder snow that melts around a burning one, and of blocks that

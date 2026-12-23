@@ -20,7 +20,7 @@ pub enum Action {
     SplitChest,
     /// Lighting a fire, a campfire or a portal with flint and steel or a fire charge.
     Light,
-    /// Lighting TNT by hand.
+    /// Lighting TNT by hand, also inside a sulfur cube.
     LightTnt,
     /// Bone meal on a plant, which grows.
     Fertilize,
@@ -88,7 +88,7 @@ pub enum Action {
     LightOre,
     /// Trampling farmland, turtle eggs or sniffer eggs, cracking brittle ice.
     Trample,
-    /// A burning player goes out in a cauldron or in powder snow, which is gone then.
+    /// Somebody who burns goes out in a cauldron or in powder snow, which is gone then.
     PutOutSelf,
     /// Letting a being out of a spawn egg.
     SpawnBeing,

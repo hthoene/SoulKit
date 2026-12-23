@@ -6,6 +6,7 @@
 //! |---|---|
 //! | [`protects`] | what the plugin gives and is told |
 //! | [`handler`] | the events, one file per topic |
+//! | [`handlers`] | where they are registered, and a plugin's own |
 //! | [`movement`] | who reaches another block, whether they may, and what holds for them there |
 //! | [`wake`] | which handlers rest |
 //! | [`behind`] | who is behind an arrow, burning TNT, a mob |
@@ -80,6 +81,7 @@
 pub mod behind;
 pub mod contract;
 pub mod handler;
+pub mod handlers;
 pub mod kept;
 pub mod movement;
 pub mod players;
@@ -89,6 +91,7 @@ pub mod refuse;
 pub mod wake;
 
 pub use contract::{Answers, Contract};
+pub use handlers::Handlers;
 pub use kept::Kept;
 pub use movement::Follows;
 pub use protects::{Protects, Refusal, Told};

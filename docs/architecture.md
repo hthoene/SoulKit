@@ -79,6 +79,8 @@ flowchart TD
 | `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
 | `worlds` | loaded worlds by id or folder; positions between SDK and library | SoulEdit `server` |
 
+`alloc-counter` stands apart: an allocator that counts, which only tests and benchmarks use. It needs `unsafe`, so it is no part of `soulkit::testing`.
+
 **Features.** `commands` and `config` are on by default, `testing` is off and belongs into `dev-dependencies`. They exist to spare a small crate the TOML parser and compile time. At run time they make no difference: whatever a plugin does not call is not in its library. More features only for parts that bring an outside crate along.
 
 **Outside crates:** `toml` (parser only) and `serde_json`, both already in SoulEdit. Their types never appear in a public signature, so that a new version of them is not a change for plugins. The SDK is the exception, on purpose (8.2).
@@ -513,8 +515,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.2" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.2" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.3" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.3" }
 ```
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

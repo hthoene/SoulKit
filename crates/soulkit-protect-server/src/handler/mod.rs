@@ -14,6 +14,7 @@ mod items;
 mod nature;
 mod passing;
 mod pistons;
+pub mod probe;
 mod read;
 mod sponges;
 mod things;

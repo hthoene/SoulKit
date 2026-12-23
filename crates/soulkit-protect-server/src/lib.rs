@@ -10,6 +10,7 @@
 //! | [`wake`] | which handlers rest |
 //! | [`behind`] | who is behind an arrow, burning TNT, a mob |
 //! | [`refuse`] | preventing something, and what follows; also for the plugin's own handlers |
+//! | [`contract`] | answering other plugins that ask the server whether something may be |
 //! | [`players`] | who is online |
 //! | [`kept`] | what is kept for the plugin between events |
 //!
@@ -77,6 +78,7 @@
 #![forbid(unsafe_code)]
 
 pub mod behind;
+pub mod contract;
 pub mod handler;
 pub mod kept;
 pub mod movement;
@@ -86,6 +88,7 @@ mod recent;
 pub mod refuse;
 pub mod wake;
 
+pub use contract::{Answers, Contract};
 pub use kept::Kept;
 pub use movement::Follows;
 pub use protects::{Protects, Refusal, Told};

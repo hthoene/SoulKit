@@ -97,17 +97,21 @@ impl<P: Protects> There<'_, '_, P> {
             ..
         } = *self;
         let places = &[at];
-        let refused = refuse::check(protects, world, &mut case, places, who);
-        if let Some(why) = refused {
-            let refusal = Refusal {
-                world,
-                case: &case,
-                places,
-                why,
-            };
-            refuse::report(protects, ctx, &refusal);
+        let Some(why) = refuse::check(protects, world, &mut case, places, who) else {
+            return false;
+        };
+        let refusal = Refusal {
+            world,
+            case: &case,
+            places,
+            why,
+        };
+        let is_fight = matches!(case.action, Action::HurtPlayer | Action::HurtPlayerFrom);
+        if is_fight && protects.is_let(ctx, &refusal) {
+            return false;
         }
-        refused.is_some()
+        refuse::report(protects, ctx, &refusal);
+        true
     }
 
     const fn case(&self, action: Action) -> Case {

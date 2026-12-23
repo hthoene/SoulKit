@@ -32,6 +32,12 @@ pub trait Protects: Send + Sync + Sized + 'static {
     /// another plugin says so. Asked only after a refusal and only for players.
     fn overrule(&self, player: u128, refusal: &Refusal<'_, Self::Why>) -> bool;
 
+    /// Whether another plugin permits a hit that is about to be refused, asked for players who hurt
+    /// each other. The place to ask others with an event.
+    fn is_let(&self, _: &Ctx<'_>, _: &Refusal<'_, Self::Why>) -> bool {
+        false
+    }
+
     /// It has been prevented, by whomever. The place for side effects other than a message.
     fn refused(&self, _: &Ctx<'_>, _: &Refusal<'_, Self::Why>) {}
 

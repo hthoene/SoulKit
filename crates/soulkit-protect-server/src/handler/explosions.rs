@@ -7,7 +7,7 @@ use std::fmt::Debug;
 
 use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::{Action, Blast, Case, Subject, What};
-use soulkit_server::sdk::abi::worlds::explode_flag;
+use soulkit_server::sdk::abi::{block_state, worlds::explode_flag};
 use soulkit_server::sdk::event::{EntityExplode, Event as _, ExplodeEvent};
 use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Key, Result};
 use soulkit_server::worlds;
@@ -43,7 +43,12 @@ fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_
     }
     let who = || {
         if source.is_nil() {
-            return Subject::Place(block(event.source_pos()));
+            // A bed or a respawn anchor; without a block it is the explosion of a plugin.
+            return if event.source_state() == block_state::NONE {
+                Subject::Unknown
+            } else {
+                Subject::Place(block(event.source_pos()))
+            };
         }
         // It has been lit inside a being, and nobody says by whom.
         let is_inside = |kind: Key| protects.kept().catalog().harm(kind.raw()).is_alive();

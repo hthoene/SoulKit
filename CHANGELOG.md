@@ -5,6 +5,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 ## 0.1.9 (2026-12-23)
 
 - `config::change` writes changed settings into the file an admin has: old values are replaced, new ones come with their comment, everything else stays byte for byte. For commands that change settings, such as an import.
+- Settings of a later version no longer end up in the wrong table of a file that writes others as `table.name = value`; such a setting stood below the header of a new table and did nothing.
 
 ## 0.1.8 (2026-12-23)
 

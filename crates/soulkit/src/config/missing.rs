@@ -25,10 +25,9 @@ pub(super) struct Missing {
 pub(super) fn missing(text: &str, shipped: &[Part]) -> Option<Missing> {
     let file = Layout::of(text)?;
     let new = file.add(shipped, |part| file.missing(part));
-    let count = new.count;
-    (count > 0).then(|| {
-        let (keys, new) = new.into_text(&file);
-        let text = Some(new).filter(|new| holds_all(text, new, count));
+    (!new.settings.is_empty()).then(|| {
+        let (keys, settings) = (new.keys.clone(), new.settings.clone());
+        let text = Some(new.into_text(&file)).filter(|new| holds_all(text, new, &settings));
         Missing { keys, text }
     })
 }
@@ -74,11 +73,11 @@ pub(super) fn changed(text: &str, from: &[Part], to: &[Part]) -> Option<Changed>
         let is_wanted = |entry: &&Entry| wanted.contains_key(&part.key(entry));
         entries.filter(is_wanted).collect()
     });
-    let count = additions.count;
+    let settings = additions.settings.clone();
     let mut result = new.clone();
-    if count > 0 {
-        let (_, added) = additions.into_text(&file);
-        if holds_all(&new, &added, count) {
+    if !settings.is_empty() {
+        let added = additions.into_text(&file);
+        if holds_all(&new, &added, &settings) {
             result = added;
         }
     }
@@ -111,18 +110,19 @@ impl Layout<'_> {
                 let keys = entries.iter().map(|entry| part.key(entry));
                 new.keys.extend(keys);
             }
-            new.count += entries.len();
+            let keys = entries.iter().map(|entry| part.key(entry));
+            new.settings.extend(keys);
             if part.path.is_empty() {
                 for entry in entries {
                     let at = file.after_earlier(0, part, entry);
                     let at = at.unwrap_or_else(|| file.end_of(0));
-                    new.push(at, format!("\n{}", written(entry, "")), true);
+                    new.push(at, format!("\n{}", written(entry, "")), Lines::First);
                 }
             } else if let Some(block) = file.block(&part.path) {
                 for entry in entries {
                     let at = file.after_earlier(block, part, entry);
                     let at = at.unwrap_or(file.blocks[block].head);
-                    new.push(at, written(entry, ""), false);
+                    new.push(at, written(entry, ""), Lines::Setting);
                 }
             } else if let Some((block, last)) = file.dotted(&part.path) {
                 let table = &file.blocks[block].path;
@@ -130,14 +130,14 @@ impl Layout<'_> {
                 let prefix = format!("{}.", prefix.trim_start_matches('.'));
                 for entry in entries {
                     let at = file.after_earlier(block, part, entry).unwrap_or(last);
-                    new.push(at, written(entry, &prefix), false);
+                    new.push(at, written(entry, &prefix), Lines::Setting);
                 }
             } else {
                 let mut table = String::from("\n");
                 comment(&mut table, part.about);
                 let _ = writeln!(table, "[{}]", part.path);
                 table.extend(entries.iter().map(|entry| written(entry, "")));
-                new.push(file.end_before(index, shipped), table, true);
+                new.push(file.end_before(index, shipped), table, Lines::Table);
             }
         }
         new
@@ -152,8 +152,8 @@ fn written(entry: &Entry, prefix: &str) -> String {
     out
 }
 
-/// Whether the new text has everything of the old one unchanged, and so many settings more.
-fn holds_all(old: &str, new: &str, more: usize) -> bool {
+/// Whether the new text has everything of the old one unchanged, and these settings more.
+fn holds_all(old: &str, new: &str, more: &[String]) -> bool {
     let (Some(before), Some(after)) = (leaves(old), leaves(new)) else {
         return false;
     };
@@ -167,28 +167,41 @@ fn holds_all(old: &str, new: &str, more: usize) -> bool {
     };
     let (before, after) = (values(old, before), values(new, after));
     let is_kept = |(key, value)| after.get(key) == Some(value);
-    before.iter().all(is_kept) && after.len() == before.len() + more
+    before.iter().all(is_kept)
+        && more.iter().all(|key| after.contains_key(key))
+        && after.len() == before.len() + more.len()
 }
 
 /// New lines and where they go.
 #[derive(Default)]
 struct Additions {
     keys: Vec<String>,
-    /// The settings.
-    count: usize,
-    /// In the order of the shipped file: the place, the lines, and whether a blank line stands
-    /// around them.
-    lines: Vec<(usize, String, bool)>,
+    /// The whole keys of all settings.
+    settings: Vec<String>,
+    /// In the order of the shipped file: the place, the lines, and what they are.
+    lines: Vec<(usize, String, Lines)>,
+}
+
+/// What new lines are.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Lines {
+    /// A setting among others of its table.
+    Setting,
+    /// One at the beginning of the file, with a blank line around it.
+    First,
+    /// A table with its header and a blank line around it.
+    Table,
 }
 
 impl Additions {
-    fn push(&mut self, at: usize, lines: String, is_spaced: bool) {
-        self.lines.push((at, lines, is_spaced));
+    fn push(&mut self, at: usize, lines: String, what: Lines) {
+        self.lines.push((at, lines, what));
     }
 
-    fn into_text(mut self, file: &Layout<'_>) -> (Vec<String>, String) {
-        // Keeps the order of those with the same place.
-        self.lines.sort_by_key(|&(at, ..)| at);
+    fn into_text(mut self, file: &Layout<'_>) -> String {
+        // Of those with the same place tables come last, or what follows would belong to them.
+        self.lines
+            .sort_by_key(|&(at, _, what)| (at, what == Lines::Table));
         let (mut out, mut done) = (String::new(), 0);
         for same in self.lines.chunk_by(|a, b| a.0 == b.0) {
             let at = same[0].0;
@@ -202,14 +215,16 @@ impl Additions {
                 lines = lines.trim_start_matches('\n').to_owned();
             }
             let next = file.text[at..].lines().next();
-            let is_spaced = same.last().is_some_and(|&(.., is_spaced)| is_spaced);
+            let is_spaced = same
+                .last()
+                .is_some_and(|&(.., what)| what != Lines::Setting);
             if is_spaced && next.is_some_and(|next| !next.trim().is_empty()) {
                 lines.push('\n');
             }
             out.push_str(&lines.replace('\n', file.newline));
         }
         out.push_str(&file.text[done..]);
-        (self.keys, out)
+        out
     }
 }
 
@@ -609,6 +624,22 @@ mod tests {
             let (zoo, problems) = Zoo::parse("", &new.text);
             assert_eq!((zoo.food.portions, new.left, problems), (5, vec![], vec![]));
         }
+    }
+
+    #[test]
+    fn a_new_table_does_not_take_what_follows_it() {
+        let (_, text) = added("drinks.source = 'honey'\nvisitors = 1\nfood.sweets = true").unwrap();
+        let (zoo, problems) = Zoo::parse("", &text);
+        assert_eq!((zoo.food.portions, problems), (3, vec![]), "{text}");
+        let new = changed_to("drinks.source = 'milk'", |zoo| {
+            zoo.food.portions = 5;
+            zoo.visitors = 5;
+            zoo.drinks.source = "minecraft:honey".to_owned();
+        });
+        let (zoo, problems) = Zoo::parse("", &new.text);
+        assert_eq!((zoo.food.portions, zoo.visitors), (5, 5), "{}", new.text);
+        assert_eq!((new.left, problems), (vec![], vec![]));
+        assert_eq!(zoo.drinks.source, "minecraft:honey");
     }
 
     #[test]

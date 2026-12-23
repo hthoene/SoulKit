@@ -10,7 +10,9 @@ use super::args::Reader;
 use super::caller::{About, Caller, Sender};
 use super::fault::Fault;
 use super::help;
-use super::spec::{Command, SenderKind};
+use super::kind::AnyKind;
+use super::line::{Token, split};
+use super::spec::{Command, Commands, Group, SenderKind, members, named};
 use super::suggest::{self, Suggestions};
 use crate::message::{Message, Tone};
 use crate::pos::BlockPos;
@@ -164,28 +166,134 @@ impl<'a, A: App> Call<'a, A> {
 
 /// Runs a command. `line` is everything behind its name. What went wrong is part of the answer.
 pub fn run<A: App>(command: &'static Command<A>, line: &str, caller: &dyn Caller<A>) -> Outcome<A> {
-    explained(attempt(command, line, caller), command, line)
+    let line = line.to_owned();
+    Said { before: None, line }.run(command, caller)
 }
 
-fn attempt<A: App>(command: &'static Command<A>, line: &str, caller: &dyn Caller<A>) -> Answer<A> {
-    admit(command, caller)?;
-    let mut reader = Reader::new(command.params, line, caller)?;
-    let call = Call {
-        caller,
-        command,
-        line,
+/// Runs what stands behind the name of a group: the name of a command with its arguments, and in
+/// front of it what the command is about, see [`Before`](super::Before). For lines the server
+/// does not know a command in.
+pub fn run_in<A: App>(
+    commands: Commands<A>,
+    group: &'static Group<A>,
+    line: &str,
+    caller: &dyn Caller<A>,
+) -> Outcome<A> {
+    let line = line.trim_start();
+    let behind = |at: usize| line.get(at..).unwrap_or_default();
+    let members = || members(commands, group);
+    if let Some((command, end)) = named(members(), line) {
+        return run(command, behind(end + 1), caller);
+    }
+    let tokens = split(line, A::BRACKETS);
+    let Some(front) = tokens.first() else {
+        return help::group(group, commands, caller).into();
     };
-    (command.run)(&mut reader, &call)
+    let all_of = |token: &Token<'_>| token.start..token.end();
+    let unknown = |token| Fault::new(all_of(token), Message::new("common.unknown-command"));
+    let start = tokens.get(1).map_or(line.len(), |token| token.start);
+    let fault = match named(members(), behind(start)) {
+        Some((command, _)) if admit(command, caller).is_err() => unknown(&tokens[1]),
+        Some((command, _)) if command.before().is_none() => {
+            Fault::new(all_of(front), Message::new("common.surplus"))
+        }
+        Some((command, end)) => {
+            let said = Said {
+                before: Some(front.raw.to_owned()),
+                line: behind(start + end + 1).to_owned(),
+            };
+            return said.run(command, caller);
+        }
+        None => {
+            let kinds = members().filter_map(|command| command.before()?.shape.kind());
+            let text = front.text();
+            let fits = |kind: &dyn AnyKind<A>| kind.fits(&text, caller);
+            match tokens.get(1) {
+                _ if !{ kinds }.any(fits) => unknown(front),
+                Some(name) => unknown(name),
+                None => Fault::end(Message::new("common.missing").arg("command")),
+            }
+        }
+    };
+    let marked = fault.mark(&group.typed(), line);
+    vec![fault.what.tone(Tone::Error), marked].into()
 }
 
-fn explained<A: App>(answer: Answer<A>, command: &'static Command<A>, line: &str) -> Outcome<A> {
-    match answer {
-        Err(failure) => Outcome::Reply(explain(command, line, &failure)),
-        Ok(Outcome::Later(job)) => {
-            let line = line.to_owned();
-            Outcome::later(move |caller| Ok(explained(job(caller), command, &line)))
+/// What somebody has typed for a command.
+#[derive(Clone, Debug)]
+struct Said {
+    /// What stands between the names of group and command.
+    before: Option<String>,
+    /// Everything behind the name.
+    line: String,
+}
+
+impl Said {
+    fn run<A: App>(self, command: &'static Command<A>, caller: &dyn Caller<A>) -> Outcome<A> {
+        match self.attempt(command, caller) {
+            Ok(answer) => self.explained(answer, command),
+            Err(fault) => Outcome::Reply(self.explain_before(command, fault)),
         }
-        Ok(outcome) => outcome,
+    }
+
+    /// A fault of what stands in front of the command is an error of its own.
+    fn attempt<A: App>(
+        &self,
+        command: &'static Command<A>,
+        caller: &dyn Caller<A>,
+    ) -> Result<Answer<A>, Fault> {
+        if let Err(refused) = admit(command, caller) {
+            return Ok(Err(refused.into()));
+        }
+        let mut reader = match Reader::new(command.params, &self.line, caller) {
+            Ok(reader) => reader,
+            Err(fault) => return Ok(Err(fault.into())),
+        };
+        let before = self.before.as_deref().unwrap_or_default();
+        if let Some(&before) = split(before, A::BRACKETS).first() {
+            reader = reader.with_before(command.params, before);
+        }
+        let call = Call {
+            caller,
+            command,
+            line: &self.line,
+        };
+        match (command.run)(&mut reader, &call) {
+            Err(Failure::Typed(fault)) if reader.is_before(&fault) => Err(fault),
+            answer => Ok(answer),
+        }
+    }
+
+    fn explained<A: App>(self, answer: Answer<A>, command: &'static Command<A>) -> Outcome<A> {
+        match answer {
+            Err(failure) => Outcome::Reply(explain_typed(
+                command,
+                &self.typed(command),
+                &self.line,
+                &failure,
+            )),
+            Ok(Outcome::Later(job)) => {
+                Outcome::later(move |caller| Ok(self.explained(job(caller), command)))
+            }
+            Ok(outcome) => outcome,
+        }
+    }
+
+    /// The command with what stands in front of its name.
+    fn typed<A: App>(&self, command: &Command<A>) -> String {
+        match (&self.before, command.group, command.names.first()) {
+            (Some(before), Some(group), Some(name)) => {
+                format!("{} {before} {name}", group.typed())
+            }
+            _ => command.typed(),
+        }
+    }
+
+    fn explain_before<A: App>(&self, command: &Command<A>, fault: Fault) -> Vec<Message> {
+        let group = command.group.map_or(String::new(), Group::typed);
+        let typed = format!("{} {}", self.typed(command), self.line);
+        let line = typed.strip_prefix(&group).unwrap_or_default();
+        faulty(command, &group, line.trim(), &fault)
     }
 }
 
@@ -224,16 +332,35 @@ pub fn admit<A: App, R>(command: &Command<A, R>, caller: &dyn Caller<A>) -> Resu
 
 /// A failure as the sender sees it; for a fault with the marked line and the usage.
 pub fn explain<A: App, R>(command: &Command<A, R>, line: &str, failure: &Failure) -> Vec<Message> {
+    explain_typed(command, &command.typed(), line, failure)
+}
+
+fn explain_typed<A: App, R>(
+    command: &Command<A, R>,
+    typed: &str,
+    line: &str,
+    failure: &Failure,
+) -> Vec<Message> {
     match failure {
         Failure::Refused(message) => vec![message.clone().tone(Tone::Error)],
-        Failure::Typed(fault) => vec![
-            fault.what.clone().tone(Tone::Error),
-            fault.mark(&command.typed(), line),
-            Message::new("common.usage")
-                .arg(help::usage(command))
-                .tone(Tone::Error),
-        ],
+        Failure::Typed(fault) => faulty(command, typed, line, fault),
     }
+}
+
+/// `typed` is what stands before the line the fault counts in.
+fn faulty<A: App, R>(
+    command: &Command<A, R>,
+    typed: &str,
+    line: &str,
+    fault: &Fault,
+) -> Vec<Message> {
+    vec![
+        fault.what.clone().tone(Tone::Error),
+        fault.mark(typed, line),
+        Message::new("common.usage")
+            .arg(help::usage(command))
+            .tone(Tone::Error),
+    ]
 }
 
 /// What can stand at the end of a line, for somebody who may use the command. `line` is
@@ -253,12 +380,12 @@ pub fn suggest<A: App, R>(
 #[cfg(test)]
 mod tests {
     use super::super::bare::Bare;
-    use super::super::kind::{OneWorld, Whole};
+    use super::super::kind::{self, OneWorld, Whole, Word};
     use super::super::spec::Commands;
-    use super::super::{Required, Setting};
+    use super::super::{Before, Optional, Or, Required, Setting};
     use super::*;
     use crate::arguments;
-    use crate::testing::{English, Somebody, Typed, type_line};
+    use crate::testing::{English, Somebody, Typed, check_random_lines, complete_line, type_line};
 
     arguments! {
         struct Input for Bare {
@@ -347,5 +474,118 @@ mod tests {
         block.world = Some("minecraft:the_nether".to_owned());
         assert_eq!(typed("/feed 2", &block).effect, Some(7));
         assert!(typed("/pet", &block).lines[0].starts_with("Only players"));
+    }
+
+    const ZOO: Group<Bare> = Group::new(&["zoo", "z"]);
+
+    arguments! {
+        struct Cleaned for Bare {
+            pen: Option<u8> = Before(Whole(1, 9)),
+            times: u8 = Or(Whole(1, 9), "1"),
+        }
+    }
+
+    const CLEAN: Command<Bare> = Command::new(&["clean", "set clean"], "zoo.clean", |given, _| {
+        let input = Cleaned::read(given)?;
+        Ok(Message::text(format!("{:?} {}", input.pen, input.times)).into())
+    })
+    .within(&ZOO)
+    .takes(Cleaned::PARAMS);
+
+    arguments! {
+        struct Food for Bare {
+            food: String = Required(Word),
+            pen: Option<u8> = Before(Whole(1, 9)),
+        }
+    }
+
+    const SET_FOOD: Command<Bare> = Command::new(&["set food"], "zoo.food", |given, _| {
+        let input = Food::read(given)?;
+        let line = format!("{} for {:?}", input.food, input.pen);
+        Ok(Outcome::later(move |_| Ok(Message::text(line).into())))
+    })
+    .within(&ZOO)
+    .takes(Food::PARAMS);
+
+    const SET: Command<Bare> = Command::new(&["set"], "zoo.set", |_, call| {
+        Ok(Message::text(format!("set {}", call.line())).into())
+    })
+    .within(&ZOO)
+    .takes(Words::PARAMS);
+
+    arguments! {
+        #[allow(dead_code, reason = "only its description is looked at")]
+        struct Words for Bare {
+            what: Option<String> = Optional(kind::Words),
+        }
+    }
+
+    const ZOO_COMMANDS: Commands<Bare> = &[&[&CLEAN, &SET], &[&SET_FOOD]];
+
+    #[test]
+    fn an_argument_can_stand_in_front_of_the_command() {
+        let anna = Somebody::player("");
+        let typed = |line: &str| type_line(ZOO_COMMANDS, line, &anna, &English::default()).lines;
+        assert_eq!(typed("/zoo 3 clean 5"), ["Some(3) 5"]);
+        assert_eq!(typed("/z '3'  clean"), ["Some(3) 1"]);
+        assert_eq!(typed("/zoo clean 5"), ["None 5"]);
+        assert_eq!(typed("/zoo 3 set food hay"), ["hay for Some(3)"]);
+        assert_eq!(CLEAN.syntax(), "/zoo [pen] clean [times=1]");
+        assert_eq!(
+            typed("/zoo 33 clean 5"),
+            [
+                "The number must be from 1 to 9.",
+                "/zoo 33 ← here clean 5",
+                "Usage: /zoo [pen] clean [times=1]"
+            ]
+        );
+        assert_eq!(typed("/zoo 3 clean x")[1], "/zoo 3 clean x ← here");
+        let refused = |line: &str| typed(line).join("; ");
+        assert_eq!(
+            refused("/zoo 3 set x"),
+            "This is too much.; /zoo 3 ← here set x"
+        );
+        assert_eq!(refused("/zoo 3 fly"), "Unknown command.; /zoo 3 fly ← here");
+        assert_eq!(refused("/zoo fly 3"), "Unknown command.; /zoo fly ← here 3");
+        assert_eq!(
+            refused("/zoo 3"),
+            "Something is missing here: command.; /zoo 3 ← here"
+        );
+        let anna = Somebody::player("").without("zoo.clean");
+        let answer = type_line(ZOO_COMMANDS, "/zoo 33 clean", &anna, &English::default());
+        assert_eq!(answer.lines, ["Unknown command.", "/zoo 33 clean ← here"]);
+    }
+
+    #[test]
+    fn names_can_have_two_words() {
+        let anna = Somebody::player("");
+        let typed = |line: &str| type_line(ZOO_COMMANDS, line, &anna, &English::default()).lines;
+        assert_eq!(typed("/zoo set clean 5"), ["None 5"]);
+        assert_eq!(typed("/zoo set clean"), ["None 1"]);
+        assert_eq!(typed("/zoo set cleaner 5"), ["set cleaner 5"]);
+        assert_eq!(typed("/zoo set"), ["set "]);
+    }
+
+    #[test]
+    fn a_group_suggests_names_and_what_stands_in_front() {
+        let offered = |line: &str, who: &Somebody<Bare>| complete_line(ZOO_COMMANDS, line, who);
+        let anna = Somebody::player("");
+        assert_eq!(offered("/zoo ", &anna), ["/zoo clean", "/zoo set"]);
+        assert_eq!(offered("/zoo S", &anna), ["/zoo set"]);
+        assert_eq!(
+            offered("/zoo set ", &anna),
+            ["/zoo set clean", "/zoo set food"]
+        );
+        assert_eq!(offered("/zoo 3 ", &anna), ["/zoo 3 clean", "/zoo 3 set"]);
+        assert_eq!(offered("/zoo 3 set f", &anna), ["/zoo 3 set food"]);
+        assert_eq!(offered("/zoo set food x ", &anna), Vec::<String>::new());
+        let anna = anna.without("zoo.clean").without("zoo.set");
+        assert_eq!(offered("/zoo ", &anna), ["/zoo set"]);
+        assert_eq!(offered("/zoo 3 set ", &anna), ["/zoo 3 set food"]);
+    }
+
+    #[test]
+    fn random_lines_do_no_harm() {
+        check_random_lines(ZOO_COMMANDS, &Somebody::player(""), &["set", "clean", "3"]);
     }
 }

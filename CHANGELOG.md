@@ -4,6 +4,8 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- `command::Before`: an argument between the names of group and command, `/zoo pen-3 feed`, for the commands that declare one. `Command::syntax` is the whole line as shown to players. A plugin that implements `register::Runs` itself and wants such commands also implements `run_in` and `suggest_in`.
+- Names of several words in a group, `set home`. If there is a command `set` as well, the longer name counts.
 - `config::Named`: sections with names an admin chooses, such as `[worlds.arena]`. What a section does not say is as in another section of the same settings, `worlds: Named<World> => world_defaults`, or as in a base from another file. Only what a section says itself is written.
 - `Current::change` changes settings for a command: in force at once and in the file, where comments and all other values stay. A value the rules refuse changes nothing.
 

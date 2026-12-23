@@ -64,8 +64,8 @@ use soulkit::command::suggest::Suggestions;
 use soulkit::command::{App, Command, Group, Sender};
 use soulkit::pos::BlockPos;
 use soulshale_plugin::{
-    ArgType, Command as Node, Ctx, Load, Mode, PermissionDefault, Result, Text, WorldHandle, event,
-    raw,
+    ArgType, Command as Node, Ctx, Invocation, Load, Mode, PermissionDefault, Result,
+    SuggestRequest, Text, WorldHandle, event, raw,
 };
 
 use crate::target::SUGGEST_BY_EVENT;
@@ -99,6 +99,14 @@ impl From<Sender> for Source {
 }
 
 impl Source {
+    fn of(invocation: &Invocation<'_>) -> Self {
+        Self::new(
+            invocation.sender(),
+            invocation.world(),
+            invocation.position(),
+        )
+    }
+
     fn new(
         sender: soulshale_plugin::Sender,
         world: Option<WorldHandle>,
@@ -137,6 +145,26 @@ pub trait Runs<A: App, R: 'static = Run<A>>: Send + Sync + 'static {
 
     /// What can stand at the end of a line. Mostly called off the tick.
     fn suggest(&self, command: &'static Command<A, R>, line: &str, source: Source) -> Suggestions;
+
+    /// Somebody typed something behind the name of a group that begins with no command the server
+    /// knows; see [`run_in`](soulkit::command::run::run_in). Only asked for groups with a command
+    /// that takes an argument in front of it. Unless told otherwise it lists the commands.
+    fn run_in(
+        &self,
+        group: &'static Group<A>,
+        _line: &str,
+        source: Source,
+        ctx: &Ctx<'_>,
+    ) -> Result<()> {
+        self.list(group, source, ctx)
+    }
+
+    /// What can stand at the end of a line behind the name of a group; see
+    /// [`suggest_in`](soulkit::command::suggest::suggest_in). Only asked for groups with such a
+    /// command or with names of several words.
+    fn suggest_in(&self, _group: &'static Group<A>, _line: &str, _source: Source) -> Suggestions {
+        Suggestions::default()
+    }
 }
 
 /// The first words a plugin answers to.
@@ -175,7 +203,14 @@ impl<A: App, R: Sync> Names<A, R> {
         for (name, root) in &self.roots {
             load.command(match root {
                 Root::Command(command) => node(name, command, &runs),
-                Root::Group(group, commands) => group_node(name, group, commands, &runs),
+                Root::Group(group, commands) => {
+                    let node = group_node(name, group, commands, &runs);
+                    if root.takes_before() {
+                        node.then(line_in(group, commands, &runs))
+                    } else {
+                        node
+                    }
+                }
             })?;
         }
         if SUGGEST_BY_EVENT {
@@ -221,27 +256,36 @@ impl<A: App, R: Sync> Names<A, R> {
         Ok(())
     }
 
-    /// The command a line runs, and where its arguments start. The line has its slash.
-    fn find(&self, line: &str) -> Option<(&'static Command<A, R>, usize)> {
+    /// What the first word of a line stands for, and where the rest starts. The line has its slash.
+    fn find(&self, line: &str) -> Option<(&Root<A, R>, usize)> {
         let (first, rest) = line.strip_prefix('/')?.split_once(' ')?;
         if !self.ours.get()?.contains(first) {
             return None;
         }
-        let (command, start) = self.roots.get(first)?.command(rest)?;
-        Some((command, line.len() - rest.len() + start))
+        Some((self.roots.get(first)?, line.len() - rest.len()))
     }
 
     /// Suggests how a line with one of our commands can go on.
     fn complete(&self, runs: &dyn Runs<A, R>, event: &mut event::TabCompleteEvent<'_>) {
         let line = event.line();
-        let Some((command, start)) = self.find(line) else {
+        let Some((root, start)) = self.find(line) else {
             return;
         };
+        let rest = line.get(start..).unwrap_or_default();
         let source = Source {
             sender: Sender::Player(event.player().to_u128()),
             place: None,
         };
-        let found = runs.suggest(command, line.get(start..).unwrap_or_default(), source);
+        let (found, start) = match (root, root.command(rest)) {
+            (Root::Group(group, _), _) if root.takes_before() || root.has_long_names() => {
+                (runs.suggest_in(group, rest, source), start)
+            }
+            (_, Some((command, at))) => {
+                let line = rest.get(at..).unwrap_or_default();
+                (runs.suggest(command, line, source), start + at)
+            }
+            (_, None) => return,
+        };
         if let (false, Ok(start)) = (found.texts.is_empty(), u32::try_from(start + found.start)) {
             event.set_start(start);
             event.set_suggestions(&Text::json(found.json()));
@@ -255,20 +299,111 @@ fn group_node<P: Send + 'static, M: Mode<P>, A: App, R: Sync>(
     commands: &[&'static Command<A, R>],
     runs: &Arc<dyn Runs<A, R>>,
 ) -> Node<P, M> {
-    let list = Arc::clone(runs);
-    let root = Node::literal(name).executes(move |_, ctx, invocation| {
-        let source = Source::new(
-            invocation.sender(),
-            invocation.world(),
-            invocation.position(),
-        );
-        list.list(group, source, ctx)?;
-        Ok(1)
-    });
-    commands.iter().fold(root, |root, command| {
-        let nodes = command.names.iter().map(|name| node(name, command, runs));
-        nodes.fold(root, Node::then)
-    })
+    let mut words = Words::default();
+    for command in commands {
+        command
+            .names
+            .iter()
+            .for_each(|name| words.add(name, command));
+    }
+    words.node(name, group, runs)
+}
+
+/// The names of a group's commands, word by word.
+struct Words<A: App, R: 'static> {
+    command: Option<&'static Command<A, R>>,
+    next: Vec<(&'static str, Self)>,
+}
+
+impl<A: App, R> Default for Words<A, R> {
+    fn default() -> Self {
+        Self {
+            command: None,
+            next: Vec::new(),
+        }
+    }
+}
+
+impl<A: App, R: Sync> Words<A, R> {
+    fn add(&mut self, name: &'static str, command: &'static Command<A, R>) {
+        let mut words = self;
+        for word in name.split(' ') {
+            let known = words.next.iter().position(|(next, _)| *next == word);
+            let at = known.unwrap_or_else(|| {
+                words.next.push((word, Self::default()));
+                words.next.len() - 1
+            });
+            words = &mut words.next[at].1;
+        }
+        words.command = Some(command);
+    }
+
+    fn node<P: Send + 'static, M: Mode<P>>(
+        &self,
+        word: &str,
+        group: &'static Group<A>,
+        runs: &Arc<dyn Runs<A, R>>,
+    ) -> Node<P, M> {
+        let node = match self.command {
+            Some(command) if self.next.is_empty() => return node(word, command, runs),
+            // Who may not use it can still go on to another command.
+            Some(command) => open_node(word, command, runs),
+            None => {
+                let list = Arc::clone(runs);
+                Node::literal(word).executes(move |_, ctx, invocation| {
+                    list.list(group, Source::of(invocation), ctx)?;
+                    Ok(1)
+                })
+            }
+        };
+        let next = self
+            .next
+            .iter()
+            .map(|(word, next)| next.node(word, group, runs));
+        next.fold(node, Node::then)
+    }
+}
+
+/// Everything behind the name of a group that begins with no command the server knows.
+fn line_in<P: Send + 'static, M: Mode<P>, A: App, R: Sync>(
+    group: &'static Group<A>,
+    commands: &[&'static Command<A, R>],
+    runs: &Arc<dyn Runs<A, R>>,
+) -> Node<P, M> {
+    let names = commands.iter().flat_map(|command| command.names);
+    let words: BTreeSet<_> = names.filter_map(|name| name.split(' ').next()).collect();
+    let (run, suggests) = (Arc::clone(runs), Arc::clone(runs));
+    Node::argument(LINE, ArgType::GreedyString)
+        .executes(move |_, ctx, invocation| {
+            let line = invocation.string(LINE).unwrap_or_default();
+            run.run_in(group, line, Source::of(invocation), ctx)?;
+            Ok(1)
+        })
+        .suggests(move |_, _, request| {
+            let mut texts = whole_lines(request, |line, source| {
+                suggests.suggest_in(group, line, source)
+            });
+            // The server suggests these itself.
+            texts.retain(|text| !words.contains(text.as_str()));
+            Ok(texts)
+        })
+}
+
+/// Suggestions for the argument the server knows. It puts them in place of all of it, so they
+/// begin with what is typed already. Players get none here if they get them from the event.
+fn whole_lines(
+    request: &SuggestRequest<'_>,
+    suggest: impl FnOnce(&str, Source) -> Suggestions,
+) -> Vec<String> {
+    let source = Source::new(request.sender(), request.world(), request.position());
+    if SUGGEST_BY_EVENT && matches!(source.sender, Sender::Player(_)) {
+        return Vec::new();
+    }
+    let line = request.remaining();
+    let found = suggest(line, source);
+    let typed = line.get(..found.start).unwrap_or_default();
+    let texts = found.texts.iter().map(|text| format!("{typed}{text}"));
+    texts.collect()
 }
 
 fn node<P: Send + 'static, M: Mode<P>, A: App, R: Sync>(
@@ -276,15 +411,25 @@ fn node<P: Send + 'static, M: Mode<P>, A: App, R: Sync>(
     command: &'static Command<A, R>,
     runs: &Arc<dyn Runs<A, R>>,
 ) -> Node<P, M> {
-    let run = |line: fn(&soulshale_plugin::Invocation<'_>) -> String| {
+    let node = open_node(name, command, runs);
+    // The server would refuse whom the command itself may let through.
+    if command.asks_itself {
+        node
+    } else {
+        node.requires(command.permission)
+    }
+}
+
+/// A command that the server lets everybody type; the command refuses.
+fn open_node<P: Send + 'static, M: Mode<P>, A: App, R: Sync>(
+    name: &str,
+    command: &'static Command<A, R>,
+    runs: &Arc<dyn Runs<A, R>>,
+) -> Node<P, M> {
+    let run = |line: fn(&Invocation<'_>) -> String| {
         let runs = Arc::clone(runs);
-        move |_: M::This<'_>, ctx: &Ctx<'_>, invocation: &soulshale_plugin::Invocation<'_>| {
-            let source = Source::new(
-                invocation.sender(),
-                invocation.world(),
-                invocation.position(),
-            );
-            runs.run(command, &line(invocation), source, ctx)?;
+        move |_: M::This<'_>, ctx: &Ctx<'_>, invocation: &Invocation<'_>| {
+            runs.run(command, &line(invocation), Source::of(invocation), ctx)?;
             Ok(1)
         }
     };
@@ -294,26 +439,13 @@ fn node<P: Send + 'static, M: Mode<P>, A: App, R: Sync>(
             invocation.string(LINE).unwrap_or_default().to_owned()
         }))
         .suggests(move |_, _, request| {
-            let source = Source::new(request.sender(), request.world(), request.position());
-            if SUGGEST_BY_EVENT && matches!(source.sender, Sender::Player(_)) {
-                return Ok(Vec::new());
-            }
-            // The server puts these in place of all arguments, so they begin with those typed.
-            let line = request.remaining();
-            let found = suggests.suggest(command, line, source);
-            let typed = line.get(..found.start).unwrap_or_default();
-            let texts = found.texts.iter().map(|text| format!("{typed}{text}"));
-            Ok(texts.collect())
+            Ok(whole_lines(request, |line, source| {
+                suggests.suggest(command, line, source)
+            }))
         });
-    let node = Node::literal(name)
+    Node::literal(name)
         .executes(run(|_| String::new()))
-        .then(line);
-    // The server would refuse whom the command itself may let through.
-    if command.asks_itself {
-        node
-    } else {
-        node.requires(command.permission)
-    }
+        .then(line)
 }
 
 #[cfg(test)]
@@ -336,7 +468,11 @@ mod tests {
         let all = [&FEED, &WASH].into_iter();
         let names = Names::new(roots(all, Familiar::With, Slashes::AsNamed));
         assert_eq!(names.permissions(), ["zoo.feed", "zoo.wash"].into());
-        let found = |line: &str| names.find(line).map(|(c, start)| (c.names[0], start));
+        let found = |line: &str| {
+            let (root, start) = names.find(line)?;
+            let (command, at) = root.command(&line[start..])?;
+            Some((command.names[0], start + at))
+        };
         assert_eq!(found("/feed cat"), None);
         names.ours.set(["zoo".to_owned()].into()).unwrap();
         assert_eq!(found("/feed cat"), None);

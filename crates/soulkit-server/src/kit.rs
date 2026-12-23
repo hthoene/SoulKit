@@ -6,7 +6,7 @@ use std::sync::{Arc, OnceLock};
 
 use soulkit::command::run::{self, Outcome};
 use soulkit::command::spec::{Familiar, Slashes, all, roots};
-use soulkit::command::suggest::Suggestions;
+use soulkit::command::suggest::{Suggestions, suggest_in};
 use soulkit::command::{
     About, App, Caller, Command, Commands, Group, OnlinePlayer, Sender, caller::View,
     caller::WorldName, help,
@@ -232,6 +232,27 @@ impl<A: App> Runs<A> for Runner<A> {
 
     fn suggest(&self, command: &'static Command<A>, line: &str, source: Source) -> Suggestions {
         run::suggest(command, line, &Ask::new(&self.shared, source, None))
+    }
+
+    fn run_in(
+        &self,
+        group: &'static Group<A>,
+        line: &str,
+        source: Source,
+        ctx: &Ctx<'_>,
+    ) -> Result<()> {
+        let ask = Ask::new(&self.shared, source, Some(ctx));
+        let outcome = run::run_in(self.commands, group, line, &ask);
+        self.shared.carry_out(outcome, &ask)
+    }
+
+    fn suggest_in(&self, group: &'static Group<A>, line: &str, source: Source) -> Suggestions {
+        suggest_in(
+            self.commands,
+            group,
+            line,
+            &Ask::new(&self.shared, source, None),
+        )
     }
 }
 

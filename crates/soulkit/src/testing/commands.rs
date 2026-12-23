@@ -8,8 +8,9 @@ use std::path::Path;
 use super::Rng;
 use crate::command::args::{Reader, Role};
 use crate::command::caller::{About, Caller, OnlinePlayer, Sender, View, WorldName};
-use crate::command::run::{Outcome, run, suggest};
+use crate::command::run::{Outcome, run, run_in, suggest};
 use crate::command::spec::{Commands, Familiar, Group, Root, Roots, Slashes, all, roots};
+use crate::command::suggest::suggest_in;
 use crate::command::{App, help};
 use crate::files::Problem;
 use crate::message::{Content, Message, places};
@@ -255,11 +256,13 @@ pub fn type_line<A: App>(
 ) -> Typed<A> {
     let roots = every_root(commands);
     let (root, rest) = first(&roots, line).unwrap_or_else(|| panic!("nothing answers to {line}"));
-    let command = root
-        .command(rest)
-        .or_else(|| root.command(&format!("{rest} ")));
+    // The server knows a name at the end of the line as well.
+    let command = root.command(&format!("{rest} "));
     let mut outcome = match (root, command) {
         (_, Some((command, start))) => run(command, rest.get(start..).unwrap_or(""), who),
+        (Root::Group(group, _), None) if !rest.is_empty() && root.takes_before() => {
+            run_in(commands, group, rest, who)
+        }
         (Root::Group(group, _), None) => help::group(group, commands, who).into(),
         (Root::Command(_), None) => unreachable!("a command answers to its first word"),
     };
@@ -283,10 +286,13 @@ pub fn complete_line<A: App>(commands: Commands<A>, line: &str, who: &Somebody<A
     let Some((root, rest)) = first(&roots, line) else {
         return Vec::new();
     };
-    let Some((command, start)) = root.command(rest) else {
-        return Vec::new();
+    let (found, start) = match (root, root.command(rest)) {
+        (Root::Group(group, _), _) if root.takes_before() || root.has_long_names() => {
+            (suggest_in(commands, group, rest, who), 0)
+        }
+        (_, Some((command, start))) => (suggest(command, &rest[start..], who), start),
+        (_, None) => return Vec::new(),
     };
-    let found = suggest(command, &rest[start..], who);
     let typed = &line[..line.len() - rest.len() + start + found.start];
     let lines = found.texts.iter().map(|text| format!("{typed}{text}"));
     lines.collect()
@@ -302,8 +308,8 @@ fn first<'r, 'l, A: App>(roots: &'r Roots<A>, line: &'l str) -> Option<(&'r Root
     Some((roots.get(first)?, rest))
 }
 
-/// Checks the descriptions of all commands: names are single words and unique, permissions are
-/// well formed, letters of flags are unique, defaults fit `who`; and all texts: those the
+/// Checks the descriptions of all commands: names are unique and single words, in a group also
+/// several, permissions are well formed, letters of flags are unique, defaults fit `who`; and all texts: those the
 /// commands and the Rust files below `source` ask for exist, and no other does.
 ///
 /// # Panics
@@ -335,6 +341,12 @@ pub fn check_commands<A: App, R>(
             if let Role::Switch(letter) | Role::Setting(letter) = role {
                 english.text(&command.flag_help(letter));
             }
+            if role == Role::Before {
+                assert!(
+                    command.group.is_some(),
+                    "{typed}: in front of it is no group"
+                );
+            }
             if let Some(letter) = role.letter() {
                 assert!(letters.insert(letter), "{typed}: -{letter} exists twice");
             }
@@ -347,8 +359,13 @@ fn check_names<A: App, R>(commands: Commands<A, R>) {
     let mut taken = BTreeSet::new();
     let mut groups = BTreeSet::new();
     let mut take = |group: &str, name: &str| {
-        let is_word = !name.is_empty() && !name.contains(char::is_whitespace);
-        assert!(is_word, "{name:?} is not one word");
+        let is_word = |word: &str| !word.is_empty() && !word.contains(char::is_whitespace);
+        let is_right = if group.is_empty() {
+            is_word(name)
+        } else {
+            name.split(' ').all(is_word)
+        };
+        assert!(is_right, "{name:?} is no name");
         let name = (group.to_owned(), name.to_owned());
         assert!(!taken.contains(&name), "{name:?} exists twice");
         taken.insert(name);
@@ -460,6 +477,15 @@ pub fn check_random_lines<A: App>(commands: Commands<A>, who: &Somebody<A>, word
                 .filter_map(|_| random.pick(&pieces).copied())
                 .collect();
             suggest(command, &line, who);
+            if let (Some(group), Some(_), [name, ..]) =
+                (command.group, command.before(), command.names)
+            {
+                let line = format!("{line} {name} {line}");
+                suggest_in(commands, group, &line, who);
+                if let Outcome::Later(job) = run_in(commands, group, &line, who) {
+                    let _ = job(who);
+                }
+            }
             if Reader::new(command.params, &line, who).is_ok()
                 && let Outcome::Later(job) = run(command, &line, who)
             {

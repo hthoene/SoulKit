@@ -28,8 +28,6 @@ pub struct Group<A: App> {
     pub names: &'static [&'static str],
     /// Aliases that can be switched off.
     pub familiar: &'static [&'static str],
-    /// Whatever else a group takes will belong to the plugin, such as arguments before the
-    /// command.
     app: PhantomData<fn() -> A>,
 }
 
@@ -85,7 +83,8 @@ impl<A: App> Debug for Group<A> {
 pub struct Command<A: App, R: 'static = Run<A>> {
     /// The group it belongs to; `None` for a command of its own.
     pub group: Option<&'static Group<A>>,
-    /// Name and aliases, without the slash the player types: one word each.
+    /// Name and aliases, without the slash the player types: one word each, in a group also
+    /// several, `set home`.
     pub names: &'static [&'static str],
     /// Names of its own, outside of the group, that can be switched off.
     pub familiar: &'static [&'static str],
@@ -205,7 +204,24 @@ impl<A: App, R> Command<A, R> {
         }
     }
 
-    /// The arguments as shown to players: `<pattern> [count=1] [-a] [-m <mask>]`.
+    /// The whole line as shown to players: `/group [place] name <pattern> [count=1]`.
+    pub fn syntax(&self) -> String {
+        let typed = match (self.group, self.before(), self.names.first()) {
+            (Some(group), Some(before), Some(name)) => {
+                format!("{} [{}] {name}", group.typed(), before.name)
+            }
+            _ => self.typed(),
+        };
+        typed + &self.usage()
+    }
+
+    /// The argument in front of its name, see [`Before`](super::Before).
+    pub fn before(&self) -> Option<&'static Param<A>> {
+        let mut params = self.params.iter();
+        params.find(|param| param.shape.role() == Role::Before)
+    }
+
+    /// The arguments behind the name as shown to players: `<pattern> [count=1] [-a] [-m <mask>]`.
     pub fn usage(&self) -> String {
         let mut usage = String::new();
         for param in self.params {
@@ -218,7 +234,7 @@ impl<A: App, R> Command<A, R> {
                 Role::Many => write!(usage, " [{name}…]"),
                 Role::Switch(letter) => write!(usage, " [-{letter}]"),
                 Role::Setting(letter) => write!(usage, " [-{letter} <{name}>]"),
-                Role::Ignored(_) => Ok(()),
+                Role::Ignored(_) | Role::Before => Ok(()),
             };
         }
         usage
@@ -262,17 +278,57 @@ pub type Roots<A, R = Run<A>> = BTreeMap<String, Root<A, R>>;
 
 impl<A: App, R> Root<A, R> {
     /// The command a line runs, and where its arguments start. `rest` is everything behind the
-    /// first word; a group needs a space behind the name of its command.
+    /// first word; a group needs a space behind the name of its command. Of `set` and `set home`
+    /// the longer name counts.
     pub fn command(&self, rest: &str) -> Option<(&'static Command<A, R>, usize)> {
         match self {
             Self::Command(command) => Some((command, 0)),
             Self::Group(_, commands) => {
-                let (name, _) = rest.split_once(' ')?;
-                let command = commands.iter().find(|c| c.names.contains(&name))?;
-                Some((command, name.len() + 1))
+                let words = &rest[..=rest.rfind(' ')?];
+                let (command, end) = named(commands.iter().copied(), words)?;
+                Some((command, end + 1))
             }
         }
     }
+
+    /// Whether a group has commands that an argument can stand in front of.
+    pub fn takes_before(&self) -> bool {
+        self.has(|command| command.before().is_some())
+    }
+
+    /// Whether the names of a group's commands cannot be told from one word.
+    pub fn has_long_names(&self) -> bool {
+        self.has(|command| command.names.iter().any(|name| name.contains(' ')))
+    }
+
+    fn has(&self, is: impl Fn(&Command<A, R>) -> bool) -> bool {
+        matches!(self, Self::Group(_, commands) if commands.iter().any(|command| is(command)))
+    }
+}
+
+/// The command some words begin with, by its name in a group, and where the name ends. Of several
+/// the one with the longest name.
+pub fn named<A: App, R>(
+    commands: impl Iterator<Item = &'static Command<A, R>>,
+    words: &str,
+) -> Option<(&'static Command<A, R>, usize)> {
+    let is_named = |name: &&&str| {
+        let rest = words.strip_prefix(**name);
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+    };
+    let ends = commands.filter_map(|command| {
+        let names = command.names.iter().filter(is_named);
+        Some((command, names.map(|name| name.len()).max()?))
+    });
+    ends.max_by_key(|&(_, end)| end)
+}
+
+/// The commands of a group.
+pub(super) fn members<A: App, R>(
+    commands: Commands<A, R>,
+    group: &'static Group<A>,
+) -> impl Iterator<Item = &'static Command<A, R>> + Clone {
+    all(commands).filter(move |command| command.group == Some(group))
 }
 
 /// Whether names that can be switched off are wanted.

@@ -26,6 +26,8 @@ use soulkit_protect::{Action, Blast, Mob, Origin, Shot, Thing};
 use soulkit_server::sdk::event::{EventKind, ResourcesReloaded};
 use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Ctx, Load, Priority, Result};
 
+pub(crate) use read::state_at;
+
 use crate::{Protects, Wake, players};
 
 /// What a handler is for. The plugin says which of them it needs at the moment.

@@ -157,7 +157,7 @@ fn shoot<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ProjectileHitEven
     refuse::all(protects, ctx, event, world, case, &places, who);
 }
 
-/// An arrow lies on a pressure plate or in a tripwire. Mobs may walk where they are.
+/// An arrow lies on a pressure plate, in a tripwire or at a wooden button. Mobs may walk where they are.
 fn touch<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ActionEvent<'_>) {
     if event.action() != gameplay_action::ENTITY_INTERACT
         || protects.kept().catalog().harm(event.kind()) != Harm::Shot
@@ -173,9 +173,8 @@ fn touch<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ActionEvent<'_>) 
         return;
     };
     let state = BlockState(state.0);
-    let Some(action) = protects.kept().catalog().stepped(state) else {
-        return;
-    };
+    let stepped = protects.kept().catalog().stepped(state);
+    let action = stepped.unwrap_or(Action::Shoot(Shot::Operates));
     let case = Case::new(action, What::Block(state));
     let places = [block(event.pos())];
     let who = || behind::being(protects, ctx, world, shot);

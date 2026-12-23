@@ -9,10 +9,10 @@ use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::{Action, Blast, Case, Subject, What};
 use soulkit_server::sdk::abi::worlds::explode_flag;
 use soulkit_server::sdk::event::{EntityExplode, Event as _, ExplodeEvent};
-use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Key, Result};
+use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Key, Result, WorldHandle};
 use soulkit_server::worlds;
 
-use super::read::block;
+use super::read::{block, state_at};
 use super::{Handlers, Topic};
 use crate::recent::Past;
 use crate::{Protects, Refusal, behind, refuse};
@@ -73,19 +73,20 @@ fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_
     }
     let destroy = event.destroy();
     let mut is_whole = true;
-    let refused = refuse::each(
-        protects,
-        world,
-        &mut case,
-        &places,
-        || subject,
-        |index| {
-            is_whole = false;
-            if let Some(destroy) = destroy.get_mut(index) {
-                *destroy = 0;
-            }
-        },
-    );
+    let mut stay = |index: usize| {
+        is_whole = false;
+        if let Some(destroy) = destroy.get_mut(index) {
+            *destroy = 0;
+        }
+    };
+    let mut refused = refuse::each(protects, world, &mut case, &places, || subject, &mut stay);
+    if refused.is_none() {
+        let (owners, halves) = other_halves(protects, ctx, world, &places);
+        let stay = |index: usize| stay(owners[index]);
+        if !halves.is_empty() {
+            refused = refuse::each(protects, world, &mut case, &halves, || subject, stay);
+        }
+    }
     if let Some(why) = refused {
         event.cancel();
         let refusal = Refusal {
@@ -99,6 +100,28 @@ fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_
         // No event tells where an explosion lights fires.
         event.set_flags(event.flags() & !explode_flag::FIRE);
     }
+}
+
+/// Where the other halves of doors, beds and tall plants are, which go when one half does, with the
+/// index of the block each belongs to. The other half of a double chest stays.
+fn other_halves<P: Protects>(
+    protects: &P,
+    ctx: &Ctx<'_>,
+    world: WorldHandle,
+    blocks: &[BlockPos],
+) -> (Vec<usize>, Vec<BlockPos>) {
+    let catalog = protects.kept().catalog();
+    let mut found = (Vec::new(), Vec::new());
+    for (index, &at) in blocks.iter().enumerate() {
+        let state = state_at(ctx, world, at).unwrap_or_default();
+        if let [_, other] = catalog.halves(state, at).as_slice()
+            && !catalog.is_container(state)
+        {
+            found.0.push(index);
+            found.1.push(*other);
+        }
+    }
+    found
 }
 
 /// How far an explosion hurts and breaks: beings to twice its radius.

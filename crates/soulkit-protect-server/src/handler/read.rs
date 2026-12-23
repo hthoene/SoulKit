@@ -47,7 +47,7 @@ pub(super) fn named(player: Uuid) -> Option<Uuid> {
 }
 
 /// The block at a place; `None` if the server does not say it, as where nothing is loaded.
-pub(super) fn state_at(ctx: &Ctx<'_>, world: WorldHandle, at: BlockPos) -> Option<BlockState> {
+pub(crate) fn state_at(ctx: &Ctx<'_>, world: WorldHandle, at: BlockPos) -> Option<BlockState> {
     let at = sdk::BlockPos {
         x: at.x,
         y: at.y,

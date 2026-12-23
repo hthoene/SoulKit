@@ -64,7 +64,7 @@ flowchart TD
 | `selection` | what a player has selected, as a text between plugins: read, written, and the request to set it | new, for SoulEdit and SoulGuard | always |
 | `message` | `Message`, `Tone`, `Click`; `Text` for crates that only name a key | SoulEdit `message`, `shared::Text` | always |
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
-| `files` | write a file so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
+| `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
 | `command` | description, arguments, argument types, reading, suggestions, running, help, pages, directions, sender | SoulEdit `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction`, `caller`, and the parts of `run` and `general::help` that know nothing of editing | `commands` |
 | `config` | settings from TOML with key and line of each mistake; `settings!`; the settings in force | SoulEdit `config`, the general half of `settings` and `state` | `config` |
 | `testing` | a sender, a folder, random numbers, checks over all commands, settings and texts | SoulEdit `common::testing`, the general half of `testing` | `testing` |
@@ -387,7 +387,7 @@ This gives the structure with typed fields, its defaults, the reading with key a
 ### 4.2 Reading and changing
 
 - `Current<S>` holds the settings in force: `open` reads the file and writes it first if there is none; `get` hands out the present ones; `reload` replaces them as a whole, or keeps the old ones if anything is wrong.
-- A file can be read **over** existing values: `Settings::read_over(&base, …)`. SoulGuard's files per world hold only what differs.
+- A file can be read **over** existing values: `Settings::read_over(&base, …)`. SoulGuard's files per world hold only what differs. `load` and `load_part` read the files of a plugin that keeps its settings itself, and `read_part` refuses settings that exist only in the main file.
 - A wrong value never stops the server: at the start its default holds, at a reload the old settings stay.
 - Whoever reads settings on a hot path keeps what it needs in its own state; `Current::get` is meant for once per command.
 
@@ -516,8 +516,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.3" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.3" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.4" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.4" }
 ```
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

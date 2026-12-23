@@ -51,7 +51,7 @@ mod rule;
 mod section;
 
 pub use crate::files::Problem;
-pub use current::{Current, reloaded};
+pub use current::{Current, load, load_part, reloaded};
 pub use reader::Reader;
 pub use rule::{Choice, Decimal, Id, List, Rule, Switch, Table, Text, Value, Whole};
 pub use section::{Entry, Part, Section};

@@ -17,8 +17,13 @@ arc-swap.workspace = true
 soulkit.workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
 # Switches the feature on for the tests of this crate.
 soulkit-protect = { path = ".", features = ["testing"] }
+
+[[bench]]
+name = "shared"
+harness = false
 
 [lints]
 workspace = true

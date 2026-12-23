@@ -1,34 +1,42 @@
 //! Blocks changed by players.
 
+use std::fmt::Debug;
+
 use soulkit::pos::BlockPos;
 use soulkit_protect::{Action, BlockState, Case, Subject, What};
-use soulkit_server::sdk::event::{BlockBreak, PlayerBlockEvent};
-use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Ctx, Event, Load, Priority, Result};
+use soulkit_server::sdk::event::{BlockBreak, BlockPlace, PlayerBlockEvent};
+use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result};
 
-use crate::Protects;
-use crate::protects::refusal;
+use super::{Handlers, Topic};
+use crate::{Protects, refuse};
 
-pub(super) fn register<P>(load: &mut Load<P, Concurrent>) -> Result<()>
+pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
 where
     P: Protects + ConcurrentPlugin,
+    T: Copy + Debug + From<Topic>,
 {
-    load.on::<BlockBreak>()
-        .priority(Priority::LOW)
-        .ignore_cancelled()
-        .handle(|protects, ctx, event| {
-            break_block(protects, ctx, event);
-            Ok(())
-        })?;
-    Ok(())
+    handlers.add::<BlockBreak>(Topic::Break, |protects, ctx, event| {
+        change(protects, ctx, event, Action::Break);
+    })?;
+    handlers.add::<BlockPlace>(Topic::Place, |protects, ctx, event| {
+        change(protects, ctx, event, Action::Place);
+    })
 }
 
-fn break_block<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PlayerBlockEvent<'_>) {
+/// The event names one block. The other half of a door or a bed comes and goes with it.
+fn change<P: Protects>(
+    protects: &P,
+    ctx: &Ctx<'_>,
+    event: &mut PlayerBlockEvent<'_>,
+    action: Action,
+) {
     let at = event.pos();
-    let places = [BlockPos::new(at.x, at.y, at.z)];
-    let mut case = Case::new(Action::Break, What::Block(BlockState(event.state())));
-    let who = || Subject::Player(event.player().to_u128());
-    if let Some(why) = refusal(protects, event.world(), &mut case, &places, who) {
-        event.cancel();
-        protects.refused(ctx, &case, &places, why);
-    }
+    let block = BlockState(event.state());
+    let catalog = protects.kept().catalog();
+    let places = catalog.halves(block, BlockPos::new(at.x, at.y, at.z));
+    drop(catalog);
+    let case = Case::new(action, What::Block(block));
+    let (world, player) = (event.world(), event.player().to_u128());
+    let who = || Subject::Player(player);
+    refuse::all(protects, ctx, event, world, case, places.as_slice(), who);
 }

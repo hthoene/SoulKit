@@ -154,6 +154,46 @@ pub const BLOCKS: &[Situation] = &[
     .each(),
 ];
 
+/// Using blocks, at the same places.
+pub const USING: &[Situation] = &[
+    Situation::new(
+        "a player opens a chest at home",
+        Action::OpenContainer,
+        PLAYER,
+        &[at(5)],
+    ),
+    Situation::new(
+        "a player opens a chest next door",
+        Action::OpenContainer,
+        PLAYER,
+        &[at(25)],
+    ),
+    Situation::new(
+        "a player opens a chest far away",
+        Action::OpenContainer,
+        PLAYER,
+        &[at(5000)],
+    ),
+    Situation::new(
+        "a player opens a double chest over the edge",
+        Action::OpenContainer,
+        PLAYER,
+        &[at(15), at(16)],
+    ),
+    Situation::new(
+        "a player uses a crafting table next door",
+        Action::UseWorkstation,
+        PLAYER,
+        &[at(25)],
+    ),
+    Situation::new(
+        "a player steps on a plate next door",
+        Action::PressPlate,
+        PLAYER,
+        &[at(25)],
+    ),
+];
+
 /// The names of situations with what some rules answer: `yes`, `no: <why>`, or `all but <index>…`
 /// if it happens at some of the places only.
 pub fn answers<G: Ground<Why: Debug>>(

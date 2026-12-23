@@ -6,15 +6,19 @@
 //! |---|---|
 //! | [`protects`] | what the plugin gives and is told |
 //! | [`handler`] | the events, one file per topic |
+//! | [`wake`] | which handlers rest |
+//! | [`refuse`] | preventing something, and what follows; also for the plugin's own handlers |
+//! | [`players`] | who is online |
+//! | [`kept`] | what is kept for the plugin between events |
 //!
 //! ```no_run
-//! use soulkit::pos::BlockPos;
-//! use soulkit_protect::{Case, Ground};
-//! use soulkit_protect_server::{Protects, handler};
+//! use soulkit_protect::Ground;
+//! use soulkit_protect_server::handler::{self, Topic};
+//! use soulkit_protect_server::{Kept, Protects, Refusal, Wake};
 //! use soulkit_server::sdk::prelude::*;
 //! use soulkit_server::sdk::{Concurrent, WorldHandle};
-//! # use soulkit::pos::BlockBox;
-//! # use soulkit_protect::{Action, Spot};
+//! # use soulkit::pos::{BlockBox, BlockPos};
+//! # use soulkit_protect::{Action, Case, Spot};
 //! # struct Rules;
 //! # impl Ground for Rules {
 //! #     type Why = ();
@@ -29,25 +33,41 @@
 //!
 //! struct Fortress {
 //!     rules: Rules,
+//!     kept: Kept<Self>,
+//!     wake: Wake<Topic>,
 //! }
 //!
 //! impl Protects for Fortress {
 //!     type Why = ();
 //!     type Ground<'a> = Rules;
+//!     type Own = ();
 //!
+//!     fn kept(&self) -> &Kept<Self> {
+//!         &self.kept
+//!     }
 //!     fn ground<R>(&self, _: WorldHandle, ask: impl FnOnce(&Rules) -> R) -> Option<R> {
 //!         Some(ask(&self.rules))
 //!     }
-//!     fn overrule(&self, _: u128, _: &Case, _: ()) -> bool {
+//!     fn overrule(&self, _: u128, _: &Refusal<'_, ()>) -> bool {
 //!         false
 //!     }
-//!     fn refused(&self, _: &Ctx<'_>, _: &Case, _: &[BlockPos], _: ()) {}
+//!     fn tell(&self, _: &Ctx<'_>, player: u128, _: &Refusal<'_, ()>) {
+//!         // Fails only when the player has left.
+//!         let _ = Player::new(Uuid::from_u128(player)).send("Hands off!");
+//!     }
 //! }
 //!
 //! impl ConcurrentPlugin for Fortress {
 //!     fn load(load: &mut Load<Self, Concurrent>) -> Result<Self> {
-//!         handler::register(load)?;
-//!         Ok(Self { rules: Rules })
+//!         let mut wake = Wake::default();
+//!         handler::register(load, &mut wake)?;
+//!         Ok(Self { rules: Rules, kept: Kept::default(), wake })
+//!     }
+//!     fn enable(&self, _: &Ctx<'_>) -> Result<()> {
+//!         self.kept.enable()?;
+//!         // Here everything is protected all the time.
+//!         self.wake.wake(|_| true);
+//!         Ok(())
 //!     }
 //! }
 //! ```
@@ -55,6 +75,12 @@
 #![forbid(unsafe_code)]
 
 pub mod handler;
+pub mod kept;
+pub mod players;
 pub mod protects;
+pub mod refuse;
+pub mod wake;
 
-pub use protects::Protects;
+pub use kept::Kept;
+pub use protects::{Protects, Refusal, Told};
+pub use wake::Wake;

@@ -5,11 +5,61 @@
 
 mod blocks;
 
-use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Load, Result};
+use std::fmt::Debug;
 
-use crate::Protects;
+use soulkit_server::sdk::event::{EventKind, ResourcesReloaded};
+use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Ctx, Load, Priority, Result};
 
-/// Subscribes to everything that is asked for. Belongs into `load`.
-pub fn register<P: Protects + ConcurrentPlugin>(load: &mut Load<P, Concurrent>) -> Result<()> {
-    blocks::register(load)
+use crate::{Protects, Wake, players};
+
+/// What a handler is for. The plugin says which of them it needs at the moment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Topic {
+    /// Players breaking blocks.
+    Break,
+    /// Players placing blocks.
+    Place,
+}
+
+/// Subscribes to everything that is asked for. Belongs into `load`. What can rest goes into
+/// `wake` and rests until the plugin wakes it; who comes and goes is always heard.
+pub fn register<P, T>(load: &mut Load<P, Concurrent>, wake: &mut Wake<T>) -> Result<()>
+where
+    P: Protects + ConcurrentPlugin,
+    T: Copy + Debug + From<Topic>,
+{
+    players::register(load)?;
+    load.on::<ResourcesReloaded>()
+        .handle(|protects, _, _| protects.kept().reload())?;
+    let mut handlers = Handlers { load, wake };
+    blocks::register(&mut handlers)?;
+    wake.rest(|_| false);
+    Ok(())
+}
+
+/// Where the topics register their handlers.
+struct Handlers<'a, P, T> {
+    load: &'a mut Load<P, Concurrent>,
+    wake: &'a mut Wake<T>,
+}
+
+impl<P, T> Handlers<'_, P, T>
+where
+    P: Protects + ConcurrentPlugin,
+    T: Copy + Debug + From<Topic>,
+{
+    fn add<E: EventKind>(
+        &mut self,
+        topic: Topic,
+        handle: impl Fn(&P, &Ctx<'_>, &mut E::Event<'_>) + Send + Sync + 'static,
+    ) -> Result<()> {
+        let on = self.load.on::<E>();
+        let on = on.priority(Priority::LOW).ignore_cancelled();
+        let subscription = on.handle(move |protects, ctx, event| {
+            handle(protects, ctx, event);
+            Ok(())
+        })?;
+        self.wake.add(topic.into(), subscription);
+        Ok(())
+    }
 }

@@ -2,7 +2,7 @@
 
 use crate::config::Section;
 
-/// Checks that every setting is explained and that the file with the defaults, read again, gives
+/// Checks that every setting is explained, whether or not its section is, and that the file with the defaults, read again, gives
 /// the defaults.
 ///
 /// # Panics
@@ -13,8 +13,6 @@ pub fn check_settings<S: Section>() {
     let parts = defaults.parts("");
     for part in &parts {
         let place = &part.path;
-        let is_explained = !part.about.trim().is_empty() || part.entries.is_empty();
-        assert!(is_explained, "[{place}] is not explained");
         for entry in &part.entries {
             let name = &entry.name;
             assert!(

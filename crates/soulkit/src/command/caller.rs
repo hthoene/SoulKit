@@ -1,5 +1,7 @@
 //! Whoever typed a command, and what commands and argument types may ask about them.
 
+use std::fmt::{Debug, Formatter};
+
 use super::App;
 use crate::files::Problem;
 use crate::pos::BlockPos;
@@ -58,6 +60,81 @@ pub trait Caller<A: App> {
     /// Reads the texts an admin has changed again and answers with what is wrong. Touches files,
     /// so only for [`Outcome::Later`](super::run::Outcome::Later).
     fn reload_texts(&self) -> Vec<Problem>;
+}
+
+/// A sender for whom something else counts as what the plugin's commands may use, such as the
+/// state of another moment.
+///
+/// ```
+/// use soulkit::command::caller::{Caller, WithOwn};
+/// # use soulkit::command::App;
+/// # use soulkit::testing::Somebody;
+/// # struct Zoo;
+/// # impl App for Zoo { type Own = u32; type Effect = (); }
+///
+/// let anna = Somebody::<Zoo>::player(1);
+/// let later = WithOwn { caller: &anna, own: 2 };
+/// assert_eq!((later.own(), later.sender()), (&2, anna.sender()));
+/// ```
+pub struct WithOwn<'a, A: App> {
+    /// The sender.
+    pub caller: &'a dyn Caller<A>,
+    /// What the plugin's commands may use.
+    pub own: A::Own,
+}
+
+impl<A: App> Debug for WithOwn<'_, A> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WithOwn")
+            .field("sender", &self.caller.sender())
+            .finish_non_exhaustive()
+    }
+}
+
+impl<A: App> Caller<A> for WithOwn<'_, A> {
+    fn sender(&self) -> Sender {
+        self.caller.sender()
+    }
+
+    fn may(&self, node: &str) -> bool {
+        self.caller.may(node)
+    }
+
+    fn position(&self) -> Option<BlockPos> {
+        self.caller.position()
+    }
+
+    fn view(&self) -> Option<View> {
+        self.caller.view()
+    }
+
+    fn world(&self) -> Option<String> {
+        self.caller.world()
+    }
+
+    fn worlds(&self) -> Vec<WorldName> {
+        self.caller.worlds()
+    }
+
+    fn players(&self) -> Vec<OnlinePlayer> {
+        self.caller.players()
+    }
+
+    fn player(&self, name: &str) -> Option<OnlinePlayer> {
+        self.caller.player(name)
+    }
+
+    fn own(&self) -> &A::Own {
+        &self.own
+    }
+
+    fn about(&self) -> About {
+        self.caller.about()
+    }
+
+    fn reload_texts(&self) -> Vec<Problem> {
+        self.caller.reload_texts()
+    }
 }
 
 /// Where a player looks.

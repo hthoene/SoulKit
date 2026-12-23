@@ -8,6 +8,7 @@
 //! | [`texts`] | messages as the server takes them, and the texts an admin has changed |
 //! | [`background`] | a stream of jobs off the tick, urgent ones first |
 //! | [`soon`] | saving once for many changes |
+//! | [`who`] | what the server knows about whoever typed a command |
 //! | [`worlds`] | worlds and positions between the SDK and `soulkit` |
 //! | [`target`] | the difference between native and WASM |
 //!
@@ -58,6 +59,7 @@ pub mod register;
 pub mod soon;
 pub mod target;
 pub mod texts;
+pub mod who;
 pub mod worlds;
 
 /// The plugin in the README has to compile.
@@ -71,3 +73,4 @@ pub use soon::{Soon, Wait};
 pub use soulshale_plugin as sdk;
 pub use target::by_target;
 pub use texts::Texts;
+pub use who::Who;

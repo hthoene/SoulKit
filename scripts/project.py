@@ -61,6 +61,8 @@ def affected():
         owner = next((name for folder, name in folders.items() if file.startswith(folder)), None)
         if owner:
             hit.add(owner)
+        elif file.startswith("lang/") and f"{ID}-commands" in packages:
+            hit.add(f"{ID}-commands")
         elif not file.startswith("docs/") and not file.endswith(".md"):
             return sorted(packages)
     while True:

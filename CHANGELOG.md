@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.7 (2026-12-23)
+
+- The WASM guest is v0.1.3 again, as in 0.1.3 and 0.1.4: 0.1.5 and 0.1.6 had an older one, whose plugins damage the header of an event when they change it.
+
 ## 0.1.6 (2026-12-23)
 
 - `Current::open` and `config::load` add settings that came with a later version of the plugin to the file an admin has, with comment and default, and name them in the log. Values, comments and order stay as they are; what is commented out stays so. `Part::only_together` is for tables whose names an admin chooses.

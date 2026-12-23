@@ -486,6 +486,7 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 | **Renamed settings** | the first renamed setting | an option of an entry in `settings!` | nothing has been renamed |
 | Players who are offline, by name | SoulGuard's owners and members, then a second user | a `Kind` that gives the name; looking it up off the tick with the SDK | SoulGuard first shows what is general |
 | Lengths of time (`3d12h`), sums of money | the first plugin with them | one `Kind` and one `Rule` each | no user |
+| **Protecting places:** from an event to the question "may this subject do this here?" and from the answer to the refusal; resting handlers, movement, effects on players | SoulPlots, before its first code; SoulGuard writes it | two crates of their own beside the present ones, `soulkit-protect` and `soulkit-protect-server`, as [SoulGuard's plan](https://github.com/hthoene/SoulGuard/blob/main/docs/architecture.md#24-protection-what-soulplots-shares) describes them in 2.4 to 2.8. They keep their names when they move here and then share version and tag. | while SoulGuard is written it changes daily together with SoulGuard; plugins that protect nothing never compile it |
 | Texts on hovering, titles, bars | the second plugin with them | fields of `Message`, functions of `Kit` | no user |
 | Other languages of the library's texts | when somebody translates them | `lang/<locale>.json` of the library | English only is a project rule |
 
@@ -496,12 +497,12 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 | | Reason |
 |---|---|
 | Tasks at a time or in intervals | `scheduler::run_on` and `every` of the SDK do it in one line |
-| Money, permission groups, placeholders, protection | Soulshale has common contracts for them; a second layer would only hide them |
+| Money, permission groups, placeholders, asking whether a place is protected | Soulshale has common contracts for them; a second layer would only hide them. Writing a plugin that protects is another matter (7.2). |
 | Menus, scoreboards, boss bars, items, packets | the SDK has them |
 | Databases | a plugin that needs one chooses it; storage in files covers our own |
 | Block states, sections, masks, patterns, NBT, schematics | SoulEdit's subject; if SoulPlots needs schematics, SoulEdit's core is the place |
 | Limits by permission or by group | SoulEdit asks permissions, SoulGuard groups; the common part is a line |
-| Regions, flags, plots | the subject of one plugin each |
+| Regions, flags, plots | the subject of one plugin each; what both do around them is in 7.2 |
 | Its own event system or its own asynchronous runtime | Soulshale has both; a second one would cost speed and clarity |
 
 ---

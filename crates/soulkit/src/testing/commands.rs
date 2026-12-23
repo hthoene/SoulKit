@@ -1,0 +1,451 @@
+//! Typing commands without a server, and checks over all commands of a plugin.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::{Debug, Formatter};
+use std::fs;
+use std::path::Path;
+
+use super::Rng;
+use crate::command::args::{Reader, Role};
+use crate::command::caller::{About, Caller, OnlinePlayer, Sender, View, WorldName};
+use crate::command::run::{Outcome, run, suggest};
+use crate::command::spec::{Commands, Familiar, Group, Root, Roots, Slashes, all, roots};
+use crate::command::{App, help};
+use crate::files::Problem;
+use crate::message::{Content, Message, places};
+use crate::pos::BlockPos;
+use crate::texts;
+
+/// A sender on a server with the worlds `minecraft:overworld` (folder `world`) and
+/// `minecraft:the_nether` (`world_nether`). Whatever a test needs otherwise is a field.
+pub struct Somebody<A: App> {
+    /// Who it is.
+    pub sender: Sender,
+    /// Where they stand and look.
+    pub body: Option<(BlockPos, View)>,
+    /// The world they are in.
+    pub world: Option<String>,
+    /// Permissions they do not have; all others they have.
+    pub denied: BTreeSet<String>,
+    /// Who else is in the game.
+    pub others: Vec<OnlinePlayer>,
+    /// What reading the changed texts again finds wrong.
+    pub text_problems: Vec<Problem>,
+    /// What the plugin's commands may use.
+    pub own: A::Own,
+}
+
+impl<A: App> Somebody<A> {
+    /// The player `Anna` with the UUID 1, at 10, 64, -5 of the overworld, who looks south. The
+    /// player `Ben` with the UUID 2 is in the game as well.
+    pub fn player(own: A::Own) -> Self {
+        let view = View {
+            yaw: 0.0,
+            pitch: 0.0,
+        };
+        Self {
+            sender: Sender::Player(1),
+            body: Some((BlockPos::new(10, 64, -5), view)),
+            world: Some("minecraft:overworld".to_owned()),
+            ..Self::console(own)
+        }
+    }
+
+    /// The console, with only `Ben` in the game.
+    pub fn console(own: A::Own) -> Self {
+        Self {
+            sender: Sender::Console,
+            body: None,
+            world: None,
+            denied: BTreeSet::new(),
+            others: vec![OnlinePlayer {
+                id: 2,
+                name: "Ben".to_owned(),
+            }],
+            text_problems: Vec::new(),
+            own,
+        }
+    }
+
+    /// The same without a permission.
+    #[must_use]
+    pub fn without(mut self, node: &str) -> Self {
+        self.denied.insert(node.to_owned());
+        self
+    }
+}
+
+impl<A: App> Debug for Somebody<A> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Somebody")
+            .field("sender", &self.sender)
+            .field("body", &self.body)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<A: App> Caller<A> for Somebody<A> {
+    fn sender(&self) -> Sender {
+        self.sender
+    }
+
+    fn may(&self, node: &str) -> bool {
+        !self.denied.contains(node)
+    }
+
+    fn position(&self) -> Option<BlockPos> {
+        self.body.map(|(position, _)| position)
+    }
+
+    fn view(&self) -> Option<View> {
+        self.body.map(|(_, view)| view)
+    }
+
+    fn world(&self) -> Option<String> {
+        self.world.clone()
+    }
+
+    fn worlds(&self) -> Vec<WorldName> {
+        [
+            ("minecraft:overworld", "world"),
+            ("minecraft:the_nether", "world_nether"),
+        ]
+        .map(|(id, folder)| WorldName {
+            id: id.to_owned(),
+            folder: folder.to_owned(),
+        })
+        .to_vec()
+    }
+
+    fn players(&self) -> Vec<OnlinePlayer> {
+        let anna = match self.sender {
+            Sender::Player(id) => Some(OnlinePlayer {
+                id,
+                name: "Anna".to_owned(),
+            }),
+            _ => None,
+        };
+        anna.into_iter().chain(self.others.clone()).collect()
+    }
+
+    fn own(&self) -> &A::Own {
+        &self.own
+    }
+
+    fn about(&self) -> About {
+        About {
+            version: "1.2.3".to_owned(),
+            format: "native",
+            server: "Soulshale 0.1.0 for Minecraft 26.4.1".to_owned(),
+        }
+    }
+
+    fn reload_texts(&self) -> Vec<Problem> {
+        self.text_problems.clone()
+    }
+}
+
+/// The English texts of a plugin and the library; by default only those of the library.
+#[derive(Clone, Debug, Default)]
+pub struct English(BTreeMap<String, String>);
+
+impl English {
+    /// Reads the files `en_us.json` in a folder and the folders in it. The keys in them begin
+    /// with the plugin's id.
+    ///
+    /// # Panics
+    ///
+    /// If a file cannot be read, a key has no or another plugin's id, or two files have the same.
+    pub fn read(plugin: &str, folder: impl AsRef<Path>) -> Self {
+        let mut own = BTreeMap::new();
+        let folder = folder.as_ref();
+        let below = fs::read_dir(folder).unwrap_or_else(|e| panic!("{}: {e}", folder.display()));
+        let below = below.flatten().map(|entry| entry.path());
+        for folder in std::iter::once(folder.to_owned()).chain(below) {
+            let file = folder.join("en_us.json");
+            if !file.is_file() {
+                continue;
+            }
+            let shown = file.display();
+            let json = fs::read_to_string(&file).unwrap_or_else(|e| panic!("{shown}: {e}"));
+            let texts: BTreeMap<String, String> =
+                serde_json::from_str(&json).unwrap_or_else(|e| panic!("{shown}: {e}"));
+            for (key, text) in texts {
+                let short = key.strip_prefix(plugin).and_then(|k| k.strip_prefix('.'));
+                let short = short.unwrap_or_else(|| panic!("{shown}: {key} is not {plugin}'s"));
+                let before = own.insert(short.to_owned(), text);
+                assert!(before.is_none(), "{shown}: {key} exists twice");
+            }
+        }
+        Self(own)
+    }
+
+    fn pattern(&self, key: &str) -> Option<&str> {
+        let own = self.0.get(key).map(String::as_str);
+        own.or_else(|| texts::own(key))
+    }
+
+    /// A message as the console shows it.
+    ///
+    /// # Panics
+    ///
+    /// If a text is missing or takes another number of arguments.
+    pub fn text(&self, message: &Message) -> String {
+        self.check(message);
+        message.render(&|key| self.pattern(key).map(str::to_owned))
+    }
+
+    fn check(&self, message: &Message) {
+        match &message.content {
+            Content::Text(_) | Content::Markup(_) => {}
+            Content::Parts(parts) => parts.iter().for_each(|part| self.check(part)),
+            Content::Key(key, args) => {
+                let pattern = self.pattern(key);
+                let pattern = pattern.unwrap_or_else(|| panic!("{key} has no text"));
+                assert_eq!(places(pattern), args.len(), "{key}: {pattern}");
+                for arg in args {
+                    self.check(arg);
+                }
+            }
+        }
+    }
+}
+
+/// What comes of a typed line.
+pub struct Typed<A: App> {
+    /// The answer in English.
+    pub lines: Vec<String>,
+    /// What the command wants to happen.
+    pub effect: Option<A::Effect>,
+}
+
+impl<A: App> Debug for Typed<A> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Typed")
+            .field("lines", &self.lines)
+            .field("has_effect", &self.effect.is_some())
+            .finish()
+    }
+}
+
+/// Types a line, with its slash, and gives the answer. Work off the tick is done at once.
+///
+/// # Panics
+///
+/// If no command begins like the line, or an answer has no text.
+pub fn type_line<A: App>(
+    commands: Commands<A>,
+    line: &str,
+    who: &Somebody<A>,
+    english: &English,
+) -> Typed<A> {
+    let roots = every_root(commands);
+    let (root, rest) = first(&roots, line).unwrap_or_else(|| panic!("nothing answers to {line}"));
+    let command = root
+        .command(rest)
+        .or_else(|| root.command(&format!("{rest} ")));
+    let mut outcome = match (root, command) {
+        (_, Some((command, start))) => run(command, rest.get(start..).unwrap_or(""), who),
+        (Root::Group(group, _), None) => help::group(group, commands, who).into(),
+        (Root::Command(_), None) => unreachable!("a command answers to its first word"),
+    };
+    loop {
+        let (lines, effect) = match outcome {
+            Outcome::Reply(lines) => (lines, None),
+            Outcome::Own(effect) => (Vec::new(), Some(effect)),
+            Outcome::Later(job) => {
+                outcome = job(who).unwrap_or_else(|failure| panic!("unexplained: {failure:?}"));
+                continue;
+            }
+        };
+        let lines = lines.iter().map(|line| english.text(line)).collect();
+        return Typed { lines, effect };
+    }
+}
+
+/// The whole lines a player can choose from after typing the beginning of one.
+pub fn complete_line<A: App>(commands: Commands<A>, line: &str, who: &Somebody<A>) -> Vec<String> {
+    let roots = every_root(commands);
+    let Some((root, rest)) = first(&roots, line) else {
+        return Vec::new();
+    };
+    let Some((command, start)) = root.command(rest) else {
+        return Vec::new();
+    };
+    let found = suggest(command, &rest[start..], who);
+    let typed = &line[..line.len() - rest.len() + start + found.start];
+    let lines = found.texts.iter().map(|text| format!("{typed}{text}"));
+    lines.collect()
+}
+
+fn every_root<A: App>(commands: Commands<A>) -> Roots<A> {
+    roots(all(commands), Familiar::With, Slashes::AsNamed)
+}
+
+fn first<'r, 'l, A: App>(roots: &'r Roots<A>, line: &'l str) -> Option<(&'r Root<A>, &'l str)> {
+    let line = line.strip_prefix('/')?;
+    let (first, rest) = line.split_once(' ').unwrap_or((line, ""));
+    Some((roots.get(first)?, rest))
+}
+
+/// Checks the descriptions of all commands: names are single words and unique, permissions are
+/// well formed, letters of flags are unique, defaults fit `who`; and all texts: those the
+/// commands and the Rust files below `source` ask for exist, and no other does.
+///
+/// # Panics
+///
+/// If anything is wrong.
+pub fn check_commands<A: App, R>(
+    commands: Commands<A, R>,
+    who: &Somebody<A>,
+    english: &English,
+    source: impl AsRef<Path>,
+) {
+    check_names(commands);
+    for command in all(commands) {
+        let typed = command.typed();
+        let node = command.permission;
+        let valid = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+        let is_word = |word: &str| !word.is_empty() && word.chars().all(valid);
+        assert!(node.split('.').all(is_word), "{typed}: permission {node:?}");
+        english.text(&command.help());
+        let mut letters = BTreeSet::new();
+        for param in command.params {
+            let role = param.shape.role();
+            if let Some(kind) = param.shape.kind() {
+                english.text(&kind.explain());
+                if let Role::Default(text) = role {
+                    assert!(kind.fits(text, who), "{typed}: default {text:?}");
+                }
+            }
+            if let Role::Switch(letter) | Role::Setting(letter) = role {
+                english.text(&command.flag_help(letter));
+            }
+            if let Some(letter) = role.letter() {
+                assert!(letters.insert(letter), "{typed}: -{letter} exists twice");
+            }
+        }
+    }
+    check_texts(commands, english, source.as_ref());
+}
+
+fn check_names<A: App, R>(commands: Commands<A, R>) {
+    let mut taken = BTreeSet::new();
+    let mut groups = BTreeSet::new();
+    let mut take = |group: &str, name: &str| {
+        let is_word = !name.is_empty() && !name.contains(char::is_whitespace);
+        assert!(is_word, "{name:?} is not one word");
+        let name = (group.to_owned(), name.to_owned());
+        assert!(!taken.contains(&name), "{name:?} exists twice");
+        taken.insert(name);
+    };
+    for command in all(commands) {
+        assert!(!command.names.is_empty(), "{command:?} has no name");
+        command.familiar.iter().for_each(|name| take("", name));
+        let group = command.group.map_or(String::new(), Group::typed);
+        command.names.iter().for_each(|name| take(&group, name));
+        if let Some(group) = command.group
+            && groups.insert(group.names)
+        {
+            let names = group.names.iter().chain(group.familiar);
+            names.for_each(|name| take("", name));
+        }
+    }
+}
+
+fn check_texts<A: App, R>(commands: Commands<A, R>, english: &English, source: &Path) {
+    let texts: BTreeSet<&str> = english.0.keys().map(String::as_str).collect();
+    let areas = texts.iter().filter_map(|key| key.split('.').next());
+    let mut used = keys_in_code(source, &areas.collect());
+    used.retain(|key| texts::own(key).is_none());
+    for command in all(commands) {
+        // What a command says about itself need not be a key.
+        for text in [command.text, command.permission] {
+            if !texts.contains(text) {
+                used.remove(text);
+            }
+        }
+        used.insert(format!("{}.help", command.text));
+        let roles = command.params.iter().map(|param| param.shape.role());
+        used.extend(roles.filter_map(|role| match role {
+            Role::Switch(letter) | Role::Setting(letter) => {
+                Some(format!("{}.flag-{letter}", command.text))
+            }
+            _ => None,
+        }));
+    }
+    let missing: Vec<_> = used
+        .iter()
+        .filter(|key| !texts.contains(key.as_str()))
+        .collect();
+    let is_unused = |key: &&&str| !used.contains(**key) && texts::own(key).is_none();
+    let unused: Vec<_> = texts.iter().filter(is_unused).collect();
+    assert!(
+        missing.is_empty() && unused.is_empty(),
+        "missing texts {missing:?}, unused texts {unused:?}"
+    );
+}
+
+/// The text keys in the Rust files below a folder: what stands between two quotes, looks like a
+/// key and begins with an area of the texts, and whatever `Message::new` gets.
+pub(crate) fn keys_in_code(folder: &Path, areas: &BTreeSet<&str>) -> BTreeSet<String> {
+    let mut keys = BTreeSet::new();
+    let mut folders = vec![folder.to_owned()];
+    while let Some(folder) = folders.pop() {
+        let entries = fs::read_dir(&folder).unwrap_or_else(|e| panic!("{}: {e}", folder.display()));
+        for path in entries.flatten().map(|entry| entry.path()) {
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|extension| extension != "rs") {
+                continue;
+            }
+            let source = fs::read_to_string(&path).unwrap_or_default();
+            let source = source.split("#[cfg(test)]\nmod tests {").next();
+            let code = source.unwrap_or_default().lines();
+            let code: Vec<_> = code.filter(|l| !l.trim_start().starts_with("//")).collect();
+            let mut before = "";
+            for text in code.join("\n").split('"') {
+                let plain =
+                    |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || "-.".contains(c);
+                let is_key = !text.is_empty() && text.chars().all(plain);
+                let area = text.split_once('.').map(|(area, _)| area);
+                let is_asked = before.ends_with("Message::new(");
+                if is_key && (is_asked || area.is_some_and(|area| areas.contains(area))) {
+                    keys.insert(text.to_owned());
+                }
+                before = text;
+            }
+        }
+    }
+    keys
+}
+
+/// Types random lines and asks for suggestions to all commands: none may panic. `words` are
+/// pieces the plugin's own argument types know.
+///
+/// # Panics
+///
+/// If a command does.
+pub fn check_random_lines<A: App>(commands: Commands<A>, who: &Somebody<A>, words: &[&str]) {
+    const PIECES: [&str; 18] = [
+        "on", "off", "-", "--", "-p", "-w", "1", "~", ",", " ", " ", " ", "\"", "\\", "[", "Ben",
+        "north", "é",
+    ];
+    let pieces = [PIECES.as_slice(), words].concat();
+    let mut random = Rng::new(16);
+    for command in all(commands) {
+        for _ in 0..500 {
+            let line: String = (0..random.below(8))
+                .filter_map(|_| random.pick(&pieces).copied())
+                .collect();
+            suggest(command, &line, who);
+            if Reader::new(command.params, &line, who).is_ok()
+                && let Outcome::Later(job) = run(command, &line, who)
+            {
+                let _ = job(who);
+            }
+        }
+    }
+}

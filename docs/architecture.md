@@ -1,6 +1,6 @@
 # SoulKit: architecture
 
-What the library offers, how a plugin uses it, and how it grows. Basis: the code of SoulEdit's `main` at `5801e70`, SoulGuard's architecture plan, and Soulshale's documentation and SDK at `a609e2e` (beta.37) and `628c2a696` (`dev`). State: 2026-12-23. There is no library code yet; the sketches show names and shapes, details may still change while building.
+What the library offers, how a plugin uses it, and how it grows. Basis: the code of SoulEdit's `main` at `5801e70`, SoulGuard's architecture plan, and Soulshale's documentation and SDK at `a609e2e` (beta.37) and `628c2a696` (`dev`). State: 2026-12-23. The sketches show names and shapes; where they are shortened, `cargo doc` counts.
 
 **Marks**
 
@@ -288,7 +288,7 @@ pub type Answer<A> = Result<Outcome<A>, Failure>;
 #[non_exhaustive]
 pub enum Outcome<A: App> {
     Reply(Vec<Message>),
-    Later(Job<A>),       // off the tick: files, long computing; answers then
+    Later(Job<A>),       // off the tick: files, long computing; answers then with an `Answer<A>` of its own
     Own(A::Effect),
 }
 
@@ -300,9 +300,11 @@ pub enum Failure { Typed(Fault), Refused(Message) }
 - **`Call<A>`** adds what has an error message of its own: `player()?`, `position()?`, `world(named)?` (the world named by a flag, else the sender's, else "name a world"), and hands on `own()`.
 - **Permissions** are asked before a line is read. With `asks_itself()` the command does so later, and its node only stands in help and reference.
 - **Mistakes** carry the place in the line and a key, never a finished sentence.
-- **An argument type sees the sender, not the other arguments.** The name of something in the world of `-w` is therefore looked up in the body, as in 2.2.
+- **An argument type sees the sender, not the other arguments** when it reads. The name of something in the world of `-w` is therefore looked up in the body, as in 2.2. For suggestions it can ask for an argument typed before, with `Offers::earlier(name)`: the values of a flag depend on the flag.
+- **A job answers like a body:** `Job<A>` gives an `Answer<A>`, not only lines. So a name looked up off the tick can still turn out wrong and be marked in the line, or lead to an effect.
+- **`Command`, `Group`, `Failure` and `Outcome` are `#[non_exhaustive]`,** and `Call` has no public fields, so that the parts named in 7.2 fit in later.
 
-**Decision: a builder for descriptions.** `Command::new` takes the three things that must not be forgotten: names, permission, body. Everything else has a default and can grow without breaking a plugin. As a plain structure, each new field would have to be added to every command of every plugin. The body's type must stand fixed in `new`, otherwise the compiler cannot tell the types of `given` and `call` **[T]**; a plugin with a handler type of its own starts with `Command::with`.
+**Decision: a builder for descriptions.** `Command::new` takes the three things that must not be forgotten: names, permission, body. Everything else has a default and can grow without breaking a plugin. As a plain structure, each new field would have to be added to every command of every plugin. The body's type must stand fixed in `new`, otherwise the compiler cannot tell the types of `given` and `call` **[T]**; a plugin with a handler type of its own starts with `Command::with`. `Group::new` follows the same form. Since `Command` cannot be written as a plain structure outside the library, SoulEdit's old descriptions change in the same step in which it takes over the library (10.2).
 
 ### 3.2 Own argument types: typed
 
@@ -373,7 +375,8 @@ This gives the structure with typed fields, its defaults, the reading with key a
 
 - **`Rule`** says what a value may be: `Switch`, `Whole`, `Decimal`, `Choice`, `Text`, `Id`, `List(rule, most)`, `Table(rule, most)` for entries with free names such as limit groups. A plugin adds its own by implementing `Rule` with `read` and `write`.
 - `config-version` is added by the library. A version newer than the plugin knows is a mistake like any other.
-- `Section::entries()` lists key, comment and default, for a reference in the documentation and for tests.
+- `Section::parts()` lists the tables with key, comment and present value of each setting, for a reference in the documentation and for tests. The settings of a section are a type with the trait `Section`, and a rule writes single values, so that sections with free names and writing one value back can be added (7.2).
+- If a file has a `Table`, its entries replace the default ones, also when it is empty.
 
 **Decision: a macro.** By hand, a setting stands in four places: field, default, reading, shipped file; SoulEdit has a test only to keep them together. SoulGuard has about 100 settings and had planned such a macro for itself. `Reader`, on which the macro rests, stays public: SoulEdit's limits need it, and a plugin with unusual settings can use it directly.
 
@@ -395,7 +398,7 @@ The SDK has a configuration of its own (`Load::config`). It does not name the li
 - **`Message::markup(text)`** is new: a text an admin or somebody with the permission has written, such as a greeting. The server side reads its colours (MiniMessage or the old codes, as the plugin says) and fills in placeholders of other plugins through Soulshale's service. SoulGuard needs it for greetings and refusals.
 - **The library's own texts,** about 50, live under `common.` and come in English with the library. At the start `soulkit-server` registers those the plugin's language files do not have, as `<plugin>.common.…`. So they appear under the plugin's name, admins can change them in the same place as all others, and a plugin that wants another wording puts the key into its own file. Texts of SoulEdit that name its own commands stay there; the library's wording is neutral.
 - **Changed texts** in `plugins/<plugin>/lang/<locale>.json` work as in SoulEdit: read at the start and at a reload, unknown keys are reported.
-- The console and remote consoles get the text without colours. An answer given at once goes to the sender's connection, not only to the log.
+- The console and remote consoles get the text without colours. The SDK of beta.37 cannot send an answer to a remote console's connection, only to the log; the next one can (`commands` 1.9), and SoulKit follows with it.
 
 ---
 
@@ -466,8 +469,14 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 | Part | Comes with | Where it fits | Why not now |
 |---|---|---|---|
 | **Data per player** on disk: loading at joining, saving after changes, order of reading and writing, damaged files put aside, deleting after some days | SoulPlots, or the first plugin with homes | new module `records` in `soulkit` (the states of a record, files), and `players` in `soulkit-server` (joining, leaving, `Soon`), taken from SoulEdit's `session::store` without its history | SoulGuard keeps only an earlier game mode per player, with an order of writing of its own; with one user the border between general and SoulEdit's own part would be a guess. SoulEdit's version is tested and waits there. |
-| **Confirming** a command | SoulPlots | a new `Failure::Confirm`; `Kit` remembers one waiting command per sender | only SoulEdit has it today, tied to its sessions |
-| **Reference** of commands, permissions and settings as Markdown | the first release that generates one, of SoulEdit or SoulGuard | `reference` in `soulkit`, from `Command` and `Section::entries` | needs the real pages to know their form |
+| **Confirming** a command, also by another player | SoulPlots | a new `Failure::Confirm` that names who has to agree; `Kit` remembers one waiting command per sender and runs its body again, so every check is made again | only SoulEdit has it today, tied to its sessions |
+| **Reference** of commands, permissions and settings as Markdown | the first release that generates one, of SoulEdit or SoulGuard | `reference` in `soulkit`, from `Command` and `Section::parts` | needs the real pages to know their form |
+| **An argument before the subcommand** (`/plot 3;-2 clear`) | SoulPlots | an option of `Group`, read before the command is looked up; its value reaches the body through `Call` | no other user |
+| **Names of two words** (`set home`) | SoulPlots | the names of a command in a group; today `check_commands` asks for one word, so no name changes its meaning | no other user |
+| **Several players in one argument**, also absent ones | SoulPlots | a `Kind` that gives names; the body looks them up in a `Job` | no other user |
+| **Sections with free names** (`[worlds.<name>]`) | SoulPlots | a field `Named<S>` in `settings!` with the trait `Section` | no other user |
+| **Writing one setting back** without losing comments | SoulPlots | a function beside `Current::reload` that replaces the value at its place with `Rule::write` | nothing changes a setting by command yet |
+| **Reading YAML** of another plugin | the first plugin that takes over settings | the plugin itself, or a feature of its own if a second one needs it | it brings an outside crate along |
 | **Renamed settings** | the first renamed setting | an option of an entry in `settings!` | nothing has been renamed |
 | Players who are offline, by name | SoulGuard's owners and members, then a second user | a `Kind` that gives the name; looking it up off the tick with the SDK | SoulGuard first shows what is general |
 | Lengths of time (`3d12h`), sums of money | the first plugin with them | one `Kind` and one `Rule` each | no user |
@@ -610,11 +619,11 @@ SoulGuard's foundation (its package G1) needs steps 1 to 5, its core only steps 
 | Step | What | Effect on open branches |
 |---|---|---|
 | **0** | SoulEdit's own `common::spec` gets the builder `Command::new(…)` in the form of 3.1. New commands are written with it from then on. About 40 lines; possible at any time, best **before** the next packages with many commands. | none: the old form still works |
-| **1** | SoulEdit names SoulKit. The moved files become one line each (`pub use soulkit::command::args::*;`), so imports stay. A small macro `arguments!` adds `for SoulEdit`. The 8 own argument types change one line. `Runs` is implemented, `common/exec` disappears, the memory bound uses `by_target`. | branches that touch files below `common` or write a new argument type; both are rare |
+| **1** | *Together with step 2, since `Command` can no longer be written as a plain structure.* SoulEdit names SoulKit. The moved files become one line each (`pub use soulkit::command::args::*;`), so imports stay. A small macro `arguments!` adds `for SoulEdit`. The 8 own argument types change one line. `Runs` is implemented, `common/exec` disappears, the memory bound uses `by_target`. | branches that touch files below `common` or write a new argument type; both are rare |
 | **2** | The commands that still have the old form, 37 today, get the builder, by a script and in one commit. | a branch that changes such a file's description; so at a moment when none is open. Whoever comes later changes the head of a file. |
 | **3** | The one-line files and the texts that are now in the library are removed. | none |
 
-Steps 1 to 3 land one after the other, each complete. **When:** directly after the library and before SoulEdit's next wave of commands, not only before a release. Today 37 files describe commands; most commands are still to come, and every one written in the old form has to be changed later.
+Steps 1 and 2 land together, then step 3. **When:** directly after the library and before SoulEdit's next wave of commands, not only before a release. Today 37 files describe commands; most commands are still to come, and every one written in the old form has to be changed later.
 
 **Proof that nothing got worse:** all of SoulEdit's tests unchanged, its benchmarks before and after, and the list of its text keys before and after, because admins may have changed texts by key.
 

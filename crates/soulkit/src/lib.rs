@@ -8,6 +8,8 @@
 //! |---|---|
 //! | [`pos`] | positions of blocks, sections and chunks, boxes of blocks |
 //! | [`polygon`] | which columns of blocks lie inside a polygon |
+//! | `command` | describing, reading, running and explaining commands, with the feature `commands` |
+//! | `config` | settings from a TOML file, with the feature `config` |
 //! | [`message`] | texts for players with arguments, colours and clicks |
 //! | [`texts`] | the library's own texts and those an admin has changed |
 //! | [`files`] | files that survive a crash |
@@ -15,6 +17,10 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "commands")]
+pub mod command;
+#[cfg(feature = "config")]
+pub mod config;
 pub mod files;
 pub mod message;
 pub mod polygon;

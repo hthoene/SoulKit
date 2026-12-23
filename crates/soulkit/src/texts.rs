@@ -105,6 +105,22 @@ mod tests {
         assert_eq!(own("common.no-such-text"), None);
     }
 
+    #[cfg(all(feature = "commands", feature = "config"))]
+    #[test]
+    fn the_library_uses_all_of_its_texts_and_no_other() {
+        let areas = std::collections::BTreeSet::from(["common"]);
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut used = std::collections::BTreeSet::new();
+        for source in ["soulkit/src", "soulkit-server/src"] {
+            let source = crates.join(source);
+            if source.exists() {
+                used.append(&mut crate::testing::keys_in_code(&source, &areas));
+            }
+        }
+        let texts = all_own().keys().cloned().collect();
+        assert_eq!(used, texts);
+    }
+
     #[test]
     fn texts_are_read_as_they_are_written() {
         let folder = crate::testing::folder("overrides");

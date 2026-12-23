@@ -1,6 +1,25 @@
-//! What tests need again and again: repeatable random numbers and an empty folder.
+//! What the tests of a plugin need again and again: a sender, texts in English, an empty folder,
+//! repeatable random numbers, and checks over all commands and settings.
+//!
+//! It belongs into the `dev-dependencies`, with the feature `testing`. Everything here panics when
+//! something is wrong, as tests do.
+
+#[cfg(feature = "commands")]
+#[allow(clippy::panic, reason = "a wrong command or text shall end the test")]
+mod commands;
+#[cfg(feature = "config")]
+mod settings;
 
 use std::path::PathBuf;
+
+#[cfg(all(test, feature = "commands"))]
+pub(crate) use commands::keys_in_code;
+#[cfg(feature = "commands")]
+pub use commands::{
+    English, Somebody, Typed, check_commands, check_random_lines, complete_line, type_line,
+};
+#[cfg(feature = "config")]
+pub use settings::check_settings;
 
 /// A small generator of random numbers (`SplitMix64`): the same seed gives the same numbers.
 ///

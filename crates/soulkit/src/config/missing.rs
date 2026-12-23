@@ -30,24 +30,24 @@ pub(super) fn missing(text: &str, shipped: &[Part]) -> Option<Missing> {
         if entries.is_empty() {
             continue;
         }
+        let keys: Vec<_> = entries.iter().map(|entry| part.key(entry)).collect();
         if part.is_whole {
             new.keys.push(part.path.clone());
         } else {
-            let keys = entries.iter().map(|entry| part.key(entry));
-            new.keys.extend(keys);
+            new.keys.extend(keys.iter().cloned());
         }
-        new.count += entries.len();
+        new.settings.extend(keys);
         if part.path.is_empty() {
             for entry in entries {
                 let at = file.after_earlier(0, part, entry);
                 let at = at.unwrap_or_else(|| file.end_of(0));
-                new.push(at, format!("\n{}", written(entry, "")), true);
+                new.push(at, format!("\n{}", written(entry, "")), Kind::First);
             }
         } else if let Some(block) = file.block(&part.path) {
             for entry in entries {
                 let at = file.after_earlier(block, part, entry);
                 let at = at.unwrap_or(file.blocks[block].head);
-                new.push(at, written(entry, ""), false);
+                new.push(at, written(entry, ""), Kind::Inner);
             }
         } else if let Some((block, last)) = file.dotted(&part.path) {
             let table = &file.blocks[block].path;
@@ -55,20 +55,20 @@ pub(super) fn missing(text: &str, shipped: &[Part]) -> Option<Missing> {
             let prefix = format!("{}.", prefix.trim_start_matches('.'));
             for entry in entries {
                 let at = file.after_earlier(block, part, entry).unwrap_or(last);
-                new.push(at, written(entry, &prefix), false);
+                new.push(at, written(entry, &prefix), Kind::Inner);
             }
         } else {
             let mut table = String::from("\n");
             comment(&mut table, part.about);
             let _ = writeln!(table, "[{}]", part.path);
             table.extend(entries.iter().map(|entry| written(entry, "")));
-            new.push(file.end_before(index, shipped), table, true);
+            new.push(file.end_before(index, shipped), table, Kind::Table);
         }
     }
-    let count = new.count;
-    (count > 0).then(|| {
+    let settings = std::mem::take(&mut new.settings);
+    (!settings.is_empty()).then(|| {
         let (keys, new) = new.into_text(&file);
-        let text = Some(new).filter(|new| holds_all(text, new, count));
+        let text = Some(new).filter(|new| holds_all(text, new, &settings));
         Missing { keys, text }
     })
 }
@@ -81,8 +81,8 @@ fn written(entry: &Entry, prefix: &str) -> String {
     out
 }
 
-/// Whether the new text has everything of the old one unchanged, and so many settings more.
-fn holds_all(old: &str, new: &str, more: usize) -> bool {
+/// Whether the new text has everything of the old one unchanged, and these settings more.
+fn holds_all(old: &str, new: &str, more: &[String]) -> bool {
     let (Some(before), Some(after)) = (leaves(old), leaves(new)) else {
         return false;
     };
@@ -96,28 +96,41 @@ fn holds_all(old: &str, new: &str, more: usize) -> bool {
     };
     let (before, after) = (values(old, before), values(new, after));
     let is_kept = |(key, value)| after.get(key) == Some(value);
-    before.iter().all(is_kept) && after.len() == before.len() + more
+    let is_there = |key| after.contains_key(key);
+    before.iter().all(is_kept)
+        && more.iter().all(is_there)
+        && after.len() == before.len() + more.len()
 }
 
 /// New lines and where they go.
 #[derive(Default)]
 struct Additions {
     keys: Vec<String>,
-    /// The settings.
-    count: usize,
-    /// In the order of the shipped file: the place, the lines, and whether a blank line stands
-    /// around them.
-    lines: Vec<(usize, String, bool)>,
+    /// The keys of all settings.
+    settings: Vec<String>,
+    /// In the order of the shipped file, with their place.
+    lines: Vec<(usize, String, Kind)>,
+}
+
+/// In the order in which they stand at the same place: what follows a header belongs to its table.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Kind {
+    /// A setting without a table, with a blank line around it.
+    First,
+    /// A setting of a table that is there.
+    Inner,
+    /// A new table with its header, and a blank line around it.
+    Table,
 }
 
 impl Additions {
-    fn push(&mut self, at: usize, lines: String, is_spaced: bool) {
-        self.lines.push((at, lines, is_spaced));
+    fn push(&mut self, at: usize, lines: String, kind: Kind) {
+        self.lines.push((at, lines, kind));
     }
 
     fn into_text(mut self, file: &Layout<'_>) -> (Vec<String>, String) {
-        // Keeps the order of those with the same place.
-        self.lines.sort_by_key(|&(at, ..)| at);
+        // Keeps the order of the others.
+        self.lines.sort_by_key(|&(at, _, kind)| (at, kind));
         let (mut out, mut done) = (String::new(), 0);
         for same in self.lines.chunk_by(|a, b| a.0 == b.0) {
             let at = same[0].0;
@@ -131,7 +144,7 @@ impl Additions {
                 lines = lines.trim_start_matches('\n').to_owned();
             }
             let next = file.text[at..].lines().next();
-            let is_spaced = same.last().is_some_and(|&(.., is_spaced)| is_spaced);
+            let is_spaced = same.last().is_some_and(|&(.., kind)| kind != Kind::Inner);
             if is_spaced && next.is_some_and(|next| !next.trim().is_empty()) {
                 lines.push('\n');
             }
@@ -489,6 +502,18 @@ mod tests {
             assert!(!text.replace("\r\n", "").contains('\r'));
             assert!(!keys.is_empty() && added(&text).is_none(), "{text:?}");
         }
+    }
+
+    #[test]
+    fn dotted_keys_stay_in_front_of_new_tables() {
+        let entry = |name| Entry::new(name, "", "5".to_owned());
+        let shipped = [
+            Part::new("food", "", vec![entry("a")]),
+            Part::new("drinks", "", vec![entry("a"), entry("b")]),
+        ];
+        let new = missing("drinks.a = 1\n", &shipped).unwrap();
+        let text = "drinks.a = 1\ndrinks.b = 5\n\n[food]\na = 5\n";
+        assert_eq!(new.text.as_deref(), Some(text));
     }
 
     #[test]

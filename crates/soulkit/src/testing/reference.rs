@@ -174,11 +174,16 @@ impl<'a> Reference<'a> {
     #[cfg(feature = "config")]
     pub fn settings<S: Section>(&mut self) {
         for part in S::default().parts("") {
+            if part.has_free_names {
+                let title = code(&format!("[{}.<name>]", part.path));
+                let about = escaped(&one_line(part.about));
+                self.line(&format!("\n### {title}\n\n{about}"));
+            }
             if part.entries.is_empty() {
                 continue;
             }
             if !part.path.is_empty() {
-                self.line(&format!("\n### {}", code(&format!("[{}]", part.path))));
+                self.line(&format!("\n### {}", code(&format!("[{}]", part.header))));
             }
             let about = one_line(part.about);
             if !about.is_empty() {

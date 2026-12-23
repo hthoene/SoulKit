@@ -1,4 +1,5 @@
 {
+  "common.config.no-place": "The file has no place for this setting. It holds until the next start; write it into the file yourself.",
   "common.config.not-color": "Must be a colour in quotes: %s, any other as \"#ffaa00\", or \"none\".",
   "common.config.added": "New settings were added with their defaults: %s",
   "common.config.not-added": "New settings could not be added, their defaults hold: %s",

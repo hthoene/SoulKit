@@ -380,7 +380,8 @@ This gives the structure with typed fields, its defaults, the reading with key a
 
 - **`Rule`** says what a value may be: `Switch`, `Whole`, `Decimal`, `Choice`, `Text`, `Id`, `List(rule, most)`, `Table(rule, most)` for entries with free names such as limit groups. A plugin adds its own by implementing `Rule` with `read` and `write`.
 - `config-version` is added by the library. A version newer than the plugin knows is a mistake like any other.
-- `Section::parts()` lists the tables with key, comment and present value of each setting, for a reference in the documentation and for tests. The settings of a section are a type with the trait `Section`, and a rule writes single values, so that sections with free names and writing one value back can be added (7.2).
+- `Section::parts()` lists the tables with key, comment and present value of each setting, for a reference in the documentation and for tests.
+- **Sections with free names:** `worlds: Named<World> => world_defaults` reads `[worlds.<name>]` for any name. What a section does not say is as in `world_defaults`, wherever that stands in the file; `Named::over(base)` takes the base from elsewhere, such as another file. `Named` remembers which settings a section says itself: only those are written, so a changed default still reaches all others. `pin` writes down what must not follow the defaults.
 - If a file has a `Table`, its entries replace the default ones, also when it is empty.
 
 **Decision: a macro.** By hand, a setting stands in four places: field, default, reading, shipped file; SoulEdit has a test only to keep them together. SoulGuard has about 100 settings and had planned such a macro for itself. `Reader`, on which the macro rests, stays public: SoulEdit's limits need it, and a plugin with unusual settings can use it directly.
@@ -390,6 +391,7 @@ This gives the structure with typed fields, its defaults, the reading with key a
 - `Current<S>` holds the settings in force: `open` reads the file and writes it first if there is none; `get` hands out the present ones; `reload` replaces them as a whole, or keeps the old ones if anything is wrong.
 - **New settings reach existing files:** `open` and `load` add the settings a file does not name, with comment and default, where the shipped file has them, and log which. Every line that was there stays byte for byte, in its order. What an admin has commented out does not come back. A table with free names, `Part::only_together`, is added only if the file does not have it at all. `reload` adds nothing, since somebody may be editing the file; nor is anything added to a file that is no TOML or of a newer version. Before the new file takes the place of the old one it is read again: every old value has to be there unchanged.
 - A file can be read **over** existing values: `Settings::read_over(&base, …)`. SoulGuard's files per world hold only what differs. `load` and `load_part` read the files of a plugin that keeps its settings itself, and `read_part` refuses settings that exist only in the main file.
+- **A command changes a setting** with `Current::change(|settings| …)`: checked by the rules, written into the file, then in force. Only what differs is written, everything else in the file stays byte for byte. `config::change` does the writing alone, for a plugin that keeps its settings itself.
 - A wrong value never stops the server: at the start its default holds, at a reload the old settings stay.
 - Whoever reads settings on a hot path keeps what it needs in its own state; `Current::get` is meant for once per command.
 
@@ -485,8 +487,6 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 | **An argument before the subcommand** (`/plot 3;-2 clear`) | SoulPlots | an option of `Group`, read before the command is looked up; its value reaches the body through `Call` | no other user |
 | **Names of two words** (`set home`) | SoulPlots | the names of a command in a group; today `check_commands` asks for one word, so no name changes its meaning | no other user |
 | **Several players in one argument**, also absent ones | SoulPlots | a `Kind` that gives names; the body looks them up in a `Job` | no other user |
-| **Sections with free names** (`[worlds.<name>]`) | SoulPlots | a field `Named<S>` in `settings!` with the trait `Section` | no other user |
-| **Writing one setting back** without losing comments | SoulPlots | a function beside `Current::reload` that replaces the value at its place with `Rule::write` | nothing changes a setting by command yet |
 | **Reading YAML** of another plugin | the first plugin that takes over settings | the plugin itself, or a feature of its own if a second one needs it | it brings an outside crate along |
 | **Renamed settings** | the first renamed setting | an option of an entry in `settings!` | nothing has been renamed |
 | Players who are offline, by name | SoulGuard's owners and members, then a second user | a `Kind` that gives the name; looking it up off the tick with the SDK | SoulGuard first shows what is general |

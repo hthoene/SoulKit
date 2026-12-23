@@ -17,6 +17,8 @@ pub struct Reader<'a> {
     text: &'a str,
     /// By their whole keys. Of tables only empty ones are here.
     values: BTreeMap<String, Spanned<DeValue<'a>>>,
+    /// The names of the tables directly below a table, by its whole key.
+    sections: BTreeMap<String, Vec<String>>,
     problems: Vec<Problem>,
 }
 
@@ -28,10 +30,18 @@ impl<'a> Reader<'a> {
             file,
             text,
             values: BTreeMap::new(),
+            sections: BTreeMap::new(),
             problems: Vec::new(),
         };
         match DeTable::parse(text) {
-            Ok(table) => flatten("", table.into_inner(), &mut reader.values),
+            Ok(table) => {
+                flatten(
+                    "",
+                    table.into_inner(),
+                    &mut reader.values,
+                    &mut reader.sections,
+                );
+            }
             Err(error) => {
                 let what = Message::new("common.config.syntax").arg(error.message());
                 let line = error.span().map(|span| line(text, span.start));
@@ -106,6 +116,11 @@ impl<'a> Reader<'a> {
         names
     }
 
+    /// The names of the tables directly below a table, each as a whole even if it has a dot.
+    pub(super) fn sections(&self, table: &str) -> Vec<String> {
+        self.sections.get(table).cloned().unwrap_or_default()
+    }
+
     /// Everything that was wrong. Values nobody has asked for are unknown keys.
     pub fn finish(mut self) -> Vec<Problem> {
         for (key, value) in std::mem::take(&mut self.values) {
@@ -120,7 +135,12 @@ impl<'a> Reader<'a> {
     }
 }
 
-fn flatten<'a>(above: &str, table: DeTable<'a>, out: &mut BTreeMap<String, Spanned<DeValue<'a>>>) {
+fn flatten<'a>(
+    above: &str,
+    table: DeTable<'a>,
+    out: &mut BTreeMap<String, Spanned<DeValue<'a>>>,
+    sections: &mut BTreeMap<String, Vec<String>>,
+) {
     for (key, value) in table {
         let path = if above.is_empty() {
             key.get_ref().to_string()
@@ -128,8 +148,12 @@ fn flatten<'a>(above: &str, table: DeTable<'a>, out: &mut BTreeMap<String, Spann
             format!("{above}.{}", key.get_ref())
         };
         let span = value.span();
+        if value.get_ref().is_table() {
+            let names = sections.entry(above.to_owned()).or_default();
+            names.push(key.get_ref().to_string());
+        }
         match value.into_inner() {
-            DeValue::Table(table) if !table.is_empty() => flatten(&path, table, out),
+            DeValue::Table(table) if !table.is_empty() => flatten(&path, table, out, sections),
             value => {
                 out.insert(path, Spanned::new(span, value));
             }

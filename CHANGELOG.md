@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## Unreleased
+
+- `config::Named`: sections with names an admin chooses, such as `[worlds.arena]`. What a section does not say is as in another section of the same settings, `worlds: Named<World> => world_defaults`, or as in a base from another file. Only what a section says itself is written.
+- `Current::change` changes settings for a command: in force at once and in the file, where comments and all other values stay. A value the rules refuse changes nothing.
+
 ## 0.1.10 (2026-12-23)
 
 - `Background::run_pieces` runs a long job in pieces. In the WASM build a worker now goes on for 2 ms instead of one job, whatever its length, before the server gets a turn; the native build runs as before.

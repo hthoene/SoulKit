@@ -58,8 +58,8 @@ pub trait Section: Clone + Default + Send + Sync + 'static {
             if part.path.is_empty() {
                 out.push_str("\n# The format of this file. Do not change it.\n");
                 let _ = writeln!(out, "{VERSION_KEY} = {}", Self::VERSION);
-            } else if !part.entries.is_empty() {
-                let _ = writeln!(out, "[{}]", part.path);
+            } else if !part.entries.is_empty() || part.is_listed {
+                let _ = writeln!(out, "[{}]", part.header);
             }
             for entry in &part.entries {
                 if part.path.is_empty() {
@@ -83,6 +83,21 @@ pub(super) fn comment(out: &mut String, about: &str) {
     }
 }
 
+/// The key of something below a table; the path of the whole file is empty.
+pub(super) fn below(above: &str, key: &str) -> String {
+    if above.is_empty() {
+        key.to_owned()
+    } else {
+        format!("{above}.{key}")
+    }
+}
+
+/// Whether a key is that of a table or stands below it.
+pub(super) fn is_within(key: &str, table: &str) -> bool {
+    let rest = key.strip_prefix(table);
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+}
+
 /// The settings of one table, without those of the tables in it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -96,6 +111,14 @@ pub struct Part {
     /// Whether they come into an existing file only together, see
     /// [`only_together`](Self::only_together).
     pub is_whole: bool,
+    /// The table as its header names it: like the path, but with quotes around names that need
+    /// them.
+    pub header: String,
+    /// Whether the table stands in the file even without settings, because its name alone says
+    /// something, see [`Named`](super::Named).
+    pub is_listed: bool,
+    /// Whether an admin chooses the names of the tables below this one.
+    pub has_free_names: bool,
 }
 
 /// A setting as it stands in the file.
@@ -118,6 +141,9 @@ impl Part {
             about,
             entries,
             is_whole: false,
+            header: path.to_owned(),
+            is_listed: false,
+            has_free_names: false,
         }
     }
 
@@ -129,13 +155,17 @@ impl Part {
         self
     }
 
+    /// What tables with names an admin chooses are for, in front of them.
+    pub(super) fn with_free_names(path: &str, about: &'static str) -> Self {
+        Self {
+            has_free_names: true,
+            ..Self::new(path, about, Vec::new())
+        }
+    }
+
     /// The whole key of a setting of this table.
     pub(super) fn key(&self, entry: &Entry) -> String {
-        if self.path.is_empty() {
-            entry.name.clone()
-        } else {
-            format!("{}.{}", self.path, entry.name)
-        }
+        below(&self.path, &entry.name)
     }
 }
 

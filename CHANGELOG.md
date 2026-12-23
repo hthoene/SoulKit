@@ -2,6 +2,12 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.12 (2026-12-24)
+
+- `soulkit_server::PlayerData` and `soulkit::records`: a small file with data of the plugin for each player. It is read when they come, saved soon after a change and forgotten once they have left. `get` and `change` are for the tick and never wait for a file; `get_any` and `change_any` are for players who are not in the game, too, off the tick. `on_loaded` does something as soon as the data is there.
+- A damaged file is put aside and named in the log, one that cannot be read stays as it is, and fields a later version of the plugin has written survive.
+- New text: `common.records.damaged`.
+
 ## 0.1.11 (2026-12-23)
 
 - `Call::confirm` and `command::confirm`: a command asks the sender or another player before it goes on. `Command::confirm` makes the command that agrees. After the answer the first command runs again from its beginning, and only with the same stamp does the answer count.

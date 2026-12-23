@@ -116,13 +116,13 @@ impl Layout<'_> {
                 for entry in entries {
                     let at = file.after_earlier(0, part, entry);
                     let at = at.unwrap_or_else(|| file.end_of(0));
-                    new.push(at, format!("\n{}", written(entry, "")), Lines::First);
+                    new.push(at, format!("\n{}", written(entry, "")), Kind::First);
                 }
             } else if let Some(block) = file.block(&part.path) {
                 for entry in entries {
                     let at = file.after_earlier(block, part, entry);
                     let at = at.unwrap_or(file.blocks[block].head);
-                    new.push(at, written(entry, ""), Lines::Setting);
+                    new.push(at, written(entry, ""), Kind::Inner);
                 }
             } else if let Some((block, last)) = file.dotted(&part.path) {
                 let table = &file.blocks[block].path;
@@ -130,14 +130,14 @@ impl Layout<'_> {
                 let prefix = format!("{}.", prefix.trim_start_matches('.'));
                 for entry in entries {
                     let at = file.after_earlier(block, part, entry).unwrap_or(last);
-                    new.push(at, written(entry, &prefix), Lines::Setting);
+                    new.push(at, written(entry, &prefix), Kind::Inner);
                 }
             } else {
                 let mut table = String::from("\n");
                 comment(&mut table, part.about);
                 let _ = writeln!(table, "[{}]", part.path);
                 table.extend(entries.iter().map(|entry| written(entry, "")));
-                new.push(file.end_before(index, shipped), table, Lines::Table);
+                new.push(file.end_before(index, shipped), table, Kind::Table);
             }
         }
         new
@@ -179,29 +179,28 @@ struct Additions {
     /// The whole keys of all settings.
     settings: Vec<String>,
     /// In the order of the shipped file: the place, the lines, and what they are.
-    lines: Vec<(usize, String, Lines)>,
+    lines: Vec<(usize, String, Kind)>,
 }
 
-/// What new lines are.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Lines {
-    /// A setting among others of its table.
-    Setting,
-    /// One at the beginning of the file, with a blank line around it.
+/// In the order in which they stand at the same place: what follows a header belongs to its table.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Kind {
+    /// A setting without a table, with a blank line around it.
     First,
-    /// A table with its header and a blank line around it.
+    /// A setting of a table that is there.
+    Inner,
+    /// A new table with its header, and a blank line around it.
     Table,
 }
 
 impl Additions {
-    fn push(&mut self, at: usize, lines: String, what: Lines) {
-        self.lines.push((at, lines, what));
+    fn push(&mut self, at: usize, lines: String, kind: Kind) {
+        self.lines.push((at, lines, kind));
     }
 
     fn into_text(mut self, file: &Layout<'_>) -> String {
-        // Of those with the same place tables come last, or what follows would belong to them.
-        self.lines
-            .sort_by_key(|&(at, _, what)| (at, what == Lines::Table));
+        // Keeps the order of the others.
+        self.lines.sort_by_key(|&(at, _, kind)| (at, kind));
         let (mut out, mut done) = (String::new(), 0);
         for same in self.lines.chunk_by(|a, b| a.0 == b.0) {
             let at = same[0].0;
@@ -215,9 +214,7 @@ impl Additions {
                 lines = lines.trim_start_matches('\n').to_owned();
             }
             let next = file.text[at..].lines().next();
-            let is_spaced = same
-                .last()
-                .is_some_and(|&(.., what)| what != Lines::Setting);
+            let is_spaced = same.last().is_some_and(|&(.., kind)| kind != Kind::Inner);
             if is_spaced && next.is_some_and(|next| !next.trim().is_empty()) {
                 lines.push('\n');
             }
@@ -575,6 +572,18 @@ mod tests {
             assert!(!text.replace("\r\n", "").contains('\r'));
             assert!(!keys.is_empty() && added(&text).is_none(), "{text:?}");
         }
+    }
+
+    #[test]
+    fn dotted_keys_stay_in_front_of_new_tables() {
+        let entry = |name| Entry::new(name, "", "5".to_owned());
+        let shipped = [
+            Part::new("food", "", vec![entry("a")]),
+            Part::new("drinks", "", vec![entry("a"), entry("b")]),
+        ];
+        let new = missing("drinks.a = 1\n", &shipped).unwrap();
+        let text = "drinks.a = 1\ndrinks.b = 5\n\n[food]\na = 5\n";
+        assert_eq!(new.text.as_deref(), Some(text));
     }
 
     #[test]

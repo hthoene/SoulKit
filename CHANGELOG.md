@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.2.3 (2026-12-24)
+
+- `soulkit-protect-server`: `kept::Server` is public, the names, tags and numbers of the running server as a `catalog::Source`. A plugin that looks up names itself no longer needs its own.
+
 ## 0.2.2 (2026-12-24)
 
 - `soulkit-protect-server`: a plugin can have a second set of rules, asked after the first and only about what that has let happen. It `Holds` them and says when they are switched off; `Kept::beside` shares the players and the catalog, `handler::add_beside` takes in the shared handlers once more, `Handlers::only` leaves out topics these rules never have a say in. Nothing changes for a plugin with one set of rules.

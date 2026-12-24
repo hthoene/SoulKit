@@ -29,7 +29,7 @@ use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Load, Result};
 
 pub(crate) use read::state_at;
 
-use crate::{Handlers, Protects, Wake, players};
+use crate::{Handlers, Holds, Protects, Wake, players};
 
 /// What a handler is for. The plugin says which of them it needs at the moment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -356,6 +356,16 @@ pub fn add_all<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
 where
     P: Protects + ConcurrentPlugin,
     T: IsTopic,
+{
+    add_beside(handlers)
+}
+
+/// The same handlers for a second set of rules `P`, which the plugin `L` [`Holds`].
+pub fn add_beside<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
+where
+    P: Protects,
+    T: IsTopic,
+    L: Holds<P>,
 {
     blocks::register(handlers)?;
     explosions::register(handlers)?;

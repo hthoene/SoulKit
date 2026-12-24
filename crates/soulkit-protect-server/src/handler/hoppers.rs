@@ -7,17 +7,18 @@ use soulkit_server::sdk::event::{
     ContainerPickupEvent, CrafterCraft, CrafterCraftEvent, Event as _, InventoryMoveItem,
     InventoryPickupItem, ItemMoveEvent,
 };
-use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result, WorldHandle};
+use soulkit_server::sdk::{Ctx, Result, WorldHandle};
 use soulkit_server::worlds;
 
 use super::read::{block, state_at};
 use super::{Handlers, IsTopic, Topic};
-use crate::{Protects, Refusal, refuse};
+use crate::{Holds, Protects, Refusal, refuse};
 
-pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
+pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
-    P: Protects + ConcurrentPlugin,
+    P: Protects,
     T: IsTopic,
+    L: Holds<P>,
 {
     handlers.add::<InventoryMoveItem>(Topic::MoveItem, moves)?;
     handlers.add::<InventoryPickupItem>(Topic::TakeItem, takes_up)?;

@@ -5,16 +5,17 @@ use soulkit_server::sdk::abi::events::cauldron_reason;
 use soulkit_server::sdk::event::{
     CauldronEvent, CauldronLevelChange, ChangeBlockEvent, EntityChangeBlock,
 };
-use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result, Uuid};
+use soulkit_server::sdk::{Ctx, Result, Uuid};
 
 use super::read::{block, what_is_at};
 use super::{Handlers, IsTopic, Topic};
-use crate::{Protects, refuse};
+use crate::{Holds, Protects, refuse};
 
-pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
+pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
-    P: Protects + ConcurrentPlugin,
+    P: Protects,
     T: IsTopic,
+    L: Holds<P>,
 {
     handlers.add::<CauldronLevelChange>(Topic::Pass, cauldron)?;
     handlers.add::<EntityChangeBlock>(Topic::Pass, change)

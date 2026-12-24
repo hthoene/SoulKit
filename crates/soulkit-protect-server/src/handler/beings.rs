@@ -13,20 +13,21 @@ use soulkit_server::sdk::event::{
     ProjectileHit, ProjectileHitEvent, VehicleCollisionEvent, VehicleEntityCollision, VehicleMove,
     VehicleMoveEvent,
 };
-use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result, Vec3, raw};
+use soulkit_server::sdk::{Ctx, Result, Vec3, raw};
 use soulkit_server::worlds;
 
 use super::read::block;
 use super::{Handlers, Topic};
-use crate::{Protects, Refusal, behind, refuse};
+use crate::{Holds, Protects, Refusal, behind, refuse};
 
 /// The state of air, on every server.
 const AIR: u32 = 0;
 
-pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
+pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
-    P: Protects + ConcurrentPlugin,
+    P: Protects,
     T: Copy + Debug + From<Topic>,
+    L: Holds<P>,
 {
     handlers.add::<PreCreatureSpawn>(Topic::Appear, attempt)?;
     handlers.add::<EntitySpawn>(Topic::Appear, appear)?;

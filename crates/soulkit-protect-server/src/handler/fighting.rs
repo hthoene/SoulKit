@@ -11,17 +11,18 @@ use soulkit_server::sdk::event::{
     PotionSplashEvent, VehicleDamage, VehicleDamageEvent,
 };
 use soulkit_server::sdk::nbt::{Compound, Nbt};
-use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result, Uuid, WorldHandle, raw};
+use soulkit_server::sdk::{Ctx, Result, Uuid, WorldHandle, raw};
 use soulkit_server::worlds;
 
 use super::hurting::{Hit, is_refused};
 use super::{Handlers, Topic};
-use crate::{Protects, Refusal, behind, refuse};
+use crate::{Holds, Protects, Refusal, behind, refuse};
 
-pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
+pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
-    P: Protects + ConcurrentPlugin,
+    P: Protects,
     T: Copy + Debug + From<Topic>,
+    L: Holds<P>,
 {
     handlers.add::<EntityDamage>(Topic::Hurt, damage)?;
     handlers.add::<EntityCombust>(Topic::Hurt, ignite)?;

@@ -8,17 +8,18 @@ use soulkit_server::sdk::event::{
     BlockSpread, EntityBlockForm, EntityBlockFormEvent, FluidFlowEvent, IgniteEvent, LeavesDecay,
     MoistureChange,
 };
-use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result};
+use soulkit_server::sdk::{Ctx, Result};
 use soulkit_server::worlds;
 
 use super::read::block;
 use super::{Handlers, IsTopic, Topic};
-use crate::{Protects, refuse};
+use crate::{Holds, Protects, refuse};
 
-pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
+pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
-    P: Protects + ConcurrentPlugin,
+    P: Protects,
     T: IsTopic,
+    L: Holds<P>,
 {
     handlers.add::<BlockFluidFlow>(Topic::Flow, flows)?;
     handlers.add::<BlockIgnite>(Topic::Ignite, ignites)?;

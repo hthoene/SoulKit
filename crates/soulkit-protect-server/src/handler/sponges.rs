@@ -2,16 +2,17 @@
 
 use soulkit_protect::{Action, Case, Subject, What, ask};
 use soulkit_server::sdk::event::{Event as _, SpongeAbsorb, SpongeAbsorbEvent};
-use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result};
+use soulkit_server::sdk::{Ctx, Result};
 
 use super::read::block;
 use super::{Handlers, IsTopic, Topic};
-use crate::Protects;
+use crate::{Holds, Protects};
 
-pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
+pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
-    P: Protects + ConcurrentPlugin,
+    P: Protects,
     T: IsTopic,
+    L: Holds<P>,
 {
     handlers.add::<SpongeAbsorb>(Topic::SoakUp, soaks)
 }

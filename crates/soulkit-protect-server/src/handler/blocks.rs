@@ -7,16 +7,17 @@ use soulkit_server::sdk::abi::events::bucket_action;
 use soulkit_server::sdk::event::{
     BlockBreak, BlockFertilize, BlockPlace, BucketEvent, Event as _, PlayerBlockEvent, PlayerBucket,
 };
-use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result};
+use soulkit_server::sdk::{Ctx, Result};
 
 use super::read::{block, held, named, what_is_at};
 use super::{Handlers, IsTopic, Topic};
-use crate::{Protects, refuse};
+use crate::{Holds, Protects, refuse};
 
-pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
+pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
-    P: Protects + ConcurrentPlugin,
+    P: Protects,
     T: IsTopic,
+    L: Holds<P>,
 {
     handlers.add::<BlockBreak>(Topic::Break, |protects, ctx, event| {
         change(protects, ctx, event, [Action::Break, Action::SplitChest]);

@@ -24,10 +24,10 @@ pub fn usual_name(world: World) -> Option<String> {
 /// The loaded world with this id, such as `minecraft:overworld`, or with this usual name, such as
 /// `world_nether`: see [`WorldName::find`].
 pub fn find(name: &str) -> Option<World> {
-    // With an id, as other plugins and files have it, there is no need to look at all of them.
+    // With an id, as other plugins and files have it, there is no need to look at all of them, nor
+    // to ask what the world is called: that takes a hundred times as long, and no folder has a colon.
     if name.contains(':')
         && let Ok(world) = World::find(name)
-        && world.dimension().is_ok_and(|id| id == name)
     {
         return Some(world);
     }

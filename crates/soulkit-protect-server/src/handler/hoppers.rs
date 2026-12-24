@@ -1,14 +1,16 @@
 //! Items that go from one container to another: hoppers, droppers, crafters.
 
 use soulkit::pos::BlockBox;
+use soulkit_protect::catalog::Held;
 use soulkit_protect::{Action, Case, Subject, What};
 use soulkit_server::sdk::event::{
-    ContainerPickupEvent, InventoryMoveItem, InventoryPickupItem, ItemMoveEvent,
+    ContainerPickupEvent, CrafterCraft, CrafterCraftEvent, Event as _, InventoryMoveItem,
+    InventoryPickupItem, ItemMoveEvent,
 };
 use soulkit_server::sdk::{Ctx, Result};
 use soulkit_server::worlds;
 
-use super::read::state_at;
+use super::read::{block, state_at};
 use super::{Handlers, IsTopic, Topic};
 use crate::{Holds, Protects, refuse};
 
@@ -19,7 +21,8 @@ where
     L: Holds<P>,
 {
     handlers.add::<InventoryMoveItem>(Topic::MoveItem, moves)?;
-    handlers.add::<InventoryPickupItem>(Topic::TakeItem, takes_up)
+    handlers.add::<InventoryPickupItem>(Topic::TakeItem, takes_up)?;
+    handlers.add::<CrafterCraft>(Topic::MoveItem, crafts)
 }
 
 /// Asked is whoever moves the item at the container it reaches into.
@@ -57,4 +60,29 @@ fn takes_up<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ContainerPicku
     let who = || Subject::Place(hopper);
     let item = worlds::block(item.pos);
     refuse::all(protects, ctx, event, world, case, &[item], who);
+}
+
+/// A crafter puts what it made into the container in front of it. Without one it drops it, and it
+/// would drop it there, too, if only the move was refused. So it does not craft at all.
+fn crafts<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut CrafterCraftEvent<'_>) {
+    let (world, crafter) = (event.world(), block(event.pos()));
+    let around = BlockBox::new(crafter, crafter).grown(2);
+    if !refuse::is_asked(protects, world, Action::MoveItem, around) {
+        return;
+    }
+    let catalog = protects.kept().catalog();
+    let machine = state_at(ctx, world, crafter).and_then(|state| catalog.machine(state));
+    let Some((_, front)) = machine else {
+        return;
+    };
+    let front = crafter.offset(front);
+    let state = state_at(ctx, world, front).unwrap_or_default();
+    if catalog.clicked(state, Held::Other, || false) != Some(Action::OpenContainer) {
+        return;
+    }
+    let places = catalog.halves(state, front);
+    drop(catalog);
+    let case = Case::new(Action::MoveItem, What::Block(state)).from(crafter);
+    let who = || Subject::Place(crafter);
+    refuse::all(protects, ctx, event, world, case, places.as_slice(), who);
 }

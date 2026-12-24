@@ -13,6 +13,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - `worlds::find` with the id of a world takes 0.1 µs instead of 7: it no longer asks the server for everything about the world it has found. Functions for other plugins look up a world in each call.
 - A group can have one command without a name, which gets each line that begins with no name of the others: for names that only the running server knows, such as those other plugins add. `Runs::suggest_in` has to be there for its suggestions.
 - `Offer::in_background` of `soulkit-api` answers `call_later` in the background, so that functions that take their time hold up no tick.
+- `config::change` reads the file it has written once instead of once for each changed setting: setting up something in a file with many tables takes less than half the time.
 - `testing::check_commands` no longer takes the names of functions for other plugins, such as `Function::open("region.get", …)`, for keys of missing texts.
 
 ## 0.5.1 (2026-12-24)

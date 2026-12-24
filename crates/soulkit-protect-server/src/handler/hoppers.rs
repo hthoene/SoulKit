@@ -4,8 +4,8 @@ use soulkit::pos::BlockBox;
 use soulkit_protect::catalog::Held;
 use soulkit_protect::{Action, Case, Subject, What};
 use soulkit_server::sdk::event::{
-    ContainerPickupEvent, CrafterCraft, CrafterCraftEvent, Event as _, InventoryMoveItem,
-    InventoryPickupItem, ItemMoveEvent,
+    ContainerPickupEvent, CrafterCraft, CrafterCraftEvent, InventoryMoveItem, InventoryPickupItem,
+    ItemMoveEvent,
 };
 use soulkit_server::sdk::{Ctx, Result};
 use soulkit_server::worlds;

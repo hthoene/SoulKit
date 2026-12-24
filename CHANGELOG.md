@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.3.4 (2026-12-24)
+
+- `soulkit-protect`: `Case::into` names the block a fluid from a bucket goes into, such as a slab, for plugins with rules about single blocks. Whoever writes all fields of a `Case` adds it; `Case::new` and `..case` stay.
+- `soulkit-protect-server`: `probe::Deed::Place` asks about the block in the player's main hand, if there is one, instead of about no block in particular.
+
 ## 0.3.3 (2026-12-24)
 
 - `foreign`, with the feature of the same name: `Foreign` reads a YAML file of the plugin admins come from, and `over` turns it into settings of ours. Settings with the same name find their value by themselves, `Names` says what is called otherwise or does not exist; everything that does not come over is told with its line. `foreign::yaml` is the reader below it, which hands over one piece after another.

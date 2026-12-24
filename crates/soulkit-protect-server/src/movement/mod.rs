@@ -17,8 +17,9 @@ use soulkit::pos::BlockPos;
 use soulkit_protect::effect::{GameMode, Wants};
 use soulkit_server::sdk::abi::events::teleport_cause;
 use soulkit_server::sdk::event::{
-    Event as _, PlayerBedEnter, PlayerChangeWorld, PlayerJoin, PlayerLeave, PlayerMove,
-    PlayerRespawn, PlayerTeleport, PlayersMoved, VehicleEnter, VehicleMove,
+    EntityPotionEffect, Event as _, PlayerBedEnter, PlayerChangeWorld, PlayerGameModeChange,
+    PlayerJoin, PlayerLeave, PlayerMove, PlayerRespawn, PlayerTeleport, PlayersMoved, VehicleEnter,
+    VehicleMove,
 };
 use soulkit_server::sdk::{
     Concurrent, ConcurrentPlugin, Ctx, Load, Location, Priority, Result, Vec3, WorldHandle,
@@ -73,7 +74,7 @@ pub trait Follows: Clone + Send + Sync + 'static {
     fn crossed(&self, _: &Ctx<'_>, _: u128, _: &Step) {}
 
     /// What the plugin [wants](Self::wants) for the player at this place has just been applied: the
-    /// place for effects of the plugin's own. Called again when a game mode follows that had to be
+    /// place for effects of the plugin's own. Called again when something follows that had to be
     /// noted down first, and for whoever joins or stands still while the rules change, too, so what
     /// holds already has to be recognized. `None`: the player leaves, or the plugin stops.
     fn stays(&self, _: &Ctx<'_>, _: u128, _: Option<Place>) {}
@@ -152,18 +153,23 @@ pub enum Topic {
     Ride,
     /// Hears who has reached another block on foot. Needed when something can be different there.
     Moved,
-    /// Hears who comes to another world or back to life. Needed for the same.
+    /// Hears who comes to another world, back to life or into another game mode. Needed for the
+    /// same.
     Arrive,
+    /// Hears of status effects that somebody gets or loses. Needed when a place gives or blocks
+    /// one.
+    Status,
 }
 
 impl Topic {
-    /// Whether handlers of this topic are needed, if steps can be refused and if anything can be
-    /// different somewhere.
-    pub const fn is_needed(self, asks: bool, follows: bool) -> bool {
+    /// Whether handlers of this topic are needed, if steps can be refused, if anything can be
+    /// different somewhere, and if that can be a status effect.
+    pub const fn is_needed(self, asks: bool, follows: bool, status: bool) -> bool {
         match self {
             Self::Step => asks,
             Self::Teleport | Self::Ride => asks || follows,
             Self::Moved | Self::Arrive => follows,
+            Self::Status => status,
         }
     }
 }
@@ -302,7 +308,27 @@ where
     })?;
     wake.add(Topic::Arrive.into(), subscription);
 
-    // These are rare and always heard, because a note of a game mode can wait for anybody.
+    // A new game mode decides anew who flies. Also those the plugin sets, or the server warns that
+    // it does not hear of them.
+    let on = load.on::<PlayerGameModeChange>();
+    let on = on.priority(Priority::MONITOR).ignore_cancelled().nested();
+    let subscription = on.handle(move |plugin, _, event| {
+        look_at(follows(plugin), event.player().to_u128());
+        Ok(())
+    })?;
+    wake.add(Topic::Arrive.into(), subscription);
+    // Last of all, because what others prevent does not count.
+    let on = load.on::<EntityPotionEffect>();
+    let on = on.priority(Priority::HIGHEST).ignore_cancelled().nested();
+    let subscription = on.handle(move |plugin, ctx, event| {
+        if !stage::hear_status(follows(plugin), ctx, event) {
+            event.cancel();
+        }
+        Ok(())
+    })?;
+    wake.add(Topic::Status.into(), subscription);
+
+    // These are rare and always heard, because notes from before a crash can wait for anybody.
     load.on::<PlayerJoin>().handle(move |plugin, _, event| {
         settle::look_at_soon(follows(plugin), event.player().to_u128())
     })?;
@@ -310,13 +336,13 @@ where
         settle::leave(follows(plugin), ctx, event.player().to_u128());
         Ok(())
     })?;
-    let words = load.on_custom(stage::EVENT)?.ignore_cancelled();
-    words.handle(move |plugin, ctx, event| {
-        if stage::hear(follows(plugin), ctx, event.data()) {
-            event.cancel();
-        }
-        Ok(())
-    })?;
+    load.on_custom(stage::EVENT)?
+        .handle(move |plugin, ctx, event| {
+            if stage::hear(follows(plugin), ctx, event.data(), event.is_cancelled()) {
+                event.cancel();
+            }
+            Ok(())
+        })?;
     wake.rest(|_| false);
     Ok(())
 }
@@ -426,7 +452,7 @@ fn refuse<F: Follows>(follows: &F, ctx: &Ctx<'_>, player: u128, step: &Step, why
     }
 }
 
-/// Reads the notes of game modes from before a crash, and looks at whoever is online already.
+/// Reads the notes from before a crash, and looks at whoever is online already.
 /// Belongs into `enable`, after [`Kept::enable`]. Touches files.
 pub fn enable<F: Follows>(follows: &F) -> Result<()> {
     follows.walks().notes().read();
@@ -441,7 +467,8 @@ pub fn disable<F: Follows>(follows: &F, ctx: &Ctx<'_>) {
     for player in follows.kept().players.all() {
         settle::give_back(follows, ctx, player);
     }
-    follows.walks().notes().write_all();
+    let walks = follows.walks();
+    walks.notes().write_all(walks.now());
 }
 
 /// Makes this the normal game mode of a player online: what they have, or what they get back

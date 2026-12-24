@@ -580,8 +580,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.3.2" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.3.2" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.4.0" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.4.0" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
@@ -757,7 +757,7 @@ flowchart LR
 | **Resting** | putting handlers to rest and waking them in the right order | what wakes which handler |
 | **State** | reading without a lock, swapping as a whole | what is in it |
 | **Movement** | who reached another block, on foot, riding or by teleport; setting back | where a player is, who may enter, what is said on the way |
-| **Effects on players** | game mode, time, weather, healing, feeding: applied, compared, taken back, also after a crash | which values hold where |
+| **Effects on players** | game mode, flight, speeds, status effects, time, weather, healing, feeding: applied, compared, taken back, also after a crash | which values hold where |
 | **Contract** | registering while something is protected, translating `may` | the answer, `may_area` |
 
 **Not shared,** although two plugins may have it: greetings and titles, blocked commands, flags with their kinds and storage, bypass permissions, commands. The rules differ, and the common rest is a few lines. What only one plugin needs stays there and moves when a second one gets it (7).
@@ -773,7 +773,7 @@ flowchart LR
 | `ground` | `Ground` and `Spot`: how a plugin answers |
 | `ask` | the way from an action and its places to the answer, in the order of 12.1; which places a piston, a door, a bed or a double chest has |
 | `state` | `State`: a state that is read without a lock and swapped as a whole |
-| `effect` | game mode, time, weather, healing and feeding: what is wanted, what was there before, handing over between two plugins |
+| `effect` | game mode, flight, speeds, status effects, time, weather, healing and feeding: what is wanted, what was there before, handing over between two plugins |
 | `testing` | `Squares`, small second rules; the table of situations that runs with any rules |
 
 | `soulkit-protect-server` | Holds |
@@ -853,7 +853,7 @@ pub trait Protects: Send + Sync + 'static {
 pub trait Follows: Clone + Send + Sync + 'static {
     type Plugin: Protects;
     fn kept(&self) -> &Kept<Self::Plugin>;
-    /// The event, the notes of game modes and whether anybody is followed; made in `load`.
+    /// The event, the notes of what players get back and whether anybody is followed; made in `load`.
     fn walks(&self) -> &Walks;
     /// Whether the same holds at both blocks for everybody: then nothing is compared.
     fn is_same(&self, world: WorldHandle, from: BlockPos, to: BlockPos) -> bool;
@@ -861,11 +861,11 @@ pub trait Follows: Clone + Send + Sync + 'static {
     fn enter(&self, ctx: &Ctx<'_>, player: u128, step: &Step) -> Result<(), Why>;
     fn tells(&self, step: &Step, last: Option<Told<Why>>) -> bool;
     fn tell(&self, ctx: &Ctx<'_>, player: u128, step: &Step, why: Why);
-    /// Game mode, time, weather, healing and feeding that hold for the player there.
+    /// Game mode, flight, speeds, status effects, time, weather, healing and feeding that hold for the player there.
     fn wants(&self, player: u128, at: Place) -> Wants;
     /// The player has reached a place that is not the same: greetings and the like.
     fn crossed(&self, ctx: &Ctx<'_>, player: u128, step: &Step);
-    /// What the plugin wants there is applied: effects of its own, such as flying. `None`: the
+    /// What the plugin wants there is applied: effects of its own, such as music. `None`: the
     /// player leaves. By default nothing.
     fn stays(&self, ctx: &Ctx<'_>, player: u128, at: Option<Place>);
 }

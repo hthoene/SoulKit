@@ -2,6 +2,14 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.4.0 (2026-12-24)
+
+- **Breaking:** `soulkit_protect::effect` also holds flight, walking and flying speed and status effects, which a place gives or blocks (`Wants::flight`, `walk_speed`, `fly_speed`, `status`). What the player had before is noted down like the earlier game mode and comes back after leaving, quitting, a crash and a start without the plugin; the time of status effects runs on meanwhile. `Wants` is no longer `Copy`: end it with `..Wants::default()` where all fields are written out. A plugin that lets players fly in `Follows::stays` gives that up for `Wants::flight`.
+- **Breaking:** `effect::Word` and `Note` name what they are about with a `Kind`, and `Stage` has methods for the new kinds. Plugins with version 0.3 beside this one still understand each other about game mode, time and weather, and their notes are read.
+- **Breaking:** `movement::Topic::Status` hears of status effects that somebody gets or loses. `Topic::is_needed` asks as a third thing whether places give or block any; without that the handler rests.
+- `soulkit-protect-server`: a new game mode leads to a look at the player by itself, so that flight holds again. A plugin needs no handler of its own for that.
+- `scripts/lint.py` lets a plugin listen to gliding and status effects beside the shared handlers.
+
 ## 0.3.4 (2026-12-24)
 
 - `soulkit-protect`: `Case::into` names the block a fluid from a bucket goes into, such as a slab, for plugins with rules about single blocks. Whoever writes all fields of a `Case` adds it; `Case::new` and `..case` stay.

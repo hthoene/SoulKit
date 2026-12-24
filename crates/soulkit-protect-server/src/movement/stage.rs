@@ -1,8 +1,14 @@
 //! Effects on a player of the server, and the event in which plugins talk about them.
 
-use soulkit_protect::effect::{Effects, GameMode, Note, Stage, Time, Weather, Word};
+use std::sync::Arc;
+
+use soulkit_protect::effect::{Change, Effects, GameMode, Layer, Note, Stage, Time, Weather, Word};
+use soulkit_server::sdk::abi::entities::effect_flag;
+use soulkit_server::sdk::abi::events::effect_cause;
+use soulkit_server::sdk::event::PotionEffectEvent;
+use soulkit_server::sdk::nbt::{Compound, Nbt};
 use soulkit_server::sdk::scheduler::{run_async, run_on};
-use soulkit_server::sdk::{Ctx, Owner, PlayerMut, Uuid, debug, error};
+use soulkit_server::sdk::{Ctx, Key, Owner, PlayerMut, Uuid, debug, error, raw};
 
 use super::Follows;
 use super::notes::Notes;
@@ -21,12 +27,17 @@ pub(super) struct OnServer<'a, F> {
     uuid: Uuid,
 }
 
-/// Another plugin says something. Answers whether it is taken.
-pub(super) fn hear<F: Follows>(follows: &F, ctx: &Ctx<'_>, data: &[u8]) -> bool {
+/// Another plugin says something, which somebody else may have taken already. Answers whether it is
+/// taken now.
+pub(super) fn hear<F: Follows>(follows: &F, ctx: &Ctx<'_>, data: &[u8], is_taken: bool) -> bool {
     let Some((player, word)) = read(data) else {
         debug!("another plugin says something about effects that is unknown here");
         return false;
     };
+    // An earlier value is taken once, but everybody has to know whose value counts now.
+    if is_taken && !matches!(word, Word::Begins(_)) {
+        return false;
+    }
     let Some(online) = follows.kept().players.get(player) else {
         return false;
     };
@@ -35,7 +46,65 @@ pub(super) fn hear<F: Follows>(follows: &F, ctx: &Ctx<'_>, data: &[u8]) -> bool 
     online.walk.effects.hear(word, &stage)
 }
 
-fn write(player: u128, word: Word) -> String {
+/// A status effect of somebody is about to change. Answers whether that may happen.
+pub(super) fn hear_status<F: Follows>(
+    follows: &F,
+    ctx: &Ctx<'_>,
+    event: &PotionEffectEvent<'_>,
+) -> bool {
+    // Nobody keeps an effect that has run out, or beyond their death.
+    if matches!(
+        event.cause(),
+        effect_cause::DEATH | effect_cause::EXPIRATION
+    ) {
+        return true;
+    }
+    let player = event.entity().to_u128();
+    let Some(online) = follows.kept().players.get(player) else {
+        return true;
+    };
+    let effects = &online.walk.effects;
+    if !effects.has_status() {
+        return true;
+    }
+    let Ok(name) = Key::from_raw(event.effect()).name() else {
+        return true;
+    };
+    let change = if event.has_new() {
+        Change::Given(Layer {
+            level: u8::try_from(event.new_amplifier()).unwrap_or(u8::MAX),
+            ticks: u32::try_from(event.new_duration()).ok(),
+            flags: event.new_flags(),
+        })
+    } else {
+        Change::Taken
+    };
+    effects.hear_status(&name, change, &OnServer::new(follows, ctx, player))
+}
+
+/// The layers of a status effect as the server saves it, one within the other.
+fn layers(effect: &Compound) -> Vec<Layer> {
+    let mut layers = Vec::new();
+    let mut next = Some(effect);
+    while let Some(layer) = next {
+        let number = |name: &str| layer.get(name).and_then(Nbt::as_i64);
+        let is_on = |name: &str, otherwise: bool| number(name).map_or(otherwise, |on| on != 0);
+        let shows = is_on("show_particles", true);
+        let flag = |is_set: bool, bit: u32| if is_set { bit } else { 0 };
+        layers.push(Layer {
+            // Saved as a signed byte.
+            level: u8::try_from(number("amplifier").unwrap_or(0) & 0xFF).unwrap_or(0),
+            ticks: u32::try_from(number("duration").unwrap_or(0)).ok(),
+            flags: flag(is_on("ambient", false), effect_flag::AMBIENT)
+                | flag(!shows, effect_flag::HIDE_PARTICLES)
+                | flag(!is_on("show_icon", shows), effect_flag::HIDE_ICON),
+        });
+        next = layer.get("hidden_effect").and_then(Nbt::as_compound);
+    }
+    layers
+}
+
+fn write(player: u128, word: &Word) -> String {
     format!("{player:032x} {}", word.to_text())
 }
 
@@ -69,11 +138,11 @@ impl<'a, F: Follows> OnServer<'a, F> {
         online.map_or_else(String::new, |online| online.name().to_owned())
     }
 
-    /// Goes on with a note from before a crash, if one waits for this player.
+    /// Goes on with notes from before a crash, if some wait for this player.
     pub(super) fn resume(&self, effects: &Effects) {
         let (walks, player) = (self.follows.walks(), self.uuid.to_u128());
-        if let Some(note) = walks.notes().take(player)
-            && !effects.resume(note, self)
+        if let Some(notes) = walks.notes().take(player)
+            && !effects.resume(notes, self)
         {
             Notes::saved_soon(walks, player);
         }
@@ -95,6 +164,70 @@ impl<F: Follows> Stage for OnServer<'_, F> {
 
     fn set_mode(&self, mode: GameMode) {
         self.tried("game mode", self.player().set_game_mode(number(mode)));
+    }
+
+    fn may_fly(&self) -> Option<bool> {
+        self.player().may_fly().ok()
+    }
+
+    fn set_may_fly(&self, may: bool) {
+        self.tried("flight", self.player().set_may_fly(may));
+    }
+
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the server stores it as short"
+    )]
+    fn walk_speed(&self) -> Option<f32> {
+        Some(self.player().walk_speed().ok()? as f32)
+    }
+
+    fn set_walk_speed(&self, speed: f32) {
+        let done = self.player().set_walk_speed(speed.into());
+        self.tried("walking speed", done);
+    }
+
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the server stores it as short"
+    )]
+    fn fly_speed(&self) -> Option<f32> {
+        Some(self.player().fly_speed().ok()? as f32)
+    }
+
+    fn set_fly_speed(&self, speed: f32) {
+        self.tried("flying speed", self.player().set_fly_speed(speed.into()));
+    }
+
+    /// Takes some microseconds, because the server writes down the whole player.
+    fn status(&self) -> Option<Vec<(Arc<str>, Vec<Layer>)>> {
+        let bytes = raw::entities::nbt_bytes(self.ctx, self.uuid).ok()?;
+        let nbt = Compound::from_bytes(&bytes).ok()?;
+        let all = nbt.get("active_effects").and_then(Nbt::as_list);
+        let all = all.into_iter().flatten().filter_map(|effect| {
+            let effect = effect.as_compound()?;
+            Some((effect.get("id")?.as_str()?.into(), layers(effect)))
+        });
+        Some(all.collect())
+    }
+
+    fn set_status(&self, name: &str, layers: &[Layer]) {
+        let being = self.ctx.entity(self.uuid);
+        let set = || {
+            let effect = Key::of(name)?;
+            being.remove_effect(effect)?;
+            // The game puts a stronger one over those that are there.
+            for layer in layers.iter().rev() {
+                let ticks = layer.ticks.map_or(-1, u32::cast_signed);
+                being.add_effect(effect, ticks, layer.level.into(), layer.flags)?;
+            }
+            Ok(())
+        };
+        self.tried(name, set());
+    }
+
+    fn now(&self) -> u64 {
+        self.follows.walks().now()
     }
 
     fn show_time(&self, time: Option<Time>) {
@@ -138,25 +271,33 @@ impl<F: Follows> Stage for OnServer<'_, F> {
     }
 
     fn say(&self, word: Word) -> bool {
-        let text = write(self.uuid.to_u128(), word);
+        let text = write(self.uuid.to_u128(), &word);
         let event = self.follows.walks().event();
         self.ctx.fire(event, text.as_bytes()).unwrap_or(false)
     }
 
-    fn note(&self, note: Note) {
+    fn note(&self, new: Vec<Note>, number: u32) {
         let (of, uuid) = (self.follows.clone(), self.uuid);
         let player = uuid.to_u128();
-        of.walks().notes().put(player, note);
-        if note.is_over {
-            Notes::over_soon(of.walks(), player);
+        let (is_over, waits) = (
+            new.iter().any(|note| note.is_over),
+            new.iter().any(|note| !note.is_over),
+        );
+        let walks = of.walks();
+        walks.notes().put(player, new, walks.now());
+        if is_over {
+            Notes::over_soon(walks, player);
+        }
+        if !waits {
             return;
         }
         let written = run_async(move || {
-            of.walks().notes().write(player);
+            of.walks().notes().write(player, of.walks().now());
             // Whoever has left meanwhile has got everything back already.
             let _ = run_on(Owner::of_entity(uuid), 0, move |ctx| {
                 if let Some(online) = of.kept().players.get(player) {
-                    online.walk.effects.noted(&OnServer::new(&of, ctx, player));
+                    let stage = OnServer::new(&of, ctx, player);
+                    online.walk.effects.noted(number, &stage);
                     // A new game mode takes some of the plugin's own effects away.
                     if let Some(at) = online.walk.place() {
                         of.stays(ctx, player, Some(at));
@@ -166,24 +307,29 @@ impl<F: Follows> Stage for OnServer<'_, F> {
             });
         });
         if let Err(error) = written {
-            error!("the game mode of {} stays: {error}", self.name());
+            error!(
+                "{} does not get what holds around them: {error}",
+                self.name()
+            );
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use soulkit_protect::effect::{Kind, Value};
+
     use super::*;
 
     #[test]
     fn plugins_understand_each_other() {
         let words = [
-            Word::ModeBegins,
-            Word::ModeEnds(Some(GameMode::Adventure)),
+            Word::Begins(Kind::Flight),
+            Word::Ends(Kind::Mode, Some(Value::Mode(GameMode::Adventure))),
             Word::TimeEnds,
         ];
         for word in words {
-            assert_eq!(read(write(7, word).as_bytes()), Some((7, word)));
+            assert_eq!(read(write(7, &word).as_bytes()), Some((7, word.clone())));
         }
         assert_eq!(read(b"7 flies"), None);
         assert_eq!(read(&[0xff]), None);

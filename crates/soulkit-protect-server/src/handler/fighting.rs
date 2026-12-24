@@ -1,0 +1,234 @@
+//! Everything that hurts somebody or something. What it means is decided in `hurting`.
+
+use std::fmt::Debug;
+
+use soulkit_protect::catalog::{Harm, is_harmful_effect, is_harmful_potion};
+use soulkit_protect::{Action, Case, Subject, What};
+use soulkit_server::sdk::abi::events::{combust_cause, fish_state, gameplay_action, hanging_cause};
+use soulkit_server::sdk::event::{
+    ActionEvent, AreaEffectCloudApply, CombustEvent, EntityCombust, EntityDamage,
+    EntityDamageEvent, Event as _, FishEvent, GameplayAction, PlayerFish, PotionSplash,
+    PotionSplashEvent, VehicleDamage, VehicleDamageEvent,
+};
+use soulkit_server::sdk::nbt::{Compound, Nbt};
+use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result, Uuid, WorldHandle, raw};
+use soulkit_server::worlds;
+
+use super::hurting::{Hit, is_refused};
+use super::{Handlers, Topic};
+use crate::{Protects, Refusal, behind, refuse};
+
+pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
+where
+    P: Protects + ConcurrentPlugin,
+    T: Copy + Debug + From<Topic>,
+{
+    handlers.add::<EntityDamage>(Topic::Hurt, damage)?;
+    handlers.add::<EntityCombust>(Topic::Hurt, ignite)?;
+    handlers.add::<VehicleDamage>(Topic::Hurt, damage_vehicle)?;
+    handlers.add::<PlayerFish>(Topic::Hurt, fish)?;
+    handlers.add::<AreaEffectCloudApply>(Topic::Hurt, |protects, ctx, event| {
+        poison(protects, ctx, event);
+    })?;
+    handlers.add::<PotionSplash>(Topic::Hurt, splash)?;
+    handlers.add::<GameplayAction>(Topic::Hurt, |protects, ctx, event| match event.action() {
+        gameplay_action::HANGING_BREAK => break_hanging(protects, ctx, event),
+        gameplay_action::LINGERING_SPLASH => linger(protects, ctx, event),
+        _ => {}
+    })
+}
+
+fn damage<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntityDamageEvent<'_>) {
+    let kept = protects.kept();
+    let catalog = kept.catalog();
+    let (attacker, direct) = (event.attacker(), event.direct());
+    let harm = catalog.harm(event.kind());
+    let is_blast = catalog.is_blast(event.damage_type());
+    drop(catalog);
+    // What a player does to a frame with their hands has events that say more.
+    let is_by_hand =
+        attacker.to_u128() == direct.to_u128() && kept.players.is_online(attacker.to_u128());
+    if is_by_hand && matches!(harm, Harm::Frame | Harm::Painting) {
+        return;
+    }
+    let (world, victim) = (event.world(), event.entity());
+    let hit = Hit {
+        world,
+        victim,
+        number: event.kind(),
+        attacker,
+        direct,
+        is_blast,
+    };
+    if is_refused(protects, ctx, hit) {
+        event.cancel();
+    } else if harm == Harm::Crystal && !(attacker.is_nil() && direct.is_nil()) {
+        let who = shooter(protects, ctx, world, attacker, direct);
+        kept.crystals.push((victim.to_u128(), who));
+    }
+}
+
+/// Whoever shot, or who is behind what was shot.
+fn shooter<P: Protects>(
+    protects: &P,
+    ctx: &Ctx<'_>,
+    world: WorldHandle,
+    shooter: Uuid,
+    shot: Uuid,
+) -> Subject {
+    let being = if shooter.is_nil() { shot } else { shooter };
+    behind::being(protects, ctx, world, being)
+}
+
+/// The event names only the arrow that burns.
+fn ignite<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut CombustEvent<'_>) {
+    if event.cause() != combust_cause::ENTITY {
+        return;
+    }
+    let victim = event.entity();
+    let Ok(place) = ctx.entity(victim).location() else {
+        return;
+    };
+    let hit = Hit {
+        world: place.world,
+        victim,
+        number: event.kind(),
+        attacker: Uuid::NIL,
+        direct: event.combuster(),
+        is_blast: false,
+    };
+    if is_refused(protects, ctx, hit) {
+        event.cancel();
+    }
+}
+
+/// The event does not name what has exploded, but the explosion has just been.
+fn damage_vehicle<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut VehicleDamageEvent<'_>) {
+    let is_blast = protects.kept().catalog().is_blast(event.damage_type());
+    let attacker = event.attacker();
+    if let Some(hit) = hit(ctx, event.vehicle(), attacker, attacker)
+        && is_refused(protects, ctx, Hit { is_blast, ..hit })
+    {
+        event.cancel();
+    }
+}
+
+/// A hit without an explosion on somebody whose type and world are not known yet.
+fn hit(ctx: &Ctx<'_>, victim: Uuid, attacker: Uuid, direct: Uuid) -> Option<Hit> {
+    let being = ctx.entity(victim);
+    Some(Hit {
+        world: being.location().ok()?.world,
+        victim,
+        number: being.kind().ok()?.raw(),
+        attacker,
+        direct,
+        is_blast: false,
+    })
+}
+
+/// Pulling somebody with a fishing rod.
+fn fish<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut FishEvent<'_>) {
+    if event.state() != fish_state::CAUGHT_ENTITY {
+        return;
+    }
+    if let Some(hit) = hit(ctx, event.caught(), event.player(), event.hook())
+        && is_refused(protects, ctx, hit)
+    {
+        event.cancel();
+    }
+}
+
+fn splash<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PotionSplashEvent<'_>) {
+    if bursts(protects, ctx, event.potion(), event.shooter()) {
+        poison(protects, ctx, event);
+    } else {
+        event.cancel();
+    }
+}
+
+fn linger<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ActionEvent<'_>) {
+    if !bursts(protects, ctx, event.entity(), Uuid::NIL) {
+        event.cancel();
+    }
+}
+
+/// Whether a potion may burst where it is.
+fn bursts<P: Protects>(protects: &P, ctx: &Ctx<'_>, potion: Uuid, by: Uuid) -> bool {
+    let Ok(place) = ctx.entity(potion).location() else {
+        return true;
+    };
+    let (world, at) = (place.world, [worlds::block(place.pos)]);
+    let mut case = Case::new(Action::SplashPotion, What::Nothing);
+    let who = || shooter(protects, ctx, world, by, potion);
+    let Some(why) = refuse::check(protects, world, &mut case, &at, who) else {
+        return true;
+    };
+    let refusal = Refusal {
+        world,
+        case: &case,
+        places: &at,
+        why,
+    };
+    refuse::report(protects, ctx, &refusal);
+    false
+}
+
+/// Whoever may not be harmed is left out.
+fn poison<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PotionSplashEvent<'_>) {
+    let (potion, shooter, beings) = (event.potion(), event.shooter(), event.entities());
+    if beings.is_empty() || !is_harmful(ctx, potion) {
+        return;
+    }
+    for (&being, intensity) in beings.iter().zip(event.intensities()) {
+        if let Some(hit) = hit(ctx, being, shooter, potion)
+            && is_refused(protects, ctx, hit)
+        {
+            *intensity = 0.0;
+        }
+    }
+}
+
+/// Whether what is in a potion or a cloud harms anybody. In doubt it does.
+fn is_harmful(ctx: &Ctx<'_>, potion: Uuid) -> bool {
+    let Ok(bytes) = raw::entities::nbt_bytes(ctx, potion) else {
+        return true;
+    };
+    let Ok(nbt) = Compound::from_bytes(&bytes) else {
+        return true;
+    };
+    let within = |from: &Compound, name: &str| -> Option<Compound> {
+        from.get(name)?.as_compound().cloned()
+    };
+    let of_item = || {
+        let components = within(&within(&nbt, "Item")?, "components")?;
+        within(&components, "minecraft:potion_contents")
+    };
+    let Some(contents) = within(&nbt, "potion_contents").or_else(of_item) else {
+        return false;
+    };
+    let name = contents.get("potion").and_then(Nbt::as_str);
+    let effects = contents.get("custom_effects").and_then(Nbt::as_list);
+    let is_harmful = |effect: &Nbt| {
+        let id = effect.as_compound().and_then(|effect| effect.get("id"));
+        id.and_then(Nbt::as_str).is_some_and(is_harmful_effect)
+    };
+    name.is_some_and(is_harmful_potion) || effects.is_some_and(|all| all.iter().any(is_harmful))
+}
+
+/// A frame or painting destroyed by something other than a player's hand.
+fn break_hanging<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ActionEvent<'_>) {
+    let cause = event.cause();
+    if !matches!(cause, hanging_cause::ENTITY | hanging_cause::EXPLOSION) {
+        return;
+    }
+    let is_blast = cause == hanging_cause::EXPLOSION;
+    let by = event.other();
+    if !is_blast && protects.kept().players.is_online(by.to_u128()) {
+        return;
+    }
+    if let Some(hit) = hit(ctx, event.entity(), by, by)
+        && is_refused(protects, ctx, Hit { is_blast, ..hit })
+    {
+        event.cancel();
+    }
+}

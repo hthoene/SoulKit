@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.2.5 (2026-12-24)
+
+- `soulkit-protect-server`: `movement::Follows::stays` tells a plugin that a player's effects have just been applied, the place for effects of its own such as flying. By default it does nothing.
+- `soulkit-protect-server`: whoever is found at another place when the rules are looked at afresh has crossed over: `Follows::crossed` hears of it. Before, such a crossing was lost, and WASM builds never heard of players they had moved themselves; these call `movement::look_at` once the player is there.
+
 ## 0.2.4 (2026-12-24)
 
 - `Group::alone`: the command that runs when only the first word of a group is typed, for plugins with a help of their own. Without it all commands are listed as before.

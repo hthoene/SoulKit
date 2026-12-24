@@ -71,6 +71,12 @@ pub trait Follows: Clone + Send + Sync + 'static {
     /// The player has reached a place that is not the same: greetings and the like. Not called
     /// for whoever joins, or stands still while the rules change.
     fn crossed(&self, _: &Ctx<'_>, _: u128, _: &Step) {}
+
+    /// What the plugin [wants](Self::wants) for the player at this place has just been applied: the
+    /// place for effects of the plugin's own. Called again when a game mode follows that had to be
+    /// noted down first, and for whoever joins or stands still while the rules change, too, so what
+    /// holds already has to be recognized. `None`: the player leaves, or the plugin stops.
+    fn stays(&self, _: &Ctx<'_>, _: u128, _: Option<Place>) {}
 }
 
 /// A block of a world.

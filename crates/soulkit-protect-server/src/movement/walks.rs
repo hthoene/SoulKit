@@ -88,6 +88,11 @@ impl Walk {
         std::mem::replace(&mut *lock(&self.at), at)
     }
 
+    /// Where the player was seen last; `None` as long as nobody follows them.
+    pub(super) fn place(&self) -> Option<Place> {
+        *lock(&self.at)
+    }
+
     /// Whether a clock runs.
     pub(super) fn has_clock(&self) -> bool {
         lock(&self.clock).is_some()

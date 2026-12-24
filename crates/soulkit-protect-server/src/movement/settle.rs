@@ -6,7 +6,7 @@ use soulkit_server::sdk::{Ctx, Owner, Result, Uuid, error};
 
 use super::notes::Notes;
 use super::stage::OnServer;
-use super::{Follows, Place, Step, Way};
+use super::{Cause, Follows, Place, Step, Way};
 use crate::players::Online;
 use crate::protects::Protects;
 
@@ -54,6 +54,7 @@ fn refresh<F: Follows>(follows: &F, ctx: &Ctx<'_>, player: u128, online: &Online
     let wants = follows.wants(player, at);
     let effects = &online.walk.effects;
     effects.apply(&wants, &OnServer::new(follows, ctx, player));
+    follows.stays(ctx, player, Some(at));
     if effects.has_steps() == online.walk.has_clock() {
         return;
     }
@@ -123,7 +124,9 @@ pub fn look<F: Follows>(follows: &F, is_followed: bool) {
     }
 }
 
-/// Looks afresh what holds around one player.
+/// Looks afresh what holds around one player. If they are at another place than before,
+/// [`Follows::crossed`] hears of it: a plugin that has moved a player itself calls this once they
+/// are there, since WASM builds do not hear of what they do.
 pub fn look_at<F: Follows>(follows: &F, player: u128) {
     if let Err(error) = look_at_soon(follows, player) {
         error!("a player does not get what changed around them: {error}");
@@ -138,8 +141,9 @@ pub(super) fn look_at_soon<F: Follows>(follows: &F, player: u128) -> Result<()> 
         let Some(online) = follows.kept().players.get(player) else {
             return Ok(());
         };
-        online.walk.reach(None);
-        if !online.walk.effects.has_any() {
+        // Whoever was followed can have effects of the plugin's own.
+        let was_at = online.walk.reach(None);
+        if was_at.is_none() && !online.walk.effects.has_any() {
             return Ok(());
         }
     }
@@ -152,9 +156,18 @@ pub(super) fn look_at_soon<F: Follows>(follows: &F, player: u128) -> Result<()> 
         };
         let at = Place::of(&at);
         let is_followed = follows.walks().is_followed();
-        online.walk.reach(is_followed.then_some(at));
+        let from = online.walk.reach(is_followed.then_some(at));
         OnServer::new(&follows, ctx, player).resume(&online.walk.effects);
-        refresh(&follows, ctx, player, &online, at);
+        let is_same = |from: Place| {
+            from == at || from.is_beside(&at) && follows.is_same(at.world, from.block, at.block)
+        };
+        if is_followed && from.is_some_and(|from| !is_same(from)) {
+            // They have just got here, and nobody would tell any more.
+            let way = Way::Teleport(Cause::Other);
+            cross(&follows, ctx, player, &online, &Step { from, to: at, way });
+        } else {
+            refresh(&follows, ctx, player, &online, at);
+        }
         Ok(())
     })?;
     Ok(())
@@ -174,5 +187,6 @@ pub(super) fn give_back<F: Follows>(follows: &F, ctx: &Ctx<'_>, player: u128) {
     let stage = OnServer::new(follows, ctx, player);
     stage.resume(&online.walk.effects);
     online.walk.effects.apply(&Wants::default(), &stage);
+    follows.stays(ctx, player, None);
     online.walk.set_clock(None);
 }

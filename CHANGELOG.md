@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## Unreleased
+
+- `scripts/release.sh` and `scripts/release.py` are shared files now, so `scripts/lint.py` compares them in every plugin. With `wasm = false` below `[workspace.metadata.release]` in `Cargo.toml` a plugin leaves its WASM build out of releases; it is still built and checked.
+
 ## 0.4.1 (2026-12-24)
 
 - `WorldName::usual` and `worlds::usual_name` say what servers call a world: `world_nether`, `world_the_end`, and `extra` for a world beside the default one, whose `folder` is a path (`world/dimensions/minecraft/extra`) since Soulshale beta.38. Take these for names people read or type and for files, not `folder`.

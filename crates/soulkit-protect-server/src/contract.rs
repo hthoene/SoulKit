@@ -11,7 +11,7 @@ use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use soulkit::pos::BlockPos;
-use soulkit_protect::catalog::Kind;
+use soulkit_protect::catalog::{Harm, Kind};
 use soulkit_protect::{Action, Being, Case, Ground, Spot as _, Subject, What};
 use soulkit_server::sdk::services::{
     self, Action as Asked, Protection, ProtectionProvider, ServicePriority,
@@ -201,6 +201,8 @@ fn case(asked: Asked, player: Option<u128>, is_online: impl Fn(u128) -> bool) ->
             };
             let being = Being {
                 kind: Kind::Other,
+                harm: Harm::Nothing,
+                is_tame: false,
                 number: 0,
                 id,
             };

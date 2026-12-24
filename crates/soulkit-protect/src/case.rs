@@ -3,7 +3,7 @@
 use soulkit::pos::BlockPos;
 
 use crate::Action;
-use crate::catalog::Kind;
+use crate::catalog::{Catalog, Harm, Kind};
 
 /// What happens: who does what to what. Where, stands beside it, because it can be many places.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,12 +52,37 @@ pub enum What {
 /// Something in the world that is no block.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Being {
-    /// What kind it is for a protection.
+    /// What kind it is as far as clicking and placing it goes.
     pub kind: Kind,
+    /// What kind it is as far as hurting it goes: an animal, a monster, a boat.
+    pub harm: Harm,
+    /// Whether somebody has tamed it. Found out for beings that are clicked or appear; of those that
+    /// are hurt the action says it.
+    pub is_tame: bool,
     /// The server's number for its type, valid until it stops.
     pub number: u32,
     /// Its UUID.
     pub id: u128,
+}
+
+impl Being {
+    /// A being that nobody has tamed, with what the catalog says about its type.
+    pub fn new(catalog: &Catalog, number: u32, id: u128) -> Self {
+        Self {
+            kind: catalog.kind(number),
+            harm: catalog.harm(number),
+            is_tame: false,
+            number,
+            id,
+        }
+    }
+
+    /// The same, tamed or not.
+    #[must_use]
+    pub const fn tamed(mut self, is_tame: bool) -> Self {
+        self.is_tame = is_tame;
+        self
+    }
 }
 
 /// The server's number of a block state, valid until it stops.

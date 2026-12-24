@@ -45,11 +45,7 @@ fn attempt<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PreSpawnEvent<'
         _ => Origin::Nature,
     };
     let (number, at) = (event.kind(), event.at());
-    let being = Being {
-        kind: protects.kept().catalog().kind(number),
-        number,
-        id: 0,
-    };
+    let being = Being::new(&protects.kept().catalog(), number, 0);
     let case = Case::new(Action::Appear(origin), What::Being(being));
     let places = [worlds::block(at.pos)];
     refuse::all(protects, ctx, event, at.world, case, &places, || {
@@ -58,13 +54,11 @@ fn attempt<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PreSpawnEvent<'
 }
 
 fn appear<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntitySpawnEvent<'_>) {
-    let number = event.kind();
-    let catalog = protects.kept().catalog();
-    if !catalog.harm(number).is_alive() {
+    let id = event.entity();
+    let being = Being::new(&protects.kept().catalog(), event.kind(), id.to_u128());
+    if !being.harm.is_alive() {
         return;
     }
-    let kind = catalog.kind(number);
-    drop(catalog);
     let origin = match event.reason() {
         // The first two have been asked already. The others have been there before, as another
         // being or in another world.
@@ -79,15 +73,10 @@ fn appear<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntitySpawnEvent
         spawn_reason::COMMAND | spawn_reason::PLUGIN => Origin::Plugin,
         _ => Origin::Nature,
     };
-    let (id, at) = (event.entity(), event.at());
+    let at = event.at();
     let is_tame = ctx.entity(id).tamed().unwrap_or(false);
     let origin = if is_tame { Origin::Tame } else { origin };
-    let being = What::Being(Being {
-        kind,
-        number,
-        id: id.to_u128(),
-    });
-    let case = Case::new(Action::Appear(origin), being);
+    let case = Case::new(Action::Appear(origin), What::Being(being.tamed(is_tame)));
     let places = [worlds::block(at.pos)];
     refuse::all(protects, ctx, event, at.world, case, &places, || {
         Subject::Unknown
@@ -214,11 +203,8 @@ fn roll<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut VehicleMoveEvent<'
     let Ok(kind) = vehicle.kind() else {
         return;
     };
-    let being = Being {
-        kind: protects.kept().catalog().kind(kind.raw()),
-        number: kind.raw(),
-        id: event.vehicle().to_u128(),
-    };
+    let id = event.vehicle().to_u128();
+    let being = Being::new(&protects.kept().catalog(), kind.raw(), id);
     let mut case = Case::new(Action::RollVehicle, What::Being(being)).from(from);
     let places = &[at];
     let who = || Subject::Place(from);
@@ -252,11 +238,8 @@ fn push<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut VehicleCollisionEv
     let (Ok(kind), Ok(place)) = (vehicle.kind(), vehicle.location()) else {
         return;
     };
-    let being = Being {
-        kind: protects.kept().catalog().kind(kind.raw()),
-        number: kind.raw(),
-        id: event.vehicle().to_u128(),
-    };
+    let id = event.vehicle().to_u128();
+    let being = Being::new(&protects.kept().catalog(), kind.raw(), id);
     let case = Case::new(Action::PushVehicle, What::Being(being));
     let places = [worlds::block(place.pos)];
     refuse::all(protects, ctx, event, place.world, case, &places, || {

@@ -42,18 +42,14 @@ pub(super) fn is_refused<P: Protects>(protects: &P, ctx: &Ctx<'_>, hit: Hit) -> 
         return false;
     }
     let catalog = protects.kept().catalog();
-    let (harm, kind) = (catalog.harm(hit.number), catalog.kind(hit.number));
+    let being = Being::new(&catalog, hit.number, hit.victim.to_u128());
     drop(catalog);
+    let harm = being.harm;
     if matches!(harm, Harm::Nothing | Harm::Shot) {
         return false;
     }
     let Ok(place) = ctx.entity(hit.victim).location() else {
         return false;
-    };
-    let being = Being {
-        kind,
-        number: hit.number,
-        id: hit.victim.to_u128(),
     };
     let there = There {
         protects,
@@ -249,11 +245,10 @@ impl<P: Protects> There<'_, '_, P> {
             .into_iter()
             .find_map(|id| {
                 let number = self.ctx.entity(id).kind().ok()?.raw();
-                let is_mob = catalog.harm(number).is_alive();
-                is_mob.then(|| Being {
+                let mob = Being::new(&catalog, number, id.to_u128());
+                mob.harm.is_alive().then_some(Being {
                     kind: Kind::Other,
-                    number,
-                    id: id.to_u128(),
+                    ..mob
                 })
             })
     }

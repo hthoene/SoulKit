@@ -157,11 +157,8 @@ pub(super) fn clicked_being(
     };
     let action = kind.clicked(held, look)?;
     let place = being.location().ok()?;
-    let being = Being {
-        kind,
-        number: number.raw(),
-        id: id.to_u128(),
-    };
+    let is_tame = being.tamed().unwrap_or(false);
+    let being = Being::new(catalog, number.raw(), id.to_u128()).tamed(is_tame);
     let case = Case::new(action, What::Being(being));
     Some((case, place.world, worlds::block(place.pos)))
 }
@@ -193,14 +190,12 @@ fn open_mount<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut MenuEvent<'_
     let (Ok(number), Ok(place)) = (mount.kind(), mount.location()) else {
         return;
     };
-    let number = number.raw();
-    let kind = protects.kept().catalog().kind(number);
-    if !matches!(kind, Kind::Steed | Kind::Saddled | Kind::ChestBoat) {
+    let being = Being::new(&protects.kept().catalog(), number.raw(), id.to_u128());
+    if !matches!(being.kind, Kind::Steed | Kind::Saddled | Kind::ChestBoat) {
         return;
     }
-    let id = id.to_u128();
-    let being = What::Being(Being { kind, number, id });
-    let case = Case::new(Action::OpenContainer, being);
+    let being = being.tamed(mount.tamed().unwrap_or(false));
+    let case = Case::new(Action::OpenContainer, What::Being(being));
     let at = [worlds::block(place.pos)];
     refuse::player(protects, ctx, event, place.world, case, &at, player);
 }

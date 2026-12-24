@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## Unreleased
+
+- `soulkit-protect-server`: a piston that draws back is also asked for the place of its head, so one that an edit has left extended or without a head no longer removes a block beyond a border.
+- `soulkit-protect-server`: explosions that hurt a boat or minecart count as the one that has just been, also if a player is behind them, and a rocket explodes where it is. Before, a plugin that asks where an explosion comes from refused both everywhere.
+
 ## 0.4.0 (2026-12-24)
 
 - **Breaking:** `soulkit_protect::effect` also holds flight, walking and flying speed and status effects, which a place gives or blocks (`Wants::flight`, `walk_speed`, `fly_speed`, `status`). What the player had before is noted down like the earlier game mode and comes back after leaving, quitting, a crash and a start without the plugin; the time of status effects runs on meanwhile. `Wants` is no longer `Copy`: end it with `..Wants::default()` where all fields are written out. A plugin that lets players fly in `Follows::stays` gives that up for `Wants::flight`.

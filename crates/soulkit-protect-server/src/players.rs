@@ -101,6 +101,11 @@ impl<W: Copy, O> Online<W, O> {
         &self.name
     }
 
+    /// The next refusal is told, however short ago the last one was.
+    pub fn forget_told(&self) {
+        *self.last.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
     /// Whether they are to be told this now, as `tells` decides from what they were told last. If
     /// so, it is remembered.
     pub fn is_told(

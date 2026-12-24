@@ -123,6 +123,13 @@ pub fn look<F: Follows>(follows: &F, is_followed: bool) {
     }
 }
 
+/// Looks afresh what holds around one player.
+pub fn look_at<F: Follows>(follows: &F, player: u128) {
+    if let Err(error) = look_at_soon(follows, player) {
+        error!("a player does not get what changed around them: {error}");
+    }
+}
+
 /// Looks at a player who has joined or stands somewhere already.
 pub(super) fn look_at_soon<F: Follows>(follows: &F, player: u128) -> Result<()> {
     let is_noted = follows.walks().notes().waits_for(player);

@@ -25,7 +25,7 @@ use soulkit_server::sdk::{
 };
 use soulkit_server::worlds;
 
-pub use settle::look;
+pub use settle::{look, look_at};
 use settle::{settle, settle_soon};
 use stage::OnServer;
 pub(crate) use walks::Walk;

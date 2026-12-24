@@ -5,7 +5,7 @@ use soulkit_protect::catalog::Held;
 use soulkit_protect::{BlockState, Catalog, What};
 use soulkit_server::sdk::abi::face;
 use soulkit_server::sdk::event::ItemRef;
-use soulkit_server::sdk::{self, Ctx, Uuid, WorldHandle};
+use soulkit_server::sdk::{self, Ctx, Key, Result, Uuid, WorldHandle};
 
 /// The server's block as the shared parts know it.
 pub(super) const fn block(at: sdk::BlockPos) -> BlockPos {
@@ -34,11 +34,14 @@ pub(super) fn what_is_at(ctx: &Ctx<'_>, world: WorldHandle, at: sdk::BlockPos) -
 
 /// What an event says is in the hand.
 pub(super) fn held(catalog: &Catalog, item: ItemRef<'_>) -> Held {
-    if item.is_empty() {
-        return Held::Nothing;
-    }
-    let kind = item.kind();
-    kind.map_or(Held::Other, |kind| catalog.held(kind.raw()))
+    held_kind(catalog, (!item.is_empty()).then(|| item.kind()))
+}
+
+/// The same from the item's type; `None` for an empty hand.
+pub(super) fn held_kind(catalog: &Catalog, item: Option<Result<Key>>) -> Held {
+    item.map_or(Held::Nothing, |kind| {
+        kind.map_or(Held::Other, |kind| catalog.held(kind.raw()))
+    })
 }
 
 /// The player an event names, if any.

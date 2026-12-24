@@ -6,6 +6,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 - `Texts::repeat_after`: how long a player waits until the same line is told again right after itself, answers to commands included. Another line and answers of several lines come at once. Nothing changes without it.
 - `Message::colored`: a text a player has typed, with the colours and formats of its markup and nothing else of it: no clicks, no placeholders.
+- `Group::alone`: the command that runs when only the first word of a group is typed, for plugins with a help of their own. Without it all commands are listed as before.
 - `Kit::run` runs a line as if a player had typed it, such as for a click in a menu.
 
 ## 0.2.0 (2026-12-24)

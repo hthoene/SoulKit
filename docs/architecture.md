@@ -358,7 +358,7 @@ Every plugin has the same three. The library offers their content, not the comma
 | `config::reloaded` | what changed or what was wrong after reading settings and texts again |
 | `Call::about` | version, build, server |
 
-A group typed without a command shows its list by itself.
+A group typed without a command shows its list by itself, or runs the command that `Group::alone` names.
 
 ### 3.5 Asking before a command goes on
 

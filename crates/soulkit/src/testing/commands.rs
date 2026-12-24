@@ -7,14 +7,14 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use super::Rng;
+use crate::command::App;
 use crate::command::args::{Reader, Role};
 use crate::command::caller::{About, Caller, OnlinePlayer, Sender, View, WorldName};
 use crate::command::confirm::Asked;
 use crate::command::players::{KnownPlayer, NoPlayer};
-use crate::command::run::{Outcome, run, run_in, suggest};
+use crate::command::run::{Outcome, run, run_alone, run_in, suggest};
 use crate::command::spec::{Commands, Familiar, Group, Root, Roots, Slashes, all, roots};
 use crate::command::suggest::suggest_in;
-use crate::command::{App, help};
 use crate::files::Problem;
 use crate::message::{Content, Message, places};
 use crate::pos::BlockPos;
@@ -312,7 +312,7 @@ pub fn type_line<A: App>(
         (Root::Group(group, _), None) if !rest.is_empty() && root.takes_before() => {
             run_in(commands, group, rest, who)
         }
-        (Root::Group(group, _), None) => help::group(group, commands, who).into(),
+        (Root::Group(group, _), None) => run_alone(commands, group, who),
         (Root::Command(_), None) => unreachable!("a command answers to its first word"),
     };
     settle(outcome, commands, who, english)

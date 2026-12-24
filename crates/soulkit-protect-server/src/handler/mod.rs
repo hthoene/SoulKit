@@ -14,6 +14,7 @@ mod items;
 mod nature;
 mod passing;
 mod pistons;
+mod portals;
 pub mod probe;
 mod read;
 mod sponges;
@@ -23,7 +24,7 @@ mod using;
 
 use std::fmt::Debug;
 
-use soulkit_protect::{Action, Blast, Mob, Origin, Shot, Thing};
+use soulkit_protect::{Action, Blast, Gate, Mob, Origin, Shot, Thing};
 use soulkit_server::sdk::event::ResourcesReloaded;
 use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Load, Result};
 
@@ -54,6 +55,10 @@ pub enum Topic {
     Push,
     /// Portals that travellers make.
     Portal,
+    /// Nether portals that fire makes.
+    LightPortal,
+    /// Players and beings in portals.
+    EnterPortal,
     /// Players filling and emptying buckets.
     Bucket,
     /// Players using bone meal.
@@ -152,42 +157,17 @@ impl Topic {
             Self::Roll => &[Action::RollVehicle],
             Self::Push => &[Action::PushVehicle],
             Self::Portal => &[Action::MakePortal],
+            Self::LightPortal => &[Action::LightPortal],
+            Self::EnterPortal => &[
+                Action::EnterPortal(Gate::Nether),
+                Action::EnterPortal(Gate::End),
+                Action::EnterPortal(Gate::Gateway),
+            ],
             Self::Break => &[Action::Break, Action::SplitChest],
             Self::Place => &[Action::Place, Action::JoinChest],
             Self::Bucket => &[Action::Break, Action::Place],
             Self::Fertilize => &[Action::Fertilize, Action::FertilizeGround],
-            Self::Use => &[
-                Action::Light,
-                Action::LightTnt,
-                Action::Rework,
-                Action::ShearBlock,
-                Action::Operate,
-                Action::OpenContainer,
-                Action::UseAnvil,
-                Action::AdjustBlock,
-                Action::PutOutCandle,
-                Action::LightCandle,
-                Action::PutOutCampfire,
-                Action::EditSign,
-                Action::DyeSign,
-                Action::PutBook,
-                Action::FillCauldron,
-                Action::EmptyCauldron,
-                Action::FillComposter,
-                Action::FillPortalFrame,
-                Action::TurnStatue,
-                Action::Sleep,
-                Action::UseAnchor,
-                Action::UseBlock,
-                Action::PressPlate,
-                Action::CrossTripwire,
-                Action::SetOffSensor,
-                Action::TiltDripleaf,
-                Action::LightOre,
-                Action::Trample,
-                Action::SpawnBeing,
-                Action::PlaceThing,
-            ],
+            Self::Use => USE,
             Self::UseBeing => &[
                 Action::UseBeing,
                 Action::Trade,
@@ -276,6 +256,41 @@ impl Topic {
         }
     }
 }
+
+const USE: &[Action] = &[
+    Action::Light,
+    Action::LightTnt,
+    Action::Rework,
+    Action::ShearBlock,
+    Action::Operate,
+    Action::UseWorkstation,
+    Action::OpenEnderChest,
+    Action::OpenContainer,
+    Action::UseAnvil,
+    Action::AdjustBlock,
+    Action::PutOutCandle,
+    Action::LightCandle,
+    Action::PutOutCampfire,
+    Action::EditSign,
+    Action::DyeSign,
+    Action::PutBook,
+    Action::FillCauldron,
+    Action::EmptyCauldron,
+    Action::FillComposter,
+    Action::FillPortalFrame,
+    Action::TurnStatue,
+    Action::Sleep,
+    Action::UseAnchor,
+    Action::UseBlock,
+    Action::PressPlate,
+    Action::CrossTripwire,
+    Action::SetOffSensor,
+    Action::TiltDripleaf,
+    Action::LightOre,
+    Action::Trample,
+    Action::SpawnBeing,
+    Action::PlaceThing,
+];
 
 /// The damage of an explosion needs to know about the explosion, but not the other way round:
 /// whoever protects beings from it has a say in the explosion as well.
@@ -371,6 +386,7 @@ where
     explosions::register(handlers)?;
     fighting::register(handlers)?;
     beings::register(handlers)?;
+    portals::register(handlers)?;
     using::register(handlers)?;
     things::register(handlers)?;
     passing::register(handlers)?;

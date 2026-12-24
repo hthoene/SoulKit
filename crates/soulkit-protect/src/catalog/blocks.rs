@@ -81,10 +81,10 @@ pub(super) const ROWS: &[Row] = &[
             "smithing_table",
             "cartography_table",
             "grindstone",
-            "ender_chest",
             "lodestone",
         ],
     ),
+    click(Action::OpenEnderChest, &["ender_chest"]),
     click(
         Action::OpenContainer,
         &[

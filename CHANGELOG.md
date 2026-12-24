@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.3.0 (2026-12-24)
+
+- **Breaking:** `soulkit_protect::Action` has three new variants. `OpenEnderChest` is a click on an ender chest, which was a `UseWorkstation` before; `LightPortal` is fire that becomes a nether portal, asked for whoever has lit it; `EnterPortal(Gate)` is somebody or something in a nether portal, an end portal or a gateway. A `match` over all actions needs an arm for each: give the first the arm of `UseWorkstation`, and permit the other two to answer as before.
+- `soulkit-protect-server`: `Topic::LightPortal` and `Topic::EnterPortal`, which rest unless the plugin has a say in them. `Topic::Use` also names `UseWorkstation` and `OpenEnderChest`, so a plugin that has a say in nothing else hears of these clicks, too.
+
 ## 0.2.5 (2026-12-24)
 
 - `soulkit-protect-server`: `movement::Follows::stays` tells a plugin that a player's effects have just been applied, the place for effects of its own such as flying. By default it does nothing.

@@ -157,6 +157,7 @@ impl Squares {
             | Action::DestroyThing(_)
             | Action::Shoot(_)
             | Action::MakePortal
+            | Action::LightPortal
             | Action::MoveItem
             | Action::TakeItem
             | Action::SoakUp
@@ -172,6 +173,8 @@ impl Squares {
             // Everybody may do the first ones. The others say neither where they come from nor who
             // is behind them.
             Action::UseWorkstation
+            | Action::OpenEnderChest
+            | Action::EnterPortal(_)
             | Action::Trade
             | Action::HurtPlayerFrom
             | Action::HurtMonster

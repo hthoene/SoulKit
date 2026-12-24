@@ -1,11 +1,12 @@
-//! Taking up and dropping items.
+//! Taking up and dropping items, and fishing.
 
 use std::fmt::Debug;
 
 use soulkit_protect::{Action, Case, Subject, What};
+use soulkit_server::sdk::abi::events::fish_state;
 use soulkit_server::sdk::event::{
-    EntityPickupItem, Event, PickupArrowEvent, PickupEvent, PlayerDropItem, PlayerItemEvent,
-    PlayerPickupArrow,
+    EntityPickupItem, Event, FishEvent, PickupArrowEvent, PickupEvent, PlayerDropItem, PlayerFish,
+    PlayerItemEvent, PlayerPickupArrow,
 };
 use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result, Uuid};
 use soulkit_server::worlds;
@@ -33,7 +34,26 @@ where
     })?;
     handlers.add::<PlayerDropItem>(Topic::Drop, |protects, ctx, event| {
         item(protects, ctx, event, Action::Drop, PlayerItemEvent::player);
-    })
+    })?;
+    handlers.add::<PlayerFish>(Topic::Fish, fish)
+}
+
+/// Somebody who winds in the line has caught nothing, and a being on the hook is hurt.
+fn fish<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut FishEvent<'_>) {
+    let where_is = match event.state() {
+        fish_state::FISHING => event.player(),
+        fish_state::CAUGHT_FISH => event.hook(),
+        _ => return,
+    };
+    let Ok(at) = ctx.entity(where_is).location() else {
+        return;
+    };
+    let (case, places) = (
+        Case::new(Action::Fish, What::Nothing),
+        [worlds::block(at.pos)],
+    );
+    let player = event.player();
+    refuse::player(protects, ctx, event, at.world, case, &places, player);
 }
 
 /// Asked where the one stands who does it.

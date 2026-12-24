@@ -94,11 +94,17 @@ fn appear<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntitySpawnEvent
     });
 }
 
-/// Players and falling blocks have handlers of their own.
+/// Falling blocks have a handler of their own, and players for all but the cobwebs they leave.
 fn change<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ChangeBlockEvent<'_>) {
     let (number, being) = (event.kind(), event.entity());
-    let harm = protects.kept().catalog().harm(number);
-    if harm != Harm::Shot && !harm.is_alive() {
+    let new = event.state();
+    let (harm, is_web) = {
+        let catalog = protects.kept().catalog();
+        let is_web = catalog.appears(BlockState(new)) == Some(Action::LeaveCobwebs);
+        (catalog.harm(number), is_web)
+    };
+    let is_web = is_web && (harm == Harm::Player || harm.is_alive());
+    if !is_web && harm != Harm::Shot && !harm.is_alive() {
         return;
     }
     let (world, at) = (event.world(), block(event.pos()));
@@ -106,13 +112,14 @@ fn change<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ChangeBlockEvent
         return;
     };
     let old = BlockState(old.0);
-    let new = event.state();
     let catalog = protects.kept().catalog();
     let mob = || {
         let text = raw::blocks::state_text(old.0).unwrap_or_default();
         catalog.mob(number, &text)
     };
-    let action = if harm == Harm::Shot {
+    let action = if is_web {
+        Action::LeaveCobwebs
+    } else if harm == Harm::Shot {
         Action::Shoot(Shot::Breaks)
     } else if catalog.stepped(old) == Some(Action::Trample) && new != AIR {
         Action::Trample
@@ -123,7 +130,11 @@ fn change<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ChangeBlockEvent
     } else {
         Action::MobChanges(mob())
     };
-    let what = if old.0 == AIR { BlockState(new) } else { old };
+    let what = if is_web || old.0 == AIR {
+        BlockState(new)
+    } else {
+        old
+    };
     let halves = catalog.halves(old, at);
     drop(catalog);
     let case = Case::new(action, What::Block(what));

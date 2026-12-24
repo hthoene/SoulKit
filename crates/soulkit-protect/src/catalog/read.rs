@@ -616,6 +616,7 @@ mod tests {
             "farmland[moisture=0]",
             "exposed_copper",
             "ice",
+            "cobweb",
         ];
         let catalog = Catalog::new(&Few(states.into())).0;
         let of = |number| {
@@ -631,7 +632,8 @@ mod tests {
         assert_eq!(of(5), ((Some(A::WeatherCopper), None), None, false));
         let ice = (Some(A::FreezeWater), Some(A::MeltIce));
         assert_eq!(of(6), (ice, None, false));
-        assert_eq!(of(7), ((None, None), None, false));
+        assert_eq!(of(7), ((Some(A::LeaveCobwebs), None), None, false));
+        assert_eq!(of(8), ((None, None), None, false));
     }
 
     #[test]

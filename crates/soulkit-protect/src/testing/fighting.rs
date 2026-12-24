@@ -52,6 +52,11 @@ pub const FIGHTING: &[Situation] = &[
         Action::Shoot(Shot::Lights),
     ),
     Situation::next_door("a player makes a portal next door", Action::MakePortal),
+    Situation::next_door("a player fishes next door", Action::Fish),
+    Situation::next_door(
+        "a dying player leaves cobwebs next door",
+        Action::LeaveCobwebs,
+    ),
     Situation::new(
         "a mob hurts a player at home",
         Action::MobHurtsPlayer,

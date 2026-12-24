@@ -126,6 +126,9 @@ pub enum Action {
     PickUp,
     /// Dropping an item.
     Drop,
+    /// Casting a fishing rod, asked where the player is, and catching something with it, asked where
+    /// the bobber is. Pulling a being is asked as hurting it.
+    Fish,
     /// A piston moves a block or breaks it; asked for its old and its new place.
     PushBlock,
     /// A hopper, dropper or crafter puts something into a container or takes it out.
@@ -232,6 +235,8 @@ pub enum Action {
     MobPlaces(Mob),
     /// A being makes another block of one.
     MobChanges(Mob),
+    /// Somebody who dies with the effect "weaving" leaves cobwebs behind.
+    LeaveCobwebs,
     /// Something that is no player destroys a thing or takes what it holds.
     DestroyThing(Thing),
     /// Something shot or thrown changes a block.
@@ -344,6 +349,7 @@ impl Action {
                 | Self::MobBreaks(_)
                 | Self::MobPlaces(_)
                 | Self::MobChanges(_)
+                | Self::LeaveCobwebs
                 | Self::DestroyThing(_)
                 | Self::RollVehicle
                 | Self::PushVehicle

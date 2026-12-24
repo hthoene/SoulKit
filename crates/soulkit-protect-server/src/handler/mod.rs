@@ -114,6 +114,8 @@ pub enum Topic {
     PickUp,
     /// Players dropping items.
     Drop,
+    /// Players fishing.
+    Fish,
 }
 
 /// What handlers are registered for: [`Topic`], or a type of the plugin with topics of its own.
@@ -206,6 +208,7 @@ impl Topic {
             Self::Pass => &[Action::PutOutSelf, Action::Trample],
             Self::PickUp => &[Action::PickUp],
             Self::Drop => &[Action::Drop],
+            Self::Fish => &[Action::Fish],
             Self::Thing => &[
                 Action::PlaceThing,
                 Action::PlaceVehicle,
@@ -327,6 +330,7 @@ const CHANGE: &[Action] = &[
     Action::MobPlaces(Mob::Enderman),
     Action::MobPlaces(Mob::Other),
     Action::MobChanges(Mob::Other),
+    Action::LeaveCobwebs,
     Action::Trample,
     Action::Shoot(Shot::Breaks),
 ];

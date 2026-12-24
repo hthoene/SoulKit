@@ -117,6 +117,7 @@ impl Squares {
             | Action::PressPlate
             | Action::PickUp
             | Action::Drop
+            | Action::Fish
             | Action::CrossTripwire
             | Action::SetOffSensor
             | Action::TiltDripleaf
@@ -152,6 +153,7 @@ impl Squares {
             | Action::MobBreaks(_)
             | Action::MobPlaces(_)
             | Action::MobChanges(_)
+            | Action::LeaveCobwebs
             | Action::DestroyThing(_)
             | Action::Shoot(_)
             | Action::MakePortal
@@ -392,6 +394,8 @@ mod tests {
                     "no: NotYours"
                 ),
                 ("a player makes a portal next door", "no: NotYours"),
+                ("a player fishes next door", "no: NotYours"),
+                ("a dying player leaves cobwebs next door", "no: NotYours"),
                 ("a wolf bites a sheep next door", "no: Crosses"),
                 ("a creeper hurts a sheep over the edge", "no: Crosses"),
                 ("a creeper explodes near the edge", "all but 1, 2"),

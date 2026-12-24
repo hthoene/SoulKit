@@ -175,6 +175,7 @@ pub(super) const ROWS: &[Row] = &[
         Action::WeatherCopper,
         &["exposed_*", "weathered_*", "oxidized_*"],
     ),
+    grows(Action::LeaveCobwebs, &["cobweb"]),
     vanishes(
         Action::DryCoral,
         &["#corals", "#wall_corals", "#coral_blocks"],

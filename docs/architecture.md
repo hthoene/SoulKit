@@ -757,7 +757,7 @@ flowchart LR
 | **State** | reading without a lock, swapping as a whole | what is in it |
 | **Movement** | who reached another block, on foot, riding or by teleport; setting back | where a player is, who may enter, what is said on the way |
 | **Effects on players** | game mode, flight, speeds, status effects, time, weather, healing, feeding: applied, compared, taken back, also after a crash | which values hold where |
-| **Contract** | registering while something is protected, translating `may` | the answer, `may_area` |
+| **Contract** | registering while something is protected, translating `may` and `may_area`, a box answered block by block | the answer; a faster one for a box; what tools may less than hands |
 
 **Not shared,** although two plugins may have it: greetings and titles, blocked commands, flags with their kinds and storage, bypass permissions, commands. The rules differ, and the common rest is a few lines. What only one plugin needs stays there and moves when a second one gets it (7).
 
@@ -785,7 +785,7 @@ flowchart LR
 | `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
 | `players` | who is online and where, the last step |
 | `movement` | the trait `Follows`: who reaches another block and how, setting back; the effects on the server, the event between two plugins, the notes on disk |
-| `contract` | `Answers`: a plugin as the one who answers others; `Contract`: registering at Soulshale's protection contract, translating `may` |
+| `contract` | `Answers`: a plugin as the one who answers others; `Contract`: registering at Soulshale's protection contract, translating `may` and `may_area`; `Edit`: a tool's question for a box |
 
 ### 12.3 The interface
 

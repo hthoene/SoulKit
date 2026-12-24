@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
 
 use soulkit_protect::effect::Effects;
 use soulkit_server::sdk::scheduler::TaskId;
@@ -17,6 +18,8 @@ pub struct Walks(Arc<Shared>);
 
 #[derive(Debug)]
 struct Shared {
+    /// Ticks count from here.
+    started: Instant,
     /// The number of the event in which plugins talk to each other.
     event: u32,
     notes: Notes,
@@ -41,18 +44,24 @@ pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Walks {
-    /// Belongs into `load`. The earlier game modes are noted down in `folder`, a file for each
-    /// player who has another one at the moment.
+    /// Belongs into `load`. What players get back later is noted down in `folder`, a file for each
+    /// player who has something else at the moment.
     pub fn new<P: ConcurrentPlugin>(
         load: &mut Load<P, soulkit_server::sdk::Concurrent>,
         folder: PathBuf,
     ) -> Result<Self> {
         Ok(Self(Arc::new(Shared {
+            started: Instant::now(),
             event: load.event_kind(stage::EVENT)?,
             notes: Notes::new(folder),
             is_followed: AtomicBool::new(false),
             is_looking: AtomicBool::new(false),
         })))
+    }
+
+    /// The ticks since the start, as many as there should have been.
+    pub(super) fn now(&self) -> u64 {
+        u64::try_from(self.0.started.elapsed().as_millis() / 50).unwrap_or(u64::MAX)
     }
 
     pub(super) fn event(&self) -> u32 {

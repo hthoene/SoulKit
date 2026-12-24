@@ -204,10 +204,11 @@ def test_build(wasm):
     settings.write_text(right)
     texts = settings.parent / "lang"
     texts.mkdir()
-    changed = {"warps.list.none": "Nothing here.", "warps.common.usage": "Like this: %s", "warps.x": ""}
+    changed = {"warps.list.none": "Nothing here, {nobody_knows}.", "warps.common.usage": "Like this: %s", "warps.x": ""}
     (texts / "en_us.json").write_text(json.dumps(changed))
     ask("warps reload", r"lang/en_us\.json: warps\.x: There is no such text")
-    ask("warps", "Nothing here")
+    # Nobody has a value for it.
+    ask("warps", r"Nothing here, \{nobody_knows\}\.")
     ask("delwarp home", "Like this: /delwarp <warp>")
     if bot := os.environ.get("LOADBOT"):
         at = test_player(server, bot, build)

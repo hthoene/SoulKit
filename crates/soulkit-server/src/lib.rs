@@ -55,6 +55,7 @@
 #![forbid(unsafe_code)]
 
 pub mod background;
+mod fillers;
 pub mod kit;
 pub mod players;
 pub mod register;

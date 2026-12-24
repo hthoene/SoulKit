@@ -2,12 +2,16 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## 0.1.16 (2026-12-24)
+## 0.1.17 (2026-12-24)
 
 - `soulkit-protect` and `soulkit-protect-server`, new here: everything a plugin that protects places needs around its own rules. From an event to the question "may this subject do this here?", from the answer to the refusal, handlers that rest while nothing needs them, who enters and leaves, effects on players, and answers for other plugins that ask the server. They come from SoulGuard with their history; [section 12 of the design](docs/architecture.md#12-protecting-places) describes them. Plugins that do not name them compile and link nothing of them.
 - For plugins that had them by path: `Action` has two new variants, `Fish` (casting a fishing rod and catching something with it) and `LeaveCobwebs` (somebody dies with the effect "weaving"; Soulshale reports it after beta.38). A `match` over all actions needs an arm for each; `Topic::Fish` rests unless the plugin has a say in it.
 - `scripts/lint.py` also checks the crates for protection: no word and no dependency of one plugin, and every handler registered through `Handlers::add`, in the library as in plugins that use it.
 - `scripts/bench.sh` runs the benchmarks.
+
+## 0.1.16 (2026-12-24)
+
+- Texts an admin has changed can have placeholders of other plugins, `{luckperms_prefix}`. `Texts` fills them in for the player who gets the message; a plugin does nothing for it. What a message puts into a text is never searched for them.
 
 ## 0.1.15 (2026-12-24)
 

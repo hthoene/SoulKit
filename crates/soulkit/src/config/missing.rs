@@ -86,15 +86,13 @@ pub(super) fn changed(text: &str, from: &[Part], to: &[Part]) -> Option<Changed>
             result = added;
         }
     }
+    let there = leaves(&result).unwrap_or_default();
     let is_there = |key: &String, value: &str| {
-        let mut leaves = leaves(&result).into_iter().flatten();
-        leaves.any(|leaf| leaf.key == *key && result.get(leaf.value..leaf.end) == Some(value))
+        let mut there = there.iter();
+        there.any(|leaf| leaf.key == *key && result.get(leaf.value..leaf.end) == Some(value))
     };
     let left = wanted.iter().filter(|(key, value)| !is_there(key, value));
-    let has_table = |part: &&Part| {
-        let mut leaves = leaves(&result).into_iter().flatten();
-        leaves.any(|leaf| is_within(&leaf.key, &part.path))
-    };
+    let has_table = |part: &&Part| there.iter().any(|leaf| is_within(&leaf.key, &part.path));
     let tables = to.iter().filter(is_new_table);
     let tables = tables.filter(|part| !has_table(part));
     let left = left.map(|(key, _)| key.clone());

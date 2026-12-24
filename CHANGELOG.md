@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.2.3 (2026-12-24)
+
+- `Group::alone`: the command that runs when only the first word of a group is typed, for plugins with a help of their own. Without it all commands are listed as before.
+
 ## 0.2.2 (2026-12-24)
 
 - `soulkit-protect-server`: a plugin can have a second set of rules, asked after the first and only about what that has let happen. It `Holds` them and says when they are switched off; `Kept::beside` shares the players and the catalog, `handler::add_beside` takes in the shared handlers once more, `Handlers::only` leaves out topics these rules never have a say in. Nothing changes for a plugin with one set of rules.
@@ -10,7 +14,6 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 - `Texts::repeat_after`: how long a player waits until the same line is told again right after itself, answers to commands included. Another line and answers of several lines come at once. Nothing changes without it.
 - `Message::colored`: a text a player has typed, with the colours and formats of its markup and nothing else of it: no clicks, no placeholders.
-- `Group::alone`: the command that runs when only the first word of a group is typed, for plugins with a help of their own. Without it all commands are listed as before.
 - `Kit::run` runs a line as if a player had typed it, such as for a click in a menu.
 
 ## 0.2.0 (2026-12-24)

@@ -10,6 +10,7 @@ use std::collections::btree_map::Entry;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError, RwLock};
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use soulkit::command::Sender;
@@ -20,6 +21,7 @@ use soulkit::texts::{self, Overrides};
 use soulshale_plugin::{Player, Result, Text, Uuid, info, services, translations, warn};
 
 use crate::fillers::{self, Fillers};
+use crate::repeats::Repeats;
 
 /// The language of the console and of players whose language has no texts.
 const LOCALE: &str = "en_us";
@@ -50,6 +52,8 @@ pub struct Texts {
     palette: RwLock<Option<Palette>>,
     /// What stands in front of answers.
     prefix: RwLock<Option<Message>>,
+    /// What players were told last.
+    repeats: Repeats,
     renamed: OnceLock<Renamed>,
     /// The texts of the package that an admin has changed, by language and key.
     originals: Mutex<BTreeMap<(String, String), String>>,
@@ -65,6 +69,7 @@ impl Texts {
             is_legacy: AtomicBool::new(false),
             palette: RwLock::new(None),
             prefix: RwLock::new(None),
+            repeats: Repeats::new(),
             renamed: OnceLock::new(),
             originals: Mutex::new(BTreeMap::new()),
             fillers: Fillers::new(),
@@ -88,6 +93,13 @@ impl Texts {
     /// plugin anyway.
     pub fn use_prefix(&self, prefix: Option<Message>) {
         *self.prefix.write().unwrap_or_else(PoisonError::into_inner) = prefix;
+    }
+
+    /// Sets how long [`send`](Self::send) waits until a player reads the same line again right
+    /// after itself, at any time; zero, which is so until then: not at all. Another line comes at
+    /// once, and so do answers of several lines.
+    pub fn repeat_after(&self, wait: Duration) {
+        self.repeats.set(wait);
     }
 
     /// Texts an admin has changed under an earlier key go on counting. Once, before they are read.
@@ -283,8 +295,14 @@ impl Texts {
     }
 
     /// Tells somebody something; what is for no player goes to the log. Of several lines only the
-    /// first one gets the [prefix](Self::use_prefix).
+    /// first one gets the [prefix](Self::use_prefix). A line the player has just read can be left
+    /// out, see [`repeat_after`](Self::repeat_after).
     pub fn send(&self, to: Sender, lines: Vec<Message>) {
+        if let Sender::Player(player) = to
+            && !self.repeats.is_news(player, &lines, Instant::now())
+        {
+            return;
+        }
         for (at, line) in lines.into_iter().enumerate() {
             if let Sender::Player(uuid) = to {
                 let uuid = Uuid::from_u128(uuid);

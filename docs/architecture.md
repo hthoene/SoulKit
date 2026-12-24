@@ -579,8 +579,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.20" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.20" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.21" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.21" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.21 (2026-12-24)
+
+- `Texts::repeat_after`: how long a player waits until the same line is told again right after itself, answers to commands included. Another line and answers of several lines come at once. Nothing changes without it.
+
 ## 0.1.20 (2026-12-24)
 
 - `settings!` with `#[underscores]` takes the names of the fields as keys exactly as they are, `r#type` as `type`: for files whose names admins know from elsewhere.

@@ -107,6 +107,10 @@ pub enum Click {
     Suggest(String),
     /// Copies a text.
     Copy(String),
+    /// Opens a web address in the player's browser, once they have agreed to it. It begins with
+    /// `http://` or `https://`; the client takes no message with another one, so the click of any
+    /// other is left out.
+    Open(String),
 }
 
 impl Click {
@@ -116,6 +120,7 @@ impl Click {
             Self::Run(command) => ("common.click.run", command, Tone::Command),
             Self::Suggest(command) => ("common.click.suggest", command, Tone::Command),
             Self::Copy(text) => ("common.click.copy", text, Tone::Value),
+            Self::Open(address) => ("common.click.open", address, Tone::Value),
         };
         Message::new(key).arg(Message::text(text.trim_end()).tone(tone))
     }

@@ -469,9 +469,19 @@ fn event(click: &Click) -> Option<(String, Value)> {
         Click::Run(command) => json!({ "action": "run_command", "command": command }),
         Click::Suggest(command) => json!({ "action": "suggest_command", "command": command }),
         Click::Copy(text) => json!({ "action": "copy_to_clipboard", "value": text }),
+        Click::Open(address) if is_web(address) => json!({ "action": "open_url", "url": address }),
         _ => return None,
     };
     Some(("click_event".to_owned(), click))
+}
+
+fn is_web(address: &str) -> bool {
+    let (scheme, rest) = address.split_once("://").unwrap_or_default();
+    let is_known = ["http", "https"]
+        .iter()
+        .any(|known| scheme.eq_ignore_ascii_case(known));
+    let is_odd = |c: char| c.is_whitespace() || c.is_control() || "\"<>\\^`{|}".contains(c);
+    is_known && !rest.is_empty() && !rest.contains(is_odd)
 }
 
 /// Shows a function every text of a component in the order they are read; not those that only
@@ -535,6 +545,20 @@ mod tests {
         ]);
         let expected: Value = serde_json::from_str(Text::from(expected).as_str()).unwrap();
         assert_eq!(json(&message), expected);
+    }
+
+    #[test]
+    fn only_web_addresses_can_be_opened() {
+        let click = |address: &str| {
+            let message = Message::text("here").click(Click::Open(address.to_owned()));
+            json(&message).get("click_event").cloned()
+        };
+        let address = "https://example.com/a?b=1#c";
+        let opens = json!({ "action": "open_url", "url": address });
+        assert_eq!(click(address), Some(opens));
+        for wrong in ["example.com", "file:///etc/a", "https://", "https://a b"] {
+            assert_eq!(click(wrong), None, "{wrong}");
+        }
     }
 
     #[test]

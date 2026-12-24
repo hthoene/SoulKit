@@ -1,5 +1,6 @@
 {
   "common.click.copy": "Click to copy %s",
+  "common.click.open": "Click to open %s",
   "common.click.run": "Click to run %s",
   "common.click.suggest": "Click to write %s into the chat field",
   "common.config.no-place": "The file has no place for this setting. It holds until the next start; write it into the file yourself.",

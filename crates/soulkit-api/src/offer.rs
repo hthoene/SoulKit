@@ -71,8 +71,15 @@ impl Watch for () {}
 ///         name: String,
 ///     }
 /// }
+/// record! {
+///     /// How hungry it is.
+///     pub struct Hunger {
+///         /// From 0 to 10.
+///         hunger: u32,
+///     }
+/// }
 ///
-/// const HUNGER: Function<Animal, u32> = Function::open("animal.hunger", "From 0 to 10.");
+/// const HUNGER: Function<Animal, Hunger> = Function::open("animal.hunger", "How hungry it is.");
 ///
 /// struct Zoo;
 ///
@@ -80,7 +87,7 @@ impl Watch for () {}
 ///     fn load(load: &mut Load<Self>) -> Result<Self> {
 ///         Offer::new(load, "zoo", (1, 0))
 ///             .function(&HUNGER, |_, _, _, animal| match animal.name.as_str() {
-///                 "lion" => Ok(9),
+///                 "lion" => Ok(Hunger { hunger: 9 }),
 ///                 name => Err(Refused::not_found(&format!("animal {name}")).into()),
 ///             })
 ///             .register()?;

@@ -6,6 +6,8 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 - New crate `soulkit-api`: functions, events and orders between plugins as types that both sides share. `record!` describes a request or an answer once; unknown fields in a request are refused by name.
 - `soulkit_server::api` offers such functions. `Gate` heeds the settings, `Orders` runs each order once and tells its end once, `Extensions` finds what other plugins add, whichever starts first or is reloaded.
+- `examples/warps` offers functions, orders and an extension, and the new `examples/tour` uses them. `scripts/interface.py` tries both, native and WASM, and a plugin in Java on real servers.
+- `scripts/lint.py` and `scripts/project.py` are shared files and have changed: Java code is allowed in `examples/tour/java`, and the variable `PLUGIN` names the plugin to build.
 - `api_settings!` declares the settings `[api]` (switched off, plugins shut out, open orders, changes in the log), with more of the plugin's own; `config::Api` is ready to use.
 - `testing::Reference::plain` starts a reference without language files, and `text` adds Markdown.
 

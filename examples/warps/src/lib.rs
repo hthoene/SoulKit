@@ -2,11 +2,12 @@
 //! `/editwarp [warp]` with `delay`, `favourite`, `give`, `invite` and `confirm`.
 //!
 //! A plugin has one type that says what its commands may use ([`Warps`]), one file per command
-//! below `commands`, its data and settings in `state`, and this file, which connects them to the
-//! server.
+//! below `commands`, its data and settings in `state`, what it offers to other plugins in `api`,
+//! and this file, which connects them to the server.
 
 #![deny(unsafe_code)]
 
+mod api;
 mod commands;
 mod state;
 
@@ -17,6 +18,7 @@ use soulkit::message::Message;
 use soulkit_server::sdk::{self, data_dir, prelude::*};
 use soulkit_server::{Act, Kit};
 
+use crate::api::Interface;
 use crate::state::State;
 
 /// What the library has to know about the plugin.
@@ -33,10 +35,11 @@ pub type Command = soulkit::command::Command<Warps>;
 
 struct WarpsPlugin {
     state: Arc<State>,
+    interface: Arc<Interface>,
 }
 
-impl Plugin for WarpsPlugin {
-    fn load(load: &mut Load<Self>) -> Result<Self> {
+impl ConcurrentPlugin for WarpsPlugin {
+    fn load(load: &mut Load<Self, sdk::Concurrent>) -> Result<Self> {
         let (state, problems) = State::open(&data_dir()?);
         let state = Arc::new(state);
         let own = Arc::clone(&state);
@@ -51,18 +54,23 @@ impl Plugin for WarpsPlugin {
                 texts.send(Sender::Player(player), vec![hello]);
             }
         });
-        Ok(Self { state })
+        let interface = Interface::load(load, &state)?;
+        Ok(Self { state, interface })
     }
 
-    fn enable(&mut self, _: &Ctx<'_>) -> Result<()> {
+    fn enable(&self, ctx: &Ctx<'_>) -> Result<()> {
+        if let Some(added) = self.state.added.get() {
+            added.look(ctx);
+        }
         self.state.travellers.enable()
     }
 
-    fn disable(&mut self, _: &Ctx<'_>) -> Result<()> {
+    fn disable(&self, ctx: &Ctx<'_>) -> Result<()> {
+        self.interface.finish(ctx);
         self.state.saving.finish();
         self.state.travellers.finish();
         Ok(())
     }
 }
 
-sdk::export_plugin!(WarpsPlugin);
+sdk::export_plugin!(concurrent WarpsPlugin);

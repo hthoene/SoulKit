@@ -127,7 +127,9 @@ impl<D: Description> Extensions<D> {
             .handle(move |_, _, api| {
                 let version = (api.major(), api.minor());
                 if let Some(plugin) = this.0.adds(api.name(), api.plugin()) {
-                    this.soon(&plugin, move |this, _, plugin| this.came(plugin, version));
+                    this.soon(&plugin, move |this, ctx, plugin| {
+                        this.came(ctx, plugin, version);
+                    });
                 }
                 Ok(())
             })?;
@@ -143,8 +145,9 @@ impl<D: Description> Extensions<D> {
         Ok(())
     }
 
-    /// Asks the plugins that are there already, and has their answers before it returns. In
-    /// `enable`, and in a task on the global owner after the settings have changed.
+    /// Asks the plugins that are there already, and has their answers before it returns. Asks again
+    /// whoever gave no good answer, for the operator may have allowed it meanwhile. In
+    /// `enable`, and by [`look_soon`](Self::look_soon) after the settings have changed.
     pub fn look(&self, ctx: &Ctx<'_>) {
         let there = match apis() {
             Ok(there) => there,
@@ -168,7 +171,7 @@ impl<D: Description> Extensions<D> {
             self.gone(ctx, &plugin);
         }
         for (plugin, version) in there {
-            let is_known = self.0.found().by_plugin.contains_key(&plugin);
+            let is_known = self.0.found().is_settled(&plugin);
             if is_known || !self.fits(&plugin, version) {
                 continue;
             }
@@ -176,10 +179,22 @@ impl<D: Description> Extensions<D> {
             match api.call(ctx, &describe::<D>(), ()) {
                 // It is in the middle of something.
                 Err(Fault::Failed(busy)) if busy.code() == ErrorCode::Busy => {
-                    self.ask_later(&plugin, ticket, api);
+                    self.ask_later(ctx, &plugin, (ticket, api));
                 }
                 answer => self.heard(ctx, &plugin, (ticket, api), answer),
             }
+        }
+    }
+
+    /// [`look`](Self::look) in a task. After the settings have changed, from any thread.
+    pub fn look_soon(&self) {
+        let this = self.clone();
+        let task = scheduler::run_on(Owner::Global, 0, move |ctx| {
+            this.look(ctx);
+            Ok(())
+        });
+        if let Err(problem) = task {
+            error!("what other plugins add is not asked: {problem}");
         }
     }
 
@@ -216,23 +231,22 @@ impl<D: Description> Extensions<D> {
     }
 
     /// A plugin offers what it adds, for the first time or anew.
-    fn came(&self, plugin: &Arc<str>, version: (u32, u32)) {
+    fn came(&self, ctx: &Ctx<'_>, plugin: &Arc<str>, version: (u32, u32)) {
         if self.fits(plugin, version) {
-            let (ticket, api) = self.0.ask(plugin);
-            self.ask_later(plugin, ticket, api);
+            let asked = self.0.ask(plugin);
+            self.ask_later(ctx, plugin, asked);
         }
     }
 
     /// Its `enable` may still be running, so the question comes in a task of its own.
-    fn ask_later(&self, plugin: &Arc<str>, ticket: u64, api: &'static Api) {
+    fn ask_later(&self, ctx: &Ctx<'_>, plugin: &Arc<str>, (ticket, api): (u64, &'static Api)) {
         let (this, about) = (self.clone(), Arc::clone(plugin));
         let asked = api.call_later(Owner::Global, &describe::<D>(), (), move |ctx, answer| {
             this.heard(ctx, &about, (ticket, api), answer);
             Ok(())
         });
-        // Whoever is gone again needs no line in the log.
-        if let Err(Fault::Failed(problem)) = asked {
-            self.report(plugin, Err(problem));
+        if let Err(fault) = asked {
+            self.heard(ctx, plugin, (ticket, api), Err(fault));
         }
     }
 
@@ -255,6 +269,7 @@ impl<D: Description> Extensions<D> {
         match answer {
             Ok(adds) => (self.0.hears)(ctx, News::Came { plugin, api, adds }),
             Err(fault) => {
+                // Whoever is gone again needs no line in the log.
                 if !matches!(fault, Fault::Missing(_)) {
                     self.report(&plugin, Err(fault.into()));
                 }
@@ -308,6 +323,8 @@ struct Found {
 struct Known {
     /// The last question. Answers to earlier ones no longer count.
     question: u64,
+    /// Whether the answer is still to come.
+    is_open: bool,
     /// Whether it was told what the plugin adds.
     is_told: bool,
 }
@@ -330,7 +347,11 @@ impl Found {
         self.questions += 1;
         let question = self.questions;
         let is_told = self.by_plugin.get(plugin).is_some_and(|k| k.is_told);
-        let known = Known { question, is_told };
+        let known = Known {
+            question,
+            is_open: true,
+            is_told,
+        };
         self.by_plugin.insert(Arc::clone(plugin), known);
         question
     }
@@ -340,11 +361,18 @@ impl Found {
         let Some(known) = known.filter(|known| known.question == question) else {
             return Step::Stale;
         };
+        known.is_open = false;
         match (std::mem::replace(&mut known.is_told, is_good), is_good) {
             (_, true) => Step::Came,
             (true, false) => Step::Gone,
             (false, false) => Step::Nothing,
         }
+    }
+
+    /// Whether there is nothing to ask: it is told what the plugin adds, or soon will be.
+    fn is_settled(&self, plugin: &str) -> bool {
+        let known = self.by_plugin.get(plugin);
+        known.is_some_and(|known| known.is_open || known.is_told)
     }
 
     /// Answers whether somebody has heard of it.
@@ -412,10 +440,14 @@ mod tests {
     fn a_description_that_fails_leaves_nothing_behind() {
         let (arctic, mut found) = (plugin("arctic"), Found::default());
         let first = found.ask(&arctic);
+        assert!(found.is_settled(&arctic));
         assert_eq!(found.heard(&arctic, first, false), Step::Nothing);
+        // The next look asks again.
+        assert!(!found.is_settled(&arctic));
         assert!(!found.gone(&arctic));
         let (second, _) = (found.ask(&arctic), found.ask(&plugin("tropics")));
         found.heard(&arctic, second, true);
+        assert!(found.is_settled(&arctic));
         // It offers something else while it runs, and that is broken.
         let third = found.ask(&arctic);
         assert_eq!(found.heard(&arctic, third, false), Step::Gone);

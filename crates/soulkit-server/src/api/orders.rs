@@ -5,7 +5,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
-use soulkit_api::{Event, Reason, Refused, Value};
+use soulkit_api::{Event, Reason, Refused, Taken, Value};
 use soulshale_plugin::{Ctx, Uuid};
 
 use super::Tell;
@@ -24,7 +24,7 @@ const REMEMBERED_MS: u64 = 60 * 60 * 1000;
 /// ```no_run
 /// use std::sync::Arc;
 ///
-/// use soulkit_api::{Event, Fault, record};
+/// use soulkit_api::{Event, Fault, Taken, record};
 /// use soulkit_server::api::{Entered, Gate, Orders};
 /// use soulkit_server::sdk::{Ctx, Uuid};
 ///
@@ -43,14 +43,15 @@ const REMEMBERED_MS: u64 = 60 * 60 * 1000;
 ///
 /// /// What the function for the order does. `animal` is all it takes to wash it.
 /// fn wash(orders: &Orders<Arc<str>, Washed>, gate: &Gate, by: &str, id: Uuid, animal: Arc<str>)
-/// -> Result<(), Fault> {
+/// -> Result<Taken<Washed>, Fault> {
 ///     let most = gate.most_open_orders();
-///     if let Entered::New = orders.enter(by, id, most, animal)? {
-///         // Begin with it. When it is over, on any thread:
-///         let plugin = by.to_owned();
-///         orders.end(by, id, Washed { id, plugin, is_clean: true });
+///     if let Entered::Known(state) = orders.enter(by, id, most, animal)? {
+///         return Ok(state.into());
 ///     }
-///     Ok(())
+///     // Begin with it. When it is over, on any thread:
+///     let plugin = by.to_owned();
+///     orders.end(by, id, Washed { id, plugin, is_clean: true });
+///     Ok(Taken { end: None })
 /// }
 ///
 /// /// In `disable`, when all work has stopped.
@@ -81,6 +82,17 @@ pub enum State<T, E> {
     Open(T),
     /// It is over.
     Ended(E),
+}
+
+/// What the function that takes the order answers.
+impl<T, E> From<State<T, E>> for Taken<E> {
+    fn from(state: State<T, E>) -> Self {
+        let end = match state {
+            State::Open(_) => None,
+            State::Ended(end) => Some(end),
+        };
+        Self { end }
+    }
 }
 
 /// What became of the wish to enter an order.
@@ -279,10 +291,16 @@ impl<T, E> Known<T, E> {
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
+    use std::collections::BTreeMap;
 
     use super::*;
 
-    const DONE: Event<Vec<u32>> = Event::new("zoo:done", "");
+    type End = BTreeMap<String, u32>;
+    const DONE: Event<End> = Event::new("zoo:done", "");
+
+    fn over(number: u32) -> End {
+        [("number".to_owned(), number)].into()
+    }
 
     fn id(number: u128) -> Uuid {
         Uuid::from_u128(number)
@@ -296,14 +314,14 @@ mod tests {
         assert_eq!(enter("jobs", 1), Entered::Known(State::Open("work")));
         // Another plugin may have made up the same one.
         assert_eq!(enter("shop", 1), Entered::New);
-        assert!(orders.end("jobs", id(1), vec![1]));
-        assert!(!orders.end("jobs", id(1), vec![2]) && !orders.end("jobs", id(3), vec![3]));
-        assert_eq!(enter("jobs", 1), Entered::Known(State::Ended(vec![1])));
+        assert!(orders.end("jobs", id(1), over(1)));
+        assert!(!orders.end("jobs", id(1), over(2)) && !orders.end("jobs", id(3), over(3)));
+        assert_eq!(enter("jobs", 1), Entered::Known(State::Ended(over(1))));
         assert_eq!(orders.state("shop", id(1)), Some(State::Open("work")));
         assert_eq!(orders.state("nobody", id(1)), None);
         assert_eq!(
             (orders.tell.next(), orders.tell.next()),
-            (Some(vec![1]), None)
+            (Some(over(1)), None)
         );
     }
 
@@ -321,7 +339,7 @@ mod tests {
         // A known one is no new one, and others have their own.
         assert!(orders.enter("jobs", id(5), 64, ()).is_ok());
         assert!(orders.enter("shop", id(64), 64, ()).is_ok());
-        orders.end("jobs", id(5), vec![]);
+        orders.end("jobs", id(5), over(0));
         assert_eq!(orders.enter("jobs", id(64), 64, ()), Ok(Entered::New));
     }
 
@@ -333,14 +351,14 @@ mod tests {
             let (told, entered) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
             let enter = |number: u32| {
                 let new = orders.enter("jobs", id(number.into()), 9, ());
-                entered.borrow_mut().extend(new.ok().map(|_| vec![number]));
+                entered.borrow_mut().extend(new.ok().map(|_| over(number)));
             };
             let steps: [&dyn Fn(); 5] = [
                 &|| enter(1),
                 &|| enter(2),
-                &|| _ = orders.end("jobs", id(1), vec![1]),
+                &|| _ = orders.end("jobs", id(1), over(1)),
                 &|| told.borrow_mut().extend(orders.tell.next()),
-                &|| _ = orders.end("jobs", id(1), vec![1]),
+                &|| _ = orders.end("jobs", id(1), over(1)),
             ];
             for (at, step) in steps.into_iter().enumerate() {
                 if at == stops_at {
@@ -349,9 +367,9 @@ mod tests {
                 step();
             }
             // The work that was stopped ends at the same time as the plugin.
-            orders.end("jobs", id(2), vec![2]);
-            orders.end_all(|open| vec![u32::try_from(open.id.to_u128()).unwrap()]);
-            orders.end("jobs", id(2), vec![2]);
+            orders.end("jobs", id(2), over(2));
+            orders.end_all(|open| over(u32::try_from(open.id.to_u128()).unwrap()));
+            orders.end("jobs", id(2), over(2));
             let mut told = told.into_inner();
             told.extend(std::iter::from_fn(|| orders.tell.next()));
             told.sort_unstable();

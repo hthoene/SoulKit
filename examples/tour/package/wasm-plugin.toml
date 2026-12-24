@@ -1,0 +1,6 @@
+# The manifest of the WASM build. `scripts/package.sh` fills in the version.
+id = "tour"
+name = "Tour"
+version = "@version@"
+description = "Uses Warps through its interface. The second example of SoulKit."
+website = "https://github.com/hthoene/SoulKit"

@@ -15,7 +15,7 @@
 //!
 //! use soulkit::config::{self, Current};
 //! use soulkit::settings;
-//! use soulkit_api::Function;
+//! use soulkit_api::{Function, record};
 //! use soulkit_server::api::{Gate, offer};
 //! use soulkit_server::sdk::{data_dir, prelude::*};
 //!
@@ -26,8 +26,15 @@
 //!     }
 //! }
 //!
-//! /// Belongs into a small crate of its own, so that other plugins can use it.
-//! const VISITORS: Function<(), u32> = Function::open("visitors.count", "How many there are.");
+//! // These belong into a small crate, so that other plugins can use them.
+//! record! {
+//!     /// Who is there.
+//!     pub struct Visitors {
+//!         /// How many.
+//!         count: u32,
+//!     }
+//! }
+//! const VISITORS: Function<(), Visitors> = Function::open("visitors.get", "Who is there.");
 //!
 //! struct Zoo;
 //!
@@ -36,7 +43,7 @@
 //!         let (settings, _) = Current::<Settings>::open(data_dir()?.join("config.toml"));
 //!         let gate = Gate::new(move || settings.get(), |settings| &settings.api);
 //!         offer(load, "zoo", (1, 0), &gate)
-//!             .function(&VISITORS, |_, _, _, ()| Ok(42))
+//!             .function(&VISITORS, |_, _, _, ()| Ok(Visitors { count: 42 }))
 //!             .register()?;
 //!         Ok(Self)
 //!     }

@@ -11,15 +11,23 @@ use crate::value::{Unknown, Value};
 /// after the plugin was reloaded.
 ///
 /// ```no_run
-/// use soulkit_api::{Api, Fault, Function};
+/// use soulkit_api::{Api, Fault, Function, record};
 /// use soulshale_plugin::Ctx;
 ///
+/// record! {
+///     /// Who is there.
+///     pub struct Visitors {
+///         /// How many.
+///         count: u32,
+///     }
+/// }
+///
 /// static ZOO: Api = Api::new("zoo", (1, 0));
-/// const VISITORS: Function<(), u32> = Function::open("visitors.count", "How many there are.");
+/// const VISITORS: Function<(), Visitors> = Function::open("visitors.get", "Who is there.");
 ///
 /// fn is_crowded(ctx: &Ctx<'_>) -> Result<bool, Fault> {
 ///     match ZOO.call(ctx, &VISITORS, ()) {
-///         Ok(visitors) => Ok(visitors > 100),
+///         Ok(visitors) => Ok(visitors.count > 100),
 ///         // No zoo, no crowd.
 ///         Err(Fault::Missing(_)) => Ok(false),
 ///         Err(fault) => Err(fault),

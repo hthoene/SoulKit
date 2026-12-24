@@ -418,7 +418,7 @@ fn a_part_of_a_list_has_its_bounds() {
 fn the_page_about_an_interface_comes_from_the_types() {
     const CHANGE: Function<Everything, Page<Change>> =
         Function::change("zoo.change", "Changes the zoo.");
-    const LOOK: Function<(), Deed> = Function::open("zoo.look", "Looks.");
+    const LOOK: Function<(), ()> = Function::open("zoo.look", "Looks.");
     const DONE: Event<Change> = Event::new("zoo:done", "An order is over.");
     let mut page = Reference::plain("Zoo", "Version 1.0.");
     page.function(&CHANGE);
@@ -441,8 +441,7 @@ fn the_page_about_an_interface_comes_from_the_types() {
          before. |",
         "Looks. Open: every plugin may call it.",
         "Request: no fields.",
-        "Answer: a word.",
-        "Words; later versions may have more:",
+        "Answer: no fields.",
         "Words of `do`; later versions may have more:",
         "- `move`: It moves to another cage.",
     ] {

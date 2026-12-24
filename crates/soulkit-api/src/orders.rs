@@ -6,6 +6,7 @@ use std::fmt;
 use std::hash::{BuildHasher, Hasher};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use soulshale_plugin::calls::Data;
 use soulshale_plugin::{
     Ctx, Error, ErrorCode, Load, Mode, Result as SdkResult, Uuid, error, event,
 };
@@ -13,8 +14,9 @@ use soulshale_plugin::{
 use crate::api::Api;
 use crate::events::Event;
 use crate::function::Function;
+use crate::record::Reader;
 use crate::refused::Fault;
-use crate::value::Value;
+use crate::value::{Field, Fields, Form, Unknown, Value, Wrong};
 
 /// A new id for an order: a random UUID.
 pub fn new_id() -> Uuid {
@@ -36,12 +38,52 @@ pub enum Outcome<E> {
     Lost,
 }
 
+/// What a function that takes an order answers: whether the order is over already, as it is if the
+/// same one was given before.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Taken<E> {
+    /// The end, as the event tells it. `None`: it waits or runs, and the event will come.
+    pub end: Option<E>,
+}
+
+impl<E: Value> Fields for Taken<E> {}
+
+impl<E: Value> Value for Taken<E> {
+    fn form() -> Form {
+        let mut form = Form::new("fields");
+        form.fields.0.push('.');
+        form.fields.1.push(Field {
+            name: END,
+            about: "How the order has ended, as the event says it. Missing: not yet.",
+            form: E::form(),
+            missing: Some(String::new()),
+        });
+        form
+    }
+
+    fn into_data(self) -> Data {
+        let end = self.end.map(|end| (END.to_owned(), end.into_data()));
+        Data::Fields(end.into_iter().collect())
+    }
+
+    fn read(data: &Data, unknown: Unknown) -> Result<Self, Wrong> {
+        let end = Reader::new(data, &[END], unknown)?.take(END)?;
+        Ok(Self { end })
+    }
+
+    fn size(&self) -> usize {
+        10 + self.end.as_ref().map_or(0, Value::size)
+    }
+}
+
+const END: &str = "end";
+
 type End<E> = Box<dyn FnOnce(&Ctx<'_>, Outcome<E>) -> SdkResult<()> + Send>;
 
 /// The orders this plugin has given another one, each with what shall happen at its end.
 ///
 /// ```no_run
-/// use soulkit_api::{Api, Event, Function, Orders, Outcome, orders::new_id, record};
+/// use soulkit_api::{Api, Event, Function, Orders, Outcome, Taken, orders::new_id, record};
 /// use soulshale_plugin::prelude::*;
 ///
 /// record! {
@@ -62,7 +104,7 @@ type End<E> = Box<dyn FnOnce(&Ctx<'_>, Outcome<E>) -> SdkResult<()> + Send>;
 /// }
 ///
 /// static ZOO: Api = Api::new("zoo", (1, 0));
-/// const WASH: Function<Wash, ()> = Function::change("animal.wash", "Washes an animal.");
+/// const WASH: Function<Wash, Taken<Washed>> = Function::change("animal.wash", "Washes an animal.");
 /// static ORDERS: Orders<Washed> =
 ///     Orders::new(&ZOO, Event::new("zoo:done", "An order is over."), |washed| washed.id);
 ///
@@ -138,28 +180,35 @@ impl<E: Value + Clone + 'static> Orders<E> {
     /// runs exactly once, on whatever thread tells the end, which can be before this returns.
     ///
     /// After an error here it does not run any more. If the error [is
-    /// unclear](Fault::is_unclear), the other plugin may have taken the order all the same: ask it
-    /// by the id.
-    pub fn start<Q: Value, A: Value>(
+    /// unclear](Fault::is_unclear), the other plugin may have taken the order all the same. Give it
+    /// again with the same id: it is not carried out twice, and if it is over by then, `end` runs at
+    /// once.
+    ///
+    /// If this plugin itself stops first, `end` is dropped, and the order goes on all the same.
+    pub fn start<Q: Value>(
         &self,
         ctx: &Ctx<'_>,
-        function: &Function<Q, A>,
+        function: &Function<Q, Taken<E>>,
         id: Uuid,
         request: Q,
         end: impl FnOnce(&Ctx<'_>, Outcome<E>) -> SdkResult<()> + Send + 'static,
-    ) -> Result<A, Fault> {
+    ) -> Result<(), Fault> {
         // Before the call, since the end can come first.
         if !self.open().put(id, Box::new(end)) {
             let what = "an order with this id is waiting for its end already";
             return Err(Error::new(ErrorCode::InvalidArgument, what).into());
         }
         let answer = self.api.call(ctx, function, request);
-        if answer.is_err() {
-            let end = self.open().take(id);
-            // Without the lock, since it may hold anything.
-            drop(end);
+        if let Ok(Taken { end: None }) = answer {
+            return Ok(());
         }
-        answer
+        // Without the lock from here on, since it may do and hold anything. Whatever the event tells
+        // later finds nothing any more.
+        let end = self.open().take(id);
+        match (answer?.end, end) {
+            (Some(ended), Some(end)) => Ok(end(ctx, Outcome::Ended(ended))?),
+            _ => Ok(()),
+        }
     }
 }
 

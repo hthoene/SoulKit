@@ -5,22 +5,50 @@ use soulkit::command::{Optional, Outcome};
 use soulkit::message::{Click, Message, Tone};
 use soulkit::{arguments, config};
 
+use crate::state::State;
 use crate::{Command, Warps};
+
+#[derive(Clone, Copy, Debug)]
+enum Deed {
+    Reload,
+    Kinds,
+}
+
+const DEEDS: Choice<Deed> = Choice(&[(&["reload"], Deed::Reload), (&["kinds"], Deed::Kinds)]);
 
 arguments! {
     struct Input for Warps {
-        reload: Option<()> = Optional(Choice(&[(&["reload"], ())])),
+        deed: Option<Deed> = Optional(DEEDS),
     }
 }
 
+/// The kinds of places other plugins add.
+fn kinds(state: &State) -> Message {
+    let labels = state.kinds.labels();
+    if labels.is_empty() {
+        return Message::new("list.no-kinds");
+    }
+    let labels = labels.into_iter().map(|(label, plugin)| format!("{label} ({plugin})"));
+    Message::new("list.kinds").arg(labels.collect::<Vec<_>>().join(", "))
+}
+
 pub const COMMAND: Command = Command::new(&["warps"], "warps.use", |given, call| {
-    if Input::read(given)?.reload.is_some() {
+    let deed = Input::read(given)?.deed;
+    if let Some(Deed::Kinds) = deed {
+        return Ok(kinds(call.own()).into());
+    }
+    if let Some(Deed::Reload) = deed {
         if !call.may("warps.reload") {
             return Err(Message::new("common.unknown-command").into());
         }
         let state = Arc::clone(call.own());
         return Ok(Outcome::later(move |caller| {
-            Ok(config::reloaded(&state.settings.reload(), &caller.reload_texts()).into())
+            let settings = state.settings.reload();
+            // Another plugin may be shut out now, or no longer.
+            if let Some(added) = state.added.get() {
+                added.look_soon();
+            }
+            Ok(config::reloaded(&settings, &caller.reload_texts()).into())
         }));
     }
     let about = call.about();

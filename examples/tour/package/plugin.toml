@@ -1,0 +1,8 @@
+# The package description of the native build. `scripts/package.sh` fills in the version.
+id = "tour"
+name = "Tour"
+version = "@version@"
+api = "1.0"
+library = "tour"
+description = "Uses Warps through its interface. The second example of SoulKit."
+website = "https://github.com/hthoene/SoulKit"

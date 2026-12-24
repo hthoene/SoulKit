@@ -7,7 +7,7 @@ use soulshale_plugin::calls::Data;
 
 use crate::record::Reader;
 use crate::refused::Fault;
-use crate::value::{Form, Unknown, Value, Wrong};
+use crate::value::{Fields, Form, Unknown, Value, Wrong};
 
 crate::record! {
     /// A part of a long list. The next part is asked for with `next` as `after`.
@@ -115,6 +115,8 @@ impl<T: Value> Page<T> {
         }
     }
 }
+
+impl<T: Value> Fields for Page<T> {}
 
 impl<T: Value> Value for Page<T> {
     fn form() -> Form {

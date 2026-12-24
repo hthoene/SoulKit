@@ -21,12 +21,12 @@ use crate::value::{Form, Value};
 ///         name: String,
 ///     }
 /// }
-/// const HUNGER: Function<Animal, u32> = Function::open("animal.hunger", "From 0 to 10.");
+/// const FEED: Function<Animal, ()> = Function::change("animal.feed", "Feeds an animal.");
 /// const BORN: Event<Animal> = Event::new("zoo:born", "An animal was born.");
 ///
 /// let mut page = Reference::plain("Interface of the zoo", "Version 1.0.");
 /// page.section("Functions", "");
-/// page.function(&HUNGER);
+/// page.function(&FEED);
 /// page.section("Events", "");
 /// page.event(&BORN);
 /// // page.check("docs/api.md");
@@ -68,7 +68,6 @@ type Row = [String; 4];
 fn form(page: &mut Reference<'_>, title: &str, form: &Form) {
     if form.fields.1.is_empty() {
         page.text(&format!("\n{title}: {}.", form.text));
-        words(page, "", form);
         return;
     }
     // Fields alone are no news.
@@ -110,15 +109,8 @@ fn fields<'a>(
 }
 
 fn words(page: &mut Reference<'_>, field: &str, form: &Form) {
-    if form.words.is_empty() {
-        return;
-    }
-    let of = if field.is_empty() {
-        String::new()
-    } else {
-        format!(" of {}", code(field))
-    };
-    page.text(&format!("\nWords{of}; later versions may have more:\n"));
+    let of = code(field);
+    page.text(&format!("\nWords of {of}; later versions may have more:\n"));
     for (word, about) in form.words {
         let about = about.split_whitespace().collect::<Vec<_>>().join(" ");
         page.text(&format!("- {}: {about}", code(word)));

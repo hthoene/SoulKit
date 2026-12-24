@@ -59,6 +59,7 @@ mod fillers;
 pub mod kit;
 pub mod players;
 pub mod register;
+mod repeats;
 pub mod soon;
 pub mod target;
 pub mod texts;

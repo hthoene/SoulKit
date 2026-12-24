@@ -42,6 +42,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - Suggestions from the command tree, which the WASM build and the console use, replace only the word they belong to and are found off the tick.
 - `soulkit-protect-server`: a piston that draws back is also asked for the place of its head, so one that an edit has left extended or without a head no longer removes a block beyond a border.
 - `soulkit-protect-server`: explosions that hurt a boat or minecart count as the one that has just been, also if a player is behind them, and a rocket explodes where it is. Before, a plugin that asks where an explosion comes from refused both everywhere.
+- `scripts/release.sh` builds crates with C in them for Windows too, such as `ring`, without a clang on the system.
 - `scripts/release.sh` and `scripts/release.py` are shared files now, so `scripts/lint.py` compares them in every plugin. With `wasm = false` below `[workspace.metadata.release]` in `Cargo.toml` a plugin leaves its WASM build out of releases; it is still built and checked.
 
 ## 0.4.1 (2026-12-24)

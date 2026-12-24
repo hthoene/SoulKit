@@ -484,6 +484,7 @@ pub fn check_commands<A: App, R>(
 fn check_names<A: App, R>(commands: Commands<A, R>) {
     let mut taken = BTreeSet::new();
     let mut groups = BTreeSet::new();
+    let mut nameless = BTreeSet::new();
     let mut take = |group: &str, name: &str| {
         let is_word = |word: &str| !word.is_empty() && !word.contains(char::is_whitespace);
         let is_right = if group.is_empty() {
@@ -497,9 +498,19 @@ fn check_names<A: App, R>(commands: Commands<A, R>) {
         taken.insert(name);
     };
     for command in all(commands) {
-        assert!(!command.names.is_empty(), "{command:?} has no name");
         command.familiar.iter().for_each(|name| take("", name));
         let group = command.group.map_or(String::new(), Group::typed);
+        if command.names.is_empty() {
+            assert!(!group.is_empty(), "{command:?} has no name and no group");
+            assert!(nameless.insert(group), "{command:?} is not the only one");
+            let mut others = all(commands).filter(|other| other.group == command.group);
+            let is_alone = others.all(|other| other.before().is_none());
+            assert!(
+                is_alone,
+                "{command:?} leaves nothing for what stands in front"
+            );
+            continue;
+        }
         command.names.iter().for_each(|name| take(&group, name));
         if let Some(group) = command.group
             && groups.insert(group.names)

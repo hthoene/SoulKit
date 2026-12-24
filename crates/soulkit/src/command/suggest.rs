@@ -7,7 +7,7 @@ use super::args::{Param, Role, assign, is_flags};
 use super::caller::Caller;
 use super::kind::Rest;
 use super::line::{Brackets, Token, split};
-use super::spec::{Command, Commands, Group, members, named};
+use super::spec::{Command, Commands, Group, members, named, nameless};
 
 /// Texts that can replace the end of a line.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -224,6 +224,12 @@ pub fn suggest_in<A: App, R>(
         .collect();
     let mut found = next_words(&shown, line, 0);
     found.extend(arguments_of(&shown, None, line, 0, caller));
+    if let Some(command) = nameless(shown.iter().copied())
+        && !begins_with_name(&shown, line)
+    {
+        let own = suggest_behind(None, command.params, line, caller);
+        found.extend(own.texts.into_iter().map(|text| (own.start, text)));
+    }
     let (before, current) = last_piece(line, A::BRACKETS);
     if let Some(&front) = before.first() {
         if found.is_empty() && named(shown.iter().copied(), line).is_none() {
@@ -249,6 +255,12 @@ pub fn suggest_in<A: App, R>(
         }
     }
     collect(line, found)
+}
+
+/// Whether the words of a line, but for the last one, begin with the name of a command.
+fn begins_with_name<A: App, R>(commands: &[&'static Command<A, R>], line: &str) -> bool {
+    let words = line.rfind(' ').map_or("", |at| &line[..=at]);
+    named(commands.iter().copied(), words).is_some()
 }
 
 /// How the name of a command that begins at `start` can go on, word by word.

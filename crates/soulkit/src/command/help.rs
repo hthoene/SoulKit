@@ -123,7 +123,7 @@ pub fn group<A: App, R>(
     if shown.is_empty() {
         return vec![Message::new("common.unknown-command").tone(Tone::Error)];
     }
-    shown.sort_by_key(|command| command.names);
+    shown.sort_by_key(|command| (command.names.is_empty(), command.names));
     let title = Message::new("common.help.group").arg(group.typed());
     let lines = shown.into_iter().map(|command| overview(command, caller));
     std::iter::once(title.tone(Tone::Neutral).heading())

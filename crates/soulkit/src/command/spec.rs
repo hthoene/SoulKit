@@ -98,7 +98,9 @@ pub struct Command<A: App, R: 'static = Run<A>> {
     /// The group it belongs to; `None` for a command of its own.
     pub group: Option<&'static Group<A>>,
     /// Name and aliases, without the slash the player types: one word each, in a group also
-    /// several, `set home`.
+    /// several, `set home`. One command of a group may have none: it gets each line that begins
+    /// with no name of the others, `/group <line>`, for names that only the running server knows.
+    /// Nothing can stand in [front](super::Before) of the others then.
     pub names: &'static [&'static str],
     /// Names of its own, outside of the group, that can be switched off.
     pub familiar: &'static [&'static str],
@@ -222,10 +224,11 @@ impl<A: App, R> Command<A, R> {
 impl<A: App, R> Command<A, R> {
     /// The command as typed by its first name: `//name` or `/group name`.
     pub fn typed(&self) -> String {
-        let name = self.names.first().copied().unwrap_or_default();
-        match self.group.and_then(|group| group.names.first()) {
-            Some(group) => format!("/{group} {name}"),
-            None => format!("/{name}"),
+        let name = self.names.first().copied();
+        match (self.group.and_then(|group| group.names.first()), name) {
+            (Some(group), Some(name)) => format!("/{group} {name}"),
+            (Some(group), None) => format!("/{group}"),
+            (None, name) => format!("/{}", name.unwrap_or_default()),
         }
     }
 
@@ -328,15 +331,28 @@ impl<A: App, R> Root<A, R> {
             Self::Command(command) => Some((command, 0)),
             Self::Group(_, commands) => {
                 let words = &rest[..=rest.rfind(' ')?];
-                let (command, end) = named(commands.iter().copied(), words)?;
-                Some((command, end + 1))
+                let known = named(commands.iter().copied(), words);
+                let known = known.map(|(command, end)| (command, end + 1));
+                known.or_else(|| {
+                    let nameless = self.nameless().filter(|_| !words.trim().is_empty());
+                    nameless.map(|command| (command, 0))
+                })
             }
         }
     }
 
-    /// Whether a group has commands that an argument can stand in front of.
+    /// Whether something else than the name of a command can stand behind the name of a group: an
+    /// argument in front of one, or a line for the command without a name.
     pub fn takes_before(&self) -> bool {
-        self.has(|command| command.before().is_some())
+        self.has(|command| command.before().is_some() || command.names.is_empty())
+    }
+
+    /// The command of a group that has no name.
+    pub fn nameless(&self) -> Option<&'static Command<A, R>> {
+        match self {
+            Self::Command(_) => None,
+            Self::Group(_, commands) => nameless(commands.iter().copied()),
+        }
     }
 
     /// Whether the names of a group's commands cannot be told from one word.
@@ -364,6 +380,13 @@ pub fn named<A: App, R>(
         Some((command, names.map(|name| name.len()).max()?))
     });
     ends.max_by_key(|&(_, end)| end)
+}
+
+/// The one of them without a name, which gets the lines of all names nobody has.
+pub fn nameless<A: App, R>(
+    mut commands: impl Iterator<Item = &'static Command<A, R>>,
+) -> Option<&'static Command<A, R>> {
+    commands.find(|command| command.names.is_empty())
 }
 
 /// The commands of a group.

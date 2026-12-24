@@ -579,8 +579,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.4" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.4" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.5" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.5" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
@@ -864,6 +864,9 @@ pub trait Follows: Clone + Send + Sync + 'static {
     fn wants(&self, player: u128, at: Place) -> Wants;
     /// The player has reached a place that is not the same: greetings and the like.
     fn crossed(&self, ctx: &Ctx<'_>, player: u128, step: &Step);
+    /// What the plugin wants there is applied: effects of its own, such as flying. `None`: the
+    /// player leaves. By default nothing.
+    fn stays(&self, ctx: &Ctx<'_>, player: u128, at: Option<Place>);
 }
 
 /// What answers other plugins that ask the server. A handle as well, because the server asks from

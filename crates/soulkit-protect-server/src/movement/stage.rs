@@ -157,6 +157,10 @@ impl<F: Follows> Stage for OnServer<'_, F> {
             let _ = run_on(Owner::of_entity(uuid), 0, move |ctx| {
                 if let Some(online) = of.kept().players.get(player) {
                     online.walk.effects.noted(&OnServer::new(&of, ctx, player));
+                    // A new game mode takes some of the plugin's own effects away.
+                    if let Some(at) = online.walk.place() {
+                        of.stays(ctx, player, Some(at));
+                    }
                 }
                 Ok(())
             });

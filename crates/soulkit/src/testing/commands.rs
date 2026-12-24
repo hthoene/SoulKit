@@ -566,7 +566,8 @@ fn check_texts<A: App, R>(commands: Commands<A, R>, english: &English, source: &
 }
 
 /// The text keys in the Rust files below a folder: what stands between two quotes, looks like a
-/// key and begins with an area of the texts, and whatever `Message::new` gets.
+/// key and begins with an area of the texts, and whatever `Message::new` gets. Names of functions
+/// for other plugins (`Function::open` and the like) can look the same and are none.
 pub(crate) fn keys_in_code(folder: &Path, areas: &BTreeSet<&str>) -> BTreeSet<String> {
     let mut keys = BTreeSet::new();
     let mut folders = vec![folder.to_owned()];
@@ -591,6 +592,11 @@ pub(crate) fn keys_in_code(folder: &Path, areas: &BTreeSet<&str>) -> BTreeSet<St
                 let is_key = !text.is_empty() && !text.ends_with('.') && text.chars().all(plain);
                 let area = text.split_once('.').map(|(area, _)| area);
                 let is_asked = before.ends_with("Message::new(");
+                let is_function = ["open(", "restricted(", "change("].iter().any(|kind| {
+                    let before = before.trim_end().strip_suffix(kind);
+                    before.is_some_and(|before| before.ends_with("Function::"))
+                });
+                let is_key = is_key && !is_function;
                 if is_key && (is_asked || area.is_some_and(|area| areas.contains(area))) {
                     keys.insert(text.to_owned());
                 }

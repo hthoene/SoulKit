@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## Unreleased
+
+- `testing::check_commands` no longer takes the names of functions for other plugins, such as `Function::open("region.get", …)`, for keys of missing texts.
+
 ## 0.5.1 (2026-12-24)
 
 - `Background::work_here` runs a waiting job on the calling thread, also in the native build. **A plugin whose `disable` waits for jobs of `Background` has to call it there:** Soulshale starts no task of a plugin that is being switched off, so no worker comes for them any more. `help` stays as it is.

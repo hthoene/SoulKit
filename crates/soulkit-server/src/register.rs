@@ -57,7 +57,7 @@ use std::ptr;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use soulkit::command::run::Run;
-use soulkit::command::spec::{Root, Roots};
+use soulkit::command::spec::{Root, Roots, nameless};
 use soulkit::command::suggest::Suggestions;
 use soulkit::command::{App, Command, Group, Sender};
 use soulkit::pos::BlockPos;
@@ -159,7 +159,7 @@ pub trait Runs<A: App, R: 'static = Run<A>>: Send + Sync + 'static {
 
     /// What can stand at the end of a line behind the name of a group; see
     /// [`suggest_in`](soulkit::command::suggest::suggest_in). Only asked for groups with such a
-    /// command or with names of several words.
+    /// command, with one that has no name or with names of several words.
     fn suggest_in(&self, _group: &'static Group<A>, _line: &str, _source: Source) -> Suggestions {
         Suggestions::default()
     }
@@ -428,11 +428,16 @@ fn line_in<P: Send + 'static, M: Mode<P>, A: App, R: Sync>(
 ) -> Node<P, M> {
     let names = commands.iter().flat_map(|command| command.names);
     let words: BTreeSet<_> = names.filter_map(|name| name.split(' ').next()).collect();
+    let nameless = nameless(commands.iter().copied());
     let (run, suggests) = (Arc::clone(runs), Arc::clone(runs));
     Node::argument(LINE, ArgType::GreedyString)
         .executes(move |_, ctx, invocation| {
             let line = invocation.string(LINE).unwrap_or_default();
-            run.run_in(group, line, Source::of(invocation), ctx)?;
+            let source = Source::of(invocation);
+            match nameless {
+                Some(command) => run.run(command, line, source, ctx)?,
+                None => run.run_in(group, line, source, ctx)?,
+            }
             Ok(1)
         })
         .suggests(move |_, _, request| {

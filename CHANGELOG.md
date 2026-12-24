@@ -11,6 +11,8 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - `Event::listen` of `soulkit-api` hears events with lines only from the plugin whose id their name begins with. Before, any plugin could fire them.
 - What a command asks other plugins with an event of its own plugin (`is_refused`) is published in the plugin's name, too.
 - `worlds::find` with the id of a world takes 0.1 µs instead of 7: it no longer asks the server for everything about the world it has found. Functions for other plugins look up a world in each call.
+- A group can have one command without a name, which gets each line that begins with no name of the others: for names that only the running server knows, such as those other plugins add. `Runs::suggest_in` has to be there for its suggestions.
+- `Offer::in_background` of `soulkit-api` answers `call_later` in the background, so that functions that take their time hold up no tick.
 - `testing::check_commands` no longer takes the names of functions for other plugins, such as `Function::open("region.get", …)`, for keys of missing texts.
 
 ## 0.5.1 (2026-12-24)

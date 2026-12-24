@@ -13,7 +13,7 @@ use super::fault::Fault;
 use super::help;
 use super::kind::AnyKind;
 use super::line::{Token, split};
-use super::spec::{Command, Commands, Group, SenderKind, members, named};
+use super::spec::{Command, Commands, Group, SenderKind, members, named, nameless};
 use super::suggest::{self, Suggestions};
 use crate::message::{Message, Tone};
 use crate::pos::BlockPos;
@@ -249,6 +249,9 @@ pub fn run_in<A: App>(
             return said.run(command, caller);
         }
         None => {
+            if let Some(command) = nameless(members()) {
+                return run(command, line, caller);
+            }
             let kinds = members().filter_map(|command| command.before()?.shape.kind());
             let text = front.text();
             let fits = |kind: &dyn AnyKind<A>| kind.fits(&text, caller);
@@ -681,6 +684,48 @@ mod tests {
         let anna = anna.without("zoo.clean").without("zoo.set");
         assert_eq!(offered("/zoo ", &anna), ["/zoo set"]);
         assert_eq!(offered("/zoo 3 set ", &anna), ["/zoo 3 set food"]);
+    }
+
+    #[test]
+    fn a_command_without_a_name_gets_the_other_lines() {
+        const FARM: Group<Bare> = Group::new(&["farm"]);
+        const FEED: Command<Bare> = Command::new(&["feed"], "farm.feed", |_, _| {
+            Ok(Message::text("fed").into())
+        })
+        .within(&FARM);
+        const ANIMAL: kind::Choice<u8> = kind::Choice(&[(&["cow"], 1), (&["ferret"], 2)]);
+        arguments! {
+            struct Called for Bare {
+                animal: u8 = Required(ANIMAL),
+                times: u8 = Or(Whole(1, 9), "1"),
+            }
+        }
+        const CALL: Command<Bare> = Command::new(&[], "farm.call", |given, _| {
+            let Called { animal, times } = Called::read(given)?;
+            Ok(Message::text(format!("{animal} {times}")).into())
+        })
+        .within(&FARM)
+        .takes(Called::PARAMS);
+        const COMMANDS: Commands<Bare> = &[&[&FEED, &CALL]];
+
+        let anna = Somebody::player("");
+        let typed = |line: &str| type_line(COMMANDS, line, &anna, &English::default()).lines;
+        assert_eq!(typed("/farm cow 3"), ["1 3"]);
+        assert_eq!(typed("/farm ferret"), ["2 1"]);
+        assert_eq!(typed("/farm feed"), ["fed"]);
+        let wrong = typed("/farm yeti");
+        assert_eq!(
+            wrong[1..],
+            ["/farm yeti ← here", "Usage: /farm <animal> [times=1]"]
+        );
+        let offered = |line: &str| complete_line(COMMANDS, line, &anna);
+        assert_eq!(
+            offered("/farm "),
+            ["/farm feed", "/farm cow", "/farm ferret"]
+        );
+        assert_eq!(offered("/farm f"), ["/farm feed", "/farm ferret"]);
+        assert_eq!(offered("/farm feed "), Vec::<String>::new());
+        check_random_lines(COMMANDS, &anna, &["cow", "feed", "3"]);
     }
 
     #[test]

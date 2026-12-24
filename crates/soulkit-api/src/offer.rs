@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use soulshale_plugin::calls::{ApiHandle, ApiOffer, Call, Data};
-use soulshale_plugin::{Concurrent, Ctx, Load, Mode, Result as SdkResult, Serialized};
+use soulshale_plugin::{Concurrent, Ctx, Load, Mode, Owner, Result as SdkResult, Serialized};
 
 use crate::function::{Access, Function};
 use crate::refused::{Fault, Refused};
@@ -122,6 +122,13 @@ impl<'l, P: Send + 'static, M: Threading<P>> Offer<'l, P, M> {
     pub fn watched(mut self, watch: impl Watch) -> Self {
         self.watch = Arc::new(watch);
         self
+    }
+
+    /// Answers calls that do not wait for the answer in the background instead of on the global
+    /// owner, so that functions that take their time hold up no tick. They get no world then.
+    pub fn in_background(self) -> Self {
+        let offer = self.offer.later_on(Owner::Background);
+        Self { offer, ..self }
     }
 
     /// Adds a function. It answers at once: no files, no waiting. The request is read strictly, so

@@ -6,6 +6,12 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 - `soulkit-protect-server`: a piston that draws back is also asked for the place of its head, so one that an edit has left extended or without a head no longer removes a block beyond a border.
 - `soulkit-protect-server`: explosions that hurt a boat or minecart count as the one that has just been, also if a player is behind them, and a rocket explodes where it is. Before, a plugin that asks where an explosion comes from refused both everywhere.
+- `scripts/release.sh` and `scripts/release.py` are shared files now, so `scripts/lint.py` compares them in every plugin. With `wasm = false` below `[workspace.metadata.release]` in `Cargo.toml` a plugin leaves its WASM build out of releases; it is still built and checked.
+
+## 0.4.1 (2026-12-24)
+
+- `WorldName::usual` and `worlds::usual_name` say what servers call a world: `world_nether`, `world_the_end`, and `extra` for a world beside the default one, whose `folder` is a path (`world/dimensions/minecraft/extra`) since Soulshale beta.38. Take these for names people read or type and for files, not `folder`.
+- `worlds::find` and arguments of the kind `OneWorld` take the usual name in place of the folder, in any case: `world_nether` and `extra` are found now.
 
 ## 0.4.0 (2026-12-24)
 

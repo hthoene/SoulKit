@@ -202,8 +202,66 @@ impl View {
 pub struct WorldName {
     /// The id of its dimension, such as `minecraft:overworld`.
     pub id: String,
-    /// The name of its folder.
+    /// The name of its folder, or the path to it where a server gives that.
     pub folder: String,
+}
+
+impl WorldName {
+    /// What servers call the world, from all worlds: by its folder, or by the last part of its id
+    /// if it lies among the dimensions of the default world. Those that belong to the default
+    /// world itself get the usual endings. An id has no capital letters, so names from one have
+    /// none either. Two worlds can have the same name.
+    ///
+    /// ```
+    /// use soulkit::command::caller::WorldName;
+    ///
+    /// let world = |id: &str, folder: &str| WorldName { id: id.into(), folder: folder.into() };
+    /// let all = [world("minecraft:overworld", "world")];
+    /// let name = |id, folder| world(id, folder).usual(&all);
+    /// assert_eq!(name("minecraft:overworld", "world"), "world");
+    /// assert_eq!(name("minecraft:the_nether", "world"), "world_nether");
+    /// assert_eq!(name("minecraft:the_end", "world"), "world_the_end");
+    /// assert_eq!(name("minecraft:plots", "Plots"), "Plots");
+    /// assert_eq!(name("minecraft:plots", "world/dimensions/minecraft/plots"), "plots");
+    /// assert_eq!(name("sky:islands", "world/dimensions/sky/islands"), "world_sky_islands");
+    /// ```
+    pub fn usual(&self, all: &[Self]) -> String {
+        let (space, path) = self.id.split_once(':').unwrap_or(("minecraft", &self.id));
+        let own = |default: &str| match (space, path) {
+            ("minecraft", "overworld") => default.to_owned(),
+            ("minecraft", "the_nether") => format!("{default}_nether"),
+            ("minecraft", "the_end") => format!("{default}_the_end"),
+            _ => format!("{default}_{space}_{}", path.replace('/', "_")),
+        };
+        // Windows separates with the other one.
+        let folder = self.folder.replace('\\', "/");
+        if let Some(default) = folder.strip_suffix(&format!("/dimensions/{space}/{path}")) {
+            // Only a world beside the default one has such a folder and an id of the game's.
+            return if space == "minecraft" {
+                path.to_owned()
+            } else {
+                own(default)
+            };
+        }
+        let mut all = all.iter();
+        let default = all.find(|world| world.id == "minecraft:overworld");
+        if default.is_some_and(|default| default.folder == self.folder) {
+            own(&self.folder)
+        } else {
+            self.folder.clone()
+        }
+    }
+
+    /// The world with this id, with or without `minecraft:`, or else with this usual name; for
+    /// that upper and lower case do not matter.
+    pub fn find<'a>(all: &'a [Self], name: &str) -> Option<&'a Self> {
+        let has_id =
+            |world: &&Self| world.id == name || world.id.strip_prefix("minecraft:") == Some(name);
+        let has_name = |world: &&Self| world.usual(all).eq_ignore_ascii_case(name);
+        all.iter()
+            .find(has_id)
+            .or_else(|| all.iter().find(has_name))
+    }
 }
 
 /// A player in the game.
@@ -245,5 +303,45 @@ mod tests {
         assert_eq!(rounded(0.0, 0.0), [0.0, 0.0, 1.0]);
         assert_eq!(rounded(90.0, 0.0), [-1.0, 0.0, 0.0]);
         assert_eq!(rounded(45.0, -90.0), [0.0, 1.0, 0.0]);
+    }
+
+    #[test]
+    fn worlds_have_the_names_servers_know() {
+        let world = |id: &str, folder: &str| WorldName {
+            id: id.to_owned(),
+            folder: folder.to_owned(),
+        };
+        let all = [
+            ("minecraft:overworld", "main", "main"),
+            ("minecraft:the_nether", "main", "main_nether"),
+            ("minecraft:the_end", "main", "main_the_end"),
+            ("minecraft:caves", "main", "main_minecraft_caves"),
+            (
+                "minecraft:extra",
+                "main/dimensions/minecraft/extra",
+                "extra",
+            ),
+            (
+                "minecraft:plots",
+                r"main\dimensions\minecraft\plots",
+                "plots",
+            ),
+            ("minecraft:old", "Old", "Old"),
+            ("minecraft:a/b", "main/dimensions/minecraft/a/b", "a/b"),
+            ("sky:a/b", "main/dimensions/sky/a/b", "main_sky_a_b"),
+            ("minecraft:beyond", "elsewhere/beyond", "elsewhere/beyond"),
+        ];
+        let worlds = all.map(|(id, folder, _)| world(id, folder));
+        assert_eq!(
+            worlds.each_ref().map(|world| world.usual(&worlds)),
+            all.map(|(.., name)| name)
+        );
+
+        let find = |name| WorldName::find(&worlds, name).map(|world| &*world.id);
+        assert_eq!(find("the_nether"), Some("minecraft:the_nether"));
+        assert_eq!(find("Main_Nether"), Some("minecraft:the_nether"));
+        assert_eq!(find("Extra"), Some("minecraft:extra"));
+        assert_eq!(find("sky:a/b"), Some("sky:a/b"));
+        assert_eq!(find("nowhere"), None);
     }
 }

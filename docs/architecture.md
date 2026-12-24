@@ -84,7 +84,7 @@ flowchart TD
 | `players` | `PlayerData`: the records of players who come, leave or are not in the game | SoulEdit `players`, without what is about editing |
 | `who` | what the server knows about whoever typed a command | SoulEdit `server` |
 | `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
-| `worlds` | loaded worlds by id or folder; positions between SDK and library | SoulEdit `server` |
+| `worlds` | loaded worlds by id or usual name; positions between SDK and library | SoulEdit `server` |
 
 `soulkit-protect` and `soulkit-protect-server` stand on top of these two and are only for plugins that protect places: section 12.
 
@@ -580,8 +580,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.4.0" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.4.0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.4.1" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.4.1" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

@@ -435,9 +435,11 @@ impl<A: App> Caller<A> for Ask<'_, A> {
     }
 
     fn is_refused(&self, event: &str, data: &[u8]) -> bool {
+        let of = event.split_once(':').map(|(id, _)| id);
+        let is_own = of == Some(self.shared.id);
         let refused = raw::events::kind_of(event).and_then(|kind| match self.ctx() {
-            Some(ctx) => ctx.fire(kind, data),
-            None => fire_from_afar(kind, data.to_vec()),
+            Some(ctx) => fire(ctx, (kind, is_own), data),
+            None => fire_from_afar((kind, is_own), data.to_vec()),
         });
         refused.unwrap_or_else(|error| {
             error!("other plugins are not asked about {event}: {error}");
@@ -446,15 +448,24 @@ impl<A: App> Caller<A> for Ask<'_, A> {
     }
 }
 
+/// Fires an event; one of this plugin's own in its name, so that others know whom it comes from.
+fn fire(ctx: &Ctx<'_>, (kind, is_own): (u32, bool), data: &[u8]) -> Result<bool> {
+    if is_own {
+        raw::events::publish(ctx, 0, kind, data)
+    } else {
+        ctx.fire(kind, data)
+    }
+}
+
 /// Fires an event from the background, where there is no context, and waits for the answer.
-fn fire_from_afar(kind: u32, data: Vec<u8>) -> Result<bool> {
+fn fire_from_afar(event: (u32, bool), data: Vec<u8>) -> Result<bool> {
     let Some(patience) = target::PATIENCE else {
         return Ok(false);
     };
     let (answer, waits) = sync_channel(1);
     scheduler::run_on(Owner::Global, 0, move |ctx| {
         // Fails only if nobody waits any more.
-        let _ = answer.send(ctx.fire(kind, &data)?);
+        let _ = answer.send(fire(ctx, event, &data)?);
         Ok(())
     })?;
     waits

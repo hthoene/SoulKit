@@ -44,10 +44,10 @@ use crate::value::{Fields, Unknown, Value, Wrong};
 /// | | [`new`](Self::new) | [`of_lines`](Self::of_lines) |
 /// |---|---|---|
 /// | data | fields | lines of `key=value` |
-/// | fired with | [`publish`](Self::publish) | `Ctx::fire` of the SDK |
-/// | who can fire it | only the plugin whose id it begins with | every plugin |
+/// | told with | [`publish`](Self::publish) | `LineEvent` of `soulkit-server` |
 ///
-/// The second one is for events that were there before the server knew fields.
+/// The second one is for events that were there before the server knew fields. Of both only genuine
+/// ones are heard: those of the plugin whose id the name begins with.
 pub struct Event<E> {
     name: &'static str,
     about: &'static str,
@@ -119,7 +119,11 @@ impl<E: Value + 'static> Event<E> {
             });
         };
         let on = load.on_custom(self.name)?;
+        let name = self.name;
         on.handle(move |this, ctx, event| {
+            if !is_genuine(name, event.source()) {
+                return Ok(());
+            }
             let says = read(&Lines::new(event.data())?)?;
             let mut heard = Heard::new(says, event.is_cancelled());
             let done = handler(this, ctx, &mut heard);
@@ -135,6 +139,11 @@ impl<E: Value + 'static> Event<E> {
     pub fn publish(&self, ctx: &Ctx<'_>, says: E) -> SdkResult<bool> {
         ctx.publish(self.name, says.into_data())
     }
+}
+
+/// Whether an event comes from the plugin whose id its name begins with. The server says who fired it.
+fn is_genuine(name: &str, source: &str) -> bool {
+    name.split_once(':').is_some_and(|(id, _)| id == source)
 }
 
 /// An event that has come. It gives the fields of what was said.
@@ -235,4 +244,22 @@ fn unescaped(value: &str) -> String {
         });
     }
     plain
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_plugin_in_the_name_is_believed() {
+        assert!(is_genuine("zoo:fed", "zoo"));
+        for (name, source) in [
+            ("zoo:fed", "zoo-2"),
+            ("zoo:fed", ""),
+            ("zoo", "zoo"),
+            (":fed", "zoo"),
+        ] {
+            assert!(!is_genuine(name, source), "{name} {source}");
+        }
+    }
 }

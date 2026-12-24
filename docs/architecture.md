@@ -1015,7 +1015,7 @@ Fields as `Data` of the SDK, CBOR on the way. All plugins use the same forms:
 - **Numbers of block states** hold for one run of the server, for all its plugins. Whoever stores something stores names.
 - **Large lists** come in pages: `after` (the last name) and `count`. A page ends at 512 KiB at the latest, and `next` says where to go on. Nothing depends on the server's bound of 1 MiB.
 - **Events that exist keep their lines `key=value`.** They are documented and in use; new keys are allowed. New events have fields. The crates read both, so an author sees no difference.
-- **Events are published with `events.publish`** from the next release on, and the crates listen to genuine ones only. Those with lines are the exception: the SDK has no safe way to hear their raw data as genuine ones (13.14), so any plugin can fire `soulguard:region`. `souledit:select` is the exception: it is a request that others fire.
+- **Events are published with `events.publish`,** and the crates listen to genuine ones only. Those with lines go the same way (`LineEvent` in `soulkit-server`), and a listener looks at the plugin the server names as their source. `souledit:select` is the exception: it is a request that others fire.
 
 *Alternatives:* **a table of C functions** (`provide_service`) reaches only native plugins, needs `unsafe` on both sides and dangles when the plugin is reloaded; with whole sections it would save about 1 ns per block (13.11). **JSON or lines of text** would need a parser of our own for what the SDK does already, and has no bytes. **"Run this command for me"** exists already as a server call, but its answers are sentences for people.
 
@@ -1178,7 +1178,7 @@ flowchart TD
 | | Holds |
 |---|---|
 | **`soulkit-api`** | `record!`, `words!`, `Function`, `Api`, `Offer`, `Refused`, `Page`, `Shape`, `Section`, `Event` for both forms, `Orders` of the caller, `extension` |
-| **`soulkit-server::api`** | our side: `Gate` and `offer` (settings, log), `Orders` (the list of orders), `Tell` (their ends as events), `Extensions` (who adds something) |
+| **`soulkit-server::api`** | our side: `Gate` and `offer` (settings, log), `Orders` (the list of orders), `Tell` (their ends as events), `LineEvent` (events with lines, and whether somebody hears them), `Extensions` (who adds something) |
 | **`soulkit::config`** | `api_settings!`, the section `[api]`; `config::Api` for a plugin without settings of its own there |
 | **`<plugin>-api`** (in the repository of each plugin) | the requests and answers of this plugin as types, one method for each function, its events, its placeholders and contract questions; no logic |
 
@@ -1259,7 +1259,7 @@ None stops the work except the first two, which come with the next release.
 | **6** Names known only at run time | `PluginApi` takes only `&'static str`, so the name of each plugin that adds something is leaked once | an owned name |
 | **7** The plugin's own id | not to be had as text | a function for it |
 | **8** Calls in `enable` | a WASM plugin gets `WrongPhase` there, because the layer reports it as enabled only afterwards. A plugin whose WASM build is switched on while the server runs finds extensions only at the next reload of the settings; at the start of the server they are found, a moment later | report it before |
-| **9** Events with raw data | heard as genuine ones and published only with CBOR | both also for bytes |
+| **9** Events with raw data | the SDK has safe calls to publish and to hear genuine ones only for fields. For lines we use the raw function and look at the source ourselves, which the server does before it calls anybody | both also for bytes |
 
 ### 13.15 Order of the work
 

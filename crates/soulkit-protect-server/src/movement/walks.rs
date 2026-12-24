@@ -31,7 +31,7 @@ pub(crate) struct Walk {
     /// Where they were last. Nobody knows as long as nobody follows them.
     at: Mutex<Option<Place>>,
     pub(crate) effects: Effects,
-    /// Counts the seconds for healing and feeding.
+    /// Counts the seconds for healing, feeding and what the plugin does itself.
     clock: Mutex<Option<TaskId>>,
 }
 

@@ -77,6 +77,16 @@ pub trait Follows: Clone + Send + Sync + 'static {
     /// noted down first, and for whoever joins or stands still while the rules change, too, so what
     /// holds already has to be recognized. `None`: the player leaves, or the plugin stops.
     fn stays(&self, _: &Ctx<'_>, _: u128, _: Option<Place>) {}
+
+    /// Whether [`Self::second`] has something to do for this player at the moment. Asked behind
+    /// each [`Self::stays`] with a place that follows a step or a look.
+    fn has_seconds(&self, _: u128) -> bool {
+        false
+    }
+
+    /// A second has passed for a player who [has something to do](Self::has_seconds) at this
+    /// place. Comes from the one task that also heals and feeds.
+    fn second(&self, _: &Ctx<'_>, _: u128, _: Place) {}
 }
 
 /// A block of a world.

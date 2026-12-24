@@ -19,6 +19,8 @@ use soulkit::palette::{Palette, Style};
 use soulkit::texts::{self, Overrides};
 use soulshale_plugin::{Player, Result, Text, Uuid, info, services, translations, warn};
 
+use crate::fillers::{self, Fillers};
+
 /// The language of the console and of players whose language has no texts.
 const LOCALE: &str = "en_us";
 
@@ -49,6 +51,8 @@ pub struct Texts {
     renamed: OnceLock<Renamed>,
     /// The texts of the package that an admin has changed, by language and key.
     originals: Mutex<BTreeMap<(String, String), String>>,
+    /// The placeholders of other plugins in those texts.
+    fillers: Fillers,
 }
 
 impl Texts {
@@ -60,6 +64,7 @@ impl Texts {
             palette: RwLock::new(None),
             renamed: OnceLock::new(),
             originals: Mutex::new(BTreeMap::new()),
+            fillers: Fillers::new(),
         }
     }
 
@@ -140,11 +145,17 @@ impl Texts {
         let mut component = match &message.content {
             Content::Text(text) => json!({ "text": text }),
             Content::Markup(text) => self.markup(text, player),
-            Content::Key(key, args) if args.is_empty() => {
-                json!({ "translate": self.full(key) })
-            }
             Content::Key(key, args) => {
-                json!({ "translate": self.full(key), "with": each(args) })
+                let (key, mut with) = (self.full(key), each(args));
+                if let Some(values) = self.fillers.values(&key, player) {
+                    with.resize(fillers::FIRST, json!({ "text": "" }));
+                    with.extend(values.iter().map(|value| json!({ "text": value })));
+                }
+                if with.is_empty() {
+                    json!({ "translate": key })
+                } else {
+                    json!({ "translate": key, "with": with })
+                }
             }
             Content::Parts(parts) if parts.is_empty() => json!({ "text": "" }),
             Content::Parts(parts) => json!({ "text": "", "extra": each(parts) }),
@@ -200,15 +211,34 @@ impl Texts {
 
     /// The message for the console and the log, in English and without colours.
     pub fn plain(&self, message: &Message) -> String {
-        let read = |text: &str| {
-            let mut out = String::new();
-            each_text(&mut self.markup(text, None), &mut |text| out.push_str(text));
-            out
-        };
-        without_markup(message, &read).render(&|key| {
+        self.filled_in(message).render(&|key| {
             let own = translations::pattern(&self.full(key), LOCALE).ok();
             own.or_else(|| texts::own(key).map(str::to_owned))
         })
+    }
+
+    /// The message with all its markup read and the values of its placeholders as arguments.
+    fn filled_in(&self, message: &Message) -> Message {
+        let each =
+            |parts: &[Message]| -> Vec<_> { parts.iter().map(|p| self.filled_in(p)).collect() };
+        match &message.content {
+            Content::Markup(text) => {
+                let mut out = String::new();
+                each_text(&mut self.markup(text, None), &mut |text| out.push_str(text));
+                Message::text(out)
+            }
+            Content::Parts(parts) => Message::join(each(parts)),
+            Content::Key(key, args) => {
+                let mut args = each(args);
+                if let Some(values) = self.fillers.values(&self.full(key), None) {
+                    args.resize(fillers::FIRST, Message::text(""));
+                    args.extend(values.into_iter().map(Message::text));
+                }
+                args.into_iter()
+                    .fold(Message::new(key.clone()), Message::arg)
+            }
+            _ => message.clone(),
+        }
     }
 
     fn full(&self, key: &str) -> String {
@@ -288,9 +318,13 @@ impl Texts {
     }
 
     /// Replaces texts by those of an admin; earlier changes that are gone are taken back.
+    /// Placeholders of other plugins in them, `{luckperms_prefix}`, are filled in for each player
+    /// who gets the text; what a message puts into it is never searched for them.
     /// Answers with the texts that do not exist.
     pub fn change(&self, changed: &Overrides) -> Result<Vec<Problem>> {
-        let changed = &self.by_present_keys(changed);
+        let mut changed = self.by_present_keys(changed);
+        self.fillers.take(&mut changed);
+        let changed = &changed;
         let mut problems = Vec::new();
         let mut originals = self
             .originals
@@ -368,23 +402,6 @@ fn each_text(component: &mut Value, f: &mut dyn FnMut(&mut String)) {
             }
         }
         _ => {}
-    }
-}
-
-/// The message with all its markup read.
-fn without_markup(message: &Message, read: &dyn Fn(&str) -> String) -> Message {
-    let each = |parts: &[Message]| -> Vec<_> {
-        let parts = parts.iter();
-        parts.map(|part| without_markup(part, read)).collect()
-    };
-    match &message.content {
-        Content::Markup(text) => Message::text(read(text)),
-        Content::Parts(parts) => Message::join(each(parts)),
-        Content::Key(key, args) => {
-            let message = Message::new(key.clone());
-            each(args).into_iter().fold(message, Message::arg)
-        }
-        _ => message.clone(),
     }
 }
 

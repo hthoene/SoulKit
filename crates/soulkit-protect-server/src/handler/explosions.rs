@@ -11,7 +11,9 @@ use std::fmt::Debug;
 use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::{Action, Blast, Case, Subject, What};
 use soulkit_server::sdk::abi::{block_state, events::ignite_cause, worlds::explode_flag};
-use soulkit_server::sdk::event::{BlockIgnite, EntityExplode, Event as _, ExplodeEvent, IgniteEvent};
+use soulkit_server::sdk::event::{
+    BlockIgnite, EntityExplode, Event as _, ExplodeEvent, IgniteEvent,
+};
 use soulkit_server::sdk::{Ctx, Key, Result, WorldHandle};
 use soulkit_server::worlds;
 

@@ -39,8 +39,25 @@ pub struct Somebody<A: App> {
     pub question: Question<A>,
     /// What reading the changed texts again finds wrong.
     pub text_problems: Vec<Problem>,
+    /// The other plugins, which are asked before something happens.
+    pub plugins: Plugins,
     /// What the plugin's commands may use.
     pub own: A::Own,
+}
+
+/// Other plugins of a test. They hear everything and refuse nothing unless told to.
+#[derive(Debug, Default)]
+pub struct Plugins {
+    /// An event is refused if its data contain one of these.
+    pub refuse: Vec<String>,
+    heard: Mutex<Vec<(String, String)>>,
+}
+
+impl Plugins {
+    /// The events up to now, each with its data as text. They are forgotten then.
+    pub fn heard(&self) -> Vec<(String, String)> {
+        std::mem::take(&mut self.heard.lock().unwrap_or_else(PoisonError::into_inner))
+    }
 }
 
 /// An open question of a test.
@@ -96,6 +113,7 @@ impl<A: App> Somebody<A> {
             }],
             question: Question(Mutex::new(None)),
             text_problems: Vec::new(),
+            plugins: Plugins::default(),
             own,
         }
     }
@@ -187,6 +205,18 @@ impl<A: App> Caller<A> for Somebody<A> {
 
     fn reload_texts(&self) -> Vec<Problem> {
         self.text_problems.clone()
+    }
+
+    fn is_refused(&self, event: &str, data: &[u8]) -> bool {
+        let data = String::from_utf8_lossy(data).into_owned();
+        let is_refused = self.plugins.refuse.iter().any(|part| data.contains(part));
+        let mut heard = self
+            .plugins
+            .heard
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        heard.push((event.to_owned(), data));
+        is_refused
     }
 }
 

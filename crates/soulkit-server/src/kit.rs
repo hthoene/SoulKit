@@ -2,6 +2,7 @@
 
 use std::cell::OnceCell;
 use std::fmt;
+use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -17,12 +18,14 @@ use soulkit::command::{
 use soulkit::files::Problem;
 use soulkit::message::{Message, Tone};
 use soulkit::pos::BlockPos;
-use soulshale_plugin::{Ctx, Load, Mode, Owner, Result, Uuid, data_dir, scheduler};
+use soulshale_plugin::{
+    Ctx, Error, Load, Mode, Owner, Result, Uuid, data_dir, error, raw, scheduler,
+};
 
 use crate::register::{Names, Runs, Source};
 use crate::texts::Texts;
 use crate::who::{self, Who};
-use crate::worlds;
+use crate::{target, worlds};
 
 /// An effect of a command that is any call into the server; what it answers is shown to the
 /// sender. For plugins that do not need their effects as data. [`act`] makes one.
@@ -435,6 +438,33 @@ impl<A: App> Caller<A> for Ask<'_, A> {
     fn reload_texts(&self) -> Vec<Problem> {
         self.shared.read_texts()
     }
+
+    fn is_refused(&self, event: &str, data: &[u8]) -> bool {
+        let refused = raw::events::kind_of(event).and_then(|kind| match self.ctx() {
+            Some(ctx) => ctx.fire(kind, data),
+            None => fire_from_afar(kind, data.to_vec()),
+        });
+        refused.unwrap_or_else(|error| {
+            error!("other plugins are not asked about {event}: {error}");
+            false
+        })
+    }
+}
+
+/// Fires an event from the background, where there is no context, and waits for the answer.
+fn fire_from_afar(kind: u32, data: Vec<u8>) -> Result<bool> {
+    let Some(patience) = target::PATIENCE else {
+        return Ok(false);
+    };
+    let (answer, waits) = sync_channel(1);
+    scheduler::run_on(Owner::Global, 0, move |ctx| {
+        // Fails only if nobody waits any more.
+        let _ = answer.send(ctx.fire(kind, &data)?);
+        Ok(())
+    })?;
+    waits
+        .recv_timeout(patience)
+        .map_err(|_| Error::msg("the server does not answer"))
 }
 
 /// Where an [`Act`] runs.

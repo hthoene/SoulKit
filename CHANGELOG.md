@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.3.2 (2026-12-24)
+
+- `Caller::is_refused`: a command tells other plugins what is about to happen, as an event with a name and data, and learns whether one of them refuses it. In the background it waits for the answer; there the WASM build cannot, and nobody refuses. In tests `Somebody::plugins` hears the events and refuses what it is told to.
+
 ## 0.3.1 (2026-12-24)
 
 - `soulkit-protect-server`: `movement::Follows::has_seconds` and `second` let a plugin do something of its own every second for a player at a place, in the one task that heals and feeds. By default there is nothing, and no task runs for it.

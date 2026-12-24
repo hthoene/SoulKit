@@ -12,8 +12,8 @@ Shared building blocks for native [Soulshale](https://soulshale.org) plugins, wr
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.15" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.15" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.16" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.16" }
 ```
 
 `src/lib.rs`:
@@ -81,9 +81,11 @@ And `lang/en_us.json`: `{ "dice.roll.help": "Rolls a die.", "dice.roll.done": "Y
 |---|---|
 | `soulkit` | commands, settings, messages, positions, files, data per player; knows no server and is tested without one. Features: `commands` and `config` (on), `testing` for `dev-dependencies` |
 | `soulkit-server` | the connection to Soulshale, and its SDK as `soulkit_server::sdk` |
+| `soulkit-protect` | only for plugins that protect places: what is done there, by whom, and the question whether it may be; without a server |
+| `soulkit-protect-server` | asks such a plugin before something happens on the server, and prevents what it refuses |
 
 ## Check
 
-`scripts/quick-check.sh` checks what a change can break, `scripts/check.sh` everything, `scripts/server.py test` the example on a real server. You need [Rust](https://rustup.rs) (the toolchain of `rust-toolchain.toml` installs itself), `cargo-deny`, git, bash and Python 3.11 or newer. The rules are in the [conventions](docs/CONVENTIONS.md).
+`scripts/quick-check.sh` checks what a change can break, `scripts/check.sh` everything, `scripts/server.py test` the example on a real server; `scripts/bench.sh` measures the hot paths. You need [Rust](https://rustup.rs) (the toolchain of `rust-toolchain.toml` installs itself), `cargo-deny`, git, bash and Python 3.11 or newer. The rules are in the [conventions](docs/CONVENTIONS.md).
 
 Licensed under the [Apache License 2.0](LICENSE).

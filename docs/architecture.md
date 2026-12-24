@@ -23,6 +23,7 @@ What the library offers, how a plugin uses it, and how it grows. Basis: the code
 9. Conventions, checks, tests, documentation
 10. Order of the work: the library, then SoulEdit
 11. Open assumptions and gaps in Soulshale
+12. Protecting places
 
 ---
 
@@ -83,11 +84,13 @@ flowchart TD
 | `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
 | `worlds` | loaded worlds by id or folder; positions between SDK and library | SoulEdit `server` |
 
+`soulkit-protect` and `soulkit-protect-server` stand on top of these two and are only for plugins that protect places: section 12.
+
 `alloc-counter` stands apart: an allocator that counts, which only tests and benchmarks use. It needs `unsafe`, so it is no part of `soulkit::testing`.
 
 **Features.** `commands` and `config` are on by default, `testing` is off and belongs into `dev-dependencies`. They exist to spare a small crate the TOML parser and compile time. At run time they make no difference: whatever a plugin does not call is not in its library. More features only for parts that bring an outside crate along.
 
-**Outside crates:** `toml` (parser only) and `serde_json`, both already in SoulEdit. Their types never appear in a public signature, so that a new version of them is not a change for plugins. The SDK is the exception, on purpose (8.2).
+**Outside crates:** `toml` (parser only) and `serde_json`, both already in SoulEdit; `arc-swap` in `soulkit-protect` alone. Their types never appear in a public signature, so that a new version of them is not a change for plugins. The SDK is the exception, on purpose (8.2).
 
 **Decision: two crates.** One crate would tie every test to the SDK and let logic slip into places only a running server can test. One crate per topic (commands, settings, messages …) would mean more manifests and versions, and nothing gained: features and the linker already leave out what is unused, and the topics share `Message`.
 
@@ -548,7 +551,6 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 | **Reading YAML** of another plugin | the first plugin that takes over settings | the plugin itself, or a feature of its own if a second one needs it | it brings an outside crate along |
 | **Renamed settings** | the first renamed setting | an option of an entry in `settings!` | nothing has been renamed |
 | Lengths of time (`3d12h`), sums of money | the first plugin with them | one `Kind` and one `Rule` each | no user |
-| **Protecting places:** from an event to the question "may this subject do this here?" and from the answer to the refusal; resting handlers, movement, effects on players | SoulPlots, before its first code; SoulGuard writes it | two crates of their own beside the present ones, `soulkit-protect` and `soulkit-protect-server`, as [SoulGuard's plan](https://github.com/hthoene/SoulGuard/blob/main/docs/architecture.md#24-protection-what-soulplots-shares) describes them in 2.4 to 2.8. They keep their names when they move here and then share version and tag. | while SoulGuard is written it changes daily together with SoulGuard; plugins that protect nothing never compile it |
 | Texts on hovering, titles, bars | the second plugin with them | fields of `Message`, functions of `Kit` | no user |
 | Other languages of the library's texts | when somebody translates them | `lang/<locale>.json` of the library | English only is a project rule |
 
@@ -559,12 +561,12 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 | | Reason |
 |---|---|
 | Tasks at a time or in intervals | `scheduler::run_on` and `every` of the SDK do it in one line |
-| Money, permission groups, placeholders, asking whether a place is protected | Soulshale has common contracts for them; a second layer would only hide them. Writing a plugin that protects is another matter (7.2). |
+| Money, permission groups, placeholders, asking whether a place is protected | Soulshale has common contracts for them; a second layer would only hide them. Writing a plugin that protects is another matter (12). |
 | Menus, scoreboards, boss bars, items, packets | the SDK has them |
 | Databases | a plugin that needs one chooses it; storage in files covers our own |
 | Block states, sections, masks, patterns, NBT, schematics | SoulEdit's subject; if SoulPlots needs schematics, SoulEdit's core is the place |
 | Limits by permission or by group | SoulEdit asks permissions, SoulGuard groups; the common part is a line |
-| Regions, flags, plots | the subject of one plugin each; what both do around them is in 7.2 |
+| Regions, flags, plots | the subject of one plugin each; what both do around them is in 12 |
 | Its own event system or its own asynchronous runtime | Soulshale has both; a second one would cost speed and clarity |
 
 ---
@@ -575,11 +577,11 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.15" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.15" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.16" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.16" }
 ```
 
-- Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
+- All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
 - A plugin updates when it wants to. The library is linked into each plugin, so plugins with different versions run side by side on one server.
 - Not on crates.io for now: a crate there may not depend on a git repository, and the SDK published there is not complete yet (gap 1 in section 11).
 
@@ -602,7 +604,8 @@ Versions follow SemVer. Below 1.0 a breaking change raises the middle number, ev
 | **a text key** under `common.` removed or with other arguments, because admins change texts by key | other wording of a text |
 | a line, a setting or a file that was accepted before and is now refused or means something else | a clearer message, a mistake found earlier in a line that was wrong anyway |
 | a newer minimum version of Rust | a new version of an outside crate, since none is visible |
-| a new required method of a trait plugins implement (`App`, `Kind`, `Rule`, `Runs`) | a new method with a default |
+| a new required method of a trait plugins implement (`App`, `Kind`, `Rule`, `Runs`, `Ground`, `Spot`, `Protects`, `Follows`, `Answers`) | a new method with a default |
+| a new `Action` of `soulkit-protect`, or a new kind in one: no plugin compiles until it says what it means there (12.3) | a new `Topic` for actions that are there already |
 
 `Caller` is implemented by the library and its test sender. Whoever implements it as well accepts new methods in any version; its documentation says so. The fields of `Command` are readable, but only the builder is covered by this promise.
 
@@ -620,8 +623,9 @@ Each breaking entry in `CHANGELOG.md` says what to change in a plugin. If a chan
 - **A second user first.** A change that adds a part names the two plugins that use it, or stands in 7.1.
 - **Every public item** has a sentence, every module and macro an example that compiles.
 - **No outside type in a public signature** except the SDK's in `soulkit-server`.
-- **`soulkit` never touches** clock, thread or server; `#![forbid(unsafe_code)]` in both crates.
+- **`soulkit` never touches** clock, thread or server; `#![forbid(unsafe_code)]` in every crate but `alloc-counter`.
 - Only `target.rs` asks for the target.
+- **Protection** belongs to no plugin either (12).
 
 **SoulKit becomes the home of the files all repositories share:** part 1 of the conventions, `scripts/`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, `rust-toolchain.toml`. They stay copies in each repository, because a check must run without fetching anything first. So that the copies do not drift apart, `lint.py` of a plugin compares them with the SoulKit commit the plugin names, which Cargo has fetched anyway, and says which file to take over. What differs per repository is read from its manifests.
 
@@ -635,7 +639,7 @@ Two rules of part 1 change with it: shared code lives in SoulKit instead of belo
 | `scripts/check.sh` | all of that, security advisories, both packages of the example |
 | `scripts/server.py test` | the example on a real server, both builds: a command, a changed text, a wrong setting; with a player from Soulshale's `tools/loadbot` also a suggestion, a teleport and saving |
 
-`lint.py` additionally checks part 2 above, that SDK and guest name the same Soulshale commit, and that the example's native build contains no WASM crate.
+`lint.py` additionally checks part 2 above, that the crates for protection have no word of one plugin and register their handlers where they can rest (12.3), that SDK and guest name the same Soulshale commit, and that the example's native build contains no WASM crate.
 
 ### 9.3 Tests
 
@@ -706,3 +710,211 @@ Tried and found to work **[T]**: flushing and swapping files in the WASM sandbox
 |---|---|---|---|
 | **1** The SDK on crates.io lags behind | `soulshale-plugin` 1.0.1 and `soulshale-abi` 0.1.0-beta.26 are there, both from 2026-12-11; `soulshale-keys`, which the current SDK needs, is only a placeholder (0.0.0) and the WASM guest is missing. The current SDK can therefore only be named by a git commit, and Cargo treats two commits as two different crates. | Until then a library and a plugin must name exactly the same commit, and a library for Soulshale plugins cannot be published on crates.io itself. | Soulshale has begun to publish; the current versions of all four crates with each release would close the gap. Cargo then chooses one SDK that suits both, since minor versions only add. Checked again before K1 starts. |
 | **2** Whose command is it? | `commands.server_commands` lists name, permission and level, but not the plugin. `Load::command` does not say that a name was taken. | A plugin that answers suggestions through `TabComplete` must know which names it really got. Comparing permissions does not work for a group, which has none. | A field with the owner's plugin id in `ServerCommand`, or a list of the names not given as the result of `Load::command`. Until then a group whose name another plugin has could get our suggestions, never our commands. |
+
+---
+
+## 12. Protecting places
+
+`soulkit-protect` and `soulkit-protect-server` are for plugins that decide who may do what where, as SoulGuard does with regions and SoulPlots with plots. Everything before that question and after its answer is the same work for all of them. The two crates were written in SoulGuard's repository and came here with their history.
+
+- **Crates of their own,** split as the library itself is: the first knows no server, the second connects it to Soulshale. They depend on `soulkit` and `soulkit-server`, never the other way round, so a plugin that protects nothing compiles and links nothing of them.
+- **They share version and tag** with the other crates (8.1).
+- Each plugin links its own copy. On a server with two of them each hears an event for itself, and one refusal is enough; the second copy costs its catalog, about 80 KB.
+
+*Alternatives:* modules inside `soulkit` and `soulkit-server` would make every plugin compile them and get their version changes; a repository of its own would be a third version to keep in step; a plugin that others ask at run time would mean a second file to install, a call between plugins per event, and no generics across that border.
+
+### 12.1 What is shared
+
+```mermaid
+flowchart LR
+    e["Event"] --> t["what is done, to what,<br/>at which places"]
+    t --> f{"anything<br/>here?"}
+    f -- "no" --> end1["done"]
+    f -- "yes" --> w["who is behind it"]
+    w --> d{"may it?"}
+    d -- "yes" --> end1
+    d -- "no" --> b{"overruled?"}
+    b -- "yes" --> end1
+    b -- "no" --> x["cancel, give back,<br/>tell once"]
+    subgraph plugin["the plugin's own"]
+        f
+        d
+        b
+    end
+```
+
+| | Shared | Each plugin's own |
+|---|---|---|
+| **What is done** | the catalog: which block is a door, a container, a note block; what the item in the hand adds; which being is an animal, tamed, a villager, a monster, a vehicle | which flags permit it; lists such as `interaction-whitelist` or `use` |
+| **Who does it** | arrow → bow → player, TNT → who lit it, mob → its target or its place, dispenser → its block | who is owner, member, trusted, stranger |
+| **At which places** | old and new place of each block a piston moves, both halves of doors, beds and chests, the blocks of an explosion | how regions or plots at a place are found |
+| **Refusing** | cancelling, giving an item back, sending a block again, taking single blocks out of an explosion, silence for plates and sensors, remembering what a player was told last | the text, bypass permissions, side effects such as a hopper that breaks |
+| **Resting** | putting handlers to rest and waking them in the right order | what wakes which handler |
+| **State** | reading without a lock, swapping as a whole | what is in it |
+| **Movement** | who reached another block, on foot, riding or by teleport; setting back | where a player is, who may enter, what is said on the way |
+| **Effects on players** | game mode, time, weather, healing, feeding: applied, compared, taken back, also after a crash | which values hold where |
+| **Contract** | registering while something is protected, translating `may` | the answer, `may_area` |
+
+**Not shared,** although two plugins may have it: greetings and titles, blocked commands, flags with their kinds and storage, bypass permissions, commands. The rules differ, and the common rest is a few lines. What only one plugin needs stays there and moves when a second one gets it (7).
+
+### 12.2 What the crates hold
+
+| `soulkit-protect` | Holds |
+|---|---|
+| `action` | `Action`: everything a player or a thing can do that a plugin may want to answer differently; `ActionSet` |
+| `case` | `Case`: action, subject, what it is about, where it comes from; classes of beings; kinds of explosions |
+| `cause` | the chain back to whoever is behind an arrow, a potion, a burning TNT, a mob |
+| `catalog` | which action using a block is, what an item in the hand makes of it, which class a being belongs to |
+| `ground` | `Ground` and `Spot`: how a plugin answers |
+| `ask` | the way from an action and its places to the answer, in the order of 12.1; which places a piston, a door, a bed or a double chest has |
+| `state` | `State`: a state that is read without a lock and swapped as a whole |
+| `effect` | game mode, time, weather, healing and feeding: what is wanted, what was there before, handing over between two plugins |
+| `testing` | `Squares`, small second rules; the table of situations that runs with any rules |
+
+| `soulkit-protect-server` | Holds |
+|---|---|
+| `protects` | `Protects`: what a plugin gives and is told; `Refusal` |
+| `kept` | what is kept for the plugin between events: players and catalog; reads the catalog at the start and after a reload of data packs |
+| `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `trees`, `sponges`, `explosions`, `fighting` with `hurting`, `beings` (appearing, mobs, shots, vehicles, portals), `items`. `Topic::actions`: which actions each handler asks for |
+| `handler::probe` | the questions the handlers would ask if a player did something, built by the same functions; for a command that explains |
+| `wake` | which handlers rest |
+| `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
+| `players` | who is online and where, the last step |
+| `movement` | the trait `Follows`: who reaches another block and how, setting back; the effects on the server, the event between two plugins, the notes on disk |
+| `contract` | `Answers`: a plugin as the one who answers others; `Contract`: registering at Soulshale's protection contract, translating `may` |
+
+### 12.3 The interface
+
+Shortened; `cargo doc` counts.
+
+```rust
+/// Where a plugin's rules hold: one world in one consistent state.
+pub trait Ground {
+    type Why: Copy;                               // why not: numbers, no text
+    type Spot<'a>: Spot<Why = Self::Why> where Self: 'a;
+    /// What lies in this box. `None`: nothing here has a say in this action, the handler ends.
+    fn spot(&self, action: Action, within: BlockBox) -> Option<Self::Spot<'_>>;
+}
+
+/// What was found there, asked as often as needed without searching again.
+pub trait Spot {
+    type Why: Copy;
+    /// All places together: one refusal refuses.
+    fn may(&self, case: &Case, places: &[BlockPos]) -> Result<(), Self::Why>;
+    /// The same for one place and somebody who also asks others. `None`: no opinion.
+    /// By default there is always one.
+    fn answer(&self, case: &Case, place: BlockPos) -> Option<Result<(), Self::Why>>;
+    /// Each place on its own: `stay` gets the index of what has to stay. An error refuses all of it.
+    fn sift(&self, case: &Case, places: &[BlockPos], stay: impl FnMut(usize)) -> Result<(), Self::Why>;
+}
+
+/// What happens, in terms neither regions nor plots appear in.
+pub struct Case {
+    pub action: Action,             // Break, OpenContainer, Rework, PushBlock, HurtAnimal, Flow …
+    pub what: What,                 // block state, item, or being with its class
+    pub subject: Subject,           // Player(uuid), Place(block) or Unknown
+    pub from: Option<BlockPos>,     // piston, hopper, source of a fluid, centre of an explosion
+}
+
+/// What the plugin gives and is told; its plugin type implements it.
+pub trait Protects: Send + Sync + 'static {
+    type Why: Copy;
+    type Ground<'a>: Ground<Why = Self::Why>;
+    type Own: Default + Send + Sync;              // what the plugin itself remembers of a player online
+    /// The players online and the catalog, which the shared part keeps for the plugin.
+    fn kept(&self) -> &Kept<Self>;
+    /// Runs `ask` on a world's ground. `None`: nothing is protected in this world.
+    fn ground<R>(&self, world: WorldHandle, ask: impl FnOnce(&Self::Ground<'_>) -> R) -> Option<R>;
+    /// Only after a refusal and only for players: bypass, or another plugin that permits it.
+    fn overrule(&self, player: u128, refusal: &Refusal<'_, Self::Why>) -> bool;
+    /// Whether another plugin lets a refused hit on a player happen. By default nobody is asked.
+    fn is_let(&self, ctx: &Ctx<'_>, refusal: &Refusal<'_, Self::Why>) -> bool;
+    /// After every refusal: side effects such as a hopper that breaks. By default nothing.
+    fn refused(&self, ctx: &Ctx<'_>, refusal: &Refusal<'_, Self::Why>);
+    /// Whether a falling block that may not land drops as an item (the default) or disappears.
+    fn drops_fallen(&self, refusal: &Refusal<'_, Self::Why>) -> bool;
+    /// Whether the player is to be told, knowing what they were told last and how long ago.
+    /// By default at most every half second.
+    fn tells(&self, refusal: &Refusal<'_, Self::Why>, last: Option<Told<Self::Why>>) -> bool;
+    /// Message and particles for the player who tried it.
+    fn tell(&self, ctx: &Ctx<'_>, player: u128, refusal: &Refusal<'_, Self::Why>);
+    /// The place a mob belongs to; by default where it is.
+    fn place_of(&self, being: &EntityMut<'_>) -> Option<Location>;
+}
+
+/// A plugin whose places decide who comes in, or do something with the players there. A handle on
+/// the plugin's state, because tasks ask it, too. A trait of its own: not every plugin that
+/// protects follows players.
+pub trait Follows: Clone + Send + Sync + 'static {
+    type Plugin: Protects;
+    fn kept(&self) -> &Kept<Self::Plugin>;
+    /// The event, the notes of game modes and whether anybody is followed; made in `load`.
+    fn walks(&self) -> &Walks;
+    /// Whether the same holds at both blocks for everybody: then nothing is compared.
+    fn is_same(&self, world: WorldHandle, from: BlockPos, to: BlockPos) -> bool;
+    /// Whether the player may take this step. `Step`: from, to, and how (walk, ride, teleport, respawn).
+    fn enter(&self, ctx: &Ctx<'_>, player: u128, step: &Step) -> Result<(), Why>;
+    fn tells(&self, step: &Step, last: Option<Told<Why>>) -> bool;
+    fn tell(&self, ctx: &Ctx<'_>, player: u128, step: &Step, why: Why);
+    /// Game mode, time, weather, healing and feeding that hold for the player there.
+    fn wants(&self, player: u128, at: Place) -> Wants;
+    /// The player has reached a place that is not the same: greetings and the like.
+    fn crossed(&self, ctx: &Ctx<'_>, player: u128, step: &Step);
+}
+
+/// What answers other plugins that ask the server. A handle as well, because the server asks from
+/// any thread. `Contract::new(answers, priority, yes)` holds it and registers it with `wake`.
+pub trait Answers: Clone + Send + Sync + 'static {
+    type Plugin: Protects;
+    fn kept(&self) -> &Kept<Self::Plugin>;
+    fn ground<R>(&self, world: WorldHandle, ask: impl FnOnce(&Ground<'_>) -> R) -> Option<R>;
+    fn overrule(&self, player: u128, refusal: &Refusal<'_, Why>) -> bool;
+    /// Whether a player may come to a place, from wherever. By default nobody is kept out.
+    fn may_enter(&self, player: u128, world: WorldHandle, at: BlockPos) -> bool;
+}
+/// What it means when a plugin has nothing against something.
+pub enum Yes { Allowed, NoOpinion }
+
+/// Something that may not happen.
+pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub places: &'a [BlockPos], pub why: W }
+```
+
+**Rules**
+
+- **An action is as fine as the finest plugin needs.** An action never says what permits it.
+- **What an action asks is one `match` over all actions in each plugin, without a "rest" arm.** Therefore `Action` is not `#[non_exhaustive]`: with a new action no plugin compiles until it says what the action means there. Nothing slips through because a plugin has not heard of it. It counts as a breaking change of the crates, on purpose.
+- **An attack on a player is two questions:** `HurtPlayer` at the victim's place and `HurtPlayerFrom` at the attacker's. So a safe zone far from the victim is asked, too, and `spot` never needs a box from one to the other.
+- **A plugin adds handlers of its own** in the same form (event, function, topic) and has them put to rest with the shared ones: its topics are a type of its own that contains the shared `Topic` (`IsTopic`).
+- **Each shared `Topic` names the actions its handlers ask for** (`Topic::actions`). A plugin only says whether it has a say in an action, and thus which handlers may rest.
+- **An action that nobody does carries what is known:** always the target, and the source where the event names it (fluids, pistons, hoppers, dispensers, falling blocks). Otherwise the subject is unknown.
+- **No plugin's word in it:** no region, plot, flag, permission or text key. `scripts/lint.py` looks for the names of the plugins, for `region` and `plot`, and for dependencies on a plugin.
+
+### 12.4 What a plugin chooses
+
+| | Where |
+|---|---|
+| What a being is: its class, the number of its type, its UUID | `What::Being` with `kind`, `number`, `id` |
+| How often somebody is told | `Protects::tells`, for steps `Follows::tells`, with the reason and the age of the last refusal |
+| Whether a player is online, without a lock and from any thread | `Kept::players`, `Players::is_online` |
+| Which plugin's effects hold where two want some, and what comes back in the end | `effect::Word`, exchanged by itself; `movement::set_normal_mode` is the base for the game mode of a whole world |
+| How somebody comes to a place | `Step::way`: `Way::{Walk, Ride, Teleport(Cause), Respawn}`; `Follows::wants` gets the player, too |
+| When other plugins that ask are answered, and whether "yes" ends the question | `Contract::new(answers, priority, yes)` with `Yes::Allowed` or `Yes::NoOpinion`. The server stops asking at the first answer, so the highest priority belongs to plugins that only ever refuse |
+
+### 12.5 What it costs
+
+On hot paths nothing worth measuring, by construction:
+
+- **No indirect call.** The handlers are generic over the plugin and compiled into it; `may` is called directly and can be inlined, as if it stood in the handler. No `dyn`, no message between plugins.
+- **One search per event.** `spot` finds, `may` and `sift` only look at what was found.
+- **The expensive part comes last.** Catalog (two bytes per block state), then `spot`; only if something lies here the calls into the server that find out who shot; the bypass permission only after a refusal. An arrow in the wilderness costs one search.
+- **No heap, no lock.** A `Case` is about 64 bytes on the stack, the places of a piston or a door are a short array there, too; the blocks of an explosion are read from the event.
+- **One more step than in a plugin of its own:** the class of a block leads to an action and the action to its flags, instead of straight to the flags. That is one load from a small constant table, about 1 ns **[A]**.
+- **At rest nothing:** a handler nobody needs is not called; the crates have no task and no thread of their own.
+
+Measured without the calls into the server: 0.009 µs for the shared part of a check. `scripts/bench.sh` measures it again.
+
+### 12.6 How it stays general
+
+- `testing::Squares` are rules of about 150 lines: squares with one owner each and paths between them that belong to nobody. They are a user of the interface that belongs to no plugin.
+- **Each topic has one table of situations** (who, what, from where to where), which goes through `ask` without a server. It runs with the squares here and with each plugin's own rules there, each with its own expected answers. What the squares cannot answer sensibly belongs into the plugin.
+- A wish that only one plugin has becomes a default in the trait (as `place_of`) or stays outside, never a switch in the shared code.

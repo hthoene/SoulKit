@@ -180,13 +180,17 @@ similar_names = "allow"
 
 # Part 2: SoulKit
 
-- **Crates:** `soulkit` knows no server, `soulkit-server` connects it to Soulshale. [The architecture](architecture.md) says what belongs where.
+- **Crates:** `soulkit` knows no server, `soulkit-server` connects it to Soulshale. On top of them, for plugins that protect places, `soulkit-protect` and `soulkit-protect-server`, split the same way. [The architecture](architecture.md) says what belongs where.
 - **Nothing of one plugin:** no names, permissions, keys, texts or types of a plugin in `crates/`.
 - **A second user first.** A change that adds a part names the two plugins that use it, or the part stands in section 7.1 of the architecture.
 - **Every public item** has a sentence, every module and macro an example that compiles.
 - **No outside type in a public signature** except the SDK's in `soulkit-server`.
-- **`soulkit` never touches** clock, thread or server. Both crates declare `#![forbid(unsafe_code)]`.
+- **`soulkit` never touches** clock, thread or server. Every crate but `alloc-counter` declares `#![forbid(unsafe_code)]`.
 - **What a plugin does not use costs it nothing:** no task, no thread, no table that is built without being asked for.
+- **The protection has no word of one plugin:** no region, plot, flag, permission or text key. `scripts/lint.py` checks the names and the dependencies. What the squares of `testing` cannot answer sensibly belongs into the plugin.
+- **Each topic of the protection has one table of situations** in `soulkit_protect::testing`, which runs with the squares and with the rules of each plugin.
+- **Handlers of a plugin that protects places** go through `Handlers::add`, so that they rest and are listed for a crash. `scripts/lint.py` names the few events beside it.
+- **Hot paths**, whose changes state numbers before and after (`scripts/bench.sh`): `pos`, `ask` and `catalog` of the protection and its handlers.
 - **Compatible:** section 8.3 of the architecture says what counts as breaking. A breaking change says in `CHANGELOG.md` what a plugin has to change.
 - **Own texts** have keys below `common.`, in `crates/soulkit/lang/en_us.json`, and name no command.
 - **This repository has the originals** of the files all repositories share: the list `SHARED` in `scripts/lint.py` and part 1 of this text.

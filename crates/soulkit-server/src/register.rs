@@ -64,7 +64,7 @@ use soulkit::command::suggest::Suggestions;
 use soulkit::command::{App, Command, Group, Sender};
 use soulkit::pos::BlockPos;
 use soulshale_plugin::{
-    ArgType, Command as Node, Ctx, Invocation, Load, Mode, PermissionDefault, Result,
+    ArgType, Command as Node, Ctx, Error, Invocation, Load, Mode, PermissionDefault, Result,
     SuggestRequest, Text, WorldHandle, event, raw,
 };
 
@@ -254,6 +254,31 @@ impl<A: App, R: Sync> Names<A, R> {
         let ours = ours.map(|(name, _)| name.clone()).collect();
         self.ours.get_or_init(|| ours);
         Ok(())
+    }
+
+    /// Runs a line with its slash as if somebody had typed it.
+    pub(crate) fn run(
+        &self,
+        runs: &dyn Runs<A, R>,
+        line: &str,
+        source: Source,
+        ctx: &Ctx<'_>,
+    ) -> Result<()> {
+        let typed = line.strip_prefix('/').unwrap_or(line);
+        let (first, rest) = typed.split_once(' ').unwrap_or((typed, ""));
+        let root = self.roots.get(first);
+        let root = root.ok_or_else(|| Error::msg(format!("{line} is no command")))?;
+        // A group needs a space behind the name of its command.
+        match (root, root.command(&format!("{rest} "))) {
+            (_, Some((command, start))) => {
+                runs.run(command, rest.get(start..).unwrap_or_default(), source, ctx)
+            }
+            (Root::Group(group, _), None) if !rest.is_empty() && root.takes_before() => {
+                runs.run_in(group, rest, source, ctx)
+            }
+            (Root::Group(group, _), None) => runs.list(group, source, ctx),
+            (Root::Command(_), None) => Ok(()),
+        }
     }
 
     /// What the first word of a line stands for, and where the rest starts. The line has its slash.

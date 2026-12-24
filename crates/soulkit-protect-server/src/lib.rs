@@ -91,7 +91,7 @@ pub mod refuse;
 pub mod wake;
 
 pub use contract::{Answers, Contract};
-pub use handlers::Handlers;
+pub use handlers::{Handlers, Holds};
 pub use kept::Kept;
 pub use movement::Follows;
 pub use protects::{Protects, Refusal, Told};

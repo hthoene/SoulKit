@@ -17,7 +17,7 @@ use crate::recent::{Past, Recent};
 /// What the handlers keep for a plugin: the players online and the catalog of blocks.
 pub struct Kept<P: Protects> {
     /// Who is online.
-    pub players: Players<P::Why, P::Own>,
+    pub players: Arc<Players<P::Why, P::Own>>,
     catalog: Arc<State<Catalog>>,
     /// The last explosions. The damage of each comes only after it.
     pub(crate) blasts: Recent<Past, 64>,
@@ -28,7 +28,7 @@ pub struct Kept<P: Protects> {
 impl<P: Protects> Default for Kept<P> {
     fn default() -> Self {
         Self {
-            players: Players::default(),
+            players: Arc::default(),
             catalog: Arc::new(State::new(Catalog::default())),
             blasts: Recent::default(),
             crystals: Recent::default(),
@@ -37,6 +37,21 @@ impl<P: Protects> Default for Kept<P> {
 }
 
 impl<P: Protects> Kept<P> {
+    /// What is kept for a second set of rules of the same plugin, which [`Holds`](crate::Holds)
+    /// both: the same players and catalog.
+    #[must_use]
+    pub fn beside<Q>(&self) -> Kept<Q>
+    where
+        Q: Protects<Why = P::Why, Own = P::Own>,
+    {
+        Kept {
+            players: Arc::clone(&self.players),
+            catalog: Arc::clone(&self.catalog),
+            blasts: Recent::default(),
+            crystals: Recent::default(),
+        }
+    }
+
     /// Reads the catalog and who is online already. Belongs into `enable`, before anything is
     /// protected.
     pub fn enable(&self) -> Result<()> {

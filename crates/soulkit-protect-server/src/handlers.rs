@@ -3,25 +3,50 @@
 
 use std::any::type_name;
 use std::fmt::Debug;
+use std::marker::PhantomData;
 
 use soulkit_server::sdk::event::EventKind;
 use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Ctx, Load, Priority, Result};
 
 use crate::Wake;
 
+/// A plugin that holds the rules `P` its handlers ask. Every plugin holds itself.
+///
+/// A plugin with a second set of rules, which are asked after the first, implements it for them as
+/// well. They are a [`Protects`](crate::Protects) of their own, with a
+/// [`Kept::beside`](crate::Kept::beside) that of the plugin, and get handlers of their own with
+/// [`Handlers::new`], [`Handlers::only`] and [`handler::add_beside`](crate::handler::add_beside).
+/// Handlers run in the order they are registered in, and none asks about what an earlier one has
+/// refused.
+pub trait Holds<P>: ConcurrentPlugin {
+    /// The rules; `None` as long as they are switched off. A resting handler is called all the same
+    /// while another one of its event is awake, so this has to be cheap.
+    fn rules(&self) -> Option<&P>;
+}
+
+impl<P: ConcurrentPlugin> Holds<P> for P {
+    #[inline]
+    fn rules(&self) -> Option<&P> {
+        Some(self)
+    }
+}
+
 /// Takes handlers together with what they are for: [`handler::Topic`](crate::handler::Topic), or
-/// a type of the plugin with topics of its own.
+/// a type of the plugin with topics of its own. `P` are the rules they ask, `L` is the plugin that
+/// [`Holds`] them.
 ///
 /// All of them run early and skip what another plugin has prevented already, so that later ones,
 /// such as loggers, see the outcome.
 #[derive(Debug)]
-pub struct Handlers<'a, P, T> {
-    to: To<'a, P, T>,
+pub struct Handlers<'a, P, T, L = P> {
+    to: To<'a, T, L>,
+    is_wanted: fn(T) -> bool,
+    asks: PhantomData<fn(&P)>,
 }
 
 #[derive(Debug)]
-enum To<'a, P, T> {
-    Server(&'a mut Load<P, Concurrent>, &'a mut Wake<T>),
+enum To<'a, T, L> {
+    Server(&'a mut Load<L, Concurrent>, &'a mut Wake<T>),
     List(&'a mut Vec<Listed<T>>),
 }
 
@@ -36,21 +61,35 @@ pub struct Listed<T> {
     pub event: &'static str,
 }
 
-impl<'a, P, T> Handlers<'a, P, T>
+impl<'a, P, T, L> Handlers<'a, P, T, L>
 where
-    P: ConcurrentPlugin,
+    P: 'static,
     T: Copy + Debug,
+    L: Holds<P>,
 {
-    /// They are subscribed at the server and go into `wake`.
-    pub fn new(load: &'a mut Load<P, Concurrent>, wake: &'a mut Wake<T>) -> Self {
+    const fn to(to: To<'a, T, L>) -> Self {
         Self {
-            to: To::Server(load, wake),
+            to,
+            is_wanted: |_| true,
+            asks: PhantomData,
         }
     }
 
+    /// They are subscribed at the server and go into `wake`.
+    pub const fn new(load: &'a mut Load<L, Concurrent>, wake: &'a mut Wake<T>) -> Self {
+        Self::to(To::Server(load, wake))
+    }
+
+    /// Leaves out the handlers for all other topics, for rules that never have a say in them.
+    #[must_use]
+    pub const fn only(mut self, is_wanted: fn(T) -> bool) -> Self {
+        self.is_wanted = is_wanted;
+        self
+    }
+
     /// Nothing is subscribed, they only go into `list`. For tests that must not miss a handler.
-    pub fn listing(list: &'a mut Vec<Listed<T>>) -> Self {
-        Self { to: To::List(list) }
+    pub const fn listing(list: &'a mut Vec<Listed<T>>) -> Self {
+        Self::to(To::List(list))
     }
 
     /// Takes in a handler. Several can have the same topic, and several the same event.
@@ -60,12 +99,17 @@ where
         handle: impl Fn(&P, &Ctx<'_>, &mut E::Event<'_>) + Send + Sync + 'static,
     ) -> Result<()> {
         let topic = topic.into();
+        if !(self.is_wanted)(topic) {
+            return Ok(());
+        }
         match &mut self.to {
             To::Server(load, wake) => {
                 let on = load.on::<E>();
                 let on = on.priority(Priority::LOW).ignore_cancelled();
                 let subscription = on.handle(move |plugin, ctx, event| {
-                    handle(plugin, ctx, event);
+                    if let Some(rules) = plugin.rules() {
+                        handle(rules, ctx, event);
+                    }
                     Ok(())
                 })?;
                 wake.add(topic, subscription);

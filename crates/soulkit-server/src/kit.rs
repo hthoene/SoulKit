@@ -154,6 +154,16 @@ impl<A: App> Kit<A> {
         self.names.get().map_or(Ok(()), |names| names.keep_ours())
     }
 
+    /// Runs one of the plugin's commands as if a player had typed it, such as for a click in a
+    /// menu: `line` is `/warp home`, whatever other plugins answer to that name. Permissions are
+    /// asked as always. Runs where the player is.
+    pub fn run(&self, line: &str, player: u128, ctx: &Ctx<'_>) -> Result<()> {
+        let runner = Runner(Arc::clone(&self.shared));
+        let source = Sender::Player(player).into();
+        let names = self.names.get();
+        names.map_or(Ok(()), |names| names.run(&runner, line, source, ctx))
+    }
+
     /// The plugin's texts.
     pub fn texts(&self) -> &Arc<Texts> {
         &self.shared.texts

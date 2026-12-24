@@ -5,17 +5,18 @@ use soulkit_protect::{Action, Being, BlockState, Case, Subject, What};
 use soulkit_server::sdk::event::{
     BlockDispense, BlockDispenseArmor, BlockShearEntity, DispenseEntityEvent, DispenseEvent,
 };
-use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result};
+use soulkit_server::sdk::{Ctx, Result};
 use soulkit_server::worlds;
 
 use super::read::{block, state_at};
 use super::{Handlers, IsTopic, Topic};
-use crate::{Protects, refuse};
+use crate::{Holds, Protects, refuse};
 
-pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
+pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
-    P: Protects + ConcurrentPlugin,
+    P: Protects,
     T: IsTopic,
+    L: Holds<P>,
 {
     handlers.add::<BlockDispense>(Topic::Dispense, dispenses)?;
     handlers.add::<BlockDispenseArmor>(Topic::Dispense, dresses)?;

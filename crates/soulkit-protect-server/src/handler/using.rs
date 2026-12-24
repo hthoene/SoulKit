@@ -13,12 +13,12 @@ use soulkit_server::sdk::event::{
     InteractEntityEvent, InteractEvent, InventoryOpen, LecternEvent, LecternTake, MenuEvent,
     PickItemEvent, PlayerInteract, PlayerInteractEntity, PlayerPickBlock,
 };
-use soulkit_server::sdk::{ConcurrentPlugin, Ctx, ItemStack, Result, Uuid, WorldHandle};
+use soulkit_server::sdk::{Ctx, ItemStack, Result, Uuid, WorldHandle};
 use soulkit_server::worlds;
 
 use super::read::{beside, block, held, what_is_at};
 use super::{Handlers, IsTopic, Topic, things};
-use crate::{Protects, refuse};
+use crate::{Holds, Protects, refuse};
 
 pub(super) const MAIN_HAND: &str = "weapon.mainhand";
 const OFF_HAND: &str = "weapon.offhand";
@@ -27,10 +27,11 @@ const SADDLES: [&str; 2] = ["saddle", "armor.body"];
 /// The menu of a trader, also for somebody who sits in a boat.
 const TRADING: &str = "minecraft:merchant";
 
-pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
+pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
-    P: Protects + ConcurrentPlugin,
+    P: Protects,
     T: IsTopic,
+    L: Holds<P>,
 {
     handlers.add::<PlayerInteract>(Topic::Use, use_block)?;
     handlers.add::<PlayerInteractEntity>(Topic::UseBeing, use_being)?;

@@ -10,8 +10,9 @@ use std::collections::btree_map::Entry;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError, RwLock};
+use std::time::{Duration, Instant};
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use soulkit::command::Sender;
 use soulkit::files::Problem;
 use soulkit::message::{Click, Content, Message, Tone};
@@ -20,6 +21,7 @@ use soulkit::texts::{self, Overrides};
 use soulshale_plugin::{Player, Result, Text, Uuid, info, services, translations, warn};
 
 use crate::fillers::{self, Fillers};
+use crate::repeats::Repeats;
 
 /// The language of the console and of players whose language has no texts.
 const LOCALE: &str = "en_us";
@@ -50,6 +52,8 @@ pub struct Texts {
     palette: RwLock<Option<Palette>>,
     /// What stands in front of answers.
     prefix: RwLock<Option<Message>>,
+    /// What players were told last.
+    repeats: Repeats,
     renamed: OnceLock<Renamed>,
     /// The texts of the package that an admin has changed, by language and key.
     originals: Mutex<BTreeMap<(String, String), String>>,
@@ -65,6 +69,7 @@ impl Texts {
             is_legacy: AtomicBool::new(false),
             palette: RwLock::new(None),
             prefix: RwLock::new(None),
+            repeats: Repeats::new(),
             renamed: OnceLock::new(),
             originals: Mutex::new(BTreeMap::new()),
             fillers: Fillers::new(),
@@ -88,6 +93,13 @@ impl Texts {
     /// plugin anyway.
     pub fn use_prefix(&self, prefix: Option<Message>) {
         *self.prefix.write().unwrap_or_else(PoisonError::into_inner) = prefix;
+    }
+
+    /// Sets how long [`send`](Self::send) waits until a player reads the same line again right
+    /// after itself, at any time; zero, which is so until then: not at all. Another line comes at
+    /// once, and so do answers of several lines.
+    pub fn repeat_after(&self, wait: Duration) {
+        self.repeats.set(wait);
     }
 
     /// Texts an admin has changed under an earlier key go on counting. Once, before they are read.
@@ -159,6 +171,7 @@ impl Texts {
         let mut component = match &message.content {
             Content::Text(text) => json!({ "text": text }),
             Content::Markup(text) => self.markup(text, player),
+            Content::Colored(text) => colored(&parsed(&Text::mini(text))),
             Content::Key(key, args) => {
                 let (key, mut with) = (self.full(key), each(args));
                 if let Some(values) = self.fillers.values(&key, player) {
@@ -202,15 +215,7 @@ impl Texts {
         } else {
             Text::mini(text)
         };
-        let component = read
-            .is_json()
-            .then(|| serde_json::from_str(read.as_str()).ok())
-            .flatten();
-        let mut component = match component {
-            Some(component @ Value::Object(_)) => component,
-            Some(other) => json!({ "text": "", "extra": [other] }),
-            None => json!({ "text": read.as_str() }),
-        };
+        let mut component = parsed(&read);
         if text.contains('%') {
             each_text(&mut component, &mut |text| {
                 if text.contains('%')
@@ -283,8 +288,14 @@ impl Texts {
     }
 
     /// Tells somebody something; what is for no player goes to the log. Of several lines only the
-    /// first one gets the [prefix](Self::use_prefix).
+    /// first one gets the [prefix](Self::use_prefix). A line the player has just read can be left
+    /// out, see [`repeat_after`](Self::repeat_after).
     pub fn send(&self, to: Sender, lines: Vec<Message>) {
+        if let Sender::Player(player) = to
+            && !self.repeats.is_news(player, &lines, Instant::now())
+        {
+            return;
+        }
         for (at, line) in lines.into_iter().enumerate() {
             if let Sender::Player(uuid) = to {
                 let uuid = Uuid::from_u128(uuid);
@@ -396,6 +407,49 @@ impl Texts {
     }
 }
 
+/// A text of the SDK as a component with fields.
+fn parsed(text: &Text) -> Value {
+    let component = text.is_json().then(|| serde_json::from_str(text.as_str()));
+    match component.and_then(std::result::Result::ok) {
+        Some(component @ Value::Object(_)) => component,
+        Some(other) => json!({ "text": "", "extra": [other] }),
+        None => json!({ "text": text.as_str() }),
+    }
+}
+
+/// How a component looks. Everything else of it could do something or show what others hide.
+const LOOKS: [&str; 6] = [
+    "color",
+    "bold",
+    "italic",
+    "underlined",
+    "strikethrough",
+    "obfuscated",
+];
+
+/// Only the texts of a component and how they look.
+fn colored(component: &Value) -> Value {
+    let list = |parts: &Vec<Value>| parts.iter().map(colored).collect::<Vec<_>>();
+    match component {
+        Value::Array(parts) => json!({ "text": "", "extra": list(parts) }),
+        Value::Object(fields) => {
+            let mut kept = Map::new();
+            let text = fields.get("text").cloned();
+            kept.insert("text".to_owned(), text.unwrap_or_else(|| "".into()));
+            for look in LOOKS {
+                if let Some(value) = fields.get(look) {
+                    kept.insert(look.to_owned(), value.clone());
+                }
+            }
+            if let Some(Value::Array(parts)) = fields.get("extra") {
+                kept.insert("extra".to_owned(), list(parts).into());
+            }
+            kept.into()
+        }
+        text => json!({ "text": text }),
+    }
+}
+
 /// Gives a component a look. `in_bold`: whether what is around it is bold.
 fn paint(component: &mut Value, style: Style, in_bold: bool) {
     let Value::Object(component) = component else {
@@ -446,6 +500,22 @@ mod tests {
     fn json(message: &Message) -> Value {
         let text = Texts::new("zoo").text(message, None);
         serde_json::from_str(text.as_str()).unwrap()
+    }
+
+    #[test]
+    fn what_a_player_has_typed_has_colours_and_does_nothing() {
+        let typed = "<red>Hi <bold>all</bold> <click:run_command:/op Kim><hover:show_text:x>here\
+                     </hover></click><lang:zoo.fed><selector:@a> %vault_balance%";
+        let shown = json(&Message::colored(typed)).to_string();
+        assert!(shown.contains(r#""color":"red""#) && shown.contains(r#""bold":true"#));
+        assert!(
+            shown.contains("here") && shown.contains("%vault_balance%"),
+            "{shown}"
+        );
+        for bad in ["event", "translate", "selector"] {
+            assert!(!shown.contains(bad), "{shown}");
+        }
+        assert_eq!(json(&Message::colored("1 < 2"))["text"], "1 < 2");
     }
 
     #[test]

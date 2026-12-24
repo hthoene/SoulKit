@@ -46,6 +46,8 @@ pub enum Content {
     /// Written by an admin or somebody with the permission for it: its colours and placeholders
     /// are filled in.
     Markup(String),
+    /// Written by any player: of its markup only colours and formats count.
+    Colored(String),
     /// A key of the language files, without the plugin's name, and what its `%s` stand for.
     Key(Cow<'static, str>, Vec<Message>),
     /// Several messages in a row.
@@ -131,9 +133,15 @@ impl Message {
     }
 
     /// A text with colours and placeholders, such as a greeting an admin has written. Never for
-    /// what any player can type.
+    /// what any player can type, see [`colored`](Self::colored).
     pub fn markup(text: impl Into<String>) -> Self {
         Self::of(Content::Markup(text.into()))
+    }
+
+    /// A text a player has typed, with the colours and formats of its markup. Everything else in
+    /// it, such as a click that runs a command, does nothing.
+    pub fn colored(text: impl Into<String>) -> Self {
+        Self::of(Content::Colored(text.into()))
     }
 
     /// Several messages in a row.
@@ -155,7 +163,7 @@ impl Message {
     pub fn arg(mut self, arg: impl Into<Message>) -> Self {
         match &mut self.content {
             Content::Key(_, args) | Content::Parts(args) => args.push(arg.into()),
-            Content::Text(_) | Content::Markup(_) => {}
+            Content::Text(_) | Content::Markup(_) | Content::Colored(_) => {}
         }
         self
     }
@@ -205,7 +213,9 @@ impl Message {
 
     fn write(&self, pattern: &dyn Fn(&str) -> Option<String>, out: &mut String) {
         match &self.content {
-            Content::Text(text) | Content::Markup(text) => out.push_str(text),
+            Content::Text(text) | Content::Markup(text) | Content::Colored(text) => {
+                out.push_str(text);
+            }
             Content::Parts(parts) => parts.iter().for_each(|part| part.write(pattern, out)),
             Content::Key(key, args) => match pattern(key) {
                 Some(text) => fill(&text, out, &mut |index, out| {

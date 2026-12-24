@@ -259,7 +259,7 @@ impl English {
             self.check(&explanation);
         }
         match &message.content {
-            Content::Text(_) | Content::Markup(_) => {}
+            Content::Text(_) | Content::Markup(_) | Content::Colored(_) => {}
             Content::Parts(parts) => parts.iter().for_each(|part| self.check(part)),
             Content::Key(key, args) => {
                 let pattern = self.pattern(key);

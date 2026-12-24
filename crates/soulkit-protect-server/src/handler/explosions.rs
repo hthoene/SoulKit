@@ -9,18 +9,19 @@ use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::{Action, Blast, Case, Subject, What};
 use soulkit_server::sdk::abi::{block_state, worlds::explode_flag};
 use soulkit_server::sdk::event::{EntityExplode, Event as _, ExplodeEvent};
-use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Key, Result, WorldHandle};
+use soulkit_server::sdk::{Ctx, Key, Result, WorldHandle};
 use soulkit_server::worlds;
 
 use super::read::{block, state_at};
 use super::{Handlers, Topic};
 use crate::recent::Past;
-use crate::{Protects, Refusal, behind, refuse};
+use crate::{Holds, Protects, Refusal, behind, refuse};
 
-pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
+pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
-    P: Protects + ConcurrentPlugin,
+    P: Protects,
     T: Copy + Debug + From<Topic>,
+    L: Holds<P>,
 {
     handlers.add::<EntityExplode>(Topic::Explosion, explode)
 }

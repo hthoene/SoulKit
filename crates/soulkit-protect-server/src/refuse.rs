@@ -17,12 +17,26 @@ pub fn all<'e, P: Protects>(
     ctx: &Ctx<'_>,
     event: &mut impl Event<'e>,
     world: WorldHandle,
-    mut case: Case,
+    case: Case,
     places: &[BlockPos],
     who: impl FnOnce() -> Subject,
 ) {
+    by(protects, ctx, world, case, places, who, || event.cancel());
+}
+
+/// The same for an event that is not cancelled as a whole: `prevent` changes what of it happens.
+#[inline]
+pub fn by<P: Protects>(
+    protects: &P,
+    ctx: &Ctx<'_>,
+    world: WorldHandle,
+    mut case: Case,
+    places: &[BlockPos],
+    who: impl FnOnce() -> Subject,
+    prevent: impl FnOnce(),
+) {
     if let Some(why) = check(protects, world, &mut case, places, who) {
-        event.cancel();
+        prevent();
         let refusal = Refusal {
             world,
             case: &case,

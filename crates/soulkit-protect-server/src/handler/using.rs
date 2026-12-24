@@ -2,16 +2,19 @@
 //!
 //! A click is decided when it begins: for most blocks and beings no other event follows. What
 //! places a block, a boat or a fluid is asked for then, and not here.
+//!
+//! Of a right click on a block only the block is refused. The item in the hand does nothing to it
+//! either, but may be used in the air: whoever clicks a strange chest can go on eating.
 
 use std::sync::Arc;
 
 use soulkit::pos::BlockPos;
 use soulkit_protect::catalog::{Held, Kind, Look};
-use soulkit_protect::{Action, Being, BlockState, Case, Catalog, What};
+use soulkit_protect::{Action, Being, BlockState, Case, Catalog, Subject, What};
 use soulkit_server::sdk::abi::events::{interact, menu_flag};
 use soulkit_server::sdk::event::{
-    InteractEntityEvent, InteractEvent, InventoryOpen, LecternEvent, LecternTake, MenuEvent,
-    PickItemEvent, PlayerInteract, PlayerInteractEntity, PlayerPickBlock,
+    Event as _, InteractEntityEvent, InteractEvent, InventoryOpen, LecternEvent, LecternTake,
+    MenuEvent, PickItemEvent, PlayerInteract, PlayerInteractEntity, PlayerPickBlock,
 };
 use soulkit_server::sdk::{Ctx, ItemStack, Result, Uuid, WorldHandle};
 use soulkit_server::worlds;
@@ -51,11 +54,12 @@ fn use_block<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut InteractEvent
     if !matches!(
         kind,
         interact::USE_ON_BLOCK | interact::LEFT_CLICK_BLOCK | interact::PHYSICAL
-    ) {
+    ) || event.refuses_block()
+    {
         return;
     }
     let (state, player) = (BlockState(event.state()), event.player());
-    let at = block(event.pos());
+    let (world, at) = (event.world(), block(event.pos()));
     let catalog = protects.kept().catalog();
     let action = match kind {
         interact::LEFT_CLICK_BLOCK => catalog.hit(state),
@@ -80,8 +84,15 @@ fn use_block<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut InteractEvent
     let around = [at.offset(beside(event.face())), at];
     let places = places(action, halves.as_slice(), &around);
     let case = Case::new(action, What::Block(state));
-    let world = event.world();
-    refuse::player(protects, ctx, event, world, case, places, player);
+    let who = || Subject::Player(player.to_u128());
+    let prevent = || {
+        if kind == interact::USE_ON_BLOCK {
+            event.refuse_block();
+        } else {
+            event.cancel();
+        }
+    };
+    refuse::by(protects, ctx, world, case, places, who, prevent);
 }
 
 /// What a right click on a block is. Whether a bottle holds water is asked only for bottles.

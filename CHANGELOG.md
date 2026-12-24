@@ -5,6 +5,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 ## Unreleased
 
 - **Breaking:** built with Soulshale's SDK 2.0. Raw functions with pointers are `unsafe` there; [its notes](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-sdk-2.md) name the safe calls. Needs the first Soulshale after beta.38.
+- **Breaking:** `soulkit-protect-server` refuses only the block of a right click (`refuse_block`), no longer the whole event, so a player at a strange chest can go on eating. The event is not cancelled then: a plugin's own handlers of `PlayerInteract` ask `refuses_block()` where they relied on not being called. `refuse::by` prevents something without cancelling its event.
 - `soulkit-protect-server`: a piston that draws back is also asked for the place of its head, so one that an edit has left extended or without a head no longer removes a block beyond a border.
 - `soulkit-protect-server`: explosions that hurt a boat or minecart count as the one that has just been, also if a player is behind them, and a rocket explodes where it is. Before, a plugin that asks where an explosion comes from refused both everywhere.
 - `scripts/release.sh` and `scripts/release.py` are shared files now, so `scripts/lint.py` compares them in every plugin. With `wasm = false` below `[workspace.metadata.release]` in `Cargo.toml` a plugin leaves its WASM build out of releases; it is still built and checked.

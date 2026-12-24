@@ -471,6 +471,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "soulkit-api"
+version = "0.5.0"
+dependencies = [
+ "criterion",
+ "soulkit",
+ "soulkit-api",
+ "soulshale-plugin",
+]
+
+[[package]]
 name = "soulkit-protect"
 version = "0.5.0"
 dependencies = [
@@ -495,6 +505,7 @@ version = "0.5.0"
 dependencies = [
  "serde_json",
  "soulkit",
+ "soulkit-api",
  "soulshale-plugin",
  "soulshale-wasm-guest",
 ]

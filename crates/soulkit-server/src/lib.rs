@@ -7,6 +7,7 @@
 //! | [`register`] | names, permissions and suggestions alone, for a plugin that runs its commands itself |
 //! | [`texts`] | messages as the server takes them, and the texts an admin has changed |
 //! | [`background`] | a stream of jobs off the tick, urgent ones first |
+//! | [`api`] | functions for other plugins, their orders, and what they add |
 //! | [`soon`] | saving once for many changes |
 //! | [`players`] | data for each player, in memory and as files |
 //! | [`who`] | what the server knows about whoever typed a command |
@@ -51,6 +52,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod api;
 pub mod background;
 pub mod drops;
 mod fillers;

@@ -78,6 +78,7 @@ And `lang/en_us.json`: `{ "dice.roll.help": "Rolls a die.", "dice.roll.done": "Y
 |---|---|
 | `soulkit` | commands, settings, messages, positions, files, data per player; knows no server and is tested without one. Features: `commands` and `config` (on), `testing` for `dev-dependencies` |
 | `soulkit-server` | the connection to Soulshale, and its SDK as `soulkit_server::sdk` |
+| `soulkit-api` | for plugins that call others or are called: requests, answers, refusals, events and orders as types, the same on both sides |
 | `soulkit-protect` | only for plugins that protect places: what is done there, by whom, and the question whether it may be; without a server |
 | `soulkit-protect-server` | asks such a plugin before something happens on the server, and prevents what it refuses |
 

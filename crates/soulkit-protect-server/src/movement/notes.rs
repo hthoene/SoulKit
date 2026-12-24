@@ -14,6 +14,7 @@ use soulkit::files;
 use soulkit_protect::effect::Note;
 use soulkit_server::sdk::scheduler::run_on;
 use soulkit_server::sdk::{Owner, debug, error, warn};
+use soulkit_server::trouble;
 
 use super::walks::{Walks, lock};
 
@@ -74,6 +75,7 @@ impl Notes {
             Ok(folder) => folder,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return,
             Err(error) => {
+                trouble::note("reading what players get back", &error);
                 error!("{}: {error}", self.folder.display());
                 return;
             }
@@ -88,6 +90,7 @@ impl Notes {
             let text = match fs::read_to_string(&path) {
                 Ok(text) => text,
                 Err(error) => {
+                    trouble::note("reading or deleting what a player gets back", &error);
                     error!("{}: {error}", path.display());
                     continue;
                 }
@@ -159,6 +162,7 @@ impl Notes {
         let notes: Vec<Note> = file.notes.into_iter().map(|noted| noted.at(now)).collect();
         let path = self.path(player);
         if let Err(error) = files::write(&path, Note::to_text(&notes).as_bytes()) {
+            trouble::note("saving what a player gets back", &error);
             error!(
                 "{}: {error}. After a crash this player would keep what the place they are at has set",
                 path.display()
@@ -208,6 +212,7 @@ impl Notes {
         let path = self.path(player);
         match fs::remove_file(&path) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                trouble::note("reading or deleting what a player gets back", &error);
                 error!("{}: {error}", path.display());
             }
             _ => {}

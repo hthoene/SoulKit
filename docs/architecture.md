@@ -72,6 +72,7 @@ flowchart TD
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
 | `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
 | `records` | a file with data of the plugin for each player: its states in memory and on disk, unknown fields | SoulEdit `session::store` without history and clipboard, written anew | always |
+| `report` | a file for whoever helps: versions, settings that differ, the last errors; no names, addresses and paths | SoulGuard `admin::report`; the errors are new, for SoulEdit and SoulGuard | `commands` and `config` |
 | `uuid` | UUIDs as texts, with and without hyphens | from `records` and the players of commands | always |
 | `command` | description, arguments, argument types, reading, suggestions, running, help, pages, directions, sender | SoulEdit `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction`, `caller`, and the parts of `run` and `general::help` that know nothing of editing | `commands` |
 | `config` | settings from TOML with key and line of each mistake; `settings!`; the settings in force | SoulEdit `config`, the general half of `settings` and `state` | `config` |
@@ -87,6 +88,7 @@ flowchart TD
 | `background` | workers with urgent work first; `Soon` for saving | SoulEdit `common::exec::background`; `Soon` is new |
 | `players` | `PlayerData`: the records of players who come, leave or are not in the game | SoulEdit `players`, without what is about editing |
 | `who` | what the server knows about whoever typed a command | SoulEdit `server` |
+| `trouble` | the last kinds of errors, for `report` | new |
 | `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
 | `worlds` | loaded worlds by id or usual name; positions between SDK and library | SoulEdit `server` |
 | `api` | functions for other plugins with the settings `[api]`, their orders, what they add (section 13) | new |

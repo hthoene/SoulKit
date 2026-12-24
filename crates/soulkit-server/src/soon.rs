@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use soulshale_plugin::{Ctx, Owner, error, info, scheduler};
 
 use crate::target::SLICE;
+use crate::trouble;
 
 const TICK: Duration = Duration::from_millis(50);
 
@@ -124,6 +125,7 @@ impl Shared {
         if let Err(e) = scheduler::run_on(Owner::Background, ticks, task) {
             // The next request tries again, and `finish` does the work in any case.
             self.plan().has_task = false;
+            trouble::note(self.what, &e);
             error!("{} is not written yet: {e}", self.what);
         }
     }
@@ -162,7 +164,10 @@ impl Shared {
         drop(plan);
         self.ended.notify_all();
         match result {
-            Err(e) if !had_failed => error!("{} cannot be written: {e}", self.what),
+            Err(e) if !had_failed => {
+                trouble::note(self.what, &"not written");
+                error!("{} cannot be written: {e}", self.what);
+            }
             Ok(()) if had_failed => info!("{} is written again", self.what),
             _ => {}
         }

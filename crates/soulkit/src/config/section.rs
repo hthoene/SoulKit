@@ -164,7 +164,7 @@ impl Part {
     }
 
     /// The whole key of a setting of this table.
-    pub(super) fn key(&self, entry: &Entry) -> String {
+    pub(crate) fn key(&self, entry: &Entry) -> String {
         below(&self.path, &entry.name)
     }
 }

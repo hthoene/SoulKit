@@ -5,6 +5,7 @@ use soulkit_protect::catalog::Kind;
 use soulkit_protect::{Action, BlockState, Case, Subject, What};
 use soulkit_server::sdk::event::{ChangeBlockEvent, EntityChangeBlock, Event as _};
 use soulkit_server::sdk::{self, Ctx, Key, Result, World, WorldHandle, error};
+use soulkit_server::trouble;
 use soulkit_server::worlds;
 
 use super::read::block;
@@ -50,6 +51,7 @@ fn lands<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ChangeBlockEvent<
     if protects.drops_fallen(&refusal)
         && let Err(error) = drops(ctx, world, event)
     {
+        trouble::note("dropping a falling block", &error);
         error!("a falling block does not drop as an item: {error}");
     }
     refuse::report(protects, ctx, &refusal);

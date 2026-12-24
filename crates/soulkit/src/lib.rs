@@ -17,6 +17,7 @@
 //! | [`texts`] | the library's own texts and those an admin has changed |
 //! | [`files`] | files that survive a crash |
 //! | [`records`] | a small file with data of the plugin for each player |
+//! | `report` | a file for whoever helps with a problem, without names, with the features `commands` and `config` |
 //! | [`uuid`] | UUIDs as texts |
 //! | `testing` | help for tests, with the feature `testing` |
 
@@ -34,6 +35,8 @@ pub mod palette;
 pub mod polygon;
 pub mod pos;
 pub mod records;
+#[cfg(all(feature = "commands", feature = "config"))]
+pub mod report;
 pub mod selection;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

@@ -9,6 +9,7 @@ use std::fmt::Debug;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use soulkit_server::sdk::{Result, Subscription, debug, error};
+use soulkit_server::trouble;
 
 /// Handlers that can rest. `T` names what they are for, that of the shared ones is
 /// [`Topic`](crate::handler::Topic).
@@ -86,6 +87,7 @@ impl<T: Copy + Debug> Wake<T> {
                 // It is tried again with the next change.
                 Err(error) => {
                     let what = if on { "does not wake" } else { "does not rest" };
+                    trouble::note("waking a handler", &error);
                     error!("the handler {:?} {what}: {error}", handler.topic);
                 }
             }

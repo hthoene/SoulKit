@@ -9,6 +9,7 @@ use std::time::Instant;
 use soulshale_plugin::{error, scheduler};
 
 use crate::target::SLICE;
+use crate::trouble;
 
 type Work = dyn FnOnce(&mut Turn) -> Option<Job> + Send;
 
@@ -124,6 +125,7 @@ impl Background {
         let this = self.clone();
         if let Err(e) = scheduler::run_async(move || this.work()) {
             self.queue().busy -= 1;
+            trouble::note("background work", &e);
             error!("background work does not start: {e}");
         }
     }

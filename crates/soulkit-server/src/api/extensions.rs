@@ -13,6 +13,8 @@ use soulshale_plugin::{
 
 use super::Gate;
 
+use crate::trouble;
+
 /// What has changed with the plugins that add something.
 #[derive(Clone, Debug)]
 pub enum News<D> {
@@ -152,6 +154,7 @@ impl<D: Description> Extensions<D> {
         let there = match apis() {
             Ok(there) => there,
             Err(problem) => {
+                trouble::note("asking what other plugins add", &problem);
                 error!("what other plugins add is not known: {problem}");
                 return;
             }
@@ -194,6 +197,7 @@ impl<D: Description> Extensions<D> {
             Ok(())
         });
         if let Err(problem) = task {
+            trouble::note("asking what other plugins add", &problem);
             error!("what other plugins add is not asked: {problem}");
         }
     }
@@ -215,6 +219,7 @@ impl<D: Description> Extensions<D> {
     fn report(&self, plugin: &str, result: Result<()>) {
         if let Err(problem) = result {
             let to = self.0.to;
+            trouble::note("asking what other plugins add", &problem);
             warn!("what {plugin} adds to {to} is not known: {problem}");
         }
     }
@@ -224,6 +229,7 @@ impl<D: Description> Extensions<D> {
         let (major, minor) = self.0.version;
         if version.0 != major {
             let (there, to) = (version.0, self.0.to);
+            trouble::note("asking what other plugins add", &"another version");
             warn!("{plugin} adds something to {to} with version {there}.x, not {major}.{minor}");
             return false;
         }

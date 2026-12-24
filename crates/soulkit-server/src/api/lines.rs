@@ -3,6 +3,8 @@
 use soulshale_plugin::abi::interop::interop_limits::MAX_DATA;
 use soulshale_plugin::{Ctx, Owner, Result, error, has_handlers, raw, scheduler};
 
+use crate::trouble;
+
 /// An event of this plugin with lines of `key=value`, which the crate for others describes with
 /// [`Event::of_lines`](soulkit_api::Event::of_lines). The server lets only this plugin tell it, so
 /// whoever listens knows whom it comes from.
@@ -59,6 +61,7 @@ impl LineEvent {
     pub fn tell(self, ctx: &Ctx<'_>, lines: &str) -> bool {
         let told = raw::events::publish(ctx, 0, self.kind, lines.as_bytes());
         told.unwrap_or_else(|problem| {
+            trouble::note("telling other plugins an event", &problem);
             error!("other plugins do not hear {}: {problem}", self.name);
             false
         })
@@ -77,6 +80,7 @@ impl LineEvent {
             Ok(())
         });
         if let Err(problem) = task {
+            trouble::note("telling other plugins an event", &problem);
             error!("other plugins do not hear {}: {problem}", self.name);
         }
     }

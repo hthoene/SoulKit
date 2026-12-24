@@ -5,11 +5,10 @@ use std::fmt::Debug;
 use soulkit_protect::{Action, Case, Subject, What};
 use soulkit_server::sdk::abi::events::fish_state;
 use soulkit_server::sdk::event::{
-    EntityPickupItem, Event, FishEvent, PickupArrowEvent, PickupEvent, PlayerDropItem, PlayerFish,
-    PlayerItemEvent, PlayerPickupArrow,
+    EntityPickupItem, Event as _, FishEvent, PlayerDropItem, PlayerFish, PlayerPickupArrow,
 };
 use soulkit_server::sdk::{Ctx, Result, Uuid};
-use soulkit_server::worlds;
+use soulkit_server::{drops, worlds};
 
 use super::{Handlers, Topic};
 use crate::{Holds, Protects, refuse};
@@ -22,19 +21,18 @@ where
 {
     // It comes again each tick as long as somebody stands on a refused item.
     handlers.add::<EntityPickupItem>(Topic::PickUp, |protects, ctx, event| {
-        item(protects, ctx, event, Action::PickUp, PickupEvent::entity);
+        let who = event.entity();
+        item(protects, ctx, Action::PickUp, who, || event.cancel());
     })?;
     handlers.add::<PlayerPickupArrow>(Topic::PickUp, |protects, ctx, event| {
-        item(
-            protects,
-            ctx,
-            event,
-            Action::PickUp,
-            PickupArrowEvent::player,
-        );
+        let who = event.player();
+        item(protects, ctx, Action::PickUp, who, || event.cancel());
     })?;
     handlers.add::<PlayerDropItem>(Topic::Drop, |protects, ctx, event| {
-        item(protects, ctx, event, Action::Drop, PlayerItemEvent::player);
+        let who = event.player();
+        item(protects, ctx, Action::Drop, who, || {
+            drops::refuse(ctx, event);
+        });
     })?;
     handlers.add::<PlayerFish>(Topic::Fish, fish)
 }
@@ -58,14 +56,13 @@ fn fish<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut FishEvent<'_>) {
 }
 
 /// Asked where the one stands who does it.
-fn item<'e, P: Protects, E: Event<'e>>(
+fn item<P: Protects>(
     protects: &P,
     ctx: &Ctx<'_>,
-    event: &mut E,
     action: Action,
-    who: impl FnOnce(&E) -> Uuid,
+    who: Uuid,
+    prevent: impl FnOnce(),
 ) {
-    let who = who(event);
     // Whoever is gone takes nothing.
     let Ok(at) = ctx.entity(who).location() else {
         return;
@@ -79,5 +76,5 @@ fn item<'e, P: Protects, E: Event<'e>>(
             Subject::Place(place)
         }
     };
-    refuse::all(protects, ctx, event, at.world, case, &[place], who);
+    refuse::by(protects, ctx, at.world, case, &[place], who, prevent);
 }

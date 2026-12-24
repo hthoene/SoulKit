@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "examples/*"]
 
 [workspace.package]
-version = "0.4.1"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
@@ -17,8 +17,8 @@ soulkit-server = { path = "crates/soulkit-server" }
 soulkit-protect = { path = "crates/soulkit-protect" }
 soulkit-protect-server = { path = "crates/soulkit-protect-server" }
 # The SDK and the WASM guest name the same Soulshale commit; `scripts/lint.py` checks it.
-soulshale-plugin = { git = "https://github.com/hthoene/soulshale", rev = "aa329520896dff20bd84690beebd2aca6a655cee" }
-soulshale-wasm-guest = { git = "https://github.com/hthoene/soulshale-wasm", rev = "7d086c8e5950f177b753d7c19db635e6231f7ab4" }
+soulshale-plugin = { git = "https://github.com/hthoene/soulshale", rev = "7a8447e8f5bc4f8fd92e5cc7609e2dc8c89b0de4" }
+soulshale-wasm-guest = { git = "https://github.com/hthoene/soulshale-wasm", rev = "7a619c4b3d5e1bcd84dfccb302ee2f6448a9ad72" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 # Settings: the parser alone, since values are read with their line.

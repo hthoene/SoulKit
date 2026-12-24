@@ -9,7 +9,7 @@ Builds the packages first; SKIP_BUILD=1 uses those in dist/. By starting the ser
 Minecraft's EULA (https://aka.ms/MinecraftEULA). `measure` needs Linux. If LOADBOT names the
 program of Soulshale's tools/loadbot, `test` also joins as a player, who sets a warp, gets it
 suggested, answers questions and travels. SOULSHALE names another program of the server than the
-pinned release, and WASM_LAYER the folder `wasm` of a built WebAssembly layer.
+pinned release, and WASM_LAYER the folder of a WebAssembly layer to use instead of its own.
 """
 
 import hashlib
@@ -28,13 +28,13 @@ import urllib.request
 
 from project import ID, ROOT, TARGET, VERSION
 
-RELEASE = "0.1.0-beta.37"
+RELEASE = "0.1.0-beta.39"
 GAME = "26.4.1"
 BUILDS = {
-    ("Linux", "x86_64"): ("linux-x86_64-gnu", "1c89b55b904649b6e1d160b6be7161126d87b208adec51a63cdd19e04cc08d07"),
-    ("Linux", "aarch64"): ("linux-aarch64-gnu", "93605025e48b80b645493877165017e8bda3067b419289570ae265ff8ca82e9e"),
-    ("Darwin", "arm64"): ("macos-aarch64", "f8fe2aa81c0c3d17a5dfa1fe5e606b31776c77caf7825bc8b212df9f2880ee41"),
-    ("Darwin", "x86_64"): ("macos-x86_64", "9d3f91f9381fcc69be8f90be861d65f921322d9ba568ed1acb31fffeb10c02ac"),
+    ("Linux", "x86_64"): ("linux-x86_64-gnu", "707b0efe4b9279966cfadf1fce92de9132593a3b30dc22ce1ed2e01c07f987d4"),
+    ("Linux", "aarch64"): ("linux-aarch64-gnu", "21b9d6bf865629d586b512fb4ef2f5088d69dea4534636105a64588a8a8efd02"),
+    ("Darwin", "arm64"): ("macos-aarch64", "ce3de8419a689b6ddeb1e8a738ed69d31c1e0242f2c96eb3e211d862efe16a52"),
+    ("Darwin", "x86_64"): ("macos-x86_64", "ff57383f2ddebff1b2331afbdd420784cc4b03f5a9c05d28a0b80f1cc5d271b7"),
 }
 SETTINGS = """online-mode=false
 level-type=minecraft\\:flat

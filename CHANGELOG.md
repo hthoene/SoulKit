@@ -28,7 +28,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## 0.5.0 (2026-12-24)
 
-- **Breaking:** built with Soulshale's SDK 2.0. Raw functions with pointers are `unsafe` there; [its notes](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-sdk-2.md) name the safe calls. Needs a Soulshale from its `dev` branch at `7a8447e8f` or newer; beta.38 is too old. The WASM build needs Soulshale-WASM 0.1.4.
+- **Breaking:** built with Soulshale's SDK 2.0. Raw functions with pointers are `unsafe` there; [its notes](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-sdk-2.md) name the safe calls. Needs Soulshale 0.1.0-beta.39 or newer; beta.38 is too old. The WASM build needs WebAssembly layer 0.1.4, which beta.39 brings along.
 - **Breaking:** `soulkit-protect-server` refuses only the block of a right click (`refuse_block`), no longer the whole event, so a player at a strange chest can go on eating. The event is not cancelled then: a plugin's own handlers of `PlayerInteract` ask `refuses_block()` where they relied on not being called. `refuse::by` prevents something without cancelling its event.
 - **Breaking:** `Kit::enable` and `Names::keep_ours` are gone, without a replacement: the server says now which names another plugin has, so no plugin has to find that out when it starts.
 - `settings!` takes `gone { "key" => "Why." }` for settings and sections a plugin no longer has. A file that still has them gets a notice and holds up neither start nor reload. `Current::reload` and `config::reloaded` count only what is wrong; a plugin that reads its settings itself asks `Problem::is_notice` before it keeps the old ones.

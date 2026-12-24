@@ -942,7 +942,7 @@ Measured without the calls into the server: 0.009 µs for the shared part of a c
 
 ## 13. Interfaces for other plugins
 
-*State: 2026-12-24. `soulkit-api` and `soulkit-server::api` are built (AP2, AP3) and tried between real plugins on a server of Soulshale's `dev` (AP4): `examples/warps` and `examples/tour`, each as native and as WASM build, and a plugin in Java. 13.12 says where the crates differ from the first plan, 13.14 what WASM waits for.* It holds for every plugin of this project; what each of them offers is in its own architecture plan: SoulEdit section 13, SoulGuard section 14, SoulPlots section 16. Basis: `soulshale.interop` 1.1 and the SDK 2.0 on Soulshale's `dev` (2026-12-24, after beta.38), its page "Functions other plugins call" (`docs/plugins-calls.md`), and the public documentation of the originals for programmers.
+*State: 2026-12-24. `soulkit-api` and `soulkit-server::api` are built (AP2, AP3) and tried between real plugins on Soulshale's `dev` and on beta.39 (AP4): `examples/warps` and `examples/tour`, each as native and as WASM build, and, on `dev` only, a plugin in Java. 13.12 says where the crates differ from the first plan, 13.14 what WASM waits for.* It holds for every plugin of this project; what each of them offers is in its own architecture plan: SoulEdit section 13, SoulGuard section 14, SoulPlots section 16. Basis: `soulshale.interop` 1.1 and the SDK 2.0 on Soulshale's `dev` (2026-12-24, after beta.38), its page "Functions other plugins call" (`docs/plugins-calls.md`), and the public documentation of the originals for programmers.
 
 ### 13.1 In short
 
@@ -960,7 +960,7 @@ Measured without the calls into the server: 0.009 µs for the shared part of a c
 
 | Need | Way | State |
 |---|---|---|
-| May this player break, place, use, hit, enter here? | `services::may`, for areas `may_area` | there; `may_area` from the release after beta.38 |
+| May this player break, place, use, hit, enter here? | `services::may`, for areas `may_area` | there; `may_area` since beta.39 |
 | A value as text, for scoreboards and chat | placeholders | there |
 | The selection of a player | placeholder `souledit_selection`, event `souledit:select` | there |
 | Hear that something happened, or stop it | events `soulguard:*`, `soulplots:*` | there |
@@ -1249,11 +1249,11 @@ The jars that make plugins for the originals run (a project of its own, the last
 
 ### 13.14 Gaps in Soulshale
 
-None stops the work except the first two, which come with the next release.
+None stops the work.
 
 | | Today | Proposal |
 |---|---|---|
-| **1** `soulshale.interop`, `has_handlers`, `may_area` | on `dev`, not in beta.38; WASM layer and Open Bukkit Layer have it in their repositories, not in a release | releases of all three |
+| **1** `soulshale.interop`, `has_handlers`, `may_area` | **there** since beta.39, which brings WASM layer 0.1.4 and Open Bukkit Layer 0.1.54 along | none |
 | **2** SDK on crates.io | `soulshale-plugin` 1.0.1, `soulshale-keys` an empty placeholder, the WASM guest missing | SDK 2, ABI, keys and guest with each release |
 | **3** One right for a whole plugin | `plugins.call.soulguard` allows reading a region and deleting all of them | a right for each API name as well, so that a plugin can offer `soulguard` and `soulguard:read` |
 | **4** Costs between two WASM plugins | "not measured" | measure them |
@@ -1267,15 +1267,13 @@ None stops the work except the first two, which come with the next release.
 
 | Package | Holds | Needs |
 |---|---|---|
-| **AP1** | SoulKit and the plugins on the SDK of the next release | the next beta |
+| **AP1**, done | SoulKit and the plugins on SDK 2.0, for beta.39 | |
 | **AP2** `soulkit-api`, done | `record!`, refusals, shapes, sections, pages, orders, extensions, both forms of events | AP1 |
 | **AP3** `soulkit-server::api`, done | offering, settings `[api]`, orders, finding extensions, the generated reference | AP2 |
 | **AP4** Trial, done | `examples/warps` offers two functions, one order and takes an extension; a second example calls them; both as native and WASM, and once from a Java plugin | AP3 |
 | **AP5** Publication | `soulkit`, `soulkit-api` and the three crates on crates.io, documentation for authors | the packages of the plugins, gap 2 |
 
 Files: `crates/soulkit-api/`, `crates/soulkit-server/src/api/`, `crates/soulkit/src/config/api.rs`; `examples/{warps,warps-api,tour}`, `scripts/interface.py`.
-
-**What can begin on beta.38** is in the plugins: the parts that know no server (SE1, SE2, SG1, SG2, SP1, SP2 in their plans). The rest builds on Soulshale's `dev`.
 
 **Test cases.** The first three rows are covered as far as they need no server, except names that two plugins share, which each plugin tests. The row about the server and the orders and extensions there are in `scripts/interface.py`, which runs all four pairs of builds side by side in a minute and can be repeated with each new Soulshale.
 

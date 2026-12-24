@@ -28,6 +28,9 @@
   "common.confirm.how": "Type or click %s within %s seconds to agree.",
   "common.confirm.nothing": "There is nothing to confirm.",
   "common.flag-value": "The flag %s needs a value behind it.",
+  "common.foreign.too-many": "These are too many entries.",
+  "common.foreign.unknown": "There is no such setting here.",
+  "common.foreign.wrong": "This value cannot be used here: %s",
   "common.help.aliases": "Also: %s",
   "common.help.group": "Commands of %s",
   "common.help.line": "%s – %s",
@@ -86,5 +89,12 @@
   "common.unknown-flag": "There is no flag %s here. Put -- in front if it is no flag.",
   "common.unknown-players": "No player is called %s.",
   "common.unknown-world": "No loaded world has this name.",
-  "common.usage": "Usage: %s"
+  "common.usage": "Usage: %s",
+  "common.yaml.long-key": "This name is too long.",
+  "common.yaml.merge": "<< is not understood. Write the values out.",
+  "common.yaml.not-key": "Here must be a name with a colon.",
+  "common.yaml.not-named": "There is nothing with this name in front of it.",
+  "common.yaml.several": "The file goes on after its end.",
+  "common.yaml.too-deep": "Too many lists or maps in each other.",
+  "common.yaml.too-many-repeats": "Too much is repeated by names (*)."
 }

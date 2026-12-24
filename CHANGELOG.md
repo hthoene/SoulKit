@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.4.1 (2026-12-24)
+
+- `WorldName::usual` and `worlds::usual_name` say what servers call a world: `world_nether`, `world_the_end`, and `extra` for a world beside the default one, whose `folder` is a path (`world/dimensions/minecraft/extra`) since Soulshale beta.38. Take these for names people read or type and for files, not `folder`.
+- `worlds::find` and arguments of the kind `OneWorld` take the usual name in place of the folder, in any case: `world_nether` and `extra` are found now.
+
 ## 0.4.0 (2026-12-24)
 
 - **Breaking:** `soulkit_protect::effect` also holds flight, walking and flying speed and status effects, which a place gives or blocks (`Wants::flight`, `walk_speed`, `fly_speed`, `status`). What the player had before is noted down like the earlier game mode and comes back after leaving, quitting, a crash and a start without the plugin; the time of status effects runs on meanwhile. `Wants` is no longer `Copy`: end it with `..Wants::default()` where all fields are written out. A plugin that lets players fly in `Follows::stays` gives that up for `Wants::flight`.

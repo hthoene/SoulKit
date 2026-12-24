@@ -22,21 +22,20 @@ pub fn all() -> Vec<WorldName> {
     worlds.into_iter().filter_map(name).collect()
 }
 
-/// The loaded world with this id, such as `minecraft:overworld`, or this folder.
+/// What servers call a loaded world, such as `world_nether`: see [`WorldName::usual`].
+pub fn usual_name(world: World) -> Option<String> {
+    Some(name(world)?.usual(&all()))
+}
+
+/// The loaded world with this id, such as `minecraft:overworld`, or with this usual name, such as
+/// `world_nether`: see [`WorldName::find`].
 pub fn find(name: &str) -> Option<World> {
-    let mut by_folder = None;
-    for world in World::all().ok()? {
-        let Some(found) = self::name(world) else {
-            continue;
-        };
-        if found.id == name {
-            return Some(world);
-        }
-        if found.folder == name {
-            by_folder = Some(world);
-        }
-    }
-    by_folder
+    let worlds = World::all().ok()?.into_iter();
+    let named = worlds.filter_map(|world| Some((world, self::name(world)?)));
+    let (worlds, names): (Vec<_>, Vec<_>) = named.unzip();
+    let found = WorldName::find(&names, name)?;
+    let at = names.iter().position(|name| name == found)?;
+    worlds.get(at).copied()
 }
 
 /// The block a position is in.

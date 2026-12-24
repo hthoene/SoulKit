@@ -38,7 +38,7 @@ use std::ops::Range;
 use crate::pos::BlockPos;
 
 use super::App;
-use super::caller::{Caller, OnlinePlayer};
+use super::caller::{Caller, OnlinePlayer, WorldName};
 use super::direction::{Direction, HEADINGS, Heading};
 use super::fault::Fault;
 use super::suggest::Offers;
@@ -564,7 +564,7 @@ fn numbers(
     Ok(numbers)
 }
 
-/// A loaded world by its id, with or without `minecraft:`, or by its folder.
+/// A loaded world by its id, with or without `minecraft:`, or by its usual name.
 #[derive(Clone, Copy, Debug)]
 pub struct OneWorld;
 
@@ -573,12 +573,7 @@ impl<A: App> Kind<A> for OneWorld {
     type Value = String;
 
     fn parse(&self, text: &str, caller: &dyn Caller<A>) -> Result<String, Fault> {
-        let worlds = caller.worlds();
-        let by_id = worlds
-            .iter()
-            .find(|world| world.id == text || world.id.strip_prefix("minecraft:") == Some(text));
-        by_id
-            .or_else(|| worlds.iter().find(|world| world.folder == text))
+        WorldName::find(&caller.worlds(), text)
             .map(|world| world.id.clone())
             .ok_or_else(|| Fault::all(text, Message::new("common.unknown-world")))
     }

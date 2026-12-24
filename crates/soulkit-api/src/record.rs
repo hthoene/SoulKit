@@ -63,6 +63,8 @@ macro_rules! __record {
         #[allow(clippy::struct_excessive_bools, reason = "each is a field of its own")]
         $vis struct $name { $($(#[doc = $doc])* pub $field: $type),* }
 
+        impl $crate::Fields for $name {}
+
         impl $crate::Value for $name {
             fn form() -> $crate::Form {
                 let mut form = $crate::Form::new("fields");

@@ -8,7 +8,7 @@ use soulshale_plugin::Load;
 
 use crate::function::Function;
 use crate::offer::{Offer, Threading};
-use crate::value::Value;
+use crate::value::Fields;
 
 /// The name of the function that says what a plugin adds.
 pub const DESCRIBE: &str = "describe";
@@ -20,7 +20,7 @@ pub const MOST_ENTRIES: usize = 256;
 pub const MOST_LETTERS: usize = 64;
 
 /// What a plugin adds to another one, as it describes it.
-pub trait Description: Value + 'static {
+pub trait Description: Fields + 'static {
     /// The names of all it adds. There are at most [`MOST_ENTRIES`], with 1 to [`MOST_LETTERS`]
     /// letters each.
     fn names(&self) -> Vec<&str>;

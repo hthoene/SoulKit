@@ -2,18 +2,22 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
-use soulkit::config::{Current, Named, Whole};
+use soulkit::config::{Api, Current, Named, Whole};
 use soulkit::files::{self, Problem};
 use soulkit::message::Message;
 use soulkit::pos::BlockPos;
 use soulkit::records::Record;
 use soulkit::settings;
+use soulkit_server::api::Extensions;
 use soulkit_server::{PlayerData, Soon, Wait, players};
+use warps_api::Kinds;
+
+use crate::api::KnownKinds;
 
 const WAIT: Wait = Wait {
     quiet: Duration::from_secs(1),
@@ -37,6 +41,7 @@ settings! {
         /// A section for each warp that differs from [defaults], such as [warps.home].
         /// `/editwarp home delay 3` writes one.
         warps: Named<Travel> => defaults,
+        api: Api,
     }
 }
 
@@ -53,6 +58,9 @@ pub struct Place {
     /// The UUIDs of those who may use it besides the owner; without a list everybody.
     #[serde(default)]
     pub guests: Option<BTreeSet<String>>,
+    /// What kind of place it is, if the plugin that made it has said so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
 }
 
 impl Place {
@@ -99,11 +107,14 @@ type Places = BTreeMap<String, Place>;
 /// What all commands share.
 #[derive(Debug)]
 pub struct State {
-    pub settings: Current<Settings>,
+    pub settings: Arc<Current<Settings>>,
     /// Asked after each change of the warps.
     pub saving: Soon,
     /// A file for each player in the folder `players`.
     pub travellers: PlayerData<Traveller>,
+    /// The kinds of places other plugins add, and who is asked for them. Empty without a server.
+    pub kinds: Arc<KnownKinds>,
+    pub added: OnceLock<Extensions<Kinds>>,
     places: Arc<Mutex<Places>>,
 }
 
@@ -117,9 +128,11 @@ impl State {
         let places = Arc::new(Mutex::new(places));
         let saved = Arc::clone(&places);
         let state = Self {
-            settings,
+            settings: Arc::new(settings),
             saving: Soon::new("warps.json", WAIT, move || save(&file, &saved)),
             travellers: PlayerData::new("warps", folder.join("players"), players::WAIT),
+            kinds: Arc::default(),
+            added: OnceLock::new(),
             places,
         };
         (state, problems)

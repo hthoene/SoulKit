@@ -7,7 +7,7 @@ use soulshale_plugin::BlockState;
 use soulshale_plugin::calls::Data;
 
 use crate::record::Reader;
-use crate::value::{Bytes, Field, Form, Unknown, Value, Wrong};
+use crate::value::{Bytes, Field, Fields, Form, Unknown, Value, Wrong};
 
 /// Blocks of a section.
 pub const BLOCKS: usize = 4096;
@@ -181,6 +181,8 @@ impl Section {
         self.indices.as_chunks().0.contains(&KEEP.to_le_bytes())
     }
 }
+
+impl Fields for Section {}
 
 impl Value for Section {
     fn form() -> Form {

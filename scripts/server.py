@@ -8,7 +8,8 @@ usage: server.py run [--wasm]                     starts it with its console; `s
 Builds the packages first; SKIP_BUILD=1 uses those in dist/. By starting the server you accept
 Minecraft's EULA (https://aka.ms/MinecraftEULA). `measure` needs Linux. If LOADBOT names the
 program of Soulshale's tools/loadbot, `test` also joins as a player, who sets a warp, gets it
-suggested, answers questions and travels.
+suggested, answers questions and travels. SOULSHALE names another program of the server than the
+pinned release, and WASM_LAYER the folder `wasm` of a built WebAssembly layer.
 """
 
 import hashlib
@@ -53,7 +54,9 @@ ABSENT = "00000000-0000-4000-8000-000000000001"
 
 
 def server_program():
-    """The pinned release, downloaded once and checked."""
+    """The pinned release, downloaded once and checked, or the program SOULSHALE names."""
+    if own := os.environ.get("SOULSHALE"):
+        return pathlib.Path(own).resolve()
     key = (platform.system(), platform.machine())
     if key not in BUILDS:
         sys.exit(f"no server build for {key}")
@@ -75,24 +78,47 @@ def server_program():
     return program
 
 
+def release():
+    """The version of the server that is tried."""
+    if not os.environ.get("SOULSHALE"):
+        return RELEASE
+    said = subprocess.run([server_program(), "--version"], capture_output=True, text=True).stdout
+    return said.split()[1]
+
+
 class Server:
     """A running server; its console output is kept in console.log and in `lines`."""
 
     def __init__(self, wasm, console=False):
-        kind = "wasm" if wasm else "native"
-        self.folder = TARGET / "server" / kind
+        plugins = "plugins/wasm" if wasm else "plugins"
+        files = [ROOT / "dist" / f"{ID}.{'wasm' if wasm else 'soul'}"]
+        if wasm and (layer := os.environ.get("WASM_LAYER")):
+            files += pathlib.Path(layer).iterdir()
+        self.start("wasm" if wasm else "native", {plugins: files}, console)
+
+    def start(self, name, files, console=False, wait=START_SECONDS):
+        """In a folder with this name; `files` says what is copied into which folder below it."""
+        self.folder = TARGET / "server" / name
         # Minecraft's data stays unpacked for the next start, everything else is new.
         for entry in self.folder.glob("*"):
             if entry.name != "cache":
                 shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
-        plugins = self.folder / "plugins" / "wasm" if wasm else self.folder / "plugins"
-        plugins.mkdir(parents=True)
-        shutil.copy(ROOT / "dist" / f"{ID}.{'wasm' if wasm else 'soul'}", plugins)
+        for place, sources in files.items():
+            (self.folder / place).mkdir(parents=True, exist_ok=True)
+            for source in sources:
+                if source.is_dir():
+                    shutil.copytree(source, self.folder / place / source.name)
+                else:
+                    shutil.copy(source, self.folder / place)
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             port = 25565 if console else free.getsockname()[1]
         (self.folder / "eula.txt").write_text("eula=true\n")
         (self.folder / "server.properties").write_text(f"server-port={port}\n{SETTINGS}")
+        self.run(console, wait)
+
+    def run(self, console=False, wait=START_SECONDS):
+        """Starts the program, again after a stop, with everything as it was left."""
         self.lines = []
         self.news = threading.Condition()
         self.process = subprocess.Popen(
@@ -106,7 +132,7 @@ class Server:
         )
         if not console:
             threading.Thread(target=self.read, daemon=True).start()
-            self.wait_for(r"Done \(", START_SECONDS)
+            self.wait_for(r"Done \(", wait)
 
     def read(self):
         with open(self.folder / "console.log", "w") as log:
@@ -188,7 +214,7 @@ def test_build(wasm):
     def ask(command, pattern):
         report("ok ", build, server.ask(command, pattern))
 
-    ask("warps", rf"{re.escape(VERSION)} \({build}\) on Soulshale {re.escape(RELEASE)} for Minecraft {GAME}")
+    ask("warps", rf"{re.escape(VERSION)} \({build}\) on Soulshale {re.escape(release())} for Minecraft {GAME}")
     ask("warps", "There are no warps yet")
     # A text of the library, and the marked line.
     ask("delwarp home", "delwarp home ← here")

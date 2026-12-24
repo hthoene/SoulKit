@@ -3,6 +3,8 @@
 use std::fmt;
 use std::marker::PhantomData;
 
+use crate::value::Fields;
+
 /// Who may call a function, and what it does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
@@ -30,12 +32,20 @@ pub enum Access {
 ///     }
 /// }
 ///
-/// /// How hungry an animal is, from 0 to 10.
-/// pub const HUNGER: Function<Animal, u32> =
-///     Function::open("animal.hunger", "How hungry an animal is, from 0 to 10.");
+/// record! {
+///     /// How hungry it is.
+///     pub struct Hunger {
+///         /// From 0 to 10.
+///         hunger: u32,
+///     }
+/// }
+///
+/// /// How hungry an animal is.
+/// pub const HUNGER: Function<Animal, Hunger> =
+///     Function::open("animal.hunger", "How hungry an animal is.");
 /// ```
 ///
-/// `Q` has to have fields, and is `()` if there are none.
+/// Both have [fields](Fields), so that every language can use them; `()` is for none.
 pub struct Function<Q, A> {
     name: &'static str,
     about: &'static str,
@@ -43,7 +53,7 @@ pub struct Function<Q, A> {
     _types: PhantomData<fn(Q) -> A>,
 }
 
-impl<Q, A> Function<Q, A> {
+impl<Q: Fields, A: Fields> Function<Q, A> {
     /// A function every plugin may call.
     pub const fn open(name: &'static str, about: &'static str) -> Self {
         Self::new(name, about, Access::Open)
@@ -67,7 +77,9 @@ impl<Q, A> Function<Q, A> {
             _types: PhantomData,
         }
     }
+}
 
+impl<Q, A> Function<Q, A> {
     /// Its name, `animal.hunger`.
     pub const fn name(&self) -> &'static str {
         self.name

@@ -648,6 +648,7 @@ Two rules of part 1 change with it: shared code lives in SoulKit instead of belo
 | `scripts/quick-check.sh` (for landing) | conventions, formatting, licences; clippy for native and `wasm32-wasip2`; `soulkit` also without its default features; tests with documentation examples; `cargo doc` without warnings |
 | `scripts/check.sh` | all of that, security advisories, both packages of the example |
 | `scripts/server.py test` | the example on a real server, both builds: a command, a changed text, a wrong setting; with a player from Soulshale's `tools/loadbot` also a suggestion, a teleport and saving |
+| `scripts/interface.py` | the interface for other plugins on real servers: both examples in all four pairs of builds, and a plugin in Java; with each new Soulshale and after changes to `soulkit-api` or `soulkit-server::api` |
 
 The checks fit into 2 GiB of memory. From 5 GiB on the steps run side by side, which takes about half the time (`scripts/env.sh`).
 
@@ -939,7 +940,7 @@ Measured without the calls into the server: 0.009 µs for the shared part of a c
 
 ## 13. Interfaces for other plugins
 
-*State: 2026-12-24. `soulkit-api` and `soulkit-server::api` are built (AP2, AP3) and tested without a server; between two plugins on a server nothing has been tried yet (AP4). 13.12 says where the crates differ from the first plan.* It holds for every plugin of this project; what each of them offers is in its own architecture plan: SoulEdit section 13, SoulGuard section 14, SoulPlots section 16. Basis: `soulshale.interop` 1.1 and the SDK 2.0 on Soulshale's `dev` (2026-12-24, after beta.38), its page "Functions other plugins call" (`docs/plugins-calls.md`), and the public documentation of the originals for programmers.
+*State: 2026-12-24. `soulkit-api` and `soulkit-server::api` are built (AP2, AP3) and tried between real plugins on a server of Soulshale's `dev` (AP4): `examples/warps` and `examples/tour`, each as native and as WASM build, and a plugin in Java. 13.12 says where the crates differ from the first plan, 13.14 what WASM waits for.* It holds for every plugin of this project; what each of them offers is in its own architecture plan: SoulEdit section 13, SoulGuard section 14, SoulPlots section 16. Basis: `soulshale.interop` 1.1 and the SDK 2.0 on Soulshale's `dev` (2026-12-24, after beta.38), its page "Functions other plugins call" (`docs/plugins-calls.md`), and the public documentation of the originals for programmers.
 
 ### 13.1 In short
 
@@ -1075,20 +1076,20 @@ sequenceDiagram
     participant A as Other plugin
     participant P as Our plugin
     A->>P: edit.start { id, … }
-    P-->>A: { taken: true } within microseconds
+    P-->>A: { } within microseconds: taken
     Note over P: works between the ticks
     P-->>A: event done { id, end, … }
     A->>P: edit.get { id } (whenever it likes)
     P-->>A: { state, changed, … }
 ```
 
-- **The id is a UUID the caller makes up,** before the call. So the event cannot come before the caller knows the id, and a second call with the same id does nothing and answers with the state of the first.
+- **The id is a UUID the caller makes up,** before the call. So the event cannot come before the caller knows the id, and a second call with the same id does nothing. If the first one is over by then, its answer has the end in the field `end`, just as the event told it (`Taken`).
 - **The end is told once,** as the event `<plugin>:done` with `id`, `plugin`, `end` and what belongs to the kind. Only orders of plugins appear there.
 - **Ends:** `done`, `cancelled`, `limit`, `stopped`, `failed` with a `text`.
 - **Remembered** are the open orders and the last 1,024 that ended, for an hour. What is asked for later is `not-found`, unless a file knows it (the history of SoulEdit, the works of SoulPlots).
 - **If the calling plugin goes away,** what it has ordered goes on to its end: half a building helps nobody.
 
-`soulkit-api` hides this. The caller hands over a function that runs exactly once. It also runs, with the end `Lost`, if our plugin is switched off or reloaded meanwhile; the caller can then ask by the id.
+`soulkit-api` hides this. The caller hands over a function that runs exactly once. It also runs if our plugin is switched off or reloaded meanwhile: with the end `stopped`, which `Orders::finish` tells in `disable`, or with `Lost` if it went without a word. If the calling plugin itself stops first, it hears nothing any more; at the stop of the server the plugin that was loaded last goes first.
 
 ### 13.9 Extensions: adding something of one's own
 
@@ -1108,7 +1109,7 @@ sequenceDiagram
 
 - **`describe` is called with `call_later`,** because the news of an added API comes while its plugin may still be in the middle of its `enable`.
 - **No order of starting, no registration that gets lost.** If either plugin is reloaded, the other one finds or is found again. Without our plugin nobody asks, and the author needs no dependency.
-- **The functions are open:** they describe or compute and give nobody power. Only so can the WASM build of our plugin call them without a grant.
+- **The functions are open:** they describe or compute and give nobody power. Only so can the WASM build of our plugin call them without a grant. There is one exception: if the plugin that adds something is WASM as well and has a grant ours lacks, such as `plugins.call.soulguard`, the server wants one in return (`/wasm grant soulguard plugins.call.<plugin>`). The console names the command; afterwards a reload of the settings asks again.
 - **What a plugin has added may be missing later.** Values in files stay as text, and what a player has typed (a brush with a foreign pattern) names the missing plugin.
 - **Names:** the short one (`mcjobs-xp`) belongs to whoever comes first; the same name and kind from two plugins is shared, another kind is refused with a line in the log. Ours always win.
 - **Bounds:** at most 256 entries for each plugin, names up to 64 characters. A `describe` that fails is a line in the log, nothing more.
@@ -1119,7 +1120,7 @@ sequenceDiagram
 
 - **Every function answers at once:** it reads the state in memory or puts an order into a queue. None reads a file, waits for a chunk or for another thread. So each can be called from any thread, on a tick as well, and may also be called with "must not wait".
 - **None touches the world the caller owns.**
-- **Reading functions may be nested:** a handler of `soulplots:ask` can ask SoulPlots about the plot. Without the mark `nested` the server would answer `Busy`, because SoulPlots is still in its own call. Changing ones are not nested: from such a handler they need `call_later`.
+- **Reading functions may be nested:** a handler of `soulplots:ask` can ask SoulPlots about the plot. Without the mark `nested` the server would answer `Busy`, because SoulPlots is still in its own call. It takes `threading = "concurrent"` in `plugin.toml`. **The WASM build always answers `Busy` there,** since a sandbox lets nobody in twice. Changing ones are not nested: from such a handler they need `call_later`.
 - **No lock of ours is held** while we fire an event or call an extension, as everywhere.
 - **What was changed is seen by the next call.** Files follow some seconds later, as for commands.
 
@@ -1128,12 +1129,23 @@ sequenceDiagram
 | Our plugin is not installed | `is_there()` is false, calls answer `Missing` |
 | It is older than needed | the same, with both versions in the text |
 | It is reloaded | functions are found again by the SDK; open orders end with `Lost` |
-| It is called before `enable` | `WrongPhase`; events and extensions are set up in `load` |
+| It calls before its own `enable` | `WrongPhase`; events and extensions are set up in `load`. A WASM plugin gets it within `enable` too (13.14) |
 | The caller is reloaded | what we keep for it in memory (clipboards) goes with `PLUGIN_DISABLE`; its orders end; its flags stay known until the next start |
 
 ### 13.11 Cost
 
 Soulshale's figures for one call, on its own machine: 0.35 µs between native plugins, 0.7 to 0.9 µs with a Java plugin on one side, 1.1 to 1.9 µs with a WASM plugin on one side; 1,000 bytes more in request and answer add 0.1 to 0.6 µs. The fields come on top: writing and reading a request of three fields and its answer takes 1.1 µs for both sides together, a whole section each way 8 µs (`crates/soulkit-api/benches/records.rs`, build server under load, 2026-12-24).
+
+**Measured on a server** with `scripts/interface.py`, everything included (`warps.near`: three fields, settings asked, a list as the answer; release packages, load 70 to 85 on 32 processors, so upper bounds):
+
+| Caller | Function | A call | with 8 KiB more in the request |
+|---|---|---|---|
+| native | native | 1.2 µs | 2.2 µs |
+| native | WASM | 4.0 µs | 4.4 µs |
+| WASM | native | 3.0 µs | 2.9 µs |
+| WASM | WASM | 5.4 µs | 7.4 µs |
+
+The first row was measured alone, the others beside three more servers and with some names in the answer to the small request, which is why 8 KiB seem to cost nothing in the third.
 
 | Nobody calls | Cost |
 |---|---|
@@ -1189,7 +1201,10 @@ flowchart TD
 | `Tell` | can be used without `Orders` | SoulEdit has a queue with a list of its own |
 | The same name from two plugins | is decided in the tables of each plugin, not here | only they know what a kind is; all three have it already |
 | Reference | `soulkit_api::testing::Interface` writes functions and events into the `Reference` of a plugin | |
-| `api/examples/` (13.13) | not built | needs the functions of a plugin; comes with the first of them or AP4 |
+| Requests, answers, events | have to be fields (`Fields`), which the compiler checks; no bare number or list | the libraries for Java, Go and C# read nothing else, and a field can still be added |
+| The answer to an order | is `Taken`, the same for all; `Orders::start` runs the end at once if it is in there | otherwise the end would never come for an order that is given again after it is over |
+| Asking for extensions again | `Extensions::look_soon` after a reload of the settings, also for those whose last answer was no good | the operator may have allowed it meanwhile |
+| `api/examples/` (13.13) | dropped | the reference and the library of the Java layer were enough to write the plugin in Java |
 
 **What it looks like** (a jobs plugin that pays nothing where a region says so, and builds a house):
 
@@ -1219,7 +1234,7 @@ Edit::paste(house, world, pos).player(player).start(ctx, move |ctx, end| {
 
 ### 13.13 Java and the compatibility jars
 
-A Java plugin calls the same functions; `docs/api.md` describes fields and forms, and `api/examples/` holds request and answer of each function as bytes and as readable text. Our tests read them, and so can those of other languages.
+A Java plugin calls the same functions; `docs/api.md` describes fields and forms. `examples/tour/java` is one that calls, orders, hears events and adds something.
 
 The jars that make plugins for the originals run (a project of its own, the last one) need nothing more:
 
@@ -1243,7 +1258,8 @@ None stops the work except the first two, which come with the next release.
 | **5** Comparing values | `Uuid`, `BlockPos` and `WorldHandle` have neither `==` nor a hash | derive them |
 | **6** Names known only at run time | `PluginApi` takes only `&'static str`, so the name of each plugin that adds something is leaked once | an owned name |
 | **7** The plugin's own id | not to be had as text | a function for it |
-| **8** Events with raw data | heard as genuine ones and published only with CBOR | both also for bytes |
+| **8** Calls in `enable` | a WASM plugin gets `WrongPhase` there, because the layer reports it as enabled only afterwards. A plugin whose WASM build is switched on while the server runs finds extensions only at the next reload of the settings; at the start of the server they are found, a moment later | report it before |
+| **9** Events with raw data | heard as genuine ones and published only with CBOR | both also for bytes |
 
 ### 13.15 Order of the work
 
@@ -1252,14 +1268,14 @@ None stops the work except the first two, which come with the next release.
 | **AP1** | SoulKit and the plugins on the SDK of the next release | the next beta |
 | **AP2** `soulkit-api`, done | `record!`, refusals, shapes, sections, pages, orders, extensions, both forms of events | AP1 |
 | **AP3** `soulkit-server::api`, done | offering, settings `[api]`, orders, finding extensions, the generated reference | AP2 |
-| **AP4** Trial | `examples/warps` offers two functions, one order and takes an extension; a second example calls them; both as native and WASM, and once from a Java plugin | AP3 |
+| **AP4** Trial, done | `examples/warps` offers two functions, one order and takes an extension; a second example calls them; both as native and WASM, and once from a Java plugin | AP3 |
 | **AP5** Publication | `soulkit`, `soulkit-api` and the three crates on crates.io, documentation for authors | the packages of the plugins, gap 2 |
 
-Files: `crates/soulkit-api/`, `crates/soulkit-server/src/api/`, `crates/soulkit/src/config/api.rs`; for AP4 `examples/`.
+Files: `crates/soulkit-api/`, `crates/soulkit-server/src/api/`, `crates/soulkit/src/config/api.rs`; `examples/{warps,warps-api,tour}`, `scripts/interface.py`.
 
 **What can begin on beta.38** is in the plugins: the parts that know no server (SE1, SE2, SG1, SG2, SP1, SP2 in their plans). The rest builds on Soulshale's `dev`.
 
-**Test cases.** The first three rows are covered as far as they need no server, except names that two plugins share, which each plugin tests. That either plugin may start first and be reloaded is tested for the bookkeeping; the events themselves belong to AP4.
+**Test cases.** The first three rows are covered as far as they need no server, except names that two plugins share, which each plugin tests. The row about the server and the orders and extensions there are in `scripts/interface.py`, which runs all four pairs of builds side by side in a minute and can be repeated with each new Soulshale.
 
 | Where | Cases |
 |---|---|
@@ -1273,5 +1289,4 @@ Files: `crates/soulkit-api/`, `crates/soulkit-server/src/api/`, `crates/soulkit/
 
 | Assumption | Confirmed by |
 |---|---|
-| A section each way costs little beside the 8 µs for its fields, whichever kinds of plugins | AP4 |
-| `PLUGIN_API_ADDED` reaches our plugin in every order of starting, as WASM as well | AP4 |
+| A section each way costs an edit little in WASM too: 8 KiB more take 1 µs natively and 2 µs between two WASM plugins, but its fields were only measured natively (8 µs) | SE5 |

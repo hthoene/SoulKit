@@ -6,7 +6,7 @@ use std::ops::Deref;
 
 use soulshale_plugin::{Ctx, Event as _, Load, Mode, Result as SdkResult, Subscription};
 
-use crate::value::{Unknown, Value, Wrong};
+use crate::value::{Fields, Unknown, Value, Wrong};
 
 /// An event of a plugin: its name and what it says (`E`). The crate for others holds it as a
 /// constant, and the plugin itself publishes the same one.
@@ -65,7 +65,7 @@ impl<E> fmt::Debug for Event<E> {
     }
 }
 
-impl<E> Event<E> {
+impl<E: Fields> Event<E> {
     /// An event with fields.
     pub const fn new(name: &'static str, about: &'static str) -> Self {
         Self {
@@ -75,7 +75,9 @@ impl<E> Event<E> {
             _type: PhantomData,
         }
     }
+}
 
+impl<E> Event<E> {
     /// An event with lines, and how to read them.
     pub const fn of_lines(name: &'static str, about: &'static str, read: Read<E>) -> Self {
         Self {

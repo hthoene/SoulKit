@@ -67,11 +67,11 @@ Takes you to a warp, or to your favourite one.
 - Permission: `warps.use`
 - Only for players in the game
 
-### `/warps [reload]`
+### `/warps [deed]`
 
-Lists all warps, or reads settings and texts again.
+Lists all warps or the kinds of places other plugins add, or reads settings and texts again.
 
-- `reload` – one of: reload
+- `deed` – one of: reload, kinds
 - Permission: `warps.use`
 
 ## Permissions
@@ -103,6 +103,17 @@ How players travel to a warp that does not say otherwise.
 ### `[warps.<name>]`
 
 A section for each warp that differs from [defaults], such as [warps.home]. `/editwarp home delay 3` writes one.
+
+### `[api]`
+
+What other plugins may do with this one.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Whether other plugins may use the functions of this one, and add things to it. Without them it still answers whether something is allowed, fills in placeholders and tells its events. |
+| `denied-plugins` | `[]` | The ids of plugins that may not, each in quotes. |
+| `max-open-orders` | `64` | How many orders of one plugin may wait or run at a time. An order is what takes longer than a moment. |
+| `log-changes` | `false` | Whether each change another plugin makes is a line in the log. |
 
 ---
 

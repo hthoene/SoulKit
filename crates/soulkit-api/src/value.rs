@@ -52,6 +52,15 @@ pub trait Value: Sized {
     }
 }
 
+/// A value with named fields: what a [`Function`](crate::Function) takes and answers, and what an
+/// [`Event`](crate::Event) says. Plugins in other languages can read nothing else there, and a field
+/// can still be added later. [`record!`](crate::record) makes them.
+pub trait Fields: Value {}
+
+impl Fields for () {}
+
+impl<T: Value> Fields for BTreeMap<String, T> {}
+
 /// What is wrong with data that were sent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Wrong {

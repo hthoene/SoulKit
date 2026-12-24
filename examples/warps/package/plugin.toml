@@ -4,5 +4,7 @@ name = "Warps"
 version = "@version@"
 api = "1.0"
 library = "warps"
+# So that a plugin that hears an event of Warps can ask Warps something meanwhile.
+threading = "concurrent"
 description = "Places players can travel to by name. The example of SoulKit."
 website = "https://github.com/hthoene/SoulKit"

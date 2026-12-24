@@ -24,6 +24,7 @@ pub const COMMAND: Command = Command::new(&["setwarp"], "warps.set", |given, cal
         pitch: view.map_or(0.0, |view| view.pitch),
         owner: call.player().ok().map(uuid),
         guests: None,
+        kind: None,
     };
     let state = call.own();
     let most = state.settings.get().most_warps;

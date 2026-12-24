@@ -13,6 +13,7 @@ publish = false
 [workspace.dependencies]
 # Without its features, so that a crate that needs the positions alone does not bring them along.
 soulkit = { path = "crates/soulkit", default-features = false }
+soulkit-api = { path = "crates/soulkit-api" }
 soulkit-server = { path = "crates/soulkit-server" }
 soulkit-protect = { path = "crates/soulkit-protect" }
 soulkit-protect-server = { path = "crates/soulkit-protect-server" }

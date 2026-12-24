@@ -67,6 +67,7 @@
 //! assert!(!zoo.open && problems.len() == 1 && problems[0].is_notice());
 //! ```
 
+mod api;
 mod current;
 mod missing;
 mod named;
@@ -75,6 +76,7 @@ mod rule;
 mod section;
 
 pub use crate::files::Problem;
+pub use api::{Api, ApiSettings};
 pub use current::{Current, change, load, load_part, reloaded};
 pub use named::Named;
 pub use reader::{Reader, mistake};

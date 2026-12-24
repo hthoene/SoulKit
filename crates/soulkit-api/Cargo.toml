@@ -1,0 +1,29 @@
+[package]
+name = "soulkit-api"
+description = "What plugins send each other through the functions of a Soulshale server, for both sides."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# The page that describes an interface, for a test of the crate that holds it.
+testing = ["soulkit/commands", "soulkit/testing"]
+
+[dependencies]
+soulkit.workspace = true
+soulshale-plugin.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+# Switches the feature on for the tests of this crate.
+soulkit-api = { path = ".", features = ["testing"] }
+
+[[bench]]
+name = "records"
+harness = false
+
+[lints]
+workspace = true

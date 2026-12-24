@@ -41,16 +41,26 @@ const UPDATE: &str = "UPDATE_REFERENCE";
 #[derive(Debug)]
 pub struct Reference<'a> {
     text: String,
-    english: &'a English,
+    english: Option<&'a English>,
 }
 
 impl<'a> Reference<'a> {
     /// A page with a title and what it is about.
     pub fn new(title: &str, about: &str, english: &'a English) -> Self {
+        let english = Some(english);
+        Self {
+            english,
+            ..Self::plain(title, about)
+        }
+    }
+
+    /// A page about something that has no texts for players.
+    pub fn plain(title: &str, about: &str) -> Self {
         let text = format!(
             "<!-- Written from the code by a test, see its end for how. Do not edit. -->\n\n\
              # {title}\n\n{about}\n"
         );
+        let english = None;
         Self { text, english }
     }
 
@@ -219,9 +229,18 @@ impl<'a> Reference<'a> {
     ///
     /// # Panics
     ///
-    /// If its text is missing.
+    /// If its text is missing, or the page is a [plain](Self::plain) one.
     pub fn prose(&self, message: &Message) -> String {
-        escaped(&self.english.text(message))
+        let text = match self.english {
+            Some(english) => english.text(message),
+            None => panic!("a page without texts for players has no {message:?}"),
+        };
+        escaped(&text)
+    }
+
+    /// Adds Markdown of any kind.
+    pub fn text(&mut self, text: &str) {
+        self.line(text);
     }
 
     fn line(&mut self, line: &str) {
@@ -274,6 +293,7 @@ pub fn code(text: &str) -> String {
     format!("`{text}`")
 }
 
+#[cfg(feature = "config")]
 fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }

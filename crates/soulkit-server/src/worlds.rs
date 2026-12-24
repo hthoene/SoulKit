@@ -24,6 +24,13 @@ pub fn usual_name(world: World) -> Option<String> {
 /// The loaded world with this id, such as `minecraft:overworld`, or with this usual name, such as
 /// `world_nether`: see [`WorldName::find`].
 pub fn find(name: &str) -> Option<World> {
+    // With an id, as other plugins and files have it, there is no need to look at all of them.
+    if name.contains(':')
+        && let Ok(world) = World::find(name)
+        && world.dimension().is_ok_and(|id| id == name)
+    {
+        return Some(world);
+    }
     let worlds = World::all().ok()?.into_iter();
     let named = worlds.filter_map(|world| Some((world, self::name(world)?)));
     let (worlds, names): (Vec<_>, Vec<_>) = named.unzip();

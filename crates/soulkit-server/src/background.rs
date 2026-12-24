@@ -82,9 +82,12 @@ impl Background {
     /// whoever waits for a job within a call has to help. In the native build it does nothing and
     /// answers `false`.
     pub fn help(&self) -> bool {
-        if SLICE.is_none() {
-            return false;
-        }
+        SLICE.is_some() && self.work_here()
+    }
+
+    /// The same in both builds. For `disable`, as long as it waits for jobs: the server starts no
+    /// task of a plugin that is being switched off, so no worker would come for them.
+    pub fn work_here(&self) -> bool {
         let mut queue = self.queue();
         let (job, urgent) = match queue.urgent.pop_front() {
             Some(job) => (job, true),

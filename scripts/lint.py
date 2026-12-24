@@ -22,7 +22,7 @@ FOREIGN = re.compile(
 CONFLICT = re.compile(rb"^(<{7}|>{7}|\|{7}) ", re.MULTILINE)
 FOREIGN_FILES = (".java", ".class", ".jar", ".kt")
 # Our own Java code: a plugin that calls ours, to try the interface from there.
-OWN_JAVA = "examples/tour/java/"
+OWN_JAVA = re.compile(r"examples/[^/]+/java/\w+\.java")
 # The library knows no plugin; in the repository of a plugin there is no library.
 PLUGINS = re.compile(r"soul(edit|guard|plots)", re.IGNORECASE)
 LIBRARY = "crates/soulkit"
@@ -108,7 +108,7 @@ def check_files():
     listed = run("git", "ls-files", "--cached", "--others", "--exclude-standard").splitlines()
     for path in listed:
         file = ROOT / path
-        if path.endswith(FOREIGN_FILES) and not (path.startswith(OWN_JAVA) and path.endswith(".java")):
+        if path.endswith(FOREIGN_FILES) and not OWN_JAVA.fullmatch(path):
             problem(path, "no Java code or archives in this repository")
         if file.is_file() and (found := CONFLICT.search(data := file.read_bytes())):
             problem(f"{path}:{data.count(b'\n', 0, found.start()) + 1}", "an unfinished merge")

@@ -11,6 +11,8 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 - `soulkit-protect-server`: `movement::Follows::stays` tells a plugin that a player's effects have just been applied, the place for effects of its own such as flying. By default it does nothing.
 - `soulkit-protect-server`: whoever is found at another place when the rules are looked at afresh has crossed over: `Follows::crossed` hears of it. Before, such a crossing was lost, and WASM builds never heard of players they had moved themselves; these call `movement::look_at` once the player is there.
+- `soulkit-protect-server`: `Handlers::add_at` takes in a handler with a turn of its own, such as one that passes on what a player says once other plugins have been asked.
+- `scripts/lint.py` lets a plugin listen to changes of the game mode and choose where players come back to life beside the shared handlers: neither refuses anything.
 
 ## 0.2.4 (2026-12-24)
 

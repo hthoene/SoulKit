@@ -35,8 +35,8 @@ impl<P: ConcurrentPlugin> Holds<P> for P {
 /// a type of the plugin with topics of its own. `P` are the rules they ask, `L` is the plugin that
 /// [`Holds`] them.
 ///
-/// All of them run early and skip what another plugin has prevented already, so that later ones,
-/// such as loggers, see the outcome.
+/// All of them skip what another plugin has prevented already. They run early, so that later ones,
+/// such as loggers, see the outcome; [`add_at`](Self::add_at) takes in those that have to wait.
 #[derive(Debug)]
 pub struct Handlers<'a, P, T, L = P> {
     to: To<'a, T, L>,
@@ -98,6 +98,17 @@ where
         topic: impl Into<T>,
         handle: impl Fn(&P, &Ctx<'_>, &mut E::Event<'_>) + Send + Sync + 'static,
     ) -> Result<()> {
+        self.add_at::<E>(Priority::LOW, topic, handle)
+    }
+
+    /// The same for a handler with another turn, such as one that passes on what a player says
+    /// once plugins that mute players have been asked.
+    pub fn add_at<E: EventKind>(
+        &mut self,
+        priority: i32,
+        topic: impl Into<T>,
+        handle: impl Fn(&P, &Ctx<'_>, &mut E::Event<'_>) + Send + Sync + 'static,
+    ) -> Result<()> {
         let topic = topic.into();
         if !(self.is_wanted)(topic) {
             return Ok(());
@@ -105,7 +116,7 @@ where
         match &mut self.to {
             To::Server(load, wake) => {
                 let on = load.on::<E>();
-                let on = on.priority(Priority::LOW).ignore_cancelled();
+                let on = on.priority(priority).ignore_cancelled();
                 let subscription = on.handle(move |plugin, ctx, event| {
                     if let Some(rules) = plugin.rules() {
                         handle(rules, ctx, event);

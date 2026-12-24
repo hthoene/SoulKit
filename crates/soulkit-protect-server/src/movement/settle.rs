@@ -3,6 +3,7 @@
 use soulkit_protect::effect::Wants;
 use soulkit_server::sdk::scheduler::{every, run_on};
 use soulkit_server::sdk::{Ctx, Owner, Result, Uuid, error};
+use soulkit_server::trouble;
 
 use super::notes::Notes;
 use super::stage::OnServer;
@@ -76,7 +77,10 @@ fn refresh<F: Follows>(follows: &F, ctx: &Ctx<'_>, player: u128, online: &Online
     });
     match clock {
         Ok(clock) => online.walk.set_clock(Some(clock)),
-        Err(error) => error!("nothing happens every second for a player: {error}"),
+        Err(error) => {
+            trouble::note("doing something every second", &error);
+            error!("nothing happens every second for a player: {error}");
+        }
     }
 }
 
@@ -124,6 +128,7 @@ pub fn look<F: Follows>(follows: &F, is_followed: bool) {
     });
     if let Err(error) = started {
         walks.end_look();
+        trouble::note("telling players what changed around them", &error);
         error!("players do not get what changed around them: {error}");
     }
 }
@@ -133,6 +138,7 @@ pub fn look<F: Follows>(follows: &F, is_followed: bool) {
 /// are there, since WASM builds do not hear of what they do.
 pub fn look_at<F: Follows>(follows: &F, player: u128) {
     if let Err(error) = look_at_soon(follows, player) {
+        trouble::note("telling players what changed around them", &error);
         error!("a player does not get what changed around them: {error}");
     }
 }

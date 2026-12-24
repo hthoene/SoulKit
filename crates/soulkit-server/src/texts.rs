@@ -22,6 +22,7 @@ use soulshale_plugin::{Player, Result, Text, Uuid, info, services, translations,
 
 use crate::fillers::{self, Fillers};
 use crate::repeats::Repeats;
+use crate::trouble;
 
 /// The language of the console and of players whose language has no texts.
 const LOCALE: &str = "en_us";
@@ -319,6 +320,7 @@ impl Texts {
             if problem.is_notice() {
                 info!("{line}");
             } else {
+                trouble::note("reading settings and texts", problem);
                 warn!("{line}");
             }
         }

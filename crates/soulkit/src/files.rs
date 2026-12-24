@@ -12,6 +12,7 @@ use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Write as _};
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::message::{Message, Tone};
 
@@ -187,6 +188,41 @@ pub fn put_aside(path: &Path) -> io::Result<PathBuf> {
     }
     fs::rename(path, &to)?;
     Ok(to)
+}
+
+/// A time (UTC) as part of the name of a file, such as `20260131-235959`. Names sort by time.
+///
+/// ```
+/// use std::time::{Duration, UNIX_EPOCH};
+///
+/// let time = UNIX_EPOCH + Duration::from_secs(951_868_799);
+/// assert_eq!(soulkit::files::time_name(time), "20000229-235959");
+/// ```
+pub fn time_name(time: SystemTime) -> String {
+    let seconds = time
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs());
+    let (mut days, second) = (seconds / 86_400, seconds % 86_400);
+    let is_leap =
+        |year: u64| year.is_multiple_of(4) && !year.is_multiple_of(100) || year.is_multiple_of(400);
+    let mut year = 1970;
+    // A clock beyond that is wrong anyway.
+    while year < 9999 && days >= 365 + u64::from(is_leap(year)) {
+        days -= 365 + u64::from(is_leap(year));
+        year += 1;
+    }
+    let february = 28 + u64::from(is_leap(year));
+    let mut month = 1;
+    for length in [31, february, 31, 30, 31, 30, 31, 31, 30, 31, 30] {
+        if days < length {
+            break;
+        }
+        days -= length;
+        month += 1;
+    }
+    let day = days.min(30) + 1;
+    let (hour, minute, second) = (second / 3600, second / 60 % 60, second % 60);
+    format!("{year}{month:02}{day:02}-{hour:02}{minute:02}{second:02}")
 }
 
 fn beside(path: &Path, more: &str) -> PathBuf {

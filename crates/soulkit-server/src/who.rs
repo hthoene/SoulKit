@@ -18,6 +18,7 @@ use soulkit::command::caller::{About, View};
 use soulkit::command::players::{KnownPlayer, NoPlayer};
 use soulkit::command::{OnlinePlayer, Sender};
 use soulkit::pos::BlockPos;
+use soulkit::report::AboutServer;
 use soulshale_plugin::abi::players::profile_flag;
 use soulshale_plugin::{
     Ctx, ErrorCode, Location, OfflinePlayer, Player, Uuid, World, WorldHandle, plugins, server,
@@ -194,6 +195,15 @@ pub fn about(plugin: &str) -> About {
         version: version.map_or_else(String::new, |(_, version)| version),
         format: target::FORMAT,
         server: server.unwrap_or_default(),
+    }
+}
+
+/// The server and its plugins, for a [report](soulkit::report).
+pub fn about_server() -> AboutServer {
+    AboutServer {
+        system: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
+        plugins: plugins().unwrap_or_default(),
+        players: Player::online().map_or(0, |players| players.len()),
     }
 }
 

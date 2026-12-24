@@ -55,7 +55,7 @@ use soulkit::records::{Record, Records};
 use soulshale_plugin::event::{PlayerJoin, PlayerLeave};
 use soulshale_plugin::{Load, Mode, Player, Priority, Result, error, scheduler};
 
-use crate::{Soon, Texts, Wait};
+use crate::{Soon, Texts, Wait, trouble};
 
 /// A second after the last change, five after the first: what a crash can cost.
 pub const WAIT: Wait = Wait {
@@ -129,7 +129,10 @@ impl<T: Record> PlayerData<T> {
             match self.records.save_next() {
                 Ok(true) => {}
                 Ok(false) => return,
-                Err(e) => return error!("changes to the data of players are lost: {e}"),
+                Err(e) => {
+                    trouble::note("saving the data of players", &e);
+                    return error!("changes to the data of players are lost: {e}");
+                }
             }
         }
     }
@@ -178,6 +181,7 @@ impl<T: Record> PlayerData<T> {
         let this = self.clone();
         scheduler::run_async(move || {
             if let Err(e) = this.records.load(player) {
+                trouble::note("reading the data of a player", &e);
                 error!("the data of a player is not there: {e}");
             }
             if let Some(loaded) = this.loaded.get()

@@ -7,6 +7,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use soulkit_api::{Event, Value};
 use soulshale_plugin::{Ctx, Owner, error, scheduler};
 
+use crate::trouble;
+
 /// Tells an event for each value it is given, once and in this order, on the global owner. Clones
 /// share it.
 ///
@@ -55,6 +57,7 @@ impl<E: Value + Send + 'static> Tell<E> {
             // The next one tries again, and `finish` tells it in any case.
             self.0.queue().has_task = false;
             let name = self.0.event.name();
+            trouble::note("telling other plugins an event", &problem);
             error!("{name} is not told yet: {problem}");
         }
     }
@@ -70,6 +73,7 @@ impl<E: Value + 'static> Shared<E> {
         // Without the lock: whoever hears it may give the next order.
         while let Some(says) = { self.queue().next() } {
             if let Err(problem) = self.event.publish(ctx, says) {
+                trouble::note("telling other plugins an event", &problem);
                 error!("other plugins do not hear {}: {problem}", self.event.name());
             }
         }

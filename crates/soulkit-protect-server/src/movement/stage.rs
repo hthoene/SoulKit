@@ -9,6 +9,7 @@ use soulkit_server::sdk::event::PotionEffectEvent;
 use soulkit_server::sdk::nbt::{Compound, Nbt};
 use soulkit_server::sdk::scheduler::{run_async, run_on};
 use soulkit_server::sdk::{Ctx, Key, Owner, PlayerMut, Uuid, debug, error, raw};
+use soulkit_server::trouble;
 
 use super::Follows;
 use super::notes::Notes;
@@ -307,6 +308,7 @@ impl<F: Follows> Stage for OnServer<'_, F> {
             });
         });
         if let Err(error) = written {
+            trouble::note("giving a player what holds around them", &error);
             error!(
                 "{} does not get what holds around them: {error}",
                 self.name()

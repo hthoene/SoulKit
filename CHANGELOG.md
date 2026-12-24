@@ -4,6 +4,9 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- New module `soulkit::report` for a file an admin can hand to whoever helps: versions, plugins and the settings that differ from the defaults, without names, addresses and paths. `soulkit_server::who::about_server` knows the server for it.
+- `soulkit_server::trouble` keeps the last kinds of errors for such a report. The library notes its own there, and `trouble::note` those of a plugin.
+- `files::time_name` makes a time part of the name of a file: `20260131-235959`.
 - `soulkit_server::api::LineEvent` tells events with lines of `key=value` in the plugin's own name, at once or a moment later, and says whether somebody hears them.
 - `Event::listen` of `soulkit-api` hears events with lines only from the plugin whose id their name begins with. Before, any plugin could fire them.
 - What a command asks other plugins with an event of its own plugin (`is_refused`) is published in the plugin's name, too.

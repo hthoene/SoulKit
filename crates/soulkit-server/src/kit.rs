@@ -25,7 +25,7 @@ use soulshale_plugin::{
 use crate::register::{Names, Runs, Source};
 use crate::texts::Texts;
 use crate::who::{self, Who};
-use crate::{target, worlds};
+use crate::{target, trouble, worlds};
 
 /// An effect of a command that is any call into the server; what it answers is shown to the
 /// sender. For plugins that do not need their effects as data. [`act`] makes one.
@@ -442,6 +442,7 @@ impl<A: App> Caller<A> for Ask<'_, A> {
             None => fire_from_afar((kind, is_own), data.to_vec()),
         });
         refused.unwrap_or_else(|error| {
+            trouble::note("asking other plugins", &error);
             error!("other plugins are not asked about {event}: {error}");
             false
         })

@@ -10,6 +10,7 @@
 //! | [`api`] | functions for other plugins, their orders, and what they add |
 //! | [`soon`] | saving once for many changes |
 //! | [`players`] | data for each player, in memory and as files |
+//! | [`trouble`] | what went wrong last, for a report |
 //! | [`who`] | what the server knows about whoever typed a command |
 //! | [`worlds`] | worlds and positions between the SDK and `soulkit` |
 //! | [`target`] | the difference between native and WASM |
@@ -63,6 +64,7 @@ mod repeats;
 pub mod soon;
 pub mod target;
 pub mod texts;
+pub mod trouble;
 pub mod who;
 pub mod worlds;
 

@@ -30,6 +30,9 @@ pub struct Group<A: App> {
     pub names: &'static [&'static str],
     /// Aliases that can be switched off.
     pub familiar: &'static [&'static str],
+    /// The name of the command that runs when nothing stands behind the first word; `None` lists
+    /// all commands.
+    pub alone: Option<&'static str>,
     app: PhantomData<fn() -> A>,
 }
 
@@ -39,6 +42,7 @@ impl<A: App> Group<A> {
         Self {
             names,
             familiar: &[],
+            alone: None,
             app: PhantomData,
         }
     }
@@ -47,6 +51,14 @@ impl<A: App> Group<A> {
     #[must_use]
     pub const fn familiar(mut self, names: &'static [&'static str]) -> Self {
         self.familiar = names;
+        self
+    }
+
+    /// Runs one of its commands when only the first word is typed, such as a help with chapters
+    /// where the list of all commands would be too long.
+    #[must_use]
+    pub const fn alone(mut self, command: &'static str) -> Self {
+        self.alone = Some(command);
         self
     }
 

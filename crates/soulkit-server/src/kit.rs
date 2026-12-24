@@ -12,7 +12,7 @@ use soulkit::command::spec::{Familiar, Slashes, all, roots};
 use soulkit::command::suggest::{Suggestions, suggest_in};
 use soulkit::command::{
     About, App, Caller, Command, Commands, Group, OnlinePlayer, Sender, caller::View,
-    caller::WorldName, help,
+    caller::WorldName,
 };
 use soulkit::files::Problem;
 use soulkit::message::{Message, Tone};
@@ -309,8 +309,8 @@ impl<A: App> Runs<A> for Runner<A> {
 
     fn list(&self, group: &'static Group<A>, source: Source, ctx: &Ctx<'_>) -> Result<()> {
         let ask = Ask::new(&self.0, source, Some(ctx));
-        ask.later().send(help::group(group, self.0.commands, &ask));
-        Ok(())
+        let outcome = run::run_alone(self.0.commands, group, &ask);
+        self.0.carry_out(outcome, &ask)
     }
 
     fn suggest(&self, command: &'static Command<A>, line: &str, source: Source) -> Suggestions {

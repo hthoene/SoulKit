@@ -197,6 +197,22 @@ pub fn run<A: App>(command: &'static Command<A>, line: &str, caller: &dyn Caller
     said.run(command, caller)
 }
 
+/// The answer to a group typed without a command: that of [`Group::alone`], or a list of its
+/// commands.
+pub fn run_alone<A: App>(
+    commands: Commands<A>,
+    group: &'static Group<A>,
+    caller: &dyn Caller<A>,
+) -> Outcome<A> {
+    let alone = group
+        .alone
+        .and_then(|name| named(members(commands, group), name));
+    match alone {
+        Some((command, _)) => run(command, "", caller),
+        None => help::group(group, commands, caller).into(),
+    }
+}
+
 /// Runs what stands behind the name of a group: the name of a command with its arguments, and in
 /// front of it what the command is about, see [`Before`](super::Before). For lines the server
 /// does not know a command in.
@@ -214,7 +230,7 @@ pub fn run_in<A: App>(
     }
     let tokens = split(line, A::BRACKETS);
     let Some(front) = tokens.first() else {
-        return help::group(group, commands, caller).into();
+        return run_alone(commands, group, caller);
     };
     let all_of = |token: &Token<'_>| token.start..token.end();
     let unknown = |token| Fault::new(all_of(token), Message::new("common.unknown-command"));
@@ -485,6 +501,20 @@ mod tests {
     .asks_itself();
 
     const COMMANDS: Commands<Bare> = &[&[&FEED, &PET]];
+
+    #[test]
+    fn a_group_alone_runs_the_command_it_names() {
+        const FARM: Group<Bare> = Group::new(&["farm"]).alone("look");
+        const LOOK: Command<Bare> = Command::new(&["look", "l"], "farm.look", |_, _| {
+            Ok(Message::text("cows").into())
+        })
+        .within(&FARM);
+        let typed =
+            |who: &Somebody<Bare>| type_line(&[&[&LOOK]], "/farm", who, &English::default()).lines;
+        let anna = Somebody::player("");
+        assert_eq!(typed(&anna), ["cows"]);
+        assert_eq!(typed(&anna.without("farm.look")), ["Unknown command."]);
+    }
 
     fn typed(line: &str, who: &Somebody<Bare>) -> Typed<Bare> {
         type_line(COMMANDS, line, who, &English::default())

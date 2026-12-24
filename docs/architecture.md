@@ -358,7 +358,7 @@ Every plugin has the same three. The library offers their content, not the comma
 | `config::reloaded` | what changed or what was wrong after reading settings and texts again |
 | `Call::about` | version, build, server |
 
-A group typed without a command shows its list by itself.
+A group typed without a command shows its list by itself, or runs the command that `Group::alone` names.
 
 ### 3.5 Asking before a command goes on
 
@@ -579,8 +579,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.3" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.3" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.4" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.4" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

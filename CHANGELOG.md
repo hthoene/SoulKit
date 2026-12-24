@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.2.4 (2026-12-24)
+
+- `Group::alone`: the command that runs when only the first word of a group is typed, for plugins with a help of their own. Without it all commands are listed as before.
+
 ## 0.2.3 (2026-12-24)
 
 - `soulkit-protect-server`: `kept::Server` is public, the names, tags and numbers of the running server as a `catalog::Source`. A plugin that looks up names itself no longer needs its own.

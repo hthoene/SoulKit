@@ -53,7 +53,7 @@ impl Edit {
 pub fn by_block<A: Answers>(answers: &A, edit: &Edit, mut parts: Option<Parts<'_>>) -> Area {
     let (case, within) = (edit.case(), edit.within);
     let found = answers.ground(edit.world, |ground| {
-        let spot = ground.spot(edit.action, within)?;
+        ground.spot(edit.action, within)?;
         if parts.is_none() && within.volume() > MAX_CHECKED_VOLUME.into() {
             return Some(Area::Mixed);
         }
@@ -68,6 +68,7 @@ pub fn by_block<A: Answers>(answers: &A, edit: &Edit, mut parts: Option<Parts<'_
                 let is_overruled = |player| answers.overrule(player, &refusal);
                 edit.player.is_some_and(is_overruled)
             };
+            let spot = ground.spot(edit.action, BlockBox::new(at, at))?;
             Some(spot.answer(&case, at)?.map_or_else(refused, |()| true))
         };
         let (min, max) = (within.min(), within.max());

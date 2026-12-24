@@ -373,6 +373,7 @@ mod tests {
     /// The pieces cover each block once and say what the same question for the block alone gets.
     #[test]
     fn a_box_is_answered_like_its_blocks() {
+        use Area::{Allowed, Mixed, Open, Refused};
         let town = Town(Arc::new((Squares::example(), Kept::default())));
         let mut seen = Vec::new();
         for (player, [from, to]) in [
@@ -413,7 +414,6 @@ mod tests {
             }
             seen.push(area);
         }
-        use Area::{Allowed, Mixed, Open, Refused};
         assert_eq!(seen, [Mixed, Refused, Mixed, Allowed, Refused, Mixed, Open]);
     }
 

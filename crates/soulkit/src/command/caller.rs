@@ -76,6 +76,14 @@ pub trait Caller<A: App> {
     /// Reads the texts an admin has changed again and answers with what is wrong. Touches files,
     /// so only for [`Outcome::Later`](super::run::Outcome::Later).
     fn reload_texts(&self) -> Vec<Problem>;
+
+    /// Tells other plugins what is about to happen, as an event with this name and data, and
+    /// answers whether one of them refuses it. Belongs behind all checks of the command and before
+    /// its change, with no lock held: whoever hears it can call the plugin. Where nobody can be
+    /// asked, nobody refuses.
+    fn is_refused(&self, _event: &str, _data: &[u8]) -> bool {
+        false
+    }
 }
 
 /// A sender for whom something else counts as what the plugin's commands may use, such as the
@@ -158,6 +166,10 @@ impl<A: App> Caller<A> for WithOwn<'_, A> {
 
     fn reload_texts(&self) -> Vec<Problem> {
         self.caller.reload_texts()
+    }
+
+    fn is_refused(&self, event: &str, data: &[u8]) -> bool {
+        self.caller.is_refused(event, data)
     }
 }
 

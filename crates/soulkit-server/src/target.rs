@@ -34,6 +34,10 @@ pub(crate) const SLICE: Option<Duration> = by_target(None, Some(Duration::from_m
 /// text belongs. A WASM plugin gets the event only after an admin has allowed it.
 pub(crate) const SUGGEST_BY_EVENT: bool = by_target(true, false);
 
+/// How long the background waits for an answer of the server's thread. `None`: it cannot wait,
+/// because the sandbox runs one call at a time.
+pub(crate) const PATIENCE: Option<Duration> = by_target(Some(Duration::from_secs(5)), None);
+
 /// How many workers there are if so many are wanted. The sandbox runs one call at a time, so
 /// more than one would wait for each other.
 pub const fn workers(wanted: usize) -> usize {

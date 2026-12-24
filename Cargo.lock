@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "alloc-counter"
-version = "0.3.1"
+version = "0.3.2"
 
 [[package]]
 name = "alloca"
@@ -446,7 +446,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "soulkit"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde_json",
  "soulkit",
@@ -455,7 +455,7 @@ dependencies = [
 
 [[package]]
 name = "soulkit-protect"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "arc-swap",
  "criterion",
@@ -465,7 +465,7 @@ dependencies = [
 
 [[package]]
 name = "soulkit-protect-server"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "soulkit",
  "soulkit-protect",
@@ -474,7 +474,7 @@ dependencies = [
 
 [[package]]
 name = "soulkit-server"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde_json",
  "soulkit",
@@ -615,7 +615,7 @@ dependencies = [
 
 [[package]]
 name = "warps"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde",
  "serde_json",

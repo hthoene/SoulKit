@@ -8,16 +8,17 @@ use soulkit_server::sdk::event::{
     EntityPickupItem, Event, FishEvent, PickupArrowEvent, PickupEvent, PlayerDropItem, PlayerFish,
     PlayerItemEvent, PlayerPickupArrow,
 };
-use soulkit_server::sdk::{ConcurrentPlugin, Ctx, Result, Uuid};
+use soulkit_server::sdk::{Ctx, Result, Uuid};
 use soulkit_server::worlds;
 
 use super::{Handlers, Topic};
-use crate::{Protects, refuse};
+use crate::{Holds, Protects, refuse};
 
-pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
+pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
-    P: Protects + ConcurrentPlugin,
+    P: Protects,
     T: Copy + Debug + From<Topic>,
+    L: Holds<P>,
 {
     // It comes again each tick as long as somebody stands on a refused item.
     handlers.add::<EntityPickupItem>(Topic::PickUp, |protects, ctx, event| {

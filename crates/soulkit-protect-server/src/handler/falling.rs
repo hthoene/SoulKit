@@ -4,17 +4,18 @@ use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::catalog::Kind;
 use soulkit_protect::{Action, BlockState, Case, Subject, What};
 use soulkit_server::sdk::event::{ChangeBlockEvent, EntityChangeBlock, Event as _};
-use soulkit_server::sdk::{self, ConcurrentPlugin, Ctx, Key, Result, World, WorldHandle, error};
+use soulkit_server::sdk::{self, Ctx, Key, Result, World, WorldHandle, error};
 use soulkit_server::worlds;
 
 use super::read::block;
 use super::{Handlers, IsTopic, Topic};
-use crate::{Protects, Refusal, refuse};
+use crate::{Holds, Protects, Refusal, refuse};
 
-pub(super) fn register<P, T>(handlers: &mut Handlers<'_, P, T>) -> Result<()>
+pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
-    P: Protects + ConcurrentPlugin,
+    P: Protects,
     T: IsTopic,
+    L: Holds<P>,
 {
     handlers.add::<EntityChangeBlock>(Topic::Land, lands)
 }

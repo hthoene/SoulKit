@@ -579,8 +579,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.0" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.1" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.1" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
@@ -889,6 +889,7 @@ pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub plac
 - **What an action asks is one `match` over all actions in each plugin, without a "rest" arm.** Therefore `Action` is not `#[non_exhaustive]`: with a new action no plugin compiles until it says what the action means there. Nothing slips through because a plugin has not heard of it. It counts as a breaking change of the crates, on purpose.
 - **An attack on a player is two questions:** `HurtPlayer` at the victim's place and `HurtPlayerFrom` at the attacker's. So a safe zone far from the victim is asked, too, and `spot` never needs a box from one to the other.
 - **A plugin adds handlers of its own** in the same form (event, function, topic) and has them put to rest with the shared ones: its topics are a type of its own that contains the shared `Topic` (`IsTopic`).
+- **Second rules of the same plugin** that have nothing to do with places, such as a permission for each kind of block, are a `Protects` of their own. The plugin `Holds` them, `Kept::beside` gives them its players and catalog, and `handler::add_beside` takes in the shared handlers once more for them, `Handlers::only` those for the topics they have a say in. Registered later, they are asked later and never about what the first rules have refused. `Holds::rules` answers `None` while they are switched off: a resting handler is still called while another one of its event is awake. The compiler resolves it, so a plugin with one set of rules does not pay for it.
 - **Each shared `Topic` names the actions its handlers ask for** (`Topic::actions`). A plugin only says whether it has a say in an action, and thus which handlers may rest.
 - **An action that nobody does carries what is known:** always the target, and the source where the event names it (fluids, pistons, hoppers, dispensers, falling blocks). Otherwise the subject is unknown.
 - **No plugin's word in it:** no region, plot, flag, permission or text key. `scripts/lint.py` looks for the names of the plugins, for `region` and `plot`, and for dependencies on a plugin.

@@ -1,6 +1,7 @@
 //! Pistons.
 //!
-//! A sticky piston names no blocks when it pulls, so only its own place is asked then.
+//! A sticky piston names no blocks when it pulls, so only its own place and that of its head are
+//! asked then.
 
 use soulkit_protect::{Action, Case, Few, Subject, What};
 use soulkit_server::sdk::event::{BlockPiston, PistonEvent};
@@ -21,14 +22,16 @@ where
 
 /// Every block is asked for where it is and where it goes. What it breaks is asked for as well.
 fn moves<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PistonEvent<'_>) {
-    let step = beside(event.facing());
-    let step = if event.extending() {
-        step
-    } else {
-        step.map(|part| -part)
-    };
+    let ahead = beside(event.facing());
     let (world, piston) = (event.world(), block(event.pos()));
     let mut places = Few::<_, 32>::filled(piston);
+    let step = if event.extending() {
+        ahead
+    } else {
+        // Its head goes, or whatever stands there if an edit has left it without one.
+        places.push(piston.offset(ahead));
+        ahead.map(|part| -part)
+    };
     for &moved in event.moved() {
         let old = block(moved);
         places.push(old);

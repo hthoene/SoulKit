@@ -51,9 +51,10 @@ use std::io::{self, ErrorKind};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockWriteGuard};
 
-use self::rest::Rest;
+pub use self::rest::Rest;
 use crate::files::{self, Problem};
 use crate::message::Message;
+use crate::uuid;
 
 /// Players who are not in the game and whose data is in memory, at most: those being read and
 /// written, and those whose files cannot be written. Beyond it nobody else's is read.
@@ -311,11 +312,11 @@ impl<T: Record> Records<T> {
     /// The file as an admin finds it.
     fn name(&self, player: u128) -> String {
         let folder = self.folder.file_name().unwrap_or_default();
-        format!("{}/{}.json", folder.to_string_lossy(), hyphenated(player))
+        format!("{}/{}.json", folder.to_string_lossy(), uuid::write(player))
     }
 
     fn path(&self, player: u128) -> PathBuf {
-        self.folder.join(format!("{}.json", hyphenated(player)))
+        self.folder.join(format!("{}.json", uuid::write(player)))
     }
 
     /// Reads the file if that has not happened yet.
@@ -431,17 +432,4 @@ impl<T> fmt::Debug for Records<T> {
 
 fn name_file(name: &str, error: &io::Error) -> io::Error {
     io::Error::new(error.kind(), format!("{name}: {error}"))
-}
-
-/// A UUID with its hyphens, as the server names its files.
-fn hyphenated(player: u128) -> String {
-    let hex = format!("{player:032x}");
-    let mut name = String::with_capacity(36);
-    for (at, digit) in hex.chars().enumerate() {
-        if matches!(at, 8 | 12 | 16 | 20) {
-            name.push('-');
-        }
-        name.push(digit);
-    }
-    name
 }

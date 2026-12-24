@@ -2,6 +2,14 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.20 (2026-12-24)
+
+- `settings!` with `#[underscores]` takes the names of the fields as keys exactly as they are, `r#type` as `type`: for files whose names admins know from elsewhere.
+- `Named::says`: whether a section says a setting itself or takes it from the base.
+- `config::mistake`: a problem that shows only when several settings or the server are asked, with the line of its key.
+- `Texts::use_prefix` sets what stands in front of answers to players, `Texts::answer` makes such an answer. Nothing changes without a prefix.
+- For plugins with files of their own: `records::Rest` keeps the fields of a later version, `Soon::pieces` is public, and the new module `uuid` reads and writes UUIDs as texts.
+
 ## 0.1.19 (2026-12-24)
 
 - `scripts/env.sh` keeps a check within the memory of its container: all cargo calls share one pool of jobs, and below 5 GiB the steps take turns. Nothing changes where no limit is set, except that calls side by side no longer start a compiler for every processor each.

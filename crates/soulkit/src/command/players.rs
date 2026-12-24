@@ -37,6 +37,7 @@ use super::kind::Kind;
 use super::run::{Answer, Failure, Outcome};
 use super::suggest::Offers;
 use crate::message::Message;
+use crate::uuid;
 
 /// How everybody is typed.
 const EVERYONE: &str = "*";
@@ -179,19 +180,6 @@ fn by_id<A: App>(id: u128, caller: &dyn Caller<A>) -> KnownPlayer {
     KnownPlayer { id, name }
 }
 
-/// A UUID with or without hyphens.
-fn uuid(text: &str) -> Option<u128> {
-    let hyphens = text.match_indices('-').map(|(at, _)| at);
-    let is_usual = hyphens.eq([8, 13, 18, 23]);
-    let digits = if is_usual {
-        text.replace('-', "")
-    } else {
-        text.to_owned()
-    };
-    let is_whole = digits.len() == 32 && digits.bytes().all(|b| b.is_ascii_hexdigit());
-    is_whole.then(|| u128::from_str_radix(&digits, 16).ok())?
-}
-
 impl<A: App> Kind<A> for SomePlayers {
     type Value = PlayerNames;
 
@@ -212,7 +200,7 @@ impl<A: App> Kind<A> for SomePlayers {
                 let what = Message::new("common.too-many-players").arg(self.1);
                 return Err(Fault::new(at, what));
             }
-            let id = uuid(name).map(Typed::Id);
+            let id = uuid::read(name).map(Typed::Id);
             players
                 .names
                 .push(id.unwrap_or_else(|| Typed::Name(name.to_owned())));

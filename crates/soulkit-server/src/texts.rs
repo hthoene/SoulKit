@@ -48,6 +48,8 @@ pub struct Texts {
     is_legacy: AtomicBool,
     /// `None` until the plugin gives one.
     palette: RwLock<Option<Palette>>,
+    /// What stands in front of answers.
+    prefix: RwLock<Option<Message>>,
     renamed: OnceLock<Renamed>,
     /// The texts of the package that an admin has changed, by language and key.
     originals: Mutex<BTreeMap<(String, String), String>>,
@@ -62,6 +64,7 @@ impl Texts {
             plugin,
             is_legacy: AtomicBool::new(false),
             palette: RwLock::new(None),
+            prefix: RwLock::new(None),
             renamed: OnceLock::new(),
             originals: Mutex::new(BTreeMap::new()),
             fillers: Fillers::new(),
@@ -80,6 +83,13 @@ impl Texts {
         *now = Some(palette);
     }
 
+    /// Sets what stands in front of answers to players, such as the plugin's name in brackets, at
+    /// any time; nothing until then. It brings its own space behind it. The console names the
+    /// plugin anyway.
+    pub fn use_prefix(&self, prefix: Option<Message>) {
+        *self.prefix.write().unwrap_or_else(PoisonError::into_inner) = prefix;
+    }
+
     /// Texts an admin has changed under an earlier key go on counting. Once, before they are read.
     pub fn rename(&self, renamed: Renamed) {
         self.renamed.get_or_init(|| renamed);
@@ -88,6 +98,10 @@ impl Texts {
     /// The message as the server takes it, for this player if it is for one: placeholders of
     /// other plugins depend on them.
     pub fn text(&self, message: &Message, player: Option<Uuid>) -> Text {
+        Text::json(self.shown(message, player).to_string())
+    }
+
+    fn shown(&self, message: &Message, player: Option<Uuid>) -> Value {
         let palette = *self.palette.read().unwrap_or_else(PoisonError::into_inner);
         let palette = palette.unwrap_or_default();
         // An admin's own markup alone decides how it looks.
@@ -102,7 +116,7 @@ impl Texts {
         if is_result {
             paint(&mut component, result, false);
         }
-        Text::json(component.to_string())
+        component
     }
 
     /// A heading with a line on both sides that fills the width of the chat. Its length follows
@@ -256,13 +270,31 @@ impl Texts {
         translations::register(LOCALE, &texts::json(&missing))
     }
 
-    /// Tells somebody something; what is for no player goes to the log.
+    /// An answer to a player: the message with the [prefix](Self::use_prefix) in front of it.
+    /// Headings have none, since a line on each side marks them.
+    pub fn answer(&self, message: &Message, player: Option<Uuid>) -> Text {
+        let prefix = self.prefix.read().unwrap_or_else(PoisonError::into_inner);
+        let prefix = prefix.clone().filter(|_| message.tone != Tone::Heading);
+        let Some(prefix) = prefix else {
+            return self.text(message, player);
+        };
+        let parts = [prefix, message.clone()].map(|part| self.shown(&part, player));
+        Text::json(json!({ "text": "", "extra": parts }).to_string())
+    }
+
+    /// Tells somebody something; what is for no player goes to the log. Of several lines only the
+    /// first one gets the [prefix](Self::use_prefix).
     pub fn send(&self, to: Sender, lines: Vec<Message>) {
-        for line in lines {
+        for (at, line) in lines.into_iter().enumerate() {
             if let Sender::Player(uuid) = to {
                 let uuid = Uuid::from_u128(uuid);
+                let text = if at == 0 {
+                    self.answer(&line, Some(uuid))
+                } else {
+                    self.text(&line, Some(uuid))
+                };
                 // Fails only when the player has left.
-                let _ = Player::new(uuid).send(self.text(&line, Some(uuid)));
+                let _ = Player::new(uuid).send(text);
             } else {
                 info!("{}", self.plain(&line));
             }
@@ -465,6 +497,24 @@ mod tests {
         assert_eq!(texts.plain(&title), "Zoos");
         let long = Message::text("x".repeat(LINE)).heading();
         assert_eq!(json(&long)["extra"][0]["text"], "x".repeat(LINE));
+    }
+
+    #[test]
+    fn answers_have_the_prefix_but_headings_do_not() {
+        let texts = Texts::new("zoo");
+        let json = |message: &Message| -> Value {
+            serde_json::from_str(texts.answer(message, None).as_str()).unwrap()
+        };
+        let fed = Message::new("fed").tone(Tone::Error);
+        assert_eq!(json(&fed)["translate"], "zoo.fed");
+        texts.use_prefix(Some(Message::text("Zoo ").tone(Tone::Accent)));
+        let parts = json(&fed)["extra"].clone();
+        assert_eq!(
+            (&parts[0]["text"], &parts[1]["translate"]),
+            (&"Zoo ".into(), &"zoo.fed".into())
+        );
+        assert_ne!(parts[0]["color"], parts[1]["color"]);
+        assert!(!json(&fed.heading()).to_string().contains("Zoo "));
     }
 
     #[test]

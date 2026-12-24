@@ -248,7 +248,7 @@ fn fill(pattern: &str, out: &mut String, arg: &mut dyn FnMut(usize, &mut String)
 }
 
 /// How many arguments a pattern of a language file takes.
-#[cfg(any(test, feature = "testing"))]
+#[cfg(any(test, all(feature = "testing", feature = "commands")))]
 pub(crate) fn places(pattern: &str) -> usize {
     let mut places = 0;
     fill(pattern, &mut String::new(), &mut |index, _| {

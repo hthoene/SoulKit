@@ -68,6 +68,7 @@ flowchart TD
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
 | `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
 | `records` | a file with data of the plugin for each player: its states in memory and on disk, unknown fields | SoulEdit `session::store` without history and clipboard, written anew | always |
+| `uuid` | UUIDs as texts, with and without hyphens | from `records` and the players of commands | always |
 | `command` | description, arguments, argument types, reading, suggestions, running, help, pages, directions, sender | SoulEdit `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction`, `caller`, and the parts of `run` and `general::help` that know nothing of editing | `commands` |
 | `config` | settings from TOML with key and line of each mistake; `settings!`; the settings in force | SoulEdit `config`, the general half of `settings` and `state` | `config` |
 | `testing` | a sender, a folder, random numbers, checks over all commands, settings and texts, the reference of a plugin as Markdown | SoulEdit `common::testing`, the general half of `testing` | `testing` |
@@ -406,12 +407,12 @@ settings! {
 }
 ```
 
-This gives the structure with typed fields, its defaults, the reading with key and line of each mistake, and the text of the shipped file with the comments. Keys are the field names with hyphens. **[T]** for structure, defaults, reading, nesting and text.
+This gives the structure with typed fields, its defaults, the reading with key and line of each mistake, and the text of the shipped file with the comments. Keys are the field names with hyphens, or with `#[underscores]` exactly the field names. **[T]** for structure, defaults, reading, nesting and text.
 
 - **`Rule`** says what a value may be: `Switch`, `Whole`, `Decimal`, `Choice`, `Text`, `Id`, `List(rule, most)`, `Table(rule, most)` for entries with free names such as limit groups. A plugin adds its own by implementing `Rule` with `read` and `write`.
 - `config-version` is added by the library. A version newer than the plugin knows is a mistake like any other.
 - `Section::parts()` lists the tables with key, comment and present value of each setting, for a reference in the documentation and for tests.
-- **Sections with free names:** `worlds: Named<World> => world_defaults` reads `[worlds.<name>]` for any name. What a section does not say is as in `world_defaults`, wherever that stands in the file; `Named::over(base)` takes the base from elsewhere, such as another file. `Named` remembers which settings a section says itself: only those are written, so a changed default still reaches all others. `pin` writes down what must not follow the defaults.
+- **Sections with free names:** `worlds: Named<World> => world_defaults` reads `[worlds.<name>]` for any name. What a section does not say is as in `world_defaults`, wherever that stands in the file; `Named::over(base)` takes the base from elsewhere, such as another file. `Named` remembers which settings a section says itself: only those are written, so a changed default still reaches all others. `pin` writes down what must not follow the defaults, `says` answers which ones a section has itself. `config::mistake` names the line of a key for mistakes that show only when several settings are asked.
 - If a file has a `Table`, its entries replace the default ones, also when it is empty.
 
 **Decision: a macro.** By hand, a setting stands in four places: field, default, reading, shipped file; SoulEdit has a test only to keep them together. SoulGuard has about 100 settings and had planned such a macro for itself. `Reader`, on which the macro rests, stays public: SoulEdit's limits need it, and a plugin with unusual settings can use it directly.
@@ -437,7 +438,7 @@ The SDK has a configuration of its own (`Load::config`). It does not name the li
 - **The library's own texts,** about 50, live under `common.` and come in English with the library. At the start `soulkit-server` registers those the plugin's language files do not have, as `<plugin>.common.…`. So they appear under the plugin's name, admins can change them in the same place as all others, and a plugin that wants another wording puts the key into its own file. Texts of SoulEdit that name its own commands stay there; the library's wording is neutral.
 - **Changed texts** in `plugins/<plugin>/lang/<locale>.json` work as in SoulEdit: read at the start and at a reload, unknown keys are reported.
 - **Placeholders in changed texts** stand in braces, `{luckperms_prefix}`, since `%` marks the arguments. They are found once, when the texts are read, and become arguments behind those of the message (`fillers`); sending asks Soulshale's placeholder service for their values, for the player who gets the message. So the server goes on choosing the language, neither a value nor an argument is searched for placeholders, and a text without any costs one look into a table that is mostly empty. One that nobody knows stays as it is written, and so does one with an argument in it, `{player_%s}`. The texts of a package are not searched.
-- **Colours by the kind of message:** a message names a `Tone` (a result, a mistake, a hint, a heading, a label, a value …), never a colour. The plugin gives the colours in one place, `Texts::use_palette(Palette::new().with(tone, color))`, at any time and so again after a reload; without it the neutral `Palette::default` holds. A whole message without a tone is a result and gets the colour of `Tone::Plain`; a part without one looks like the message around it. An admin's markup is left as it is. The rule `config::ChatStyle` reads a colour from the settings, with ` bold` behind it for bold text, so that a plugin can offer its palette there; `config::ChatColor` reads a colour alone. A part with a colour of its own in a bold message is bold only if its own look says so. `Message::heading` is the title of a list; if the palette has a colour for `Tone::Line`, it stands between two lines.
+- **Colours by the kind of message:** a message names a `Tone` (a result, a mistake, a hint, a heading, a label, a value …), never a colour. The plugin gives the colours in one place, `Texts::use_palette(Palette::new().with(tone, color))`, at any time and so again after a reload; without it the neutral `Palette::default` holds. A whole message without a tone is a result and gets the colour of `Tone::Plain`; a part without one looks like the message around it. An admin's markup is left as it is. The rule `config::ChatStyle` reads a colour from the settings, with ` bold` behind it for bold text, so that a plugin can offer its palette there; `config::ChatColor` reads a colour alone. A part with a colour of its own in a bold message is bold only if its own look says so. `Texts::use_prefix` puts something in front of the first line of each answer to a player, such as the name of the plugin in brackets. `Message::heading` is the title of a list; if the palette has a colour for `Tone::Line`, it stands between two lines.
 - **What can be clicked explains itself** when somebody points at it: that a click runs, writes or copies something, and what. These texts come with the library; `Message::hover` gives a message another one, such as "Click to travel to home". They are keys like all others, so an admin can change them, and nothing is built for a message that has no click.
 - The console and remote consoles get the text without colours. The SDK of beta.37 cannot send an answer to a remote console's connection, only to the log; the next one can (`commands` 1.9), and SoulKit follows with it.
 
@@ -578,8 +579,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.19" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.19" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.20" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.20" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

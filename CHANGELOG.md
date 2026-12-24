@@ -2,6 +2,13 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.21 (2026-12-24)
+
+For plugins that stay on Soulshale 0.1.0-beta.38, from 0.1.20. 0.5.0 has both corrections too.
+
+- `soulkit-protect-server`: a piston that draws back is also asked for the place of its head, so one that an edit has left extended or without a head no longer removes a block beyond a border.
+- `soulkit-protect-server`: explosions that hurt a boat or minecart count as the one that has just been, also if a player is behind them, and a rocket explodes where it is. Before, a plugin that asks where an explosion comes from refused both everywhere.
+
 ## 0.1.20 (2026-12-24)
 
 - `settings!` with `#[underscores]` takes the names of the fields as keys exactly as they are, `r#type` as `type`: for files whose names admins know from elsewhere.

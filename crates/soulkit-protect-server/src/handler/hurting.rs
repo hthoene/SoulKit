@@ -62,14 +62,16 @@ pub(super) fn is_refused<P: Protects>(protects: &P, ctx: &Ctx<'_>, hit: Hit) -> 
         harm,
         being,
         at: worlds::block(place.pos),
-        past: hit.is_blast.then(|| past(protects, ctx, &hit)),
+        past: hit
+            .is_blast
+            .then(|| past(protects, ctx, &hit, worlds::block(place.pos))),
     };
     there.is_blown_up() || there.is_hurt()
 }
 
 /// The explosion behind a hit. If it was not asked about, nothing is protected near it; then the
-/// hit alone says what it was.
-fn past<P: Protects>(protects: &P, ctx: &Ctx<'_>, hit: &Hit) -> Past {
+/// hit alone says what it was, such as a rocket. `at` is where the victim is.
+fn past<P: Protects>(protects: &P, ctx: &Ctx<'_>, hit: &Hit, at: BlockPos) -> Past {
     let source = hit.direct.to_u128();
     let is_it = |past: &Past| {
         worlds::number(past.world) == worlds::number(hit.world)
@@ -77,12 +79,13 @@ fn past<P: Protects>(protects: &P, ctx: &Ctx<'_>, hit: &Hit) -> Past {
     };
     let kept = protects.kept();
     kept.blasts.find(is_it).unwrap_or_else(|| {
-        let kind = ctx.entity(hit.direct).kind();
+        let direct = ctx.entity(hit.direct);
+        let (kind, place) = (direct.kind(), direct.location());
         Past {
             world: hit.world,
             source,
             blast: kind.map_or(Blast::Other, |kind| kept.catalog().blast(kind.raw())),
-            center: BlockPos::new(0, 0, 0),
+            center: place.map_or(at, |place| worlds::block(place.pos)),
             subject: Subject::Unknown,
         }
     })

@@ -102,11 +102,13 @@ fn ignite<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut CombustEvent<'_>
     }
 }
 
-/// The event does not name what has exploded, but the explosion has just been.
+/// The event names at most whoever is behind an explosion, not what has exploded, but that has
+/// just been.
 fn damage_vehicle<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut VehicleDamageEvent<'_>) {
     let is_blast = protects.kept().catalog().is_blast(event.damage_type());
     let attacker = event.attacker();
-    if let Some(hit) = hit(ctx, event.vehicle(), attacker, attacker)
+    let direct = if is_blast { Uuid::NIL } else { attacker };
+    if let Some(hit) = hit(ctx, event.vehicle(), attacker, direct)
         && is_refused(protects, ctx, Hit { is_blast, ..hit })
     {
         event.cancel();

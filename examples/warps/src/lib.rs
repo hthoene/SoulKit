@@ -32,7 +32,6 @@ impl App for Warps {
 pub type Command = soulkit::command::Command<Warps>;
 
 struct WarpsPlugin {
-    kit: Kit<Warps>,
     state: Arc<State>,
 }
 
@@ -52,11 +51,10 @@ impl Plugin for WarpsPlugin {
                 texts.send(Sender::Player(player), vec![hello]);
             }
         });
-        Ok(Self { kit, state })
+        Ok(Self { state })
     }
 
     fn enable(&mut self, _: &Ctx<'_>) -> Result<()> {
-        self.kit.enable()?;
         self.state.travellers.enable()
     }
 

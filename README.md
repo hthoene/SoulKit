@@ -50,17 +50,13 @@ const ROLL: Command<Dice> = Command::new(&["roll"], "dice.roll", |given, _| {
 
 const COMMANDS: Commands<Dice> = &[&[&ROLL]];
 
-struct DicePlugin(Kit<Dice>);
+struct DicePlugin;
 
 impl Plugin for DicePlugin {
     fn load(load: &mut Load<Self>) -> Result<Self> {
         let kit = Kit::new("dice", COMMANDS, |_| ());
         kit.load(load)?;
-        Ok(Self(kit))
-    }
-
-    fn enable(&mut self, _: &Ctx<'_>) -> Result<()> {
-        self.0.enable()
+        Ok(Self)
     }
 }
 

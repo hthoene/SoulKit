@@ -174,7 +174,7 @@ settings! {
 **Once per plugin:**
 
 ```rust
-struct WarpsPlugin { kit: Kit<Warps> }
+struct WarpsPlugin;
 
 impl Plugin for WarpsPlugin {
     fn load(load: &mut Load<Self>) -> Result<Self> {
@@ -183,9 +183,8 @@ impl Plugin for WarpsPlugin {
         let kit = Kit::new("warps", COMMANDS, move |_| Arc::clone(&state));
         kit.log(&problems);
         kit.load(load)?;
-        Ok(Self { kit })
+        Ok(Self)
     }
-    fn enable(&mut self, _: &Ctx<'_>) -> Result<()> { self.kit.enable() }
 }
 
 soulkit_server::sdk::export_plugin!(WarpsPlugin);
@@ -256,7 +255,7 @@ pub const COMMAND: Command = Command::new(&["trust"], "soulplots.trust", |given,
 
 | | Warps | SoulGuard | SoulPlots | With the SDK alone |
 |---|---|---|---|---|
-| Once per plugin | 25 lines: `App`, `load`, `enable` | the same, plus one function that carries out its effects | the same | registration, reading of flags and quotes, suggestions, texts for the console, settings: SoulEdit has about 4,000 lines for this, tests included |
+| Once per plugin | 25 lines: `App`, `load` | the same, plus one function that carries out its effects | the same | registration, reading of flags and quotes, suggestions, texts for the console, settings: SoulEdit has about 4,000 lines for this, tests included |
 | **One command** | description and body: 15 lines | 20 lines | 15 lines | tree, reading, usage, suggestions, messages by hand |
 | Its texts | 1 line of help, 1 per answer | the same | the same | the same |
 | **One setting** | 2 lines | 2 lines, plus its own list | 2 lines | field, default, range check, comment in the file, message with line |
@@ -714,7 +713,7 @@ Tried and found to work **[T]**: flushing and swapping files in the WASM sandbox
 | | Today | Use case | Proposal |
 |---|---|---|---|
 | **1** The SDK on crates.io lags behind | `soulshale-plugin` 1.0.1 and `soulshale-abi` 0.1.0-beta.26 are there, both from 2026-12-11; `soulshale-keys`, which the current SDK needs, is only a placeholder (0.0.0) and the WASM guest is missing. The current SDK can therefore only be named by a git commit, and Cargo treats two commits as two different crates. | Until then a library and a plugin must name exactly the same commit, and a library for Soulshale plugins cannot be published on crates.io itself. | Soulshale has begun to publish; the current versions of all four crates with each release would close the gap. Cargo then chooses one SDK that suits both, since minor versions only add. Checked again before K1 starts. |
-| **2** Whose command is it? | `commands.server_commands` lists name, permission and level, but not the plugin. `Load::command` does not say that a name was taken. | A plugin that answers suggestions through `TabComplete` must know which names it really got. Comparing permissions does not work for a group, which has none. | A field with the owner's plugin id in `ServerCommand`, or a list of the names not given as the result of `Load::command`. Until then a group whose name another plugin has could get our suggestions, never our commands. |
+| **2** Suggestions that find a word in the middle | The server keeps a suggestion of a command only if the typed text begins it or a part behind `.`, `_` or `/`. | `stone` finds `minecraft:stone`, as with the server's own arguments, so native plugins answer from `TabComplete` instead. | A colon counts as well, or a provider can say that its suggestions are chosen already. |
 
 ---
 

@@ -4,6 +4,10 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- **Breaking:** built with Soulshale's SDK 2.0. Raw functions with pointers are `unsafe` there; [its notes](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-sdk-2.md) name the safe calls. Needs the first Soulshale after beta.38.
+- **Breaking:** `Kit::enable` and `Names::keep_ours` are gone, without a replacement: the server says now which names another plugin has, so no plugin has to find that out when it starts.
+- `Names::change` gives a plugin other first words while the server runs, for example when a setting turns aliases off.
+- Suggestions from the command tree, which the WASM build and the console use, replace only the word they belong to and are found off the tick.
 - `soulkit-protect-server`: a piston that draws back is also asked for the place of its head, so one that an edit has left extended or without a head no longer removes a block beyond a border.
 - `soulkit-protect-server`: explosions that hurt a boat or minecart count as the one that has just been, also if a player is behind them, and a rocket explodes where it is. Before, a plugin that asks where an explosion comes from refused both everywhere.
 - `scripts/release.sh` and `scripts/release.py` are shared files now, so `scripts/lint.py` compares them in every plugin. With `wasm = false` below `[workspace.metadata.release]` in `Cargo.toml` a plugin leaves its WASM build out of releases; it is still built and checked.

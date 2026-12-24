@@ -1,5 +1,4 @@
-//! What beings do that are no players: appearing, changing blocks, rolling away, coming through
-//! portals. And what shots do to blocks.
+//! What beings do that are no players: appearing, changing blocks, rolling away. And what shots do to blocks.
 
 use std::fmt::Debug;
 
@@ -9,9 +8,8 @@ use soulkit_protect::{Action, Being, BlockState, Case, Origin, Shot, Subject, Wh
 use soulkit_server::sdk::abi::events::{gameplay_action, spawn_reason};
 use soulkit_server::sdk::event::{
     ActionEvent, ChangeBlockEvent, EntityChangeBlock, EntitySpawn, EntitySpawnEvent,
-    GameplayAction, PortalCreate, PortalCreateEvent, PreCreatureSpawn, PreSpawnEvent,
-    ProjectileHit, ProjectileHitEvent, VehicleCollisionEvent, VehicleEntityCollision, VehicleMove,
-    VehicleMoveEvent,
+    GameplayAction, PreCreatureSpawn, PreSpawnEvent, ProjectileHit, ProjectileHitEvent,
+    VehicleCollisionEvent, VehicleEntityCollision, VehicleMove, VehicleMoveEvent,
 };
 use soulkit_server::sdk::{Ctx, Result, Vec3, raw};
 use soulkit_server::worlds;
@@ -35,8 +33,7 @@ where
     handlers.add::<ProjectileHit>(Topic::Shoot, shoot)?;
     handlers.add::<GameplayAction>(Topic::Shoot, touch)?;
     handlers.add::<VehicleMove>(Topic::Roll, roll)?;
-    handlers.add::<VehicleEntityCollision>(Topic::Push, push)?;
-    handlers.add::<PortalCreate>(Topic::Portal, make_portal)
+    handlers.add::<VehicleEntityCollision>(Topic::Push, push)
 }
 
 /// Before the server makes the being at all, which is cheaper.
@@ -246,17 +243,4 @@ fn push<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut VehicleCollisionEv
     refuse::all(protects, ctx, event, place.world, case, &places, || {
         Subject::Player(player)
     });
-}
-
-/// A portal somebody lights has been asked with the fire.
-fn make_portal<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PortalCreateEvent<'_>) {
-    let traveller = event.entity();
-    if traveller.is_nil() {
-        return;
-    }
-    let world = event.world();
-    let places: Vec<_> = event.blocks().iter().copied().map(block).collect();
-    let case = Case::new(Action::MakePortal, What::Nothing);
-    let who = || behind::being(protects, ctx, world, traveller);
-    refuse::all(protects, ctx, event, world, case, &places, who);
 }

@@ -34,9 +34,10 @@ pub enum Action {
     /// Using a door, gate, trapdoor, button, lever, bell or enchanting table, or reading a book on
     /// a lectern.
     Operate,
-    /// Using a crafting table, a loom and the like, or the own ender chest: it changes nothing
-    /// there.
+    /// Using a crafting table, a loom and the like: it changes nothing there.
     UseWorkstation,
+    /// Opening an ender chest, which shows everybody their own things.
+    OpenEnderChest,
     /// Opening a block, a boat or an animal that holds items, putting something in or taking it out.
     OpenContainer,
     /// Using an anvil, which wears out.
@@ -243,10 +244,27 @@ pub enum Action {
     Shoot(Shot),
     /// Somebody who comes through a portal makes a new one.
     MakePortal,
+    /// Fire in a frame becomes a nether portal; asked for its blocks. Without permission the fire
+    /// stays. Lighting the fire is asked before.
+    LightPortal,
+    /// Somebody or something is in a portal, which is about to take them away. Asked again as long
+    /// as they stay in it.
+    EnterPortal(Gate),
     /// An empty boat or minecart rolls from one block to the next.
     RollVehicle,
     /// Pushing a boat or minecart by walking into it.
     PushVehicle,
+}
+
+/// Portals that lead to another place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Gate {
+    /// A nether portal.
+    Nether,
+    /// An end portal.
+    End,
+    /// An end gateway.
+    Gateway,
 }
 
 /// What explodes.

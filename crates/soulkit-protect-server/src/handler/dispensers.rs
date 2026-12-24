@@ -60,16 +60,19 @@ fn dresses<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut DispenseEntityE
     let (Ok(at), Ok(number)) = (being.location(), being.kind()) else {
         return;
     };
-    let number = number.raw();
-    let kind = protects.kept().catalog().kind(number);
-    let action = match kind {
+    let target = Being::new(
+        &protects.kept().catalog(),
+        number.raw(),
+        being.uuid().to_u128(),
+    );
+    let action = match target.kind {
         // Whoever stands there gets something, which harms nobody.
         Kind::Player => return,
         Kind::ArmorStand => Action::ChangeArmorStand,
         _ => Action::UseBeing,
     };
-    let id = event.entity().to_u128();
-    let case = Case::new(action, What::Being(Being { kind, number, id })).from(dispenser);
+    let target = target.tamed(being.tamed().unwrap_or(false));
+    let case = Case::new(action, What::Being(target)).from(dispenser);
     let who = || Subject::Place(dispenser);
     let at = worlds::block(at.pos);
     refuse::all(protects, ctx, event, world, case, &[at], who);

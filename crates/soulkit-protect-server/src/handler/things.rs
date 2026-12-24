@@ -57,11 +57,7 @@ fn hatch<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntitySpawnEvent<
 
 /// A thing with what the catalog says about its type.
 fn thing<P: Protects>(protects: &P, id: Uuid, number: u32) -> Being {
-    Being {
-        kind: protects.kept().catalog().kind(number),
-        number,
-        id: id.to_u128(),
-    }
+    Being::new(&protects.kept().catalog(), number, id.to_u128())
 }
 
 fn frame<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ItemFrameChangeEvent<'_>) {

@@ -151,11 +151,7 @@ fn hurt(
     let Some(action) = catalog.harm(number).hurt(is_tame) else {
         return Vec::new();
     };
-    let what = What::Being(Being {
-        kind: catalog.kind(number),
-        number,
-        id: id.to_u128(),
-    });
+    let what = What::Being(Being::new(catalog, number, id.to_u128()));
     let mut asked = vec![question(
         Case::new(action, what),
         &[worlds::block(place.pos)],

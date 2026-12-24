@@ -7,9 +7,9 @@ use soulkit_server::sdk::abi::events::bucket_action;
 use soulkit_server::sdk::event::{
     BlockBreak, BlockFertilize, BlockPlace, BucketEvent, Event as _, PlayerBlockEvent, PlayerBucket,
 };
-use soulkit_server::sdk::{Ctx, Result};
+use soulkit_server::sdk::{Ctx, Result, WorldHandle, raw};
 
-use super::read::{block, held, named, what_is_at};
+use super::read::{block, held, named, state_at, what_is_at};
 use super::{Handlers, IsTopic, Topic};
 use crate::{Holds, Protects, refuse};
 
@@ -79,11 +79,21 @@ fn bucket<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut BucketEvent<'_>)
         Case::new(Action::Break, what_is_at(ctx, world, at))
     } else {
         let catalog = protects.kept().catalog();
-        let fluid = catalog.fluid(held(&catalog, event.bucket()));
-        Case::new(Action::Place, What::Block(fluid))
+        let bucket = held(&catalog, event.bucket());
+        let fluid = catalog.fluid(bucket);
+        drop(catalog);
+        let into = (bucket != Held::Lava).then(|| soaks(ctx, world, block(at)));
+        Case::new(Action::Place, What::Block(fluid)).poured_into(into.flatten())
     };
     let player = event.player();
     refuse::player(protects, ctx, event, world, case, &[block(at)], player);
+}
+
+/// The block at a place if it takes water in and stays.
+fn soaks(ctx: &Ctx<'_>, world: WorldHandle, at: BlockPos) -> Option<BlockState> {
+    let state = state_at(ctx, world, at)?;
+    let text = raw::blocks::state_text(state.0).ok()?;
+    text.contains("waterlogged=").then_some(state)
 }
 
 /// Dispensers have been asked before.

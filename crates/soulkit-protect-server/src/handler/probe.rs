@@ -5,7 +5,7 @@ use soulkit::pos::BlockPos;
 use soulkit_protect::catalog::Held;
 use soulkit_protect::{Action, Being, BlockState, Case, Catalog, Subject, What};
 use soulkit_server::sdk::abi::data::block_type_flag;
-use soulkit_server::sdk::{Ctx, ItemStack, Key, Result, Uuid, WorldHandle, block_type, raw};
+use soulkit_server::sdk::{self, Ctx, ItemStack, Key, Result, Uuid, WorldHandle, block_type, raw};
 use soulkit_server::worlds;
 
 use super::read::{beside, held_kind, state_at};
@@ -16,7 +16,7 @@ use super::{blocks, using};
 pub enum Deed {
     /// Breaking a block.
     Break,
-    /// Placing some block against another one.
+    /// Placing the block in the main hand against another one; without one, some block.
     Place,
     /// A right click with what is in the main hand.
     Use,
@@ -80,6 +80,14 @@ fn held(ctx: &Ctx<'_>, catalog: &Catalog, player: Uuid) -> (Held, Result<ItemSta
     (held_kind(catalog, known.map(ItemStack::kind)), item)
 }
 
+/// The block a player has in the main hand.
+fn in_hand(ctx: &Ctx<'_>, player: Uuid) -> Option<BlockState> {
+    let item = ctx.entity(player).slot(using::MAIN_HAND).ok()?;
+    let name = item.kind().and_then(Key::name).ok()?;
+    let block = sdk::BlockState::parse(&name).ok()?;
+    (!item.is_empty()).then_some(BlockState(block.0))
+}
+
 fn about_block(
     ctx: &Ctx<'_>,
     catalog: &Catalog,
@@ -110,7 +118,8 @@ fn about_block(
             } else {
                 at.offset(beside(side))
             };
-            vec![question(Case::new(Action::Place, What::Nothing), &[at])]
+            let what = in_hand(ctx, player).map_or(What::Nothing, What::Block);
+            vec![question(Case::new(Action::Place, what), &[at])]
         }
         Deed::Use => {
             let (held, item) = held(ctx, catalog, player);

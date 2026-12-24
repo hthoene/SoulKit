@@ -17,6 +17,9 @@ pub struct Case {
     pub subject: Subject,
     /// Where it comes from, if that is another place: the piston, the centre of an explosion.
     pub from: Option<BlockPos>,
+    /// The block a fluid from a bucket goes into, such as a slab; `None` where the fluid is a
+    /// block of its own.
+    pub into: Option<BlockState>,
 }
 
 impl Case {
@@ -27,6 +30,7 @@ impl Case {
             what,
             subject: Subject::Unknown,
             from: None,
+            into: None,
         }
     }
 
@@ -34,6 +38,13 @@ impl Case {
     #[must_use]
     pub const fn from(mut self, place: BlockPos) -> Self {
         self.from = Some(place);
+        self
+    }
+
+    /// The same with a fluid that goes into this block.
+    #[must_use]
+    pub const fn poured_into(mut self, block: Option<BlockState>) -> Self {
+        self.into = block;
         self
     }
 }

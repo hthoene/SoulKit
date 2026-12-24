@@ -132,6 +132,18 @@ def check_manifests():
     abi = [p["source"] for p in LOCKED if p["name"] == "soulshale-abi"]
     if len(abi) != 1:
         problem("Cargo.lock", f"SDK and WASM guest name different Soulshale commits: {abi}")
+    kits = [p for p in LOCKED if p["name"] == "soulkit"]
+    if len(kits) > 1:
+        # Their types would not fit together, and the compiler does not say why.
+        named = [f"{kit['version']} by {', '.join(users(kit))}" for kit in kits]
+        problem("Cargo.lock", f"SoulKit in several versions, raise the older one: {'; '.join(named)}")
+
+
+def users(package):
+    """The crates of Cargo.lock that ask for this one of several packages with the same name."""
+    name = f"{package['name']} {package['version']}"
+    asked = {name, f"{name} ({package.get('source', '').split('#')[0]})"}
+    return [p["name"] for p in LOCKED if asked & set(p.get("dependencies", []))]
 
 
 def check_native_tree():

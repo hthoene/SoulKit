@@ -84,6 +84,8 @@ pub enum Tone {
     Saved,
     /// The word in front of a message that stops somebody, such as a refusal.
     Alert,
+    /// A command has changed something, in plugins that show this apart from what one has found.
+    Done,
     /// The lines on both sides of a heading. Without a colour there are none.
     Line,
 }

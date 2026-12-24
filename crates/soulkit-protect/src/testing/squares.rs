@@ -371,10 +371,7 @@ mod tests {
                     "all but 2, 3",
                 ),
                 ("bone meal lets grass grow over the edge", "all but 1, 2"),
-                (
-                    "a dispenser lets grass grow over the edge",
-                    "all but 0, 1, 2",
-                ),
+                ("a dispenser lets grass grow over the edge", "no: Path",),
             ]
             .map(|(name, answer)| (name, answer.to_owned()))
         );

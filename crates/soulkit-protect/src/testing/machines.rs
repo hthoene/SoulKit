@@ -120,6 +120,7 @@ pub const MACHINES: &[Situation] = &[
         PLAYER,
         &[at(14), at(15), at(16)],
     )
+    .from(14)
     .each(),
     Situation::new(
         "a tree that nobody fertilized grows to next door",
@@ -127,6 +128,7 @@ pub const MACHINES: &[Situation] = &[
         place(14),
         &[at(14), at(15), at(16), at(20)],
     )
+    .from(14)
     .each(),
     Situation::new(
         "bone meal lets grass grow over the edge",
@@ -134,6 +136,7 @@ pub const MACHINES: &[Situation] = &[
         PLAYER,
         &[at(15), at(16), at(20)],
     )
+    .from(14)
     .each(),
     Situation::new(
         "a dispenser lets grass grow over the edge",
@@ -141,6 +144,7 @@ pub const MACHINES: &[Situation] = &[
         place(16),
         &[at(15), at(16), at(20)],
     )
+    .from(16)
     .each(),
 ];
 

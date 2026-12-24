@@ -50,7 +50,7 @@ fn grows<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut GrowthBlocksEvent
     let subject = named(event.player()).map_or(Subject::Place(at), |player| {
         Subject::Player(player.to_u128())
     });
-    let mut case = Case::new(action, What::Block(state));
+    let mut case = Case::new(action, What::Block(state)).from(at);
     let mut stay = Vec::new();
     let who = || subject;
     let refused = refuse::each(protects, world, &mut case, &places, who, |index| {

@@ -22,7 +22,7 @@ pids=()
 {
     step "clippy for WASM" wasm clippy --workspace -- -D warnings &&
         step "soulkit without its features" \
-            wasm clippy --package soulkit --no-default-features -- -D warnings
+            wasm clippy --package soulkit --package soulkit-protect --no-default-features -- -D warnings
 } & pids+=($!)
 {
     step "clippy" lint --workspace --all-targets &&

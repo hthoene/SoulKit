@@ -14,16 +14,19 @@ default = ["commands", "config"]
 commands = []
 # Settings: rules, reading, the settings in force.
 config = ["dep:toml"]
+# Settings of other plugins in YAML.
+foreign = ["config", "dep:saphyr-parser"]
 # Senders, folders, random numbers and checks for the tests of a plugin.
 testing = []
 
 [dependencies]
 serde_json.workspace = true
+saphyr-parser = { workspace = true, optional = true }
 toml = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The examples in the documentation use it as well.
-soulkit = { path = ".", features = ["testing"] }
+soulkit = { path = ".", features = ["foreign", "testing"] }
 
 [lints]
 workspace = true

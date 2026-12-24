@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.3.3 (2026-12-24)
+
+- `foreign`, with the feature of the same name: `Foreign` reads a YAML file of the plugin admins come from, and `over` turns it into settings of ours. Settings with the same name find their value by themselves, `Names` says what is called otherwise or does not exist; everything that does not come over is told with its line. `foreign::yaml` is the reader below it, which hands over one piece after another.
+
 ## 0.3.2 (2026-12-24)
 
 - `Caller::is_refused`: a command tells other plugins what is about to happen, as an event with a name and data, and learns whether one of them refuses it. In the background it waits for the answer; there the WASM build cannot, and nobody refuses. In tests `Somebody::plugins` hears the events and refuses what it is told to.

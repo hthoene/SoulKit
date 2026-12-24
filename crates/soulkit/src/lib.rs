@@ -11,6 +11,7 @@
 //! | [`selection`] | what a player has selected, as a text between plugins |
 //! | `command` | describing, reading, running and explaining commands, with the feature `commands` |
 //! | `config` | settings from a TOML file, with the feature `config` |
+//! | `foreign` | settings of another plugin in YAML, for those that take its files over, with the feature `foreign` |
 //! | [`message`] | texts for players with arguments, colours and clicks |
 //! | [`palette`] | which colour each kind of message has |
 //! | [`texts`] | the library's own texts and those an admin has changed |
@@ -26,6 +27,8 @@ pub mod command;
 #[cfg(feature = "config")]
 pub mod config;
 pub mod files;
+#[cfg(feature = "foreign")]
+pub mod foreign;
 pub mod message;
 pub mod palette;
 pub mod polygon;

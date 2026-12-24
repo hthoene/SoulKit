@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "alloc-counter"
-version = "0.3.2"
+version = "0.3.3"
 
 [[package]]
 name = "alloca"
@@ -50,6 +50,12 @@ checksum = "84a22b5d51209f6de83d37a0b33d320acb8da88823e42a94c075140708f032a5"
 dependencies = [
  "rustversion",
 ]
+
+[[package]]
+name = "arraydeque"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
 
 [[package]]
 name = "autocfg"
@@ -381,6 +387,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "saphyr-parser"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8af5472a0fd13242ab1e30a2ae6290d5b875a095dd17b21c26d01d556cf766bd"
+dependencies = [
+ "arraydeque",
+ "thiserror",
+]
+
+[[package]]
 name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -446,8 +462,9 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "soulkit"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
+ "saphyr-parser",
  "serde_json",
  "soulkit",
  "toml",
@@ -455,7 +472,7 @@ dependencies = [
 
 [[package]]
 name = "soulkit-protect"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "arc-swap",
  "criterion",
@@ -465,7 +482,7 @@ dependencies = [
 
 [[package]]
 name = "soulkit-protect-server"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "soulkit",
  "soulkit-protect",
@@ -474,7 +491,7 @@ dependencies = [
 
 [[package]]
 name = "soulkit-server"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "serde_json",
  "soulkit",
@@ -540,6 +557,26 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "thiserror"
+version = "2.0.24"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c21300cb2a837045128c2d4c73955e9e85128ad08d789c1b41c24ee1b116d8d6"
+dependencies = [
+ "thiserror-impl",
+]
+
+[[package]]
+name = "thiserror-impl"
+version = "2.0.24"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a34eeede7ab47a68da2c8682932c532f95f05d48040854615b1abea0beb3f2a1"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -615,7 +652,7 @@ dependencies = [
 
 [[package]]
 name = "warps"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "serde",
  "serde_json",

@@ -79,8 +79,9 @@ impl<P: Protects> Kept<P> {
     }
 }
 
-/// The names, tags and numbers of this server.
-struct Server;
+/// The names, tags and numbers of this server, also for a plugin's own [`Catalog`] or lists.
+#[derive(Clone, Copy, Debug)]
+pub struct Server;
 
 impl Source for Server {
     fn states(&self) -> impl Iterator<Item = String> {

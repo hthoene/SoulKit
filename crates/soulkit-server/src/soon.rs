@@ -58,8 +58,8 @@ impl Soon {
     }
 
     /// The same for work in pieces: `work` does the next one and answers whether there are more.
-    /// In the sandbox the server gets a turn between.
-    pub(crate) fn pieces<E: Display>(
+    /// In the sandbox the server gets a turn between, so there a piece takes 5 ms at most.
+    pub fn pieces<E: Display>(
         what: &'static str,
         wait: Wait,
         work: impl Fn() -> Result<bool, E> + Send + Sync + 'static,

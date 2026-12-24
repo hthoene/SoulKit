@@ -254,7 +254,7 @@ fn files_that_cannot_be_written_do_not_fill_the_memory() {
     let (records, _) = records(&folder);
     let most = MOST_ABSENT as u128;
     for player in 0..most {
-        let part = format!("{}.json.part", hyphenated(player));
+        let part = format!("{}.json.part", uuid::write(player));
         fs::create_dir_all(folder.join("players").join(part)).unwrap();
         records.change_any(player, |data| data.count += 1).unwrap();
     }

@@ -6,6 +6,7 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use super::rule::{Rule, Value};
+use super::section::is_within;
 use crate::files::Problem;
 use crate::message::Message;
 
@@ -132,6 +133,30 @@ impl<'a> Reader<'a> {
         }
         self.problems.sort_by_key(|problem| problem.line);
         self.problems
+    }
+}
+
+/// A mistake that shows only when several settings, or the server, are asked, with the line of its
+/// key in the text of the file. If the key is that of a table, the first setting in it counts; what
+/// the file does not say has no line.
+///
+/// ```
+/// use soulkit::config::mistake;
+/// use soulkit::message::Message;
+///
+/// let text = "[plot]\nlowest = 9\nhighest = 5";
+/// let what = Message::new("settings.below-lowest");
+/// assert_eq!(mistake("config.toml", text, "plot.highest", what).line, Some(3));
+/// ```
+pub fn mistake(file: &str, text: &str, key: &str, what: Message) -> Problem {
+    let values = Reader::new(file, text).values.into_iter();
+    let own = values.filter(|(own, _)| is_within(own, key));
+    let first = own.map(|(_, value)| value.span().start).min();
+    Problem {
+        file: file.to_owned(),
+        line: first.map(|at| line(text, at)),
+        key: key.to_owned(),
+        what,
     }
 }
 

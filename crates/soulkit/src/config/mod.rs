@@ -56,7 +56,7 @@ mod section;
 pub use crate::files::Problem;
 pub use current::{Current, change, load, load_part, reloaded};
 pub use named::Named;
-pub use reader::Reader;
+pub use reader::{Reader, mistake};
 pub use rule::{
     ChatColor, ChatStyle, Choice, Decimal, Id, List, Rule, Switch, Table, Text, Value, Whole,
 };
@@ -67,12 +67,27 @@ pub use section::{Entry, Part, Section};
 /// are sections with names an admin chooses; what they do not say is as in the section `other`,
 /// see [`Named`](crate::config::Named).
 ///
-/// The key of a setting is the name of the field with hyphens. The comment above it stands in the
+/// The key of a setting is the name of the field with hyphens, or with `#[underscores]` between
+/// the comment and the structure exactly the name of the field: for files whose names admins know
+/// from elsewhere. That holds for the fields of this structure, not for those of its sections.
+/// The comment above a field stands in the
 /// file too, and the one above the structure above its section. See [`config`](mod@crate::config)
 /// for an example and [`config::Section`](crate::config::Section) for what the structure can do.
 #[macro_export]
 macro_rules! settings {
-    ($(#[doc = $about:literal])* $vis:vis struct $name:ident {
+    ($(#[doc = $about:literal])* #[underscores] $vis:vis struct $name:ident { $($fields:tt)* }) => {
+        $crate::__settings!(key_as_written; $(#[doc = $about])* $vis struct $name { $($fields)* });
+    };
+    ($(#[doc = $about:literal])* $vis:vis struct $name:ident { $($fields:tt)* }) => {
+        $crate::__settings!(key; $(#[doc = $about])* $vis struct $name { $($fields)* });
+    };
+}
+
+/// [`settings!`] with the function that makes the keys.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __settings {
+    ($key:ident; $(#[doc = $about:literal])* $vis:vis struct $name:ident {
         $($(#[doc = $doc:literal])*
             $field:ident: $type:ty $(= $default:expr => $rule:expr)? $(=> $base:ident)?),*
         $(,)?
@@ -96,21 +111,21 @@ macro_rules! settings {
             const ABOUT: &'static str = concat!($($about, "\n"),*);
 
             fn read(&mut self, reader: &mut $crate::config::Reader<'_>, path: &str) {
-                $($crate::__setting!(read self, reader, path, $field $(, $rule)? $(; $base)?);)*
+                $($crate::__setting!(read $key self, reader, path, $field $(, $rule)? $(; $base)?);)*
                 // Behind the sections they fall back on, wherever those stand.
-                $($crate::__setting!(over self, reader, path, $field $(, $rule)? $(; $base)?);)*
+                $($crate::__setting!(over $key self, reader, path, $field $(, $rule)? $(; $base)?);)*
             }
 
             fn parts(&self, path: &str) -> ::std::vec::Vec<$crate::config::Part> {
                 #[allow(unused_mut, reason = "sections alone have no entries")]
                 let mut entries = ::std::vec::Vec::new();
                 $($crate::__setting!(
-                    entry self, entries, $field, concat!($($doc, "\n"),*) $(, $rule)? $(; $base)?
+                    entry $key self, entries, $field, concat!($($doc, "\n"),*) $(, $rule)? $(; $base)?
                 );)*
                 #[allow(unused_mut, reason = "without sections there is one part")]
                 let mut parts = ::std::vec![$crate::config::Part::new(path, Self::ABOUT, entries)];
                 $($crate::__setting!(
-                    part self, parts, path, $field, concat!($($doc, "\n"),*) $(, $rule)? $(; $base)?
+                    part $key self, parts, path, $field, concat!($($doc, "\n"),*) $(, $rule)? $(; $base)?
                 );)*
                 parts
             }
@@ -129,50 +144,50 @@ macro_rules! __setting {
     (default $type:ty) => {
         <$type as ::std::default::Default>::default()
     };
-    (read $self:ident, $reader:ident, $path:ident, $field:ident, $rule:expr) => {
+    (read $key:ident $self:ident, $reader:ident, $path:ident, $field:ident, $rule:expr) => {
         $reader.read(
-            &$crate::config::key($path, stringify!($field)),
+            &$crate::config::$key($path, stringify!($field)),
             &mut $self.$field,
             &$rule,
         )
     };
-    (read $self:ident, $reader:ident, $path:ident, $field:ident) => {
+    (read $key:ident $self:ident, $reader:ident, $path:ident, $field:ident) => {
         $crate::config::Section::read(
             &mut $self.$field,
             $reader,
-            &$crate::config::key($path, stringify!($field)),
+            &$crate::config::$key($path, stringify!($field)),
         )
     };
-    (read $self:ident, $reader:ident, $path:ident, $field:ident; $base:ident) => {};
-    (over $self:ident, $reader:ident, $path:ident, $field:ident $(, $rule:expr)?) => {};
-    (over $self:ident, $reader:ident, $path:ident, $field:ident; $base:ident) => {
+    (read $key:ident $self:ident, $reader:ident, $path:ident, $field:ident; $base:ident) => {};
+    (over $key:ident $self:ident, $reader:ident, $path:ident, $field:ident $(, $rule:expr)?) => {};
+    (over $key:ident $self:ident, $reader:ident, $path:ident, $field:ident; $base:ident) => {
         $crate::config::Named::fall_back_on(&mut $self.$field, &$self.$base);
         $crate::config::Section::read(
             &mut $self.$field,
             $reader,
-            &$crate::config::key($path, stringify!($field)),
+            &$crate::config::$key($path, stringify!($field)),
         )
     };
-    (entry $self:ident, $entries:ident, $field:ident, $about:expr, $rule:expr) => {
-        $entries.push($crate::config::Entry::new(
-            stringify!($field),
+    (entry $key:ident $self:ident, $entries:ident, $field:ident, $about:expr, $rule:expr) => {
+        $entries.push($crate::config::Entry::named(
+            $crate::config::$key("", stringify!($field)),
             $about,
             $crate::config::Rule::write(&$rule, &$self.$field),
         ))
     };
-    (entry $self:ident, $entries:ident, $field:ident, $about:expr $(; $base:ident)?) => {};
-    (part $self:ident, $parts:ident, $path:ident, $field:ident, $about:expr, $rule:expr) => {};
-    (part $self:ident, $parts:ident, $path:ident, $field:ident, $about:expr; $base:ident) => {
+    (entry $key:ident $self:ident, $entries:ident, $field:ident, $about:expr $(; $base:ident)?) => {};
+    (part $key:ident $self:ident, $parts:ident, $path:ident, $field:ident, $about:expr, $rule:expr) => {};
+    (part $key:ident $self:ident, $parts:ident, $path:ident, $field:ident, $about:expr; $base:ident) => {
         $parts.extend($crate::config::Named::parts_about(
             &$self.$field,
-            &$crate::config::key($path, stringify!($field)),
+            &$crate::config::$key($path, stringify!($field)),
             $about,
         ))
     };
-    (part $self:ident, $parts:ident, $path:ident, $field:ident, $about:expr) => {
+    (part $key:ident $self:ident, $parts:ident, $path:ident, $field:ident, $about:expr) => {
         $parts.extend($crate::config::Section::parts(
             &$self.$field,
-            &$crate::config::key($path, stringify!($field)),
+            &$crate::config::$key($path, stringify!($field)),
         ))
     };
 }
@@ -180,10 +195,12 @@ macro_rules! __setting {
 /// The key of a field below a section; the path of the whole file is empty.
 #[doc(hidden)]
 pub fn key(path: &str, field: &str) -> String {
-    let name = field.replace('_', "-");
-    if path.is_empty() {
-        name
-    } else {
-        format!("{path}.{name}")
-    }
+    key_as_written(path, &field.replace('_', "-"))
+}
+
+/// The same for a field whose name is the key as it is.
+#[doc(hidden)]
+pub fn key_as_written(path: &str, field: &str) -> String {
+    let name = field.strip_prefix("r#").unwrap_or(field);
+    section::below(path, name)
 }

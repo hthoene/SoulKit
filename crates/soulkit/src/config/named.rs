@@ -82,6 +82,13 @@ impl<S: Section> Named<S> {
         self.get(name).unwrap_or(&self.base)
     }
 
+    /// Whether a section says a setting itself instead of taking it from the base. A key counts
+    /// from the section and can be a table, of which one setting is enough.
+    pub fn says(&self, name: &str, key: &str) -> bool {
+        let one = self.sections.get(name);
+        one.is_some_and(|one| one.own.iter().any(|own| is_within(own, key)))
+    }
+
     /// All sections by name.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &S)> {
         let sections = self.sections.iter();
@@ -264,6 +271,9 @@ mod tests {
             ]
         );
         assert_eq!(settings.areas.get("moon"), None);
+        let says = |name, key| settings.areas.says(name, key);
+        assert!(says("plains", "height") && says("my.world: 2", "road"));
+        assert!(!says("plains", "size") && !says("plains", "road") && !says("moon", "size"));
         assert_eq!(settings.areas.get_or_base("moon").size, 10);
 
         // Written and read again it is the same, and only what differs is there.

@@ -173,11 +173,12 @@ impl Entry {
     /// For a [`Section`] that is written by hand; `value` is TOML, as
     /// [`Rule::write`](super::Rule::write) makes it.
     pub fn new(field: &str, about: &'static str, value: String) -> Self {
-        Self {
-            name: super::key("", field),
-            about,
-            value,
-        }
+        Self::named(super::key("", field), about, value)
+    }
+
+    /// The same with a key that is taken as it is.
+    pub const fn named(name: String, about: &'static str, value: String) -> Self {
+        Self { name, about, value }
     }
 }
 
@@ -243,6 +244,29 @@ source = "minecraft:water"
     fn the_file_shows_every_setting_with_its_comment() {
         assert_eq!(Zoo::default().text(), TEXT);
         check_settings::<Zoo>();
+    }
+
+    settings! {
+        /// The kennel.
+        #[underscores]
+        struct Kennel {
+            /// How many.
+            most_dogs: u8 = 3 => Whole(1, 9),
+            /// Which kind.
+            r#type: String = "minecraft:wolf".to_owned() => Id,
+            food: Food,
+        }
+    }
+
+    #[test]
+    fn keys_can_be_the_names_of_the_fields() {
+        let text = "most_dogs = 5\ntype = 'fox'\nfood.portions = 2\nmost-dogs = 1";
+        let (kennel, problems) = Kennel::parse("", text);
+        assert_eq!((kennel.most_dogs, kennel.food.portions), (5, 2));
+        assert_eq!(kennel.r#type, "minecraft:fox");
+        assert_eq!((problems.len(), problems[0].key.as_str()), (1, "most-dogs"));
+        assert!(kennel.text().contains("\n# How many.\nmost_dogs = 5\n"));
+        check_settings::<Kennel>();
     }
 
     #[test]

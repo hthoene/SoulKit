@@ -2,9 +2,19 @@
 
 use serde_json::{Map, Value};
 
-/// The unknown fields of a JSON object.
-#[derive(Debug, PartialEq)]
-pub(super) struct Rest {
+/// The unknown fields of a JSON object, for a plugin that keeps its data in files of its own.
+/// [`Records`](super::Records) does this by itself.
+///
+/// ```
+/// use soulkit::records::Rest;
+///
+/// let (file, known) = (r#"{"size":3,"color":"red"}"#, r#"{"size":3}"#);
+/// let rest = Rest::of(file, known, &[])?.unwrap();
+/// assert_eq!(rest.add_to(r#"{"size":4}"#)?, r#"{"color":"red","size":4}"#);
+/// # Ok::<(), String>(())
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rest {
     fields: Map<String, Value>,
     /// Those within objects that are known.
     within: Vec<(String, Rest)>,
@@ -13,7 +23,7 @@ pub(super) struct Rest {
 impl Rest {
     /// The fields of `file` that `known`, the same data as this version writes it, does not have,
     /// without the `old` ones of the outermost object.
-    pub(super) fn of(file: &str, known: &str, old: &[&str]) -> Result<Option<Self>, String> {
+    pub fn of(file: &str, known: &str, old: &[&str]) -> Result<Option<Self>, String> {
         if file == known {
             return Ok(None);
         }
@@ -43,7 +53,7 @@ impl Rest {
 
     /// The data as this version writes it, with these fields. Those of an object that is no longer
     /// there go with it.
-    pub(super) fn add_to(&self, known: &str) -> Result<String, String> {
+    pub fn add_to(&self, known: &str) -> Result<String, String> {
         let mut json = parse(known)?;
         if let Value::Object(known) = &mut json {
             self.add(known);

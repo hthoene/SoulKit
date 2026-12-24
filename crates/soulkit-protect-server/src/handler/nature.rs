@@ -84,11 +84,14 @@ fn appears<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut BlockChangeEven
     let Some(action) = protects.kept().catalog().appears(new) else {
         return;
     };
-    let (world, at) = (event.world(), block(event.pos()));
-    let case = Case::new(action, What::Block(new)).from(block(event.source()));
-    refuse::all(protects, ctx, event, world, case, &[at], || {
-        Subject::Unknown
-    });
+    let (world, at, from) = (
+        event.world(),
+        block(event.pos()),
+        block(event.source()),
+    );
+    let case = Case::new(action, What::Block(new)).from(from);
+    let who = || Subject::Place(from);
+    refuse::all(protects, ctx, event, world, case, &[at], who);
 }
 
 /// A block that is there becomes another one, or none. What burns does so because of a fire beside

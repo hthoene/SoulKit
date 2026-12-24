@@ -1,7 +1,4 @@
-//! Pistons.
-//!
-//! A sticky piston names no blocks when it pulls, so only its own place and that of its head are
-//! asked then.
+//! Pistons, those that push and those that pull.
 
 use soulkit_protect::{Action, Case, Few, Subject, What};
 use soulkit_server::sdk::event::{BlockPiston, PistonEvent};

@@ -57,7 +57,7 @@ fn flows<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut FluidFlowEvent<'_
     refuse::all(protects, ctx, event, world, case, &[to], who);
 }
 
-/// Fire that a player lights, or that comes by itself. That of explosions belongs to them.
+/// Fire that a player lights, or that comes by itself. That of explosions is asked with them.
 fn ignites<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut IgniteEvent<'_>) {
     let player = event.player();
     let (action, subject) = if player.is_nil() {
@@ -72,24 +72,27 @@ fn ignites<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut IgniteEvent<'_>
         (Action::Light, Subject::Player(player.to_u128()))
     };
     let (world, at) = (event.world(), block(event.pos()));
-    let case = Case::new(action, What::Nothing);
+    let mut case = Case::new(action, What::Nothing);
+    case.from = event.has_source().then(|| block(event.source()));
     refuse::all(protects, ctx, event, world, case, &[at], || subject);
 }
 
-/// A new block, or one that has grown.
+/// A new block, or one that has grown. What spreads comes from the block it spreads from, all else
+/// from its own place.
 fn appears<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut BlockChangeEvent<'_>) {
     let new = BlockState(event.new_state());
     let Some(action) = protects.kept().catalog().appears(new) else {
         return;
     };
     let (world, at) = (event.world(), block(event.pos()));
-    let case = Case::new(action, What::Block(new));
+    let case = Case::new(action, What::Block(new)).from(block(event.source()));
     refuse::all(protects, ctx, event, world, case, &[at], || {
         Subject::Unknown
     });
 }
 
-/// A block that is there becomes another one, or none.
+/// A block that is there becomes another one, or none. What burns does so because of a fire beside
+/// it.
 fn fades<P: Protects>(
     protects: &P,
     ctx: &Ctx<'_>,
@@ -100,7 +103,8 @@ fn fades<P: Protects>(
         return;
     };
     let (world, at) = (event.world(), block(event.pos()));
-    let case = Case::new(action, What::Block(BlockState(event.old_state())));
+    let case = Case::new(action, What::Block(BlockState(event.old_state())))
+        .from(block(event.source()));
     refuse::all(protects, ctx, event, world, case, &[at], || {
         Subject::Unknown
     });

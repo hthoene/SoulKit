@@ -8,6 +8,7 @@ mod dispensers;
 mod explosions;
 mod falling;
 mod fighting;
+mod growth;
 mod hoppers;
 mod hurting;
 mod items;
@@ -19,7 +20,6 @@ pub mod probe;
 mod read;
 mod sponges;
 mod things;
-mod trees;
 mod using;
 
 use std::fmt::Debug;
@@ -113,8 +113,8 @@ pub enum Topic {
     Moisten,
     /// Blocks beings leave behind where they walk.
     Trail,
-    /// Trees growing.
-    GrowTree,
+    /// Trees growing and bone meal taking effect, block by block.
+    Growth,
     /// Players and beings taking up items.
     PickUp,
     /// Players dropping items.
@@ -204,6 +204,7 @@ impl Topic {
                 Action::Light,
                 Action::LightTnt,
                 Action::Fertilize,
+                Action::FertilizeGround,
                 Action::BurstWind,
                 Action::PlaceVehicle,
                 Action::PlaceThing,
@@ -252,7 +253,7 @@ impl Topic {
             Self::Decay => &[Action::DecayLeaves],
             Self::Moisten => &[Action::MoistenFarmland],
             Self::Trail => &[Action::TrailSnow, Action::FreezeUnderfoot],
-            Self::GrowTree => &[Action::GrowTree],
+            Self::Growth => &[Action::GrowTree, Action::Fertilize, Action::FertilizeGround],
         }
     }
 }
@@ -396,6 +397,6 @@ where
     falling::register(handlers)?;
     nature::register(handlers)?;
     sponges::register(handlers)?;
-    trees::register(handlers)?;
+    growth::register(handlers)?;
     items::register(handlers)
 }

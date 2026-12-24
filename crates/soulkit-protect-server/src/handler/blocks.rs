@@ -1,8 +1,8 @@
-//! Blocks changed by players: broken, placed, taken or poured with a bucket, grown with bone meal.
+//! Blocks changed by players: broken, placed, taken or poured with a bucket, bone meal used on them.
 
 use soulkit::pos::BlockPos;
 use soulkit_protect::catalog::Held;
-use soulkit_protect::{Action, BlockState, Case, Subject, What};
+use soulkit_protect::{Action, BlockState, Case, What};
 use soulkit_server::sdk::abi::events::bucket_action;
 use soulkit_server::sdk::event::{
     BlockBreak, BlockFertilize, BlockPlace, BucketEvent, Event as _, PlayerBlockEvent, PlayerBucket,
@@ -96,7 +96,8 @@ fn soaks(ctx: &Ctx<'_>, world: WorldHandle, at: BlockPos) -> Option<BlockState> 
     text.contains("waterlogged=").then_some(state)
 }
 
-/// Dispensers have been asked before.
+/// Whether the player may use bone meal on this block. What grows of it is asked in `growth`, and
+/// dispensers have been asked before.
 fn fertilize<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PlayerBlockEvent<'_>) {
     let Some(player) = named(event.player()) else {
         return;
@@ -104,23 +105,6 @@ fn fertilize<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PlayerBlockEv
     let state = BlockState(event.state());
     let catalog = protects.kept().catalog();
     let case = Case::new(catalog.fertilized(state), What::Block(state));
-    // The event does not name what grows, so all of it may as soon as it may everywhere.
-    if let Some(reach) = catalog.fertile(state) {
-        drop(catalog);
-        let at = block(event.pos());
-        let who = || Subject::Player(player.to_u128());
-        let world = event.world();
-        refuse::whole(
-            protects,
-            ctx,
-            event,
-            world,
-            case,
-            (reach.around(at), at),
-            who,
-        );
-        return;
-    }
     let places = catalog.halves(state, block(event.pos()));
     drop(catalog);
     let world = event.world();

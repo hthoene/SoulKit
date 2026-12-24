@@ -119,7 +119,29 @@ pub const MACHINES: &[Situation] = &[
         Action::GrowTree,
         PLAYER,
         &[at(14), at(15), at(16)],
-    ),
+    )
+    .each(),
+    Situation::new(
+        "a tree that nobody fertilized grows to next door",
+        Action::GrowTree,
+        place(14),
+        &[at(14), at(15), at(16), at(20)],
+    )
+    .each(),
+    Situation::new(
+        "bone meal lets grass grow over the edge",
+        Action::FertilizeGround,
+        PLAYER,
+        &[at(15), at(16), at(20)],
+    )
+    .each(),
+    Situation::new(
+        "a dispenser lets grass grow over the edge",
+        Action::FertilizeGround,
+        place(16),
+        &[at(15), at(16), at(20)],
+    )
+    .each(),
 ];
 
 const HOME: &[BlockPos] = &[at(5)];

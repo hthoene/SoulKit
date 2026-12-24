@@ -779,7 +779,7 @@ flowchart LR
 |---|---|
 | `protects` | `Protects`: what a plugin gives and is told; `Refusal` |
 | `kept` | what is kept for the plugin between events: players and catalog; reads the catalog at the start and after a reload of data packs |
-| `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `trees`, `sponges`, `explosions`, `fighting` with `hurting`, `beings` (appearing, mobs, shots, vehicles, portals), `items`. `Topic::actions`: which actions each handler asks for |
+| `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `growth` (trees and bone meal, block by block), `sponges`, `explosions`, `fighting` with `hurting`, `beings` (appearing, mobs, shots, vehicles, portals), `items`. `Topic::actions`: which actions each handler asks for |
 | `handler::probe` | the questions the handlers would ask if a player did something, built by the same functions; for a command that explains |
 | `wake` | which handlers rest |
 | `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |

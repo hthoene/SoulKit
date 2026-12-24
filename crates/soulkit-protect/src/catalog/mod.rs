@@ -7,7 +7,7 @@
 //! | `held` | what is in a hand |
 //! | `beings` | what a click on a being is |
 //! | `harm` | what hurting a being is, what explodes, which beings change blocks |
-//! | `nature` | what grows, melts and flows by itself, and how far trees reach |
+//! | `nature` | what grows, melts and flows by itself |
 //! | `machines` | hoppers, dispensers and the like, and where they give things |
 //! | `dispensed` | what a dispenser does with an item |
 //! | `read` | [`Source`]: names, tags and numbers of a server, and [`Catalog::new`] |
@@ -68,5 +68,4 @@ pub use blocks::Halves;
 pub use harm::{Harm, Life, is_harmful_effect, is_harmful_potion, shoots};
 pub use held::Held;
 pub use machines::Machine;
-pub use nature::Reach;
 pub use read::{Catalog, Source};

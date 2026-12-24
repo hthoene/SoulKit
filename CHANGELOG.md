@@ -2,8 +2,23 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## Unreleased
+## 0.5.0 (2026-12-24)
 
+- **Breaking:** built with Soulshale's SDK 2.0. Raw functions with pointers are `unsafe` there; [its notes](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-sdk-2.md) name the safe calls. Needs a Soulshale from its `dev` branch at `7a8447e8f` or newer; beta.38 is too old. The WASM build needs Soulshale-WASM 0.1.4.
+- **Breaking:** `soulkit-protect-server` refuses only the block of a right click (`refuse_block`), no longer the whole event, so a player at a strange chest can go on eating. The event is not cancelled then: a plugin's own handlers of `PlayerInteract` ask `refuses_block()` where they relied on not being called. `refuse::by` prevents something without cancelling its event.
+- **Breaking:** `Kit::enable` and `Names::keep_ours` are gone, without a replacement: the server says now which names another plugin has, so no plugin has to find that out when it starts.
+- `settings!` takes `gone { "key" => "Why." }` for settings and sections a plugin no longer has. A file that still has them gets a notice and holds up neither start nor reload. `Current::reload` and `config::reloaded` count only what is wrong; a plugin that reads its settings itself asks `Problem::is_notice` before it keeps the old ones.
+- `soulkit-protect-server` answers for whole boxes (`may_area`), which world editors ask before edits of any size. By default each block gets the answer it gets by hand; `Answers::edit` lets a plugin answer a box at once and refuse tools what it permits with hands.
+- `soulkit-protect-server`: a drop that is refused falls if the player has no room for it. Newer versions of Soulshale delete such a stack, and refuse what is left over when a menu closes the same way. `soulkit_server::drops::refuse` does it for a plugin's own handlers.
+- **Breaking:** `soulkit-protect-server` decides trees, huge mushrooms and bone meal block by block (`GROWTH_BLOCKS`): what may not grow at a border is left out, and the rest grows. Before, nothing grew where something could have reached over. Half a tall plant never grows, and if nothing may, a player keeps the bone meal. `Topic::GrowTree` is `Topic::Growth` now; `ask::whole`, `refuse::whole`, `Reach` and the catalog's `tree`, `fertile` and `is_same_sapling` are gone, because the server names the blocks.
+- `soulkit-protect-server`: `refuse::each` asks `Protects::overrule` about all places that stay, so a permission for one of them no longer opens the others.
+- `soulkit-protect-server`: what spreads, burns or is lit by a block names that block as the place it comes from (`Case::from`), so that a plugin can keep grass, sculk, fire and lava on their side of a border. Pulled blocks of sticky pistons are asked like pushed ones.
+- `soulkit-protect-server`: between two hoppers only the one that moves the item is asked. Before, it was refused only if neither of them may.
+- `soulkit-protect-server`: each fire an explosion lights is asked on its own. Before, it lit none at all as soon as one block stayed.
+- `soulkit-protect-server`: the blocks an ender dragon flies through are asked, also those further away than one block from its middle, as `Action::Explode(Blast::Dragon)`.
+- In WASM a falling block that came through a portal no longer counts by the coordinates of the world it comes from. Needs Soulshale-WASM 0.1.4.
+- `Names::change` gives a plugin other first words while the server runs, for example when a setting turns aliases off.
+- Suggestions from the command tree, which the WASM build and the console use, replace only the word they belong to and are found off the tick.
 - `soulkit-protect-server`: a piston that draws back is also asked for the place of its head, so one that an edit has left extended or without a head no longer removes a block beyond a border.
 - `soulkit-protect-server`: explosions that hurt a boat or minecart count as the one that has just been, also if a player is behind them, and a rocket explodes where it is. Before, a plugin that asks where an explosion comes from refused both everywhere.
 - `scripts/release.sh` and `scripts/release.py` are shared files now, so `scripts/lint.py` compares them in every plugin. With `wasm = false` below `[workspace.metadata.release]` in `Cargo.toml` a plugin leaves its WASM build out of releases; it is still built and checked.

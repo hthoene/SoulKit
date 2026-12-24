@@ -7,7 +7,7 @@ use soulkit::pos::BlockPos;
 use super::blocks::{self, Class, Halves, property};
 use super::dispensed::{self, Dispensed};
 use super::machines::Machines;
-use super::nature::{self, Reach};
+use super::nature;
 use super::{Harm, Held, Kind, Life, Machine, beings, harm, held};
 use crate::{Action, Blast, BlockState, Mob};
 
@@ -210,12 +210,6 @@ impl Catalog {
         }
     }
 
-    /// How far bone meal on this block can reach; `None` if it changes only the block itself.
-    #[inline]
-    pub fn fertile(&self, block: BlockState) -> Option<Reach> {
-        self.class(block).is_ground().then_some(nature::FERTILE)
-    }
-
     /// Where a block is that lies here: both halves of a door, a bed, a tall plant, a double chest.
     #[inline]
     pub fn halves(&self, block: BlockState, at: BlockPos) -> Halves {
@@ -245,21 +239,6 @@ impl Catalog {
     #[inline]
     pub fn is_passable(&self, block: BlockState) -> bool {
         self.nature(block).is_some_and(|row| row.is_passable)
-    }
-
-    /// How far the tree of this sapling can reach; `None` if it becomes none. `are_four` says
-    /// whether it stands with three more of its kind in a square, and is asked only where it
-    /// matters.
-    pub fn tree(&self, sapling: BlockState, are_four: impl FnOnce() -> bool) -> Option<Reach> {
-        let [one, four] = self.nature(sapling)?.trees?;
-        Some(if one != four && are_four() { four } else { one })
-    }
-
-    /// Whether both are saplings of the same kind, however far they have grown.
-    pub fn is_same_sapling(&self, one: BlockState, other: BlockState) -> bool {
-        let row = |BlockState(state): BlockState| self.natures.get(state as usize);
-        let is_sapling = self.nature(one).is_some_and(|row| row.trees.is_some());
-        is_sapling && row(one) == row(other)
     }
 
     /// The hopper, dispenser and so on in this state, and the step to the block in front of it.
@@ -634,16 +613,6 @@ mod tests {
         assert_eq!(of(6), (ice, None, false));
         assert_eq!(of(7), ((Some(A::LeaveCobwebs), None), None, false));
         assert_eq!(of(8), ((None, None), None, false));
-    }
-
-    #[test]
-    fn only_some_saplings_care_for_three_more() {
-        let catalog = Catalog::new(&Few(vec!["oak_sapling", "spruce_sapling", "stone"])).0;
-        let nobody = || panic!("asked for the others");
-        let [oak, spruce, stone] = [0, 1, 2].map(BlockState);
-        assert!(catalog.tree(oak, nobody).is_some() && catalog.tree(stone, nobody).is_none());
-        let [one, four] = [false, true].map(|are| catalog.tree(spruce, || are).unwrap());
-        assert!(one.side < four.side && one.up < four.up);
     }
 
     #[test]

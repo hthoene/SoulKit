@@ -1,6 +1,4 @@
-//! What grows, forms, melts and flows by itself, and how far a tree can reach.
-
-use soulkit::pos::{BlockBox, BlockPos};
+//! What grows, forms, melts and flows by itself.
 
 use crate::Action;
 
@@ -17,33 +15,7 @@ pub(super) struct Row {
     pub flows: Option<Action>,
     /// Whether something falls through it.
     pub is_passable: bool,
-    /// The trees that a sapling becomes: alone, and as one of four.
-    pub trees: Option<[Reach; 2]>,
 }
-
-/// How far something can reach from the block where it begins, in blocks: a tree from its sapling,
-/// bone meal from the ground it is used on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Reach {
-    /// In all four directions.
-    pub side: i32,
-    /// Above the block.
-    pub up: i32,
-    /// Below it.
-    pub down: i32,
-}
-
-impl Reach {
-    /// The box it can reach from this block.
-    pub fn around(self, block: BlockPos) -> BlockBox {
-        let Self { side, up, down } = self;
-        let low = block.offset([-side, -down, -side]);
-        BlockBox::new(low, block.offset([side, up, side]))
-    }
-}
-
-/// Bone meal on the ground wanders seven steps to the side and as many up or down.
-pub(super) const FERTILE: Reach = reach(7, 8, 7);
 
 const NOTHING: Row = Row {
     blocks: &[],
@@ -51,7 +23,6 @@ const NOTHING: Row = Row {
     vanishes: None,
     flows: None,
     is_passable: false,
-    trees: None,
 };
 
 const fn grows(action: Action, blocks: &'static [&'static str]) -> Row {
@@ -70,25 +41,7 @@ const fn vanishes(action: Action, blocks: &'static [&'static str]) -> Row {
     }
 }
 
-const fn reach(side: i32, up: i32, down: i32) -> Reach {
-    Reach { side, up, down }
-}
-
-/// Four of these saplings make no other tree than one.
-const fn tree(reach: Reach, blocks: &'static [&'static str]) -> Row {
-    trees([reach, reach], blocks)
-}
-
-const fn trees(trees: [Reach; 2], blocks: &'static [&'static str]) -> Row {
-    Row {
-        blocks,
-        trees: Some(trees),
-        ..NOTHING
-    }
-}
-
-/// If a block is in several rows, the first one counts. Every sapling that needs three more has a
-/// row of its own.
+/// If a block is in several rows, the first one counts.
 pub(super) const ROWS: &[Row] = &[
     Row {
         blocks: &["#air"],
@@ -146,10 +99,7 @@ pub(super) const ROWS: &[Row] = &[
     ),
     grows(Action::SpreadGrass, &["grass_block"]),
     grows(Action::SpreadMycelium, &["mycelium"]),
-    Row {
-        trees: Some([reach(4, 14, 1); 2]),
-        ..grows(Action::SpreadMushroom, &["brown_mushroom", "red_mushroom"])
-    },
+    grows(Action::SpreadMushroom, &["brown_mushroom", "red_mushroom"]),
     grows(
         Action::SpreadSculk,
         &["sculk", "sculk_vein", "sculk_sensor", "sculk_shrieker"],
@@ -181,16 +131,4 @@ pub(super) const ROWS: &[Row] = &[
         &["#corals", "#wall_corals", "#coral_blocks"],
     ),
     vanishes(Action::DryFarmland, &["farmland"]),
-    tree(reach(8, 20, 1), &["oak_sapling"]),
-    tree(reach(3, 11, 1), &["birch_sapling"]),
-    trees([reach(4, 12, 1), reach(9, 34, 5)], &["spruce_sapling"]),
-    trees([reach(3, 16, 1), reach(11, 36, 2)], &["jungle_sapling"]),
-    tree(reach(8, 13, 1), &["acacia_sapling"]),
-    tree(reach(10, 15, 1), &["cherry_sapling"]),
-    tree(reach(8, 14, 2), &["dark_oak_sapling"]),
-    tree(reach(8, 14, 2), &["pale_oak_sapling"]),
-    tree(reach(12, 32, 18), &["mangrove_propagule"]),
-    tree(reach(10, 24, 1), &["poplar_sapling"]),
-    tree(reach(6, 12, 1), &["azalea", "flowering_azalea"]),
-    tree(reach(5, 30, 1), &["crimson_fungus", "warped_fungus"]),
 ];

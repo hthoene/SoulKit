@@ -35,16 +35,13 @@
 //!     .text("hello");
 //! const COMMANDS: Commands<Hello> = &[&[&HELLO]];
 //!
-//! struct HelloPlugin(Kit<Hello>);
+//! struct HelloPlugin;
 //!
 //! impl Plugin for HelloPlugin {
 //!     fn load(load: &mut Load<Self>) -> Result<Self> {
 //!         let kit = Kit::new("hello", COMMANDS, |_| ());
 //!         kit.load(load)?;
-//!         Ok(Self(kit))
-//!     }
-//!     fn enable(&mut self, _: &Ctx<'_>) -> Result<()> {
-//!         self.0.enable()
+//!         Ok(Self)
 //!     }
 //! }
 //!
@@ -55,6 +52,7 @@
 #![forbid(unsafe_code)]
 
 pub mod background;
+pub mod drops;
 mod fillers;
 pub mod kit;
 pub mod players;

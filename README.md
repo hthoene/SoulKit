@@ -4,7 +4,8 @@ Shared building blocks for native [Soulshale](https://soulshale.org) plugins, wr
 
 | SoulKit | Oldest server | Rust |
 |---|---|---|
-| 0.1 | Soulshale 0.1.0-beta.37 for Minecraft 26.4.1 | 1.99 |
+| 0.5 | Soulshale's `dev` branch at `7a8447e8f`, for Minecraft 26.4.1 | 1.99 |
+| 0.1 to 0.4 | Soulshale 0.1.0-beta.37 for Minecraft 26.4.1 | 1.99 |
 
 ## A plugin
 
@@ -12,8 +13,8 @@ Shared building blocks for native [Soulshale](https://soulshale.org) plugins, wr
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.4.1" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.4.1" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.5.0" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.5.0" }
 ```
 
 `src/lib.rs`:
@@ -50,17 +51,13 @@ const ROLL: Command<Dice> = Command::new(&["roll"], "dice.roll", |given, _| {
 
 const COMMANDS: Commands<Dice> = &[&[&ROLL]];
 
-struct DicePlugin(Kit<Dice>);
+struct DicePlugin;
 
 impl Plugin for DicePlugin {
     fn load(load: &mut Load<Self>) -> Result<Self> {
         let kit = Kit::new("dice", COMMANDS, |_| ());
         kit.load(load)?;
-        Ok(Self(kit))
-    }
-
-    fn enable(&mut self, _: &Ctx<'_>) -> Result<()> {
-        self.0.enable()
+        Ok(Self)
     }
 }
 

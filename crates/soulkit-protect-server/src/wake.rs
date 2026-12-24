@@ -8,7 +8,7 @@
 use std::fmt::Debug;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use soulkit_server::sdk::{Result, Subscription, debug, error, raw};
+use soulkit_server::sdk::{Result, Subscription, debug, error};
 
 /// Handlers that can rest. `T` names what they are for, that of the shared ones is
 /// [`Topic`](crate::handler::Topic).
@@ -45,7 +45,7 @@ impl<T: Copy + Debug> Wake<T> {
 
     /// Wakes the handlers that are needed and rest.
     pub fn wake(&self, is_needed: impl Fn(T) -> bool) {
-        let awake = self.switch(true, is_needed, set_armed);
+        let awake = self.switch(true, is_needed, Subscription::set_armed);
         if !awake.is_empty() {
             debug!("handlers that wake: {awake:?}");
         }
@@ -53,7 +53,7 @@ impl<T: Copy + Debug> Wake<T> {
 
     /// Puts those to rest that are awake and not needed.
     pub fn rest(&self, is_needed: impl Fn(T) -> bool) {
-        let resting = self.switch(false, is_needed, set_armed);
+        let resting = self.switch(false, is_needed, Subscription::set_armed);
         if !resting.is_empty() {
             debug!("handlers that rest: {resting:?}");
         }
@@ -92,10 +92,6 @@ impl<T: Copy + Debug> Wake<T> {
         }
         changed
     }
-}
-
-fn set_armed(subscription: Subscription, on: bool) -> Result<()> {
-    raw::events::set_armed(subscription.0, on)
 }
 
 #[cfg(test)]

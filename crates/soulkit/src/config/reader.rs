@@ -8,7 +8,7 @@ use toml::de::{DeTable, DeValue};
 use super::rule::{Rule, Value};
 use super::section::is_within;
 use crate::files::Problem;
-use crate::message::Message;
+use crate::message::{Message, Tone};
 
 /// The values of a file that nobody has asked for yet, and what was wrong so far. For settings
 /// [`settings!`](crate::settings) cannot describe; the others are read with it too.
@@ -103,6 +103,26 @@ impl<'a> Reader<'a> {
     pub(super) fn refuse(&mut self, key: &str, what: Message) {
         let refused = |_: &Value<'_>| Err::<(), _>(what);
         self.value(key, refused);
+    }
+
+    /// Forgets a setting or a whole section that earlier versions of the plugin had. If the file
+    /// still has it, that is no mistake; one [notice](Problem::is_notice) says `why` it is gone.
+    /// [`settings!`](crate::settings) calls this for what stands behind `gone`.
+    pub fn gone(&mut self, key: &str, why: &str) {
+        let mut first: Option<usize> = None;
+        self.values.retain(|own, value| {
+            let stays = !is_within(own, key);
+            if !stays {
+                let at = value.span().start;
+                first = Some(first.map_or(at, |first| first.min(at)));
+            }
+            stays
+        });
+        if let Some(at) = first {
+            let what = Message::new("common.config.gone").arg(why);
+            let line = line(self.text, at);
+            self.problem(Some(line), key.to_owned(), what.tone(Tone::Quiet));
+        }
     }
 
     /// The names of the tables below a table that hold a value nobody has asked for yet.

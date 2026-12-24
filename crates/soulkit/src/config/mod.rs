@@ -45,6 +45,27 @@
 //!
 //! [`Current`] holds the settings in force and reads the file again. Settings that come with a later
 //! version of the plugin are added to the file an admin has; see [`load`]. [`change`] writes other values into it.
+//!
+//! What a later version no longer has stands behind the structure with the reason, a setting or a
+//! whole section. A file that still has it is right, and a notice says that the line does nothing:
+//!
+//! ```
+//! soulkit::settings! {
+//!     /// Settings of the zoo.
+//!     struct Zoo {
+//!         /// Whether it is open.
+//!         open: bool = true => soulkit::config::Switch,
+//!     }
+//!     gone {
+//!         "lions" => "Lions feed themselves now.",
+//!     }
+//! }
+//!
+//! use soulkit::config::Section;
+//!
+//! let (zoo, problems) = Zoo::parse("config.toml", "open = false\n[lions]\nmeat = 5");
+//! assert!(!zoo.open && problems.len() == 1 && problems[0].is_notice());
+//! ```
 
 mod current;
 mod missing;
@@ -72,14 +93,21 @@ pub use section::{Entry, Part, Section};
 /// from elsewhere. That holds for the fields of this structure, not for those of its sections.
 /// The comment above a field stands in the
 /// file too, and the one above the structure above its section. See [`config`](mod@crate::config)
-/// for an example and [`config::Section`](crate::config::Section) for what the structure can do.
+/// for an example, also of `gone { "key" => "Why." }` for settings the structure no longer has, and
+/// [`config::Section`](crate::config::Section) for what the structure can do.
 #[macro_export]
 macro_rules! settings {
-    ($(#[doc = $about:literal])* #[underscores] $vis:vis struct $name:ident { $($fields:tt)* }) => {
-        $crate::__settings!(key_as_written; $(#[doc = $about])* $vis struct $name { $($fields)* });
+    ($(#[doc = $about:literal])* #[underscores] $vis:vis struct $name:ident { $($fields:tt)* }
+        $(gone { $($gone:tt)* })?
+    ) => {
+        $crate::__settings!(key_as_written; $(#[doc = $about])* $vis struct $name { $($fields)* }
+            $($($gone)*)?);
     };
-    ($(#[doc = $about:literal])* $vis:vis struct $name:ident { $($fields:tt)* }) => {
-        $crate::__settings!(key; $(#[doc = $about])* $vis struct $name { $($fields)* });
+    ($(#[doc = $about:literal])* $vis:vis struct $name:ident { $($fields:tt)* }
+        $(gone { $($gone:tt)* })?
+    ) => {
+        $crate::__settings!(key; $(#[doc = $about])* $vis struct $name { $($fields)* }
+            $($($gone)*)?);
     };
 }
 
@@ -91,7 +119,7 @@ macro_rules! __settings {
         $($(#[doc = $doc:literal])*
             $field:ident: $type:ty $(= $default:expr => $rule:expr)? $(=> $base:ident)?),*
         $(,)?
-    }) => {
+    } $($gone:literal => $why:literal),* $(,)?) => {
         $(#[doc = $about])*
         #[derive(Clone, Debug, PartialEq)]
         #[allow(
@@ -111,6 +139,7 @@ macro_rules! __settings {
             const ABOUT: &'static str = concat!($($about, "\n"),*);
 
             fn read(&mut self, reader: &mut $crate::config::Reader<'_>, path: &str) {
+                $(reader.gone(&$crate::config::key_as_written(path, $gone), $why);)*
                 $($crate::__setting!(read $key self, reader, path, $field $(, $rule)? $(; $base)?);)*
                 // Behind the sections they fall back on, wherever those stand.
                 $($crate::__setting!(over $key self, reader, path, $field $(, $rule)? $(; $base)?);)*

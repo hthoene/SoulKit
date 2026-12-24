@@ -62,12 +62,13 @@ impl<S: Section> Current<S> {
         Arc::clone(&self.now.read().unwrap_or_else(PoisonError::into_inner))
     }
 
-    /// Reads the file again. If anything is wrong, the old settings stay as a whole. Adds nothing
-    /// to a file, since somebody may be editing it just now. Touches files.
+    /// Reads the file again. If anything is wrong, the old settings stay as a whole; a
+    /// [notice](Problem::is_notice) alone holds nothing up. Adds nothing to a file, since somebody
+    /// may be editing it just now. Touches files.
     pub fn reload(&self) -> Vec<Problem> {
         let _file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
         let (settings, problems) = read(&self.path, &self.name());
-        if problems.is_empty() {
+        if problems.iter().all(Problem::is_notice) {
             self.set(settings);
         }
         problems
@@ -255,10 +256,11 @@ pub fn change<S: Section>(path: &Path, from: &S, to: &S) -> io::Result<Vec<Strin
 
 /// The answer of a command that has read settings and texts again: what was wrong with them.
 pub fn reloaded(settings: &[Problem], texts: &[Problem]) -> Vec<Message> {
-    let first = match (settings, texts) {
-        ([], []) => Message::new("common.reload.done"),
-        ([], _) => Message::new("common.reload.texts").tone(Tone::Error),
-        _ => Message::new("common.reload.kept").tone(Tone::Error),
+    let is_right = |problems: &[Problem]| problems.iter().all(Problem::is_notice);
+    let first = match (is_right(settings), is_right(texts)) {
+        (true, true) => Message::new("common.reload.done"),
+        (true, false) => Message::new("common.reload.texts").tone(Tone::Error),
+        (false, _) => Message::new("common.reload.kept").tone(Tone::Error),
     };
     let problems = settings.iter().chain(texts).map(Problem::message);
     std::iter::once(first).chain(problems).collect()
@@ -277,6 +279,45 @@ mod tests {
             /// A number.
             number: u8 = 1 => Whole(0, 9),
         }
+        gone {
+            "zoo" => "It has closed.",
+            "speed" => "It is always fast.",
+        }
+    }
+
+    #[test]
+    fn what_is_gone_holds_up_neither_start_nor_reload() {
+        let path = folder("current-gone").join("config.toml");
+        let text = "speed = 'any'\nnumber = 5\n[zoo.food]\nmeat = 1\n[zoo]\nopen = true\n";
+        fs::write(&path, text).unwrap();
+        let shown = |problems: &[Problem]| -> Vec<_> {
+            let shown = problems.iter();
+            shown
+                .map(|p| (p.is_notice(), p.line, p.key.clone()))
+                .collect()
+        };
+        let gone = [
+            (true, Some(1), "speed".to_owned()),
+            (true, Some(4), "zoo".to_owned()),
+        ];
+        let (current, problems) = Current::<Settings>::open(path.clone());
+        assert_eq!((current.get().number, shown(&problems)), (5, gone.to_vec()));
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+
+        fs::write(&path, text.replace('5', "6")).unwrap();
+        let problems = current.reload();
+        assert_eq!((current.get().number, shown(&problems)), (6, gone.to_vec()));
+        assert_eq!(
+            reloaded(&problems, &[])[0].render(&|_| None),
+            "common.reload.done"
+        );
+
+        // Beside a mistake the old settings stay, and in the file of a world it is the same.
+        fs::write(&path, format!("zoos = 1\n{}", text.replace('5', "7"))).unwrap();
+        assert_eq!((current.reload().len(), current.get().number), (3, 6));
+        fs::write(&path, "speed = 3").unwrap();
+        let (_, problems) = load_part(&Settings::default(), &path, "", &["number"]);
+        assert_eq!(shown(&problems), gone[..1]);
     }
 
     #[test]

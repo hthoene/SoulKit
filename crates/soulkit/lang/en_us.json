@@ -3,6 +3,7 @@
   "common.click.open": "Click to open %s",
   "common.click.run": "Click to run %s",
   "common.click.suggest": "Click to write %s into the chat field",
+  "common.config.gone": "This is no longer a setting, and the line does nothing. %s",
   "common.config.no-place": "The file has no place for this setting. It holds until the next start; write it into the file yourself.",
   "common.config.not-color": "Must be a colour in quotes: %s, any other as \"#ffaa00\", or \"none\".",
   "common.config.not-style": "Must be a colour in quotes: %s, any other as \"#ffaa00\", or \"none\"; with \" bold\" behind it for bold text, such as \"red bold\".",

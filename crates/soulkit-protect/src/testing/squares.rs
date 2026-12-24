@@ -365,7 +365,13 @@ mod tests {
                 ("water flows from in between into a home", "no: Crosses"),
                 ("lava flows from home to next door", "no: Crosses"),
                 ("a tree grows at home", "yes"),
-                ("a tree grows over the edge", "no: Path"),
+                ("a tree grows over the edge", "all but 2"),
+                (
+                    "a tree that nobody fertilized grows to next door",
+                    "all but 2, 3",
+                ),
+                ("bone meal lets grass grow over the edge", "all but 1, 2"),
+                ("a dispenser lets grass grow over the edge", "no: Path",),
             ]
             .map(|(name, answer)| (name, answer.to_owned()))
         );

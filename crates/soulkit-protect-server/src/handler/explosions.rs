@@ -1,14 +1,19 @@
 //! Explosions.
 //!
-//! The server names all blocks, asks the handlers, hurts the beings and breaks the blocks last. So
-//! what an explosion was and who is behind it is remembered for the damage.
+//! The server names all blocks, asks the handlers, hurts the beings, breaks the blocks and lights the
+//! fires last. So what an explosion was and who is behind it is remembered for the damage and the
+//! fires.
+//!
+//! The ender dragon breaks what it flies through with the same event, but nothing explodes then.
 
 use std::fmt::Debug;
 
 use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::{Action, Blast, Case, Subject, What};
-use soulkit_server::sdk::abi::{block_state, worlds::explode_flag};
-use soulkit_server::sdk::event::{EntityExplode, Event as _, ExplodeEvent};
+use soulkit_server::sdk::abi::{block_state, events::ignite_cause, worlds::explode_flag};
+use soulkit_server::sdk::event::{
+    BlockIgnite, EntityExplode, Event as _, ExplodeEvent, IgniteEvent,
+};
 use soulkit_server::sdk::{Ctx, Key, Result, WorldHandle};
 use soulkit_server::worlds;
 
@@ -23,7 +28,8 @@ where
     T: Copy + Debug + From<Topic>,
     L: Holds<P>,
 {
-    handlers.add::<EntityExplode>(Topic::Explosion, explode)
+    handlers.add::<EntityExplode>(Topic::Explosion, explode)?;
+    handlers.add::<BlockIgnite>(Topic::Explosion, lights)
 }
 
 fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_>) {
@@ -64,13 +70,16 @@ fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_
         )
     };
     let subject = who();
-    protects.kept().blasts.push(Past {
-        world,
-        source: source.to_u128(),
-        blast,
-        center,
-        subject,
-    });
+    // The dragon comes up to three times a tick, neither hurts with it nor lights fires.
+    if blast != Blast::Dragon {
+        protects.kept().blasts.push(Past {
+            world,
+            source: source.to_u128(),
+            blast,
+            center,
+            subject,
+        });
+    }
     let mut case = Case::new(Action::Explode(blast), What::Nothing).from(center);
     let mut places: Vec<_> = event.blocks().iter().copied().map(block).collect();
     if places.is_empty() {
@@ -78,11 +87,11 @@ fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_
         places.push(center);
     }
     let destroy = event.destroy();
-    let mut is_whole = true;
+    let mut goes = places.len();
     let mut stay = |index: usize| {
-        is_whole = false;
-        if let Some(destroy) = destroy.get_mut(index) {
-            *destroy = 0;
+        let before = destroy.get_mut(index).map(std::mem::take);
+        if before != Some(0) {
+            goes = goes.saturating_sub(1);
         }
     };
     let mut refused = refuse::each(protects, world, &mut case, &places, || subject, &mut stay);
@@ -102,10 +111,35 @@ fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_
             why,
         };
         refuse::report(protects, ctx, &refusal);
-    } else if !is_whole {
-        // No event tells where an explosion lights fires.
+    } else if goes == 0 {
+        // Where it may break nothing at all, it lights nothing either.
         event.set_flags(event.flags() & !explode_flag::FIRE);
     }
+}
+
+/// Each fire of an explosion is asked as the blocks were. One that was not asked about has nothing
+/// protected in its reach.
+fn lights<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut IgniteEvent<'_>) {
+    if event.cause() != ignite_cause::EXPLOSION {
+        return;
+    }
+    let (world, at, source) = (event.world(), block(event.pos()), event.entity().to_u128());
+    let is_it = |past: &Past| {
+        worlds::number(past.world) == worlds::number(world)
+            && past.source == source
+            // Beds and respawn anchors have no name.
+            && (source != 0 || is_near(past.center, at))
+    };
+    let Some(past) = protects.kept().blasts.find(is_it) else {
+        return;
+    };
+    let case = Case::new(Action::Explode(past.blast), What::Nothing).from(past.center);
+    refuse::all(protects, ctx, event, world, case, &[at], || past.subject);
+}
+
+/// Whether a bed that explodes at one place can light a fire at the other.
+fn is_near(center: BlockPos, fire: BlockPos) -> bool {
+    BlockBox::new(center, center).grown(16).contains(fire)
 }
 
 /// Where the other halves of doors, beds and tall plants are, which go when one half does, with the
@@ -130,15 +164,16 @@ fn other_halves<P: Protects>(
     found
 }
 
-/// How far an explosion hurts and breaks: beings to twice its radius.
+/// How far an explosion hurts and breaks: beings to twice its radius. The dragon's has none, and its
+/// blocks lie around its wings and head.
 fn reach(event: &ExplodeEvent<'_>, center: BlockPos) -> BlockBox {
     #[allow(
         clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
         reason = "a radius has two digits at most"
     )]
-    let far = (event.radius() * 2.0).ceil() as i32 + 1;
-    BlockBox::new(
-        center.offset([-far, -far, -far]),
-        center.offset([far, far, far]),
-    )
+    let far = (event.radius() * 2.0).ceil() as u32 + 1;
+    let around = BlockBox::new(center, center).grown(far);
+    let blocks = event.blocks().iter().copied().map(block);
+    blocks.fold(around, |all, at| all.union(&BlockBox::new(at, at)))
 }

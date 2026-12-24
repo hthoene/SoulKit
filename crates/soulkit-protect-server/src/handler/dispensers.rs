@@ -39,19 +39,15 @@ fn dispenses<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut DispenseEvent
     else {
         return;
     };
-    let case = |action| Case::new(action, What::Block(state)).from(dispenser);
-    let who = || Subject::Place(dispenser);
-    if action == Action::Fertilize
-        && let Some(reach) = catalog.fertile(state)
-    {
-        drop(catalog);
-        let case = case(Action::FertilizeGround);
-        let area = (reach.around(front), front);
-        refuse::whole(protects, ctx, event, world, case, area, who);
-        return;
-    }
+    // What grows of it is asked in `growth`.
+    let action = match action {
+        Action::Fertilize => catalog.fertilized(state),
+        action => action,
+    };
     drop(catalog);
-    refuse::all(protects, ctx, event, world, case(action), &[front], who);
+    let case = Case::new(action, What::Block(state)).from(dispenser);
+    let who = || Subject::Place(dispenser);
+    refuse::all(protects, ctx, event, world, case, &[front], who);
 }
 
 /// A being is dressed, saddled or shorn.

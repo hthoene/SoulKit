@@ -175,7 +175,7 @@ settings! {
 **Once per plugin:**
 
 ```rust
-struct WarpsPlugin { kit: Kit<Warps> }
+struct WarpsPlugin;
 
 impl Plugin for WarpsPlugin {
     fn load(load: &mut Load<Self>) -> Result<Self> {
@@ -184,9 +184,8 @@ impl Plugin for WarpsPlugin {
         let kit = Kit::new("warps", COMMANDS, move |_| Arc::clone(&state));
         kit.log(&problems);
         kit.load(load)?;
-        Ok(Self { kit })
+        Ok(Self)
     }
-    fn enable(&mut self, _: &Ctx<'_>) -> Result<()> { self.kit.enable() }
 }
 
 soulkit_server::sdk::export_plugin!(WarpsPlugin);
@@ -257,7 +256,7 @@ pub const COMMAND: Command = Command::new(&["trust"], "soulplots.trust", |given,
 
 | | Warps | SoulGuard | SoulPlots | With the SDK alone |
 |---|---|---|---|---|
-| Once per plugin | 25 lines: `App`, `load`, `enable` | the same, plus one function that carries out its effects | the same | registration, reading of flags and quotes, suggestions, texts for the console, settings: SoulEdit has about 4,000 lines for this, tests included |
+| Once per plugin | 25 lines: `App`, `load` | the same, plus one function that carries out its effects | the same | registration, reading of flags and quotes, suggestions, texts for the console, settings: SoulEdit has about 4,000 lines for this, tests included |
 | **One command** | description and body: 15 lines | 20 lines | 15 lines | tree, reading, usage, suggestions, messages by hand |
 | Its texts | 1 line of help, 1 per answer | the same | the same | the same |
 | **One setting** | 2 lines | 2 lines, plus its own list | 2 lines | field, default, range check, comment in the file, message with line |
@@ -423,6 +422,7 @@ This gives the structure with typed fields, its defaults, the reading with key a
 
 - `Current<S>` holds the settings in force: `open` reads the file and writes it first if there is none; `get` hands out the present ones; `reload` replaces them as a whole, or keeps the old ones if anything is wrong.
 - **New settings reach existing files:** `open` and `load` add the settings a file does not name, with comment and default, where the shipped file has them, and log which. Every line that was there stays byte for byte, in its order. What an admin has commented out does not come back. A table with free names, `Part::only_together`, is added only if the file does not have it at all. `reload` adds nothing, since somebody may be editing the file; nor is anything added to a file that is no TOML or of a newer version. Before the new file takes the place of the old one it is read again: every old value has to be there unchanged.
+- **Settings that are gone:** `gone { "region-events" => "Why." }` behind the structure in `settings!` names a setting or a whole section earlier versions had, by its key in this section. A file that still has it is right: one notice names line and reason, in the main file, in those read over it and at a reload, and nothing is changed in the file. Its value is not looked at, so a setting that got another name keeps its old value nowhere.
 - A file can be read **over** existing values: `Settings::read_over(&base, …)`. SoulGuard's files per world hold only what differs. `load` and `load_part` read the files of a plugin that keeps its settings itself, and `read_part` refuses settings that exist only in the main file.
 - **A command changes a setting** with `Current::change(|settings| …)`: checked by the rules, written into the file, then in force. Only what differs is written, everything else in the file stays byte for byte. `config::change` does the writing alone, for a plugin that keeps its settings itself.
 - A wrong value never stops the server: at the start its default holds, at a reload the old settings stay.
@@ -442,7 +442,7 @@ The SDK has a configuration of its own (`Load::config`). It does not name the li
 - **Placeholders in changed texts** stand in braces, `{luckperms_prefix}`, since `%` marks the arguments. They are found once, when the texts are read, and become arguments behind those of the message (`fillers`); sending asks Soulshale's placeholder service for their values, for the player who gets the message. So the server goes on choosing the language, neither a value nor an argument is searched for placeholders, and a text without any costs one look into a table that is mostly empty. One that nobody knows stays as it is written, and so does one with an argument in it, `{player_%s}`. The texts of a package are not searched.
 - **Colours by the kind of message:** a message names a `Tone` (a result, a mistake, a hint, a heading, a label, a value …), never a colour. The plugin gives the colours in one place, `Texts::use_palette(Palette::new().with(tone, color))`, at any time and so again after a reload; without it the neutral `Palette::default` holds. A whole message without a tone is a result and gets the colour of `Tone::Plain`; a part without one looks like the message around it. An admin's markup is left as it is. The rule `config::ChatStyle` reads a colour from the settings, with ` bold` behind it for bold text, so that a plugin can offer its palette there; `config::ChatColor` reads a colour alone. A part with a colour of its own in a bold message is bold only if its own look says so. `Texts::use_prefix` puts something in front of the first line of each answer to a player, such as the name of the plugin in brackets. `Message::heading` is the title of a list; if the palette has a colour for `Tone::Line`, it stands between two lines.
 - **What can be clicked explains itself** when somebody points at it: that a click runs, writes, copies or opens something, and what. These texts come with the library; `Message::hover` gives a message another one, such as "Click to travel to home". They are keys like all others, so an admin can change them, and nothing is built for a message that has no click.
-- The console and remote consoles get the text without colours. The SDK of beta.37 cannot send an answer to a remote console's connection, only to the log; the next one can (`commands` 1.9), and SoulKit follows with it.
+- The console and remote consoles get the text without colours. A remote console's answer goes only to the log so far; the SDK can also send it to the connection (`commands` 1.9), and SoulKit is still to follow.
 
 ---
 
@@ -581,8 +581,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.4.1" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.4.1" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.5.0" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.5.0" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
@@ -715,7 +715,7 @@ Tried and found to work **[T]**: flushing and swapping files in the WASM sandbox
 | | Today | Use case | Proposal |
 |---|---|---|---|
 | **1** The SDK on crates.io lags behind | `soulshale-plugin` 1.0.1 and `soulshale-abi` 0.1.0-beta.26 are there, both from 2026-12-11; `soulshale-keys`, which the current SDK needs, is only a placeholder (0.0.0) and the WASM guest is missing. The current SDK can therefore only be named by a git commit, and Cargo treats two commits as two different crates. | Until then a library and a plugin must name exactly the same commit, and a library for Soulshale plugins cannot be published on crates.io itself. | Soulshale has begun to publish; the current versions of all four crates with each release would close the gap. Cargo then chooses one SDK that suits both, since minor versions only add. Checked again before K1 starts. |
-| **2** Whose command is it? | `commands.server_commands` lists name, permission and level, but not the plugin. `Load::command` does not say that a name was taken. | A plugin that answers suggestions through `TabComplete` must know which names it really got. Comparing permissions does not work for a group, which has none. | A field with the owner's plugin id in `ServerCommand`, or a list of the names not given as the result of `Load::command`. Until then a group whose name another plugin has could get our suggestions, never our commands. |
+| **2** Suggestions that find a word in the middle | The server keeps a suggestion of a command only if the typed text begins it or a part behind `.`, `_` or `/`. | `stone` finds `minecraft:stone`, as with the server's own arguments, so native plugins answer from `TabComplete` instead. | A colon counts as well, or a provider can say that its suggestions are chosen already. |
 
 ---
 
@@ -759,7 +759,7 @@ flowchart LR
 | **State** | reading without a lock, swapping as a whole | what is in it |
 | **Movement** | who reached another block, on foot, riding or by teleport; setting back | where a player is, who may enter, what is said on the way |
 | **Effects on players** | game mode, flight, speeds, status effects, time, weather, healing, feeding: applied, compared, taken back, also after a crash | which values hold where |
-| **Contract** | registering while something is protected, translating `may` | the answer, `may_area` |
+| **Contract** | registering while something is protected, translating `may` and `may_area`, a box answered block by block | the answer; a faster one for a box; what tools may less than hands |
 
 **Not shared,** although two plugins may have it: greetings and titles, blocked commands, flags with their kinds and storage, bypass permissions, commands. The rules differ, and the common rest is a few lines. What only one plugin needs stays there and moves when a second one gets it (7).
 
@@ -781,13 +781,13 @@ flowchart LR
 |---|---|
 | `protects` | `Protects`: what a plugin gives and is told; `Refusal` |
 | `kept` | what is kept for the plugin between events: players and catalog; reads the catalog at the start and after a reload of data packs |
-| `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `trees`, `sponges`, `explosions`, `fighting` with `hurting`, `beings` (appearing, mobs, shots, vehicles, portals), `items`. `Topic::actions`: which actions each handler asks for |
+| `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `growth` (trees and bone meal, block by block), `sponges`, `explosions`, `fighting` with `hurting`, `beings` (appearing, mobs, shots, vehicles, portals), `items`. `Topic::actions`: which actions each handler asks for |
 | `handler::probe` | the questions the handlers would ask if a player did something, built by the same functions; for a command that explains |
 | `wake` | which handlers rest |
 | `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
 | `players` | who is online and where, the last step |
 | `movement` | the trait `Follows`: who reaches another block and how, setting back; the effects on the server, the event between two plugins, the notes on disk |
-| `contract` | `Answers`: a plugin as the one who answers others; `Contract`: registering at Soulshale's protection contract, translating `may` |
+| `contract` | `Answers`: a plugin as the one who answers others; `Contract`: registering at Soulshale's protection contract, translating `may` and `may_area`; `Edit`: a tool's question for a box |
 
 ### 12.3 The interface
 

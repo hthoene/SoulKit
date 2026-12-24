@@ -17,12 +17,26 @@ pub fn all<'e, P: Protects>(
     ctx: &Ctx<'_>,
     event: &mut impl Event<'e>,
     world: WorldHandle,
-    mut case: Case,
+    case: Case,
     places: &[BlockPos],
     who: impl FnOnce() -> Subject,
 ) {
+    by(protects, ctx, world, case, places, who, || event.cancel());
+}
+
+/// The same for an event that is not cancelled as a whole: `prevent` changes what of it happens.
+#[inline]
+pub fn by<P: Protects>(
+    protects: &P,
+    ctx: &Ctx<'_>,
+    world: WorldHandle,
+    mut case: Case,
+    places: &[BlockPos],
+    who: impl FnOnce() -> Subject,
+    prevent: impl FnOnce(),
+) {
     if let Some(why) = check(protects, world, &mut case, places, who) {
-        event.cancel();
+        prevent();
         let refusal = Refusal {
             world,
             case: &case,
@@ -48,30 +62,6 @@ pub fn player<'e, P: Protects>(
     all(protects, ctx, event, world, case, places, who);
 }
 
-/// Cancels the event unless it may happen everywhere in this box. `at` is what counts as its place
-/// for whoever is told.
-pub fn whole<'e, P: Protects>(
-    protects: &P,
-    ctx: &Ctx<'_>,
-    event: &mut impl Event<'e>,
-    world: WorldHandle,
-    mut case: Case,
-    (within, at): (BlockBox, BlockPos),
-    who: impl FnOnce() -> Subject,
-) {
-    let answer = protects.ground(world, |ground| ask::whole(ground, &mut case, within, who));
-    if let Some(why) = refused(protects, world, &case, &[at], answer) {
-        event.cancel();
-        let refusal = Refusal {
-            world,
-            case: &case,
-            places: &[at],
-            why,
-        };
-        report(protects, ctx, &refusal);
-    }
-}
-
 /// Whether something has a say in this action in a box. For handlers that have to find out more
 /// from the server before they can ask.
 #[inline]
@@ -87,7 +77,7 @@ pub fn is_asked<P: Protects>(
 
 /// Asks for each place on its own, as [`ask::each`] does: `stay` gets the index of each one where
 /// it may not happen. The answer is why all of it may not happen, or `None`. Whether a player may
-/// do it all the same is asked for the first of the places that stay, and holds for all of them.
+/// do it all the same is asked for all places that stay together.
 pub fn each<P: Protects>(
     protects: &P,
     world: WorldHandle,
@@ -111,7 +101,12 @@ pub fn each<P: Protects>(
         let is_refused = |ground: &P::Ground<'_>| ask::all(ground, case, first, || subject);
         let answer = protects.ground(world, is_refused);
         // What is kept although nothing refuses this place alone stays for other reasons.
-        matches!(answer, Some(Err(_))) && refused(protects, world, case, first, answer).is_none()
+        if !matches!(answer, Some(Err(_))) {
+            return false;
+        }
+        let kept = stays.iter().filter_map(|&index| places.get(index).copied());
+        let kept: Vec<_> = kept.collect();
+        refused(protects, world, case, &kept, answer).is_none()
     };
     if !matches!(subject, Subject::Player(_)) || !is_overruled() {
         stays.into_iter().for_each(stay);

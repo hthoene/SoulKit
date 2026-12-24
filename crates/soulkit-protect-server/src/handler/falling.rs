@@ -63,8 +63,7 @@ fn began(ctx: &Ctx<'_>, world: WorldHandle, event: &ChangeBlockEvent<'_>) -> Opt
     let origin = block.origin_world().ok()??.to_u128();
     let mut here = 0;
     World(world).info(|info| here = info.uid.to_u128()).ok()?;
-    // The WASM host does not say which world this is (nil), so there every origin counts.
-    (origin == here || here == 0).then(|| worlds::block(from))
+    (origin == here).then(|| worlds::block(from))
 }
 
 /// A block that has no place becomes an item, as it does where it lands on a torch. Without the

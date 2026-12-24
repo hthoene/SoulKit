@@ -2,17 +2,11 @@
 
 use soulkit::command::caller::WorldName;
 use soulkit::pos::BlockPos;
-use soulshale_plugin::{Vec3, World, WorldHandle, raw};
+use soulshale_plugin::{Vec3, World, WorldHandle};
 
 /// Id and folder of a loaded world.
 pub fn name(world: World) -> Option<WorldName> {
-    let names = raw::strings(|name| {
-        world.info(|info| {
-            name(&info.dimension);
-            name(&info.folder);
-        })
-    });
-    let [id, folder] = names.ok()?.try_into().ok()?;
+    let (id, folder) = (world.dimension().ok()?, world.folder().ok()?);
     Some(WorldName { id, folder })
 }
 

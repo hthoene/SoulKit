@@ -5,16 +5,23 @@
 //! that permits hides every one below it, and one that only ever refuses can stand above all
 //! others. Both is said once, in [`Contract::new`].
 //!
+//! Tools that change many blocks ask for a whole box, see [`Answers::edit`]. There a plugin can be
+//! stricter than with hands.
+//!
 //! As long as nothing is protected the plugin is no provider, and whoever asks costs nothing.
+
+mod area;
 
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use soulkit::pos::BlockPos;
+pub use area::{Area, Edit, Parts, by_block};
+use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::catalog::{Harm, Kind};
 use soulkit_protect::{Action, Being, Case, Ground, Spot as _, Subject, What};
 use soulkit_server::sdk::services::{
-    self, Action as Asked, Protection, ProtectionProvider, ServicePriority,
+    self, Action as Asked, AreaBlocks, AreaProtection, AreaProtectionProvider, Protection,
+    ProtectionProvider, ServicePriority,
 };
 use soulkit_server::sdk::{self, Uuid, World, WorldHandle, warn};
 
@@ -45,6 +52,17 @@ pub trait Answers: Clone + Send + Sync + 'static {
     /// Whether a player may come to a place, from wherever. By default nobody is kept out.
     fn may_enter(&self, _player: u128, _world: WorldHandle, _at: BlockPos) -> bool {
         true
+    }
+
+    /// Whether a tool may change a box for a player, asked before edits of any size. A plugin can
+    /// refuse here what it permits with hands, but must never permit what it refuses there.
+    /// Without `parts` nobody wants to know where a [mixed](Area::Mixed) answer holds, so it can
+    /// end at the first difference.
+    ///
+    /// By default as with hands, each block for itself. A plugin that knows the borders of what it
+    /// protects answers much faster.
+    fn edit(&self, edit: &Edit, parts: Option<Parts<'_>>) -> Area {
+        by_block(self, edit, parts)
     }
 }
 
@@ -91,7 +109,7 @@ impl<A: Answers> Contract<A> {
             answers: self.answers.clone(),
             yes: self.yes,
         };
-        match services::register_protection(self.priority, provider) {
+        match services::register_area_protection(self.priority, provider) {
             Ok(()) => self.is_registered.store(true, Ordering::Relaxed),
             // It is tried again with the next change, but said only once.
             Err(error) if !self.is_told.swap(true, Ordering::Relaxed) => warn!(
@@ -140,6 +158,56 @@ impl<A: Answers> ProtectionProvider for Provider<A> {
     }
 }
 
+impl<A: Answers> AreaProtectionProvider for Provider<A> {
+    fn check_area(
+        &self,
+        player: Option<Uuid>,
+        action: Asked,
+        world: World,
+        area: sdk::BlockBox,
+        blocks: Option<&mut AreaBlocks<'_>>,
+    ) -> AreaProtection {
+        let action = match action {
+            Asked::Place => Action::Place,
+            Asked::Break => Action::Break,
+            // The server asks for nothing else.
+            _ => return AreaProtection::Abstain,
+        };
+        let [min, max] = [area.min, area.max].map(|at| BlockPos::new(at.x, at.y, at.z));
+        let edit = Edit {
+            player: player.map(Uuid::to_u128),
+            action,
+            world: world.0,
+            within: BlockBox::new(min, max),
+        };
+        let yes = self.yes;
+        let area = match blocks {
+            None => self.answers.edit(&edit, None),
+            Some(blocks) => {
+                let mut part = |part: BlockBox, may| {
+                    let [min, max] = [part.min(), part.max()].map(|at| {
+                        let (x, y, z) = (at.x, at.y, at.z);
+                        sdk::BlockPos { x, y, z }
+                    });
+                    let part = sdk::BlockBox { min, max };
+                    match may {
+                        Some(false) => blocks.deny(part),
+                        Some(true) if yes == Yes::Allowed => blocks.allow(part),
+                        _ => blocks.abstain(part),
+                    }
+                };
+                self.answers.edit(&edit, Some(&mut part))
+            }
+        };
+        match area {
+            Area::Allowed if yes == Yes::Allowed => AreaProtection::Allow,
+            Area::Allowed | Area::Open => AreaProtection::Abstain,
+            Area::Refused => AreaProtection::Deny,
+            Area::Mixed => AreaProtection::Mixed,
+        }
+    }
+}
+
 fn answer<A: Answers>(
     answers: &A,
     yes: Yes,
@@ -159,7 +227,7 @@ fn answer<A: Answers>(
         };
     };
     case.subject = player.map_or(Subject::Unknown, Subject::Player);
-    let here = soulkit::pos::BlockBox::new(at, at);
+    let here = BlockBox::new(at, at);
     let said = answers.ground(world, |ground| {
         ground.spot(case.action, here)?.answer(&case, at)
     });
@@ -300,6 +368,53 @@ mod tests {
         ] {
             assert_eq!(ask(player, asked, place), expected, "{player:?} {asked:?}");
         }
+    }
+
+    /// The pieces cover each block once and say what the same question for the block alone gets.
+    #[test]
+    fn a_box_is_answered_like_its_blocks() {
+        use Area::{Allowed, Mixed, Open, Refused};
+        let town = Town(Arc::new((Squares::example(), Kept::default())));
+        let mut seen = Vec::new();
+        for (player, [from, to]) in [
+            (Some(ANNA), [2, 9]),
+            (Some(BEN), [2, 9]),
+            (Some(BEN), [12, 23]),
+            (Some(MAYOR), [12, 23]),
+            (None, [12, 23]),
+            (Some(ANNA), [995, 1004]),
+            (Some(ANNA), [5000, 5003]),
+        ] {
+            let edit = Edit {
+                player,
+                action: Action::Place,
+                world: WorldHandle {
+                    index: 0,
+                    generation: 0,
+                },
+                within: BlockBox::new(BlockPos::new(from, 63, 14), BlockPos::new(to, 64, 17)),
+            };
+            let mut pieces = Vec::new();
+            let area = town.edit(&edit, Some(&mut |piece, may| pieces.push((piece, may))));
+            assert_eq!(town.edit(&edit, None), area);
+            for x in from..=to {
+                for (y, z) in [(63, 14), (63, 17), (64, 14), (64, 16)] {
+                    let at = BlockPos::new(x, y, z);
+                    let alone = answer(&town, Yes::Allowed, player, Asked::Place, edit.world, at);
+                    let expected = match alone {
+                        Protection::Abstain => None,
+                        alone => Some(alone == Protection::Allow),
+                    };
+                    let found = pieces.iter().filter(|(piece, _)| piece.contains(at));
+                    let found: Vec<_> = found.map(|(_, may)| *may).collect();
+                    // Where nothing lies there is nothing to tell.
+                    let is_told = found == [expected] || (found.is_empty() && area == Area::Open);
+                    assert!(is_told, "{player:?} {at:?}: {found:?}, {alone:?}");
+                }
+            }
+            seen.push(area);
+        }
+        assert_eq!(seen, [Mixed, Refused, Mixed, Allowed, Refused, Mixed, Open]);
     }
 
     #[test]

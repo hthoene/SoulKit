@@ -8,6 +8,7 @@
 //! | [`Gate`], [`offer`] | functions that heed the section `[api]` of the settings: switched off, a plugin shut out, a line in the log for each change |
 //! | [`Orders`] | what takes longer than a call: each id once, each end told once |
 //! | [`Tell`] | the ends alone, for a plugin with a list of its own |
+//! | [`LineEvent`] | events with lines of `key=value`, and whether somebody hears them |
 //! | [`Extensions`] | what other plugins add to this one |
 //!
 //! ```no_run
@@ -53,6 +54,7 @@
 
 mod extensions;
 mod gate;
+mod lines;
 mod orders;
 mod tell;
 
@@ -64,6 +66,7 @@ use crate::worlds::sdk_block;
 
 pub use extensions::{Extensions, News};
 pub use gate::{Gate, offer};
+pub use lines::LineEvent;
 pub use orders::{Entered, Open, Orders, State};
 pub use tell::Tell;
 

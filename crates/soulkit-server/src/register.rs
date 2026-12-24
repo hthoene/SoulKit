@@ -54,7 +54,7 @@
 //! }
 //! ```
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::{Arc, OnceLock};
 
@@ -65,7 +65,7 @@ use soulkit::command::{App, Command, Group, Sender};
 use soulkit::pos::BlockPos;
 use soulshale_plugin::{
     ArgType, Command as Node, Ctx, Error, Invocation, Load, Mode, PermissionDefault, Result,
-    SuggestRequest, Text, WorldHandle, event, raw,
+    SuggestRequest, Text, WorldHandle, event, taken_commands,
 };
 
 use crate::target::SUGGEST_BY_EVENT;
@@ -234,24 +234,9 @@ impl<A: App, R: Sync> Names<A, R> {
     /// Finds out which names the server gave us, so that we do not answer for another plugin.
     /// Belongs into `enable`; until then there are no suggestions from the event.
     pub fn keep_ours(&self) -> Result<()> {
-        let names = raw::strings(|text| {
-            raw::commands::server_commands(&mut |command| {
-                text(&command.name);
-                text(&command.permission);
-            })
-        })?;
-        let (names, _) = names.as_chunks();
-        let given: BTreeMap<_, _> = names.iter().map(|[name, node]| (name, node)).collect();
-        // The server does not say whose a command is; its permission tells them apart.
-        let is_ours = |(name, root): &(&String, &Root<A, R>)| {
-            let permission = match root {
-                Root::Command(command) if !command.asks_itself => command.permission,
-                _ => "",
-            };
-            given.get(name).is_some_and(|given| *given == permission)
-        };
-        let ours = self.roots.iter().filter(is_ours);
-        let ours = ours.map(|(name, _)| name.clone()).collect();
+        let taken = taken_commands()?;
+        let is_ours = |name: &&String| taken.iter().all(|taken| taken.name != **name);
+        let ours = self.roots.keys().filter(is_ours).cloned().collect();
         self.ours.get_or_init(|| ours);
         Ok(())
     }

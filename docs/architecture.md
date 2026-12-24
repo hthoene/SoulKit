@@ -579,8 +579,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.20" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.20" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.0" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.0" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
@@ -897,7 +897,7 @@ pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub plac
 
 | | Where |
 |---|---|
-| What a being is: its class, the number of its type, its UUID | `What::Being` with `kind`, `number`, `id` |
+| What a being is: its class for clicks and for harm, whether it is tame, the number of its type, its UUID | `What::Being` with `kind`, `harm`, `is_tame`, `number`, `id` |
 | How often somebody is told | `Protects::tells`, for steps `Follows::tells`, with the reason and the age of the last refusal |
 | Whether a player is online, without a lock and from any thread | `Kept::players`, `Players::is_online` |
 | Which plugin's effects hold where two want some, and what comes back in the end | `effect::Word`, exchanged by itself; `movement::set_normal_mode` is the base for the game mode of a whole world |

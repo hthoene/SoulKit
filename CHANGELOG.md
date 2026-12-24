@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.2.0 (2026-12-24)
+
+- **Breaking:** `soulkit_protect::Being` also says what the being is as far as hurting it goes (`harm`: an animal, a monster, a boat) and whether somebody has tamed it (`is_tame`), so that a plugin can answer a click on a monster or a tame animal differently. Make one with `Being::new(&catalog, number, id)`, or add `harm: Harm::Nothing, is_tame: false` where one is written out. Plugins that do not look at the new fields answer as before.
+
 ## 0.1.20 (2026-12-24)
 
 - `settings!` with `#[underscores]` takes the names of the fields as keys exactly as they are, `r#type` as `type`: for files whose names admins know from elsewhere.

@@ -9,10 +9,10 @@ The first word is the build of Warps, the second that of Tour. All of them run s
 is named. Builds the packages first; SKIP_BUILD=1 uses those in dist/. By starting the servers you
 accept Minecraft's EULA (https://aka.ms/MinecraftEULA).
 
-Until there are releases with everything it needs, the environment names what to use:
+The environment can name something else to use:
 
   SOULSHALE    the program of the server; without it the release `server.py` names
-  WASM_LAYER   the folder `wasm` of a built WebAssembly layer
+  WASM_LAYER   the folder of a WebAssembly layer to use instead of the server's own
   OPENBUKKIT   the folder `build/dist` of a built Open Bukkit Layer; without it there is no Java
   JAVA_HOME    a JDK the Open Bukkit Layer runs on
 
@@ -93,8 +93,8 @@ class Trial(Server):
             package = ROOT / "dist" / f"{name}.{'wasm' if wasm else 'soul'}"
             files["plugins/wasm" if wasm else "plugins"].append(package)
         if self.warps_wasm or self.tour_wasm:
-            layer = pathlib.Path(os.environ["WASM_LAYER"])
-            files["plugins/wasm"] += list(layer.iterdir())
+            if layer := os.environ.get("WASM_LAYER"):
+                files["plugins/wasm"] += list(pathlib.Path(layer).iterdir())
         else:
             del files["plugins/wasm"]
         self.has_java = bool(visitor) and pair == "native-native"
@@ -301,9 +301,6 @@ def main():
     pairs = sys.argv[1:] or PAIRS
     if unknown := set(pairs) - set(PAIRS):
         sys.exit(f"{', '.join(unknown)}?\n{__doc__}")
-    if not os.environ.get("WASM_LAYER"):
-        report("without WASM_LAYER only native plugins are tried")
-        pairs = [pair for pair in pairs if "wasm" not in pair]
     if not os.environ.get("SKIP_BUILD"):
         for plugin in ("examples/warps", "examples/tour"):
             subprocess.run([ROOT / "scripts/package.sh"], check=True, env=os.environ | {"PLUGIN": plugin})

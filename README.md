@@ -4,7 +4,7 @@ Shared building blocks for native [Soulshale](https://soulshale.org) plugins, wr
 
 | SoulKit | Oldest server | Rust |
 |---|---|---|
-| 0.5 | Soulshale's `dev` branch at `7a8447e8f`, for Minecraft 26.4.1 | 1.99 |
+| 0.5 | Soulshale 0.1.0-beta.39 for Minecraft 26.4.1 | 1.99 |
 | 0.1 to 0.4 | Soulshale 0.1.0-beta.37 for Minecraft 26.4.1 | 1.99 |
 
 ## A plugin

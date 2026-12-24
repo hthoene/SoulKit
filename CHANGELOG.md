@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.3.1 (2026-12-24)
+
+- `soulkit-protect-server`: `movement::Follows::has_seconds` and `second` let a plugin do something of its own every second for a player at a place, in the one task that heals and feeds. By default there is nothing, and no task runs for it.
+
 ## 0.3.0 (2026-12-24)
 
 - **Breaking:** `soulkit_protect::Action` has three new variants. `OpenEnderChest` is a click on an ender chest, which was a `UseWorkstation` before; `LightPortal` is fire that becomes a nether portal, asked for whoever has lit it; `EnterPortal(Gate)` is somebody or something in a nether portal, an end portal or a gateway. A `match` over all actions needs an arm for each: give the first the arm of `UseWorkstation`, and permit the other two to answer as before.

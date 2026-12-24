@@ -10,7 +10,7 @@ use super::{Cause, Follows, Place, Step, Way};
 use crate::players::Online;
 use crate::protects::Protects;
 
-/// Ticks between two looks at who is healed or fed.
+/// Ticks between two looks at who is healed or fed, or gets something of the plugin's own.
 const SECOND: u64 = 20;
 
 type OnlineOf<F> =
@@ -55,10 +55,11 @@ fn refresh<F: Follows>(follows: &F, ctx: &Ctx<'_>, player: u128, online: &Online
     let effects = &online.walk.effects;
     effects.apply(&wants, &OnServer::new(follows, ctx, player));
     follows.stays(ctx, player, Some(at));
-    if effects.has_steps() == online.walk.has_clock() {
+    let has_seconds = effects.has_steps() || follows.has_seconds(player);
+    if has_seconds == online.walk.has_clock() {
         return;
     }
-    if !effects.has_steps() {
+    if !has_seconds {
         online.walk.set_clock(None);
         return;
     }
@@ -67,12 +68,15 @@ fn refresh<F: Follows>(follows: &F, ctx: &Ctx<'_>, player: u128, online: &Online
     let clock = every(owner, SECOND, SECOND, move |ctx| {
         if let Some(online) = of.kept().players.get(player) {
             online.walk.effects.second(&OnServer::new(&of, ctx, player));
+            if let Some(at) = online.walk.place().filter(|_| of.has_seconds(player)) {
+                of.second(ctx, player, at);
+            }
         }
         Ok(())
     });
     match clock {
         Ok(clock) => online.walk.set_clock(Some(clock)),
-        Err(error) => error!("nobody is healed or fed: {error}"),
+        Err(error) => error!("nothing happens every second for a player: {error}"),
     }
 }
 

@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## Unreleased
+
+- `scripts/release.sh`: the libraries for macOS no longer name the folder they were built in.
+
 ## 0.5.0 (2026-12-24)
 
 - **Breaking:** built with Soulshale's SDK 2.0. Raw functions with pointers are `unsafe` there; [its notes](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-sdk-2.md) name the safe calls. Needs a Soulshale from its `dev` branch at `7a8447e8f` or newer; beta.38 is too old. The WASM build needs Soulshale-WASM 0.1.4.

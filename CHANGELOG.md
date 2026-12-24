@@ -10,6 +10,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - `scripts/lint.py` and `scripts/project.py` are shared files and have changed: Java code is allowed in `examples/tour/java`, and the variable `PLUGIN` names the plugin to build.
 - `api_settings!` declares the settings `[api]` (switched off, plugins shut out, open orders, changes in the log), with more of the plugin's own; `config::Api` is ready to use.
 - `testing::Reference::plain` starts a reference without language files, and `text` adds Markdown.
+- `scripts/release.sh`: the libraries for macOS no longer name the folder they were built in.
 
 ## 0.5.0 (2026-12-24)
 

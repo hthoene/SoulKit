@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.19 (2026-12-24)
+
+- `scripts/env.sh` keeps a check within the memory of its container: all cargo calls share one pool of jobs, and below 5 GiB the steps take turns. Nothing changes where no limit is set, except that calls side by side no longer start a compiler for every processor each.
+
 ## 0.1.18 (2026-12-24)
 
 - For plugins that use SoulEdit's engine as a library: `deny.toml` allows its repository, and `scripts/lint.py` names the crates to raise when Cargo.lock has SoulKit in several versions.

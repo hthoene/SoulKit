@@ -578,8 +578,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.18" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.18" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.19" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.19" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
@@ -639,6 +639,8 @@ Two rules of part 1 change with it: shared code lives in SoulKit instead of belo
 | `scripts/quick-check.sh` (for landing) | conventions, formatting, licences; clippy for native and `wasm32-wasip2`; `soulkit` also without its default features; tests with documentation examples; `cargo doc` without warnings |
 | `scripts/check.sh` | all of that, security advisories, both packages of the example |
 | `scripts/server.py test` | the example on a real server, both builds: a command, a changed text, a wrong setting; with a player from Soulshale's `tools/loadbot` also a suggestion, a teleport and saving |
+
+The checks fit into 2 GiB of memory. From 5 GiB on the steps run side by side, which takes about half the time (`scripts/env.sh`).
 
 `lint.py` additionally checks part 2 above, that the crates for protection have no word of one plugin and register their handlers where they can rest (12.3), that SDK and guest name the same Soulshale commit, and that the example's native build contains no WASM crate.
 

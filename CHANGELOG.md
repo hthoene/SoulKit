@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.16 (2026-12-24)
+
+- Texts an admin has changed can have placeholders of other plugins, `{luckperms_prefix}`. `Texts` fills them in for the player who gets the message; a plugin does nothing for it. What a message puts into a text is never searched for them.
+
 ## 0.1.15 (2026-12-24)
 
 - `command::Preset`: an argument like `Or` whose default is a setting. Its type, shipped default, name and comment stand at the argument; the section `command::preset::Presets` of `settings!` collects them, and `HasPresets` says where a plugin's commands and settings are. Range and mistakes come from the type, a reload is enough.

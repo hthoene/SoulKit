@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.1.18 (2026-12-24)
+
+- For plugins that use SoulEdit's engine as a library: `deny.toml` allows its repository, and `scripts/lint.py` names the crates to raise when Cargo.lock has SoulKit in several versions.
+- `Tone::Done`: a command has changed something, for plugins that show this apart from what a command has found. In the default palette it has no colour of its own.
+
 ## 0.1.17 (2026-12-24)
 
 - `soulkit-protect` and `soulkit-protect-server`, new here: everything a plugin that protects places needs around its own rules. From an event to the question "may this subject do this here?", from the answer to the refusal, handlers that rest while nothing needs them, who enters and leaves, effects on players, and answers for other plugins that ask the server. They come from SoulGuard with their history; [section 12 of the design](docs/architecture.md#12-protecting-places) describes them. Plugins that do not name them compile and link nothing of them.

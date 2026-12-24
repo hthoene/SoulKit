@@ -1,0 +1,21 @@
+[package]
+name = "tour"
+description = "The second example of SoulKit: a plugin that uses Warps, the first one."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+soulkit = { workspace = true, features = ["commands"] }
+soulkit-api.workspace = true
+soulkit-server.workspace = true
+warps-api = { path = "../warps-api" }
+
+[lints]
+workspace = true

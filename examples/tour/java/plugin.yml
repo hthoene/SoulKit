@@ -1,0 +1,8 @@
+name: WarpsVisitor
+version: 1.0.0
+main: soulkit.example.WarpsVisitor
+api-version: '1.21'
+description: Uses Warps from Java, for scripts/interface.py.
+commands:
+  visit:
+    description: Uses the interface of Warps.

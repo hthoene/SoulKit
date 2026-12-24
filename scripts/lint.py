@@ -19,6 +19,8 @@ FOREIGN = re.compile(
     re.IGNORECASE,
 )
 FOREIGN_FILES = (".java", ".class", ".jar", ".kt")
+# Our own Java code: a plugin that calls ours, to try the interface from there.
+OWN_JAVA = "examples/tour/java/"
 # The library knows no plugin; in the repository of a plugin there is no library.
 PLUGINS = re.compile(r"soul(edit|guard|plots)", re.IGNORECASE)
 LIBRARY = "crates/soulkit"
@@ -104,7 +106,7 @@ def check_files():
     listed = run("git", "ls-files", "--cached", "--others", "--exclude-standard").splitlines()
     for path in listed:
         file = ROOT / path
-        if path.endswith(FOREIGN_FILES):
+        if path.endswith(FOREIGN_FILES) and not (path.startswith(OWN_JAVA) and path.endswith(".java")):
             problem(path, "no Java code or archives in this repository")
         if not file.is_file() or path.startswith("docs/") or path in ("LICENSE", "scripts/lint.py"):
             continue

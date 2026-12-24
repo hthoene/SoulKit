@@ -70,7 +70,7 @@ And `lang/en_us.json`: `{ "dice.roll.help": "Rolls a die.", "dice.roll.done": "Y
 
 ## Where to go on
 
-- [`examples/warps`](examples/warps) is a whole plugin with arguments of its own, settings, saving, data per player and tests. Copy it to start one. `scripts/package.sh` builds its packages into `dist/`, `scripts/server.py run` starts a server with it.
+- [`examples/warps`](examples/warps) is a whole plugin with arguments of its own, settings, saving, data per player and tests. It also offers functions to other plugins, described in [`examples/warps-api`](examples/warps-api). Copy it to start one. `scripts/package.sh` builds its packages into `dist/`, `scripts/server.py run` starts a server with it.
 - `cargo doc --open` is the reference; each module begins with an example.
 - The [design](docs/architecture.md) says what belongs into the library, what will come, and what counts as a breaking change. [CHANGELOG.md](CHANGELOG.md) says what changed.
 
@@ -78,11 +78,12 @@ And `lang/en_us.json`: `{ "dice.roll.help": "Rolls a die.", "dice.roll.done": "Y
 |---|---|
 | `soulkit` | commands, settings, messages, positions, files, data per player; knows no server and is tested without one. Features: `commands` and `config` (on), `testing` for `dev-dependencies` |
 | `soulkit-server` | the connection to Soulshale, and its SDK as `soulkit_server::sdk` |
+| `soulkit-api` | for plugins that call others or are called: requests, answers, refusals, events and orders as types, the same on both sides |
 | `soulkit-protect` | only for plugins that protect places: what is done there, by whom, and the question whether it may be; without a server |
 | `soulkit-protect-server` | asks such a plugin before something happens on the server, and prevents what it refuses |
 
 ## Check
 
-`scripts/quick-check.sh` checks what a change can break, `scripts/check.sh` everything, `scripts/server.py test` the example on a real server; `scripts/bench.sh` measures the hot paths. You need [Rust](https://rustup.rs) (the toolchain of `rust-toolchain.toml` installs itself), `cargo-deny`, git, bash and Python 3.11 or newer. The rules are in the [conventions](docs/CONVENTIONS.md).
+`scripts/quick-check.sh` checks what a change can break, `scripts/check.sh` everything, `scripts/server.py test` the example on a real server, `scripts/interface.py` two plugins that use each other; `scripts/bench.sh` measures the hot paths. You need [Rust](https://rustup.rs) (the toolchain of `rust-toolchain.toml` installs itself), `cargo-deny`, git, bash and Python 3.11 or newer. The rules are in the [conventions](docs/CONVENTIONS.md).
 
 Licensed under the [Apache License 2.0](LICENSE).

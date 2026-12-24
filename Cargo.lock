@@ -471,6 +471,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "soulkit-api"
+version = "0.5.0"
+dependencies = [
+ "criterion",
+ "soulkit",
+ "soulkit-api",
+ "soulshale-plugin",
+]
+
+[[package]]
 name = "soulkit-protect"
 version = "0.5.0"
 dependencies = [
@@ -495,6 +505,7 @@ version = "0.5.0"
 dependencies = [
  "serde_json",
  "soulkit",
+ "soulkit-api",
  "soulshale-plugin",
  "soulshale-wasm-guest",
 ]
@@ -629,6 +640,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
+name = "tour"
+version = "0.5.0"
+dependencies = [
+ "soulkit",
+ "soulkit-api",
+ "soulkit-server",
+ "warps-api",
+]
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -657,7 +678,17 @@ dependencies = [
  "serde",
  "serde_json",
  "soulkit",
+ "soulkit-api",
  "soulkit-server",
+ "warps-api",
+]
+
+[[package]]
+name = "warps-api"
+version = "0.5.0"
+dependencies = [
+ "soulkit",
+ "soulkit-api",
 ]
 
 [[package]]

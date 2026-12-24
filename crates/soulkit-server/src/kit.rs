@@ -152,11 +152,6 @@ impl<A: App> Kit<A> {
         names.register(load, &Arc::new(runner))
     }
 
-    /// Finds out which names the server gave the plugin. Belongs into `enable`.
-    pub fn enable(&self) -> Result<()> {
-        self.names.get().map_or(Ok(()), |names| names.keep_ours())
-    }
-
     /// Runs one of the plugin's commands as if a player had typed it, such as for a click in a
     /// menu: `line` is `/warp home`, whatever other plugins answer to that name. Permissions are
     /// asked as always. Runs where the player is.

@@ -1,11 +1,13 @@
 //! Descriptions of commands. Registration, permissions, usage and help are derived from them.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::{Debug, Formatter, Write as _};
 use std::marker::PhantomData;
 
 use super::App;
 use super::args::{Param, Role};
+use super::caller::Caller;
 use super::run::{Outcome, Run};
 use crate::message::Message;
 
@@ -217,13 +219,22 @@ impl<A: App, R> Command<A, R> {
 
     /// The whole line as shown to players: `/group [place] name <pattern> [count=1]`.
     pub fn syntax(&self) -> String {
+        self.syntax_with(None)
+    }
+
+    /// The same with the defaults that hold for a sender.
+    pub fn syntax_for(&self, caller: &dyn Caller<A>) -> String {
+        self.syntax_with(Some(caller))
+    }
+
+    fn syntax_with(&self, caller: Option<&dyn Caller<A>>) -> String {
         let typed = match (self.group, self.before(), self.names.first()) {
             (Some(group), Some(before), Some(name)) => {
                 format!("{} [{}] {name}", group.typed(), before.name)
             }
             _ => self.typed(),
         };
-        typed + &self.usage()
+        typed + &self.usage_with(caller)
     }
 
     /// The argument in front of its name, see [`Before`](super::Before).
@@ -234,6 +245,10 @@ impl<A: App, R> Command<A, R> {
 
     /// The arguments behind the name as shown to players: `<pattern> [count=1] [-a] [-m <mask>]`.
     pub fn usage(&self) -> String {
+        self.usage_with(None)
+    }
+
+    fn usage_with(&self, caller: Option<&dyn Caller<A>>) -> String {
         let mut usage = String::new();
         for param in self.params {
             let name = param.name;
@@ -241,7 +256,12 @@ impl<A: App, R> Command<A, R> {
             let _ = match param.shape.role() {
                 Role::Required => write!(usage, " <{name}>"),
                 Role::Optional => write!(usage, " [{name}]"),
-                Role::Default(text) => write!(usage, " [{name}={text}]"),
+                Role::Default(text) => {
+                    let text = caller
+                        .and_then(|caller| param.shape.left_out(caller))
+                        .unwrap_or(Cow::Borrowed(text));
+                    write!(usage, " [{name}={text}]")
+                }
                 Role::Many => write!(usage, " [{name}…]"),
                 Role::Switch(letter) => write!(usage, " [-{letter}]"),
                 Role::Setting(letter) => write!(usage, " [-{letter} <{name}>]"),

@@ -89,7 +89,7 @@ pub fn show<A: App, R>(
             if !command.is_shown(|node| caller.may(node)) {
                 return Err(Message::new("common.unknown-command").into());
             }
-            explain(command)
+            explain_to(command, caller)
         }
     })
 }
@@ -106,7 +106,9 @@ pub fn list<A: App, R: 'static>(
         .filter(|command| command.is_shown(|node| caller.may(node)))
         .collect();
     shown.sort_by_cached_key(|command| command.typed().trim_start_matches('/').to_owned());
-    page(title, &shown, number, again, |command| overview(command))
+    page(title, &shown, number, again, |command| {
+        overview(command, caller)
+    })
 }
 
 /// The answer to a group typed without a command: all of its commands the sender may use.
@@ -123,23 +125,31 @@ pub fn group<A: App, R>(
     }
     shown.sort_by_key(|command| command.names);
     let title = Message::new("common.help.group").arg(group.typed());
-    let lines = shown.into_iter().map(overview);
+    let lines = shown.into_iter().map(|command| overview(command, caller));
     std::iter::once(title.tone(Tone::Neutral).heading())
         .chain(lines)
         .collect()
 }
 
 /// A command in one line.
-fn overview<A: App, R>(command: &'static Command<A, R>) -> Message {
+fn overview<A: App, R>(command: &'static Command<A, R>, caller: &dyn Caller<A>) -> Message {
     Message::new("common.help.line")
-        .arg(usage(command))
+        .arg(usage_for(command, caller))
         .arg(command.help())
         .tone(Tone::Neutral)
 }
 
 /// How a command is typed; a click puts it into the chat field.
 pub fn usage<A: App, R>(command: &Command<A, R>) -> Message {
-    let (typed, usage) = (command.typed(), command.syntax());
+    colored(command, &command.syntax())
+}
+
+/// The same with the defaults that hold for a sender.
+pub fn usage_for<A: App, R>(command: &Command<A, R>, caller: &dyn Caller<A>) -> Message {
+    colored(command, &command.syntax_for(caller))
+}
+
+fn colored<A: App, R>(command: &Command<A, R>, usage: &str) -> Message {
     let is_bracket = |c: char| "<>[]".contains(c);
     let parts = usage.split_inclusive(is_bracket).flat_map(|part| {
         let name = part.trim_end_matches(is_bracket);
@@ -149,12 +159,24 @@ pub fn usage<A: App, R>(command: &Command<A, R>) -> Message {
     let is_empty = |part: &Message| matches!(&part.content, Content::Text(text) if text.is_empty());
     Message::join(parts.filter(|part| !is_empty(part)))
         .tone(Tone::Accent)
-        .click(Click::Suggest(format!("{typed} ")))
+        .click(Click::Suggest(format!("{} ", command.typed())))
 }
 
 /// Everything about a command: usage, aliases, arguments, flags, permission.
 pub fn explain<A: App, R>(command: &'static Command<A, R>) -> Vec<Message> {
-    let mut lines = vec![usage(command), command.help().tone(Tone::Quiet)];
+    explained(command, usage(command))
+}
+
+/// The same with the defaults that hold for a sender.
+pub fn explain_to<A: App, R>(
+    command: &'static Command<A, R>,
+    caller: &dyn Caller<A>,
+) -> Vec<Message> {
+    explained(command, usage_for(command, caller))
+}
+
+fn explained<A: App, R>(command: &'static Command<A, R>, usage: Message) -> Vec<Message> {
+    let mut lines = vec![usage, command.help().tone(Tone::Quiet)];
     let aliases: Vec<String> = command
         .names
         .iter()

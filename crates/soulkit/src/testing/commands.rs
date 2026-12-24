@@ -402,7 +402,8 @@ fn first<'r, 'l, A: App>(roots: &'r Roots<A>, line: &'l str) -> Option<(&'r Root
 }
 
 /// Checks the descriptions of all commands: names are unique and single words, in a group also
-/// several, permissions are well formed, letters of flags are unique, defaults fit `who`; and all texts: those the
+/// several, permissions are well formed, letters of flags are unique, defaults fit `who`, settings
+/// they come from have a name and a comment of their own; and all texts: those the
 /// commands and the Rust files below `source` ask for exist, and no other does.
 ///
 /// # Panics
@@ -415,6 +416,8 @@ pub fn check_commands<A: App, R>(
     source: impl AsRef<Path>,
 ) {
     check_names(commands);
+    #[cfg(feature = "config")]
+    check_presets(commands);
     for command in all(commands) {
         let typed = command.typed();
         let node = command.permission;
@@ -474,6 +477,23 @@ fn check_names<A: App, R>(commands: Commands<A, R>) {
             let names = group.names.iter().chain(group.familiar);
             names.for_each(|name| take("", name));
         }
+    }
+}
+
+#[cfg(feature = "config")]
+fn check_presets<A: App, R>(commands: Commands<A, R>) {
+    let mut known = BTreeMap::new();
+    let params = all(commands).flat_map(|command| command.params);
+    for preset in params.filter_map(|param| param.shape.preset()) {
+        let name = preset.name();
+        let valid = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+        let is_name = !name.is_empty() && name.chars().all(valid);
+        assert!(is_name, "{name:?} is no name of a setting");
+        assert!(!preset.about().is_empty(), "{name} is not explained");
+        let says = (preset.shipped(), preset.about());
+        let before = known.insert(name, says);
+        let is_same = before.is_none_or(|before| before == says);
+        assert!(is_same, "the setting {name} is two different ones");
     }
 }
 

@@ -336,7 +336,7 @@ The library's own types work for every plugin: `impl<A: App> Kind<A> for Whole<T
 
 `Whole`, `Decimal`, `Choice`, `SWITCH`, `Word`, `Words`, `CommandLine`, `Radii`, `Coordinates`, `Offset`, `OneDirection`, `Directions`, `OneWorld`, `PAGE` as in SoulEdit; new: `OnePlayer`, an online player by name, with suggestions. SoulEdit looks it up by hand in `Call::whose`.
 
-Positions of an argument stay: `Required`, `Optional`, `Or`, `Many`, `Switch`, `Setting`, `Ignored`.
+Positions of an argument stay: `Required`, `Optional`, `Or`, `Preset`, `Many`, `Switch`, `Setting`, `Ignored`.
 
 Since 0.1.11 also: `SomePlayers`, players by name or UUID who need not be in the game, several with commas, `*` for everybody if the command allows it. It gives names only. `PlayerNames::look_up` goes on at once if all of them are in the game, else in a job, where `Caller::find_player` asks the server and Mojang's service. One unknown name stops the whole command.
 
@@ -363,6 +363,17 @@ A group typed without a command shows its list by itself.
 - The plugin's `Command::confirm(names, permission)` agrees. Then the body **runs again from its beginning, as the one who typed it**: permission, money and limits are checked once more. If it arrives with another stamp, the answer does not count. A body may ask several questions in a row, also in a job (`Call::agreement`).
 - `Kit` keeps at most one open question for each who is asked, for the seconds the question names. An own question replaces the open one. A question from somebody else never does: whoever is about to agree would otherwise agree to something they have not read. If the one who asked has left, nothing happens.
 - Without a question nothing is stored and no task runs.
+
+### 3.6 Defaults from the settings
+
+`Or(SIZE, "10")` is a default the plugin fixes. `Preset(SIZE, "10", "green-radius", "The radius of /green.")` is one an admin can change: type, shipped default, name and comment of the setting stand at the argument and nowhere else.
+
+- **The section** `Presets<A>` is a field of the plugin's `settings!`. It finds the presets in the descriptions of the commands, in their order, so a new one needs no second entry.
+- **The type checks the file:** a type of arguments that can be a preset is also a `Rule` whose value is the typed text. Range and wording of a mistake come from there, with file and line as for every setting.
+- **Compile time:** a command with a `Preset` compiles only if the plugin implements `HasPresets`, which says where its commands and its settings are. `check_commands` finds names used for two different settings.
+- **In force:** the value is looked up when an argument is missing, when usage or help is shown and when a player asks for suggestions. The server knows nothing of it, so a reload is enough.
+- **Limits of a sender:** `Kind::left_out` may cut a default, which nobody has typed, where `parse` would refuse it.
+- **Cost:** `Presets` holds only what differs from the shipped defaults. A plugin without presets has no more code or memory for them.
 
 ---
 
@@ -564,8 +575,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.14" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.14" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.15" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.15" }
 ```
 
 - Both crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

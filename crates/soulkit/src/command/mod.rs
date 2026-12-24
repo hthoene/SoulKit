@@ -74,6 +74,8 @@ pub mod kind;
 pub mod line;
 pub mod page;
 pub mod players;
+#[cfg(feature = "config")]
+pub mod preset;
 pub mod run;
 pub mod spec;
 pub mod suggest;
@@ -83,6 +85,8 @@ pub use caller::{About, Caller, OnlinePlayer, Sender};
 pub use fault::Fault;
 pub use kind::Kind;
 pub use line::Brackets;
+#[cfg(feature = "config")]
+pub use preset::Preset;
 pub use run::{Answer, Call, Failure, Job, Outcome, Run};
 pub use spec::{Command, Commands, Group};
 pub use suggest::Offers;
@@ -109,7 +113,7 @@ pub trait App: Sized + 'static {
 /// Declares the arguments of a command, `struct Input for MyPlugin { name: Type = Form, … }`:
 /// the structure, its description `PARAMS` for [`Command::takes`] and `read`, which fills it.
 ///
-/// The forms are [`Required`], [`Optional`], [`Or`], [`Many`], [`Switch`], [`Setting`],
+/// The forms are [`Required`], [`Optional`], [`Or`], [`Preset`], [`Many`], [`Switch`], [`Setting`],
 /// [`Ignored`] and [`Before`], which stands in front of the command; what they take is a [`Kind`].
 ///
 /// ```

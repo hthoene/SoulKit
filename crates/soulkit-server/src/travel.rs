@@ -328,6 +328,15 @@ impl Travel {
         }
     }
 
+    /// Ends the journey of a player as [`End::Stopped`], such as when its world is about to go. The
+    /// chunks it holds are let go. Whoever has been sent over already arrives.
+    pub fn stop(&self, player: u128) {
+        let way = self.0.lock().get(&player).map(|(_, way)| Arc::clone(way));
+        if let Some(way) = way {
+            way.end_until(Step::Waiting, End::Stopped);
+        }
+    }
+
     /// Whether a player is about to be somewhere else. Whoever still has to stand still is not.
     pub fn is_on_the_way(&self, player: u128) -> bool {
         let ways = self.0.lock();
@@ -924,6 +933,17 @@ mod tests {
     }
 
     #[test]
+    fn a_journey_can_be_stopped_from_outside() {
+        let travel = Travel::new();
+        let (_, ends) = begin(&travel.0, Duration::ZERO);
+        travel.stop(8);
+        assert!(travel.is_on_the_way(7));
+        travel.stop(7);
+        travel.stop(7);
+        assert_eq!(all(&ends), ["Stopped"]);
+    }
+
+    #[test]
     fn whoever_was_sent_over_is_not_too_late() {
         let travel = Travel::new();
         let (way, ends) = begin(&travel.0, Duration::from_secs(1));
@@ -932,6 +952,7 @@ mod tests {
         way.end_until(Step::Still, End::Gone);
         assert!(way.is_now(Step::Over) && travel.is_on_the_way(7));
         way.end_until(Step::Waiting, End::TooLong);
+        travel.stop(7);
         assert_eq!(all(&ends), [""; 0]);
         way.end_until(Step::Over, End::Refused);
         assert_eq!(all(&ends), ["Refused"]);

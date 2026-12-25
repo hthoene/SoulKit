@@ -44,7 +44,7 @@ use super::page::page;
 use super::run::{Failure, Run};
 use super::spec::{Command, Commands, Group, all, members, named};
 use super::suggest::Offers;
-use crate::message::{Click, Content, Message, Tone};
+use crate::message::{Click, Message, Tone};
 
 /// What somebody asks help about.
 pub enum Topic<A: App, R: 'static = Run<A>> {
@@ -74,7 +74,7 @@ pub fn show<A: App, R>(
 ) -> Result<Vec<Message>, Failure> {
     Ok(match topic {
         None => {
-            let title = Message::new("common.help.title").tone(Tone::Neutral);
+            let title = Message::new("common.help.title");
             list(title, all(commands), number, again, caller)?
         }
         Some(&Topic::Group(group)) => {
@@ -82,7 +82,6 @@ pub fn show<A: App, R>(
             let again = format!("{again} {}", name.trim_start_matches('/'));
             let members = members(commands, group);
             let title = Message::new("common.help.group").arg(name);
-            let title = title.tone(Tone::Neutral);
             list(title, members, number, &again, caller)?
         }
         Some(&Topic::Command(command)) => {
@@ -126,17 +125,12 @@ pub fn group<A: App, R>(
     shown.sort_by_key(|command| (command.names.is_empty(), command.names));
     let title = Message::new("common.help.group").arg(group.typed());
     let lines = shown.into_iter().map(|command| overview(command, caller));
-    std::iter::once(title.tone(Tone::Neutral).heading())
-        .chain(lines)
-        .collect()
+    std::iter::once(title.heading()).chain(lines).collect()
 }
 
 /// A command in one line.
 fn overview<A: App, R>(command: &'static Command<A, R>, caller: &dyn Caller<A>) -> Message {
-    Message::new("common.help.line")
-        .arg(usage_for(command, caller))
-        .arg(command.help())
-        .tone(Tone::Neutral)
+    Message::dotted([usage_for(command, caller), command.help()])
 }
 
 /// How a command is typed; a click puts it into the chat field.
@@ -150,14 +144,7 @@ pub fn usage_for<A: App, R>(command: &Command<A, R>, caller: &dyn Caller<A>) -> 
 }
 
 fn colored<A: App, R>(command: &Command<A, R>, usage: &str) -> Message {
-    let is_bracket = |c: char| "<>[]".contains(c);
-    let parts = usage.split_inclusive(is_bracket).flat_map(|part| {
-        let name = part.trim_end_matches(is_bracket);
-        let bracket = Message::text(&part[name.len()..]).tone(Tone::Label);
-        [Message::text(name), bracket]
-    });
-    let is_empty = |part: &Message| matches!(&part.content, Content::Text(text) if text.is_empty());
-    Message::join(parts.filter(|part| !is_empty(part)))
+    Message::text(usage)
         .tone(Tone::Accent)
         .click(Click::Suggest(format!("{} ", command.typed())))
 }
@@ -176,46 +163,29 @@ pub fn explain_to<A: App, R>(
 }
 
 fn explained<A: App, R>(command: &'static Command<A, R>, usage: Message) -> Vec<Message> {
-    let mut lines = vec![usage, command.help().tone(Tone::Quiet)];
-    let aliases: Vec<String> = command
-        .names
-        .iter()
-        .skip(1)
-        .chain(command.familiar)
-        .map(|name| format!("/{name}"))
+    let mut lines = vec![usage, command.help()];
+    let names = command.names.iter().skip(1).chain(command.familiar);
+    let aliases: Vec<_> = names
+        .map(|name| Message::typed(format!("/{name}")))
         .collect();
     if !aliases.is_empty() {
-        lines.push(
-            Message::new("common.help.aliases")
-                .arg(aliases.join(", "))
-                .tone(Tone::Quiet),
-        );
+        lines.push(Message::new("common.help.aliases").arg(Message::listed(aliases)));
     }
     for param in command.params {
-        let name = Message::text(param.name).tone(Tone::Accent);
         let kind = param.shape.kind().map(AnyKind::explain);
         let line = match (param.shape.role(), kind) {
             (Role::Ignored(_), _) => continue,
             (Role::Switch(letter) | Role::Setting(letter), kind) => {
-                let flag = Message::text(format!("-{letter}")).tone(Tone::Accent);
-                let line = Message::new("common.help.line")
-                    .arg(flag)
-                    .arg(command.flag_help(letter));
-                match kind {
-                    Some(kind) => Message::join([line, Message::text(" "), kind]),
-                    None => line,
-                }
+                let flag = Message::typed(format!("-{letter}"));
+                let help = command.flag_help(letter);
+                Message::dotted([flag, help].into_iter().chain(kind))
             }
-            (_, Some(kind)) => Message::new("common.help.line").arg(name).arg(kind),
+            (_, Some(kind)) => Message::dotted([Message::text(param.name).tone(Tone::Value), kind]),
             (_, None) => continue,
         };
-        lines.push(line.tone(Tone::Quiet));
+        lines.push(line);
     }
-    lines.push(
-        Message::new("common.help.permission")
-            .arg(command.permission)
-            .tone(Tone::Quiet),
-    );
+    lines.push(Message::new("common.help.permission").arg(command.permission));
     lines
 }
 
@@ -371,10 +341,10 @@ mod tests {
             lines("/zoo help", anna()),
             [
                 "Commands",
-                "/size – Size.",
-                "//size – Other.",
-                "/zoo feed [count=1] [-q] – Feeds the animals.",
-                "/zoo help [command] [-p <page>] – Lists or explains."
+                "/size · Size.",
+                "//size · Other.",
+                "/zoo feed [count=1] [-q] · Feeds the animals.",
+                "/zoo help [command] [-p <page>] · Lists or explains."
             ]
         );
         assert_eq!(lines("/zoo", anna()).len(), 3);
@@ -395,8 +365,8 @@ mod tests {
             "/zoo feed [count=1] [-q]",
             "Feeds the animals.",
             "Also: /f, /feedall",
-            "count – a whole number from 1 to 9",
-            "-q – Tells nobody.",
+            "count · a whole number from 1 to 9",
+            "-q · Tells nobody.",
             "Permission: zoo.feed",
         ];
         for name in ["z feed", "/zoo f", "feedall", "//feedall"] {

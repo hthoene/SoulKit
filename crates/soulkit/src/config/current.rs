@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use super::Section;
 use super::missing::{Missing, changed, missing};
+use super::renewed::{Renewal, renew};
 use super::section::VERSION_KEY;
 use crate::files::{self, NewFile, Problem};
 use crate::message::{Message, Tone};
@@ -145,7 +146,9 @@ impl<S: Section> Current<S> {
 pub fn load<S: Section>(path: &Path, name: &str) -> (S, Vec<Problem>) {
     match fs::read_to_string(path) {
         Ok(text) => {
-            let (settings, problems) = S::parse(name, &text);
+            let (text, renewal) = renewed::<S>(path, name, text);
+            let (settings, mut problems) = S::parse(name, &text);
+            problems.extend(renewal);
             let is_newer = problems.iter().any(|p| p.key == VERSION_KEY);
             let missing = missing(&text, &S::default().parts("")).filter(|_| !is_newer);
             let Some(Missing { keys, text: new }) = missing else {
@@ -155,7 +158,13 @@ pub fn load<S: Section>(path: &Path, name: &str) -> (S, Vec<Problem>) {
             let added = new.map(|new| add(path, &text, &new).map(|()| new));
             let (mut problems, notice) = match added {
                 // Their lines have moved.
-                Some(Ok(new)) => (S::parse(name, &new).1, "common.config.added"),
+                Some(Ok(new)) => {
+                    let notices = problems
+                        .into_iter()
+                        .filter(|p| p.is_notice() && p.line.is_none());
+                    let problems = S::parse(name, &new).1.into_iter().chain(notices);
+                    (problems.collect(), "common.config.added")
+                }
                 Some(Err(error)) => {
                     let failed = Problem::failed(name, &error);
                     let problems = problems.into_iter().chain([failed]);
@@ -168,6 +177,35 @@ pub fn load<S: Section>(path: &Path, name: &str) -> (S, Vec<Problem>) {
             (settings, problems)
         }
         Err(_) => read(path, name),
+    }
+}
+
+/// The text of a file, with the tables that have changed as a whole exchanged if an earlier version
+/// has written it, and what an admin should know about that.
+fn renewed<S: Section>(path: &Path, name: &str, text: String) -> (String, Vec<Problem>) {
+    let notice = |key: &'static str, args: String| {
+        let what = Message::new(key).arg(args).tone(Tone::Quiet);
+        Problem::of(name, what)
+    };
+    match renew::<S>(&text) {
+        Renewal::None => (text, Vec::new()),
+        Renewal::Unsure(keys) => {
+            let notice = notice("common.config.former", keys.join(", "));
+            (text, vec![notice])
+        }
+        Renewal::Done { text: new, lost } => {
+            let before = path.with_extension(format!("before-{}.toml", S::VERSION));
+            let kept = files::write(&before, text.as_bytes());
+            if let Err(error) = kept.and_then(|()| add(path, &text, &new)) {
+                return (text, vec![Problem::failed(name, &error)]);
+            }
+            let before = before.file_name().unwrap_or_default();
+            let before = before.to_string_lossy().into_owned();
+            let mut notices = vec![notice("common.config.renewed", before)];
+            let lost = lost.into_iter();
+            notices.extend(lost.map(|line| notice("common.config.lost", line)));
+            (new, notices)
+        }
     }
 }
 

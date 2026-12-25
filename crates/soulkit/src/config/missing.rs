@@ -100,6 +100,64 @@ pub(super) fn changed(text: &str, from: &[Part], to: &[Part]) -> Option<Changed>
     Some(Changed { text: result, left })
 }
 
+/// All values of a file as they stand there, by their whole keys. `None` if it is no TOML.
+pub(super) fn values(text: &str) -> Option<BTreeMap<String, String>> {
+    let leaves = leaves(text)?
+        .into_iter()
+        .filter(|leaf| !leaf.is_empty_table);
+    let value = |leaf: Leaf| Some((leaf.key, text.get(leaf.value..leaf.end)?.to_owned()));
+    leaves.map(value).collect()
+}
+
+/// The file with other values for settings it has. `None` if it lacks one.
+pub(super) fn replaced(text: &str, wanted: &[(String, String)]) -> Option<String> {
+    let mut leaves = leaves(text)?;
+    leaves.retain(|leaf| wanted.iter().any(|(key, _)| *key == leaf.key));
+    let mut new = text.to_owned();
+    // From the end, so that the places of the others stay.
+    for leaf in leaves.iter().rev() {
+        let (_, value) = wanted.iter().find(|(key, _)| *key == leaf.key)?;
+        new.replace_range(leaf.value..leaf.end, value);
+    }
+    (leaves.len() == wanted.len() && self::leaves(&new).is_some()).then_some(new)
+}
+
+/// The file with a table as it is shipped in place of its own, and these settings in it. A file
+/// without the table stays as it is. `None` if the table does not stand below one header.
+pub(super) fn exchange(
+    text: &str,
+    shipped: &[Part],
+    table: &str,
+    own: &[(String, String)],
+) -> Option<String> {
+    let file = Layout::of(text)?;
+    if !file.names(table) {
+        return Some(text.to_owned());
+    }
+    let at = file.block(table).filter(|&at| at > 0)?;
+    let block = &file.blocks[at];
+    let is_elsewhere = |leaf: &Leaf| {
+        let is_in_block = (block.head..block.end).contains(&leaf.start);
+        is_within(&leaf.key, table) != is_in_block
+    };
+    if file.leaves.iter().any(is_elsewhere) {
+        return None;
+    }
+    // From the end of the table before, with the comment above the header.
+    let start = file.blocks[at - 1].end;
+    let rest = text[..start].to_owned() + &text[block.end..];
+    let file = Layout::of(&rest)?;
+    let new = file.add(shipped, |part| {
+        (part.path == table).then(|| part.entries.iter().collect())
+    });
+    let settings = new.settings.clone();
+    let new = new.into_text(&file);
+    if !holds_all(&rest, &new, &settings) {
+        return None;
+    }
+    replaced(&new, own)
+}
+
 impl Layout<'_> {
     /// The settings `wanted` names of each table, with their places in the file. A table with an
     /// empty list gets its header.

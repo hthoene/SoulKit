@@ -57,15 +57,15 @@ macro_rules! api_settings {
                 /// Whether other plugins may use the functions of this one, and add things to it.
                 /// Without them it still answers whether something is allowed, fills in
                 /// placeholders and tells its events.
-                enabled: bool = true => $crate::config::Switch,
+                enabled: bool = true => $crate::config::Switch; mark(power),
                 /// The ids of plugins that may not, each in quotes.
                 denied_plugins: ::std::vec::Vec<::std::string::String> = ::std::vec::Vec::new()
-                    => $crate::config::List($crate::config::Text, 1000),
+                    => $crate::config::List($crate::config::Text, 1000); mark(power),
                 /// How many orders of one plugin may wait or run at a time. An order is what takes
                 /// longer than a moment.
-                max_open_orders: u32 = 64 => $crate::config::Whole(1, 10_000),
+                max_open_orders: u32 = 64 => $crate::config::Whole(1, 10_000); mark(careful),
                 /// Whether each change another plugin makes is a line in the log.
-                log_changes: bool = false => $crate::config::Switch,
+                log_changes: bool = false => $crate::config::Switch; mark(normal),
                 $($more)*
             }
         }

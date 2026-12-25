@@ -1,5 +1,6 @@
 //! The settings in force.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
@@ -8,7 +9,8 @@ use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use super::Section;
 use super::missing::{Missing, changed, missing};
 use super::renewed::{Renewal, renew};
-use super::section::VERSION_KEY;
+use super::section::{Entry, VERSION_KEY, is_within};
+use super::shape::{Counts, Shown};
 use crate::files::{self, NewFile, Problem};
 use crate::message::{Message, Tone};
 
@@ -38,9 +40,40 @@ use crate::message::{Message, Tone};
 #[derive(Debug)]
 pub struct Current<S> {
     path: PathBuf,
-    now: RwLock<Arc<S>>,
+    now: RwLock<Now<S>>,
     /// Held while the file is read or changed, so that no change is lost.
     file: Mutex<()>,
+}
+
+/// The settings twice. As long as nothing waits for the next start, both are the same.
+#[derive(Debug)]
+struct Now<S> {
+    /// Those in force.
+    live: Arc<S>,
+    /// As the file has them.
+    stored: Arc<S>,
+}
+
+impl<S: Section> Now<S> {
+    fn both(settings: S) -> Self {
+        let live = Arc::new(settings);
+        let stored = Arc::clone(&live);
+        Self { live, stored }
+    }
+}
+
+/// A setting that is not in force as the file has it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Difference {
+    /// Its whole key.
+    pub key: String,
+    /// The value in force.
+    pub live: Shown,
+    /// The value in the file.
+    pub stored: Shown,
+    /// When that one counts: after the next start, or as soon as the file is read again.
+    pub counts: Counts,
 }
 
 impl<S: Section> Current<S> {
@@ -49,28 +82,104 @@ impl<S: Section> Current<S> {
     pub fn open(path: PathBuf) -> (Self, Vec<Problem>) {
         let mut current = Self {
             path,
-            now: RwLock::default(),
+            now: RwLock::new(Now::both(S::default())),
             file: Mutex::default(),
         };
         let (settings, problems) = load(&current.path, &current.name());
-        current.now = RwLock::new(Arc::new(settings));
+        current.now = RwLock::new(Now::both(settings));
         (current, problems)
     }
 
     /// The settings as they are now, for once per command. Whoever keeps them does not see later
-    /// changes.
+    /// changes. What is marked `restart` is as it was at the start.
     pub fn get(&self) -> Arc<S> {
-        Arc::clone(&self.now.read().unwrap_or_else(PoisonError::into_inner))
+        let now = self.now.read().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(&now.live)
+    }
+
+    /// The settings as they were last read from the file or written into it, and as they will be
+    /// after the next start.
+    pub fn stored(&self) -> Arc<S> {
+        let now = self.now.read().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(&now.stored)
+    }
+
+    /// Which settings wait for the next start. Touches no files.
+    pub fn waiting(&self) -> Vec<Difference> {
+        let now = self.now.read().unwrap_or_else(PoisonError::into_inner);
+        let (live, stored) = (Arc::clone(&now.live), Arc::clone(&now.stored));
+        drop(now);
+        if Arc::ptr_eq(&live, &stored) {
+            return Vec::new();
+        }
+        differences(&*live, &*stored)
+    }
+
+    /// Which settings the file has otherwise than they are in force: those that wait for the next
+    /// start, and what somebody has written into the file since it was last read. What is wrong
+    /// with the file comes with it, and a setting that is wrong there is no difference. Changes
+    /// nothing. Touches files.
+    ///
+    /// ```
+    /// # let folder = soulkit::testing::folder("current-compare-example");
+    /// use soulkit::config::{Counts, Current, Shown, Switch, Whole};
+    ///
+    /// soulkit::settings! {
+    ///     /// Settings of the zoo.
+    ///     struct Zoo {
+    ///         /// Whether it is open.
+    ///         open: bool = true => Switch,
+    ///         /// Memory for the names of the animals.
+    ///         memory: u32 = 64 => Whole(1, 1024); unit "MB" restart,
+    ///     }
+    /// }
+    ///
+    /// let path = folder.join("config.toml");
+    /// let (settings, _) = Current::<Zoo>::open(path.clone());
+    /// std::fs::write(&path, "open = false\nmemory = 128")?;
+    /// let (differences, _) = settings.compare();
+    /// assert_eq!(differences.len(), 2);
+    ///
+    /// settings.reload();
+    /// assert!(!settings.get().open && settings.get().memory == 64);
+    /// let (differences, _) = settings.compare();
+    /// assert_eq!((&*differences[0].key, differences[0].counts), ("memory", Counts::Restart));
+    /// assert_eq!(differences[0].stored, Shown::Value("128".to_owned()));
+    /// # Ok::<(), std::io::Error>(())
+    /// ```
+    pub fn compare(&self) -> (Vec<Difference>, Vec<Problem>) {
+        let _file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
+        let text = match fs::read_to_string(&self.path) {
+            Ok(text) => text,
+            // It is written with the defaults when it is read again.
+            Err(error) if error.kind() == ErrorKind::NotFound => String::new(),
+            Err(error) => return (Vec::new(), vec![Problem::failed(self.name(), &error)]),
+        };
+        let (stored, problems) = S::parse(&self.name(), &text);
+        let wrong = problems.iter().filter(|problem| !problem.is_notice());
+        // The whole file, since it is no TOML.
+        if wrong.clone().any(|problem| problem.key.is_empty()) {
+            return (Vec::new(), problems);
+        }
+        let mut found = differences(&*self.get(), &stored);
+        found.retain(|one| !wrong.clone().any(|p| is_within(&p.key, &one.key)));
+        (found, problems)
     }
 
     /// Reads the file again. If anything is wrong, the old settings stay as a whole; a
     /// [notice](Problem::is_notice) alone holds nothing up. Adds nothing to a file, since somebody
-    /// may be editing it just now. Touches files.
+    /// may be editing it just now. What is marked `restart` stays as it is, and a notice names what
+    /// waits for the next start. Touches files.
     pub fn reload(&self) -> Vec<Problem> {
         let _file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
-        let (settings, problems) = read(&self.path, &self.name());
+        let (settings, mut problems) = read(&self.path, &self.name());
         if problems.iter().all(Problem::is_notice) {
             self.set(settings);
+            let waiting: Vec<_> = self.waiting().into_iter().map(|one| one.key).collect();
+            if !waiting.is_empty() {
+                let what = Message::new("common.config.waiting").arg(waiting.join(", "));
+                problems.push(Problem::of(self.name(), what.tone(Tone::Quiet)));
+            }
         }
         problems
     }
@@ -78,7 +187,8 @@ impl<S: Section> Current<S> {
     /// Changes settings, in the file as [`change`] does and in force, for a command that sets one.
     /// If a value is wrong or the file cannot be written, nothing changes and the problems say
     /// why. If only an unusual file has no place for a setting, it holds until the next start.
-    /// Touches files.
+    /// `make` gets the settings as the file has them. What is marked `restart` is written but not
+    /// in force yet, see [`waiting`](Self::waiting). Touches files.
     ///
     /// ```
     /// # let folder = soulkit::testing::folder("current-change-example");
@@ -97,7 +207,7 @@ impl<S: Section> Current<S> {
     /// ```
     pub fn change(&self, make: impl FnOnce(&mut S)) -> Vec<Problem> {
         let _file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
-        let from = self.get();
+        let from = self.stored();
         let mut to = S::clone(&from);
         make(&mut to);
         // As the file will say it, so the rules are asked, and sections with free names take over
@@ -125,13 +235,51 @@ impl<S: Section> Current<S> {
     }
 
     fn set(&self, settings: S) {
-        *self.now.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(settings);
+        let mut now = Now::both(settings);
+        let mut live = S::clone(&now.stored);
+        if live.hold(&self.get()) {
+            now.live = Arc::new(live);
+        }
+        *self.now.write().unwrap_or_else(PoisonError::into_inner) = now;
     }
 
     fn name(&self) -> String {
         let name = self.path.file_name().unwrap_or_default();
         name.to_string_lossy().into_owned()
     }
+}
+
+/// The settings that differ, in the order of the file.
+fn differences<S: Section>(live: &S, stored: &S) -> Vec<Difference> {
+    let entries = |settings: &S| -> Vec<(String, Entry)> {
+        let parts = settings.parts("").into_iter();
+        let entries = parts.flat_map(|part| {
+            let keys: Vec<_> = part.entries.iter().map(|entry| part.key(entry)).collect();
+            keys.into_iter().zip(part.entries)
+        });
+        entries.collect()
+    };
+    let mut before: BTreeMap<_, _> = entries(live).into_iter().collect();
+    let mut found = Vec::new();
+    for (key, entry) in entries(stored) {
+        let live = before.remove(&key);
+        if live.as_ref().is_some_and(|live| live.value == entry.value) {
+            continue;
+        }
+        found.push(Difference {
+            key,
+            live: live.map_or(Shown::Missing, |live| live.shown()),
+            stored: entry.shown(),
+            counts: entry.marks.counts,
+        });
+    }
+    found.extend(before.into_iter().map(|(key, entry)| Difference {
+        key,
+        live: entry.shown(),
+        stored: Shown::Missing,
+        counts: entry.marks.counts,
+    }));
+    found
 }
 
 /// Reads the settings of a file at the start; writes it first if there is none. `name` stands
@@ -315,10 +463,10 @@ pub fn reloaded(settings: &[Problem], texts: &[Problem]) -> Vec<Message> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::Whole;
+    use super::super::{Decimal, List, Named, Rule, Text, Whole};
     use super::*;
     use crate::settings;
-    use crate::testing::folder;
+    use crate::testing::{check_settings, folder};
 
     settings! {
         /// Settings.
@@ -488,6 +636,205 @@ mod tests {
         assert_eq!(current.change(|settings| settings.number = 7).len(), 1);
         assert_eq!(current.get().number, 6);
         assert_eq!(fs::read_to_string(&path).unwrap(), "number = ");
+    }
+
+    settings! {
+        /// A pool.
+        struct Pool {
+            /// Its depth.
+            depth: u8 = 2 => Whole(1, 9); restart,
+            /// Its share of salt.
+            salt: f64 = 0.5 => Decimal(0.0, 1.0); restart,
+            /// Its warmth.
+            warmth: u8 = 20 => Whole(0, 40),
+        }
+    }
+
+    settings! {
+        /// The baths.
+        struct Baths {
+            /// Memory.
+            memory: u8 = 1 => Whole(1, 9); restart unit "MB",
+            pool: Pool,
+            /// Pools with a name.
+            pools: Named<Pool> => pool,
+            /// For the back door.
+            password: String = String::new() => Text; secret,
+            /// The same as a number.
+            code: u32 = 0 => Whole(0, 9999); secret none(0) restart,
+        }
+    }
+
+    fn shown(differences: &[Difference]) -> Vec<String> {
+        let value = |shown: &Shown| match shown {
+            Shown::Value(value) => value.clone(),
+            Shown::Secret { is_set } => format!("secret {is_set}"),
+            Shown::Missing => "-".to_owned(),
+        };
+        let line = |one: &Difference| {
+            let (live, stored) = (value(&one.live), value(&one.stored));
+            format!("{} {live} {stored} {:?}", one.key, one.counts)
+        };
+        differences.iter().map(line).collect()
+    }
+
+    #[test]
+    fn what_needs_a_restart_waits_for_it() {
+        check_settings::<Baths>();
+        let text = Baths::default().text();
+        assert!(text.contains("\n# Memory.\n# Counts after a restart.\nmemory = 1\n"));
+        let path = folder("current-restart").join("config.toml");
+        let old = "memory = 2\n[pool]\ndepth = 3\n[pools.big]\ndepth = 8\n[pools.old]\ndepth = 7\n";
+        fs::write(&path, old).unwrap();
+        let (current, _) = Current::<Baths>::open(path.clone());
+        assert_eq!(current.compare(), (vec![], vec![]));
+
+        let new = "memory = 4\ncode = 77\n[pool]\ndepth = 5\nwarmth = 30\n[pools.big]\ndepth = 9\n\
+            [pools.new]\nwarmth = 10\n";
+        fs::write(&path, new).unwrap();
+        let by_hand = [
+            "memory 2 4 Restart",
+            "code secret false secret true Restart",
+            "pool.depth 3 5 Restart",
+            "pool.warmth 20 30 Now",
+            "pools.big.depth 8 9 Restart",
+            "pools.new.warmth - 10 Now",
+            "pools.old.depth 7 - Restart",
+        ];
+        assert_eq!(shown(&current.compare().0), by_hand);
+        assert_eq!(current.waiting(), []);
+
+        let problems = current.reload();
+        assert_eq!(problems.len(), 1);
+        assert!(problems[0].is_notice());
+        let waiting = [by_hand[0], by_hand[1], by_hand[2], by_hand[4], by_hand[6]];
+        assert_eq!(shown(&current.waiting()), waiting);
+        assert_eq!(shown(&current.compare().0), waiting);
+        let now = current.get();
+        assert_eq!((now.memory, now.code), (2, 0));
+        let depth = |name| now.pools.get_or_base(name).depth;
+        assert_eq!(
+            [depth("big"), depth("new"), depth("old"), depth("")],
+            [8, 3, 7, 3]
+        );
+        let warmth = |name| now.pools.get_or_base(name).warmth;
+        assert_eq!([warmth("big"), warmth("new"), warmth("")], [30, 10, 30]);
+        assert!(!now.pools.says("new", "depth"));
+
+        // A change begins with the file, and does not write what is in force until then.
+        let problems = current.change(|baths| {
+            assert_eq!(baths.memory, 4);
+            baths.memory = 5;
+            baths.pool.warmth = 31;
+        });
+        assert_eq!(problems, []);
+        let now = current.get();
+        assert_eq!((now.memory, now.pool.depth, now.pool.warmth), (2, 3, 31));
+        let text = fs::read_to_string(&path).unwrap();
+        let changed = new.replace("memory = 4", "memory = 5");
+        assert_eq!(text, changed.replace("warmth = 30", "warmth = 31"));
+
+        // The next start.
+        let (current, _) = Current::<Baths>::open(path.clone());
+        assert_eq!((current.get().memory, current.get().pool.depth), (5, 5));
+        assert_eq!(current.waiting(), []);
+        // Back to what is in force: nothing waits any more.
+        for memory in [6, 5] {
+            assert_eq!(current.change(|baths| baths.memory = memory), []);
+            assert_eq!(current.waiting().len(), usize::from(memory == 6));
+        }
+    }
+
+    #[test]
+    fn what_is_wrong_in_the_file_is_no_difference() {
+        let path = folder("current-compare-wrong").join("config.toml");
+        let (current, _) = Current::<Baths>::open(path.clone());
+        fs::write(&path, "memory = 100\npool.warmth = 30").unwrap();
+        let (differences, problems) = current.compare();
+        assert_eq!(shown(&differences), ["pool.warmth 20 30 Now"]);
+        assert_eq!((problems.len(), &*problems[0].key), (1, "memory"));
+        fs::write(&path, "memory = = 1").unwrap();
+        let (differences, problems) = current.compare();
+        assert_eq!((differences.len(), problems.len()), (0, 1));
+        fs::remove_file(&path).unwrap();
+        assert_eq!(current.compare(), (vec![], vec![]));
+        assert!(!path.exists());
+    }
+
+    /// Repeats what it does not like.
+    struct Loud;
+
+    impl Rule for Loud {
+        type Value = String;
+        fn read(&self, value: &super::super::Value<'_>) -> Result<String, Message> {
+            let text = Text.read(value)?;
+            let is_wrong = text.contains("wrong");
+            let what = Message::new("common.config.gone").arg(text.as_str());
+            if is_wrong { Err(what) } else { Ok(text) }
+        }
+        fn write(&self, value: &String) -> String {
+            Text.write(value)
+        }
+    }
+
+    settings! {
+        /// The back door.
+        struct Door {
+            /// Opens it.
+            key: String = String::new() => Loud; secret,
+            /// Opens it, too.
+            keys: Vec<String> = Vec::new() => List(Loud, 9); secret restart,
+            /// Who watches it.
+            guard: u8 = 1 => Whole(0, 9),
+        }
+    }
+
+    settings! {
+        /// Settings.
+        struct House {
+            door: Door,
+        }
+        renewed 2 {
+            "door" => &[("token", "\"\"", ""), ("guard", "2", "guard")],
+        }
+    }
+
+    #[test]
+    fn a_secret_comes_out_nowhere() {
+        const SECRET: &str = "hunter2";
+        let path = folder("current-secret").join("config.toml");
+        let mut all = Vec::new();
+        let mut note = |problems: &[Problem]| all.push(format!("{problems:?}"));
+        let old = format!("[door]\ntoken = '{SECRET}'\nkey = '{SECRET}'\n");
+        fs::write(&path, old).unwrap();
+        let (current, problems) = Current::<House>::open(path.clone());
+        assert_eq!(problems.len(), 2, "{problems:?}");
+        note(&problems);
+        assert_eq!(current.get().door.key, SECRET);
+
+        for text in [
+            format!("[door]\nkey = '{SECRET} again'\nkeys = ['{SECRET}']"),
+            format!("[door]\nkey = '{SECRET} is wrong'\nkeys = ['{SECRET} is wrong']"),
+            format!("[door]\nkey = {SECRET}"),
+            format!("[door]\nkey = '{SECRET}"),
+            format!("[door]\nkey = '{SECRET}' {SECRET}"),
+        ] {
+            fs::write(&path, text).unwrap();
+            let (differences, problems) = current.compare();
+            all.push(format!("{differences:?}"));
+            all.push(format!("{problems:?}"));
+            all.push(format!("{:?} {:?}", current.reload(), current.waiting()));
+        }
+        let problems = current.change(|house| house.door.key = format!("{SECRET} is wrong"));
+        all.push(format!(
+            "{problems:?} {current:?} {:?}",
+            current.stored().parts("")
+        ));
+        for text in &all {
+            assert!(!text.contains(SECRET), "{text}");
+        }
+        assert!(all.concat().contains("common.config.not-secret"));
+        assert_ne!(current.get().door.key, "");
     }
 
     #[test]

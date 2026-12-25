@@ -67,7 +67,7 @@ use super::fault::Fault;
 use super::kind::{AnyKind, Kind};
 use super::line::Token;
 use super::spec::{Commands, all};
-use crate::config::{Entry, Part, Reader, Rule, Section};
+use crate::config::{Entry, Mark, Marks, Part, Reader, Rule, Section};
 
 /// An argument like [`Or`](super::Or) whose default is a setting: its type, the text that counts
 /// when neither the sender nor the admin says something, the name of the setting, and its comment
@@ -259,7 +259,10 @@ impl<A: HasPresets> Section for Presets<A> {
         let entry = |preset: &dyn AnyPreset| {
             let text = self.changed(preset.name()).unwrap_or(preset.shipped());
             let value = preset.rule().write(&text.to_owned());
+            // It can only be what anybody may type.
             Entry::new(preset.name(), preset.about(), value)
+                .with_shape(preset.rule().shape())
+                .with_marks(Marks::of(Mark::Normal))
         };
         let entries = declared::<A>().into_iter().map(entry).collect();
         vec![Part::new(path, Self::ABOUT, entries)]

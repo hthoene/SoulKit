@@ -67,6 +67,17 @@ impl<'a> Reader<'a> {
         rule.take(self, key, into);
     }
 
+    /// The same for a secret one: what is wrong with it is told without the rule's words, which
+    /// could repeat it.
+    #[doc(hidden)]
+    pub fn read_secret<R: Rule>(&mut self, key: &str, into: &mut R::Value, rule: &R) {
+        let before = self.problems.len();
+        self.read(key, into, rule);
+        for problem in self.problems.iter_mut().skip(before) {
+            problem.what = Message::new("common.config.not-secret");
+        }
+    }
+
     /// The value of exactly this key.
     pub(super) fn value<T>(
         &mut self,

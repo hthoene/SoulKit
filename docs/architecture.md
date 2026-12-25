@@ -429,6 +429,19 @@ settings! {
 This gives the structure with typed fields, its defaults, the reading with key and line of each mistake, and the text of the shipped file with the comments. Keys are the field names with hyphens, or with `#[underscores]` exactly the field names. **[T]** for structure, defaults, reading, nesting and text.
 
 - **`Rule`** says what a value may be: `Switch`, `Whole`, `Decimal`, `Choice`, `Text`, `Id`, `List(rule, most)`, `Table(rule, most)` for entries with free names such as limit groups. A plugin adds its own by implementing `Rule` with `read` and `write`.
+- **`Rule::shape`** says what the rule allows, as a `Shape`: `Switch`, `Whole` and `Decimal` with their ends, `Text` with its length, `Word`, `Id`, `Color`, `Style`, `List` and `Table` with what is in them. An own rule that does not say it is `Checked`: programs treat its value as the text in the file and let `read` decide. `check_settings` compares shape and `read` at the edges of each range.
+- **Marks** say more about one setting, behind its rule and a semicolon, in any order: `=> Whole(-1, 9); restart unit "MB" none(-1)`.
+
+  | Mark | Says |
+  |---|---|
+  | `title "…"`, `unit "…"` | a name for people; what a number counts |
+  | `none(-1)` | the value that means "none", which the rule has to allow |
+  | `reload`, `restart` | when a new value counts, if not at once (4.2); the file says so above the setting |
+  | `secret` | a password or the like; nobody is shown it |
+  | `mark(normal)`, `careful`, `power`, `private`, `locked` | how much it gives power over; programs that let somebody change settings take a setting without it for `power` |
+
+  `Entry` has shape and marks for a page, SoulMCP and the reference. A section written by hand gives them with `Entry::with_shape` and `with_marks`.
+- **A secret** is in the file and in the settings themselves, nowhere else. `Entry::shown` says only whether there is one, and comparison, report, reference and `{:?}` go through it. A mistake in it has a text of its own, since the words of the rule could repeat the value. `Entry::value` is the text for the file and has it.
 - `config-version` is added by the library. With tables behind `renewed` a file without one gets it at the start; it counts as older if it names a setting that is gone. A version newer than the plugin knows is a mistake like any other.
 - `Section::parts()` lists the tables with key, comment and present value of each setting, for a reference in the documentation and for tests.
 - **Sections with free names:** `worlds: Named<World> => world_defaults` reads `[worlds.<name>]` for any name. What a section does not say is as in `world_defaults`, wherever that stands in the file; `Named::over(base)` takes the base from elsewhere, such as another file. `Named` remembers which settings a section says itself: only those are written, so a changed default still reaches all others. `pin` writes down what must not follow the defaults, `says` answers which ones a section has itself. `config::mistake` names the line of a key for mistakes that show only when several settings are asked.
@@ -443,6 +456,8 @@ This gives the structure with typed fields, its defaults, the reading with key a
 - **Settings that are gone:** `gone { "region-events" => "Why." }` behind the structure in `settings!` names a setting or a whole section earlier versions had, by its key in this section. A file that still has it is right: one notice names line and reason, in the main file, in those read over it and at a reload, and nothing is changed in the file. Its value is not looked at, so a setting that got another name keeps its old value nowhere.
 - A file can be read **over** existing values: `Settings::read_over(&base, …)`. SoulGuard's files per world hold only what differs. `load` and `load_part` read the files of a plugin that keeps its settings itself, and `read_part` refuses settings that exist only in the main file.
 - **A command changes a setting** with `Current::change(|settings| …)`: checked by the rules, written into the file, then in force. Only what differs is written, everything else in the file stays byte for byte. `config::change` does the writing alone, for a plugin that keeps its settings itself.
+- **What counts only after a restart** is marked `restart`. `Current::get` then goes on giving the value from the start, also after `reload` and `change`; `stored` has the settings as the file has them, `waiting` names what differs, and `reload` tells it in a notice. A change starts from the stored settings, so it never writes back what is merely still in force. Reading costs the same: `get` hands out one shared state, which is made when the file is read.
+- **`Current::compare`** reads the file without taking anything over and names what it has otherwise than what is in force, each with the time it counts. A value that is wrong in the file is a problem, no difference.
 - A wrong value never stops the server: at the start its default holds, at a reload the old settings stay.
 - Whoever reads settings on a hot path keeps what it needs in its own state; `Current::get` is meant for once per command.
 

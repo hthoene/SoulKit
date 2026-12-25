@@ -173,6 +173,34 @@ impl<S: Section> Section for Named<S> {
         }
     }
 
+    fn hold(&mut self, live: &Self) -> bool {
+        let mut is_held = self.base.hold(&live.base);
+        let names: BTreeSet<_> = self.sections.keys().chain(live.sections.keys()).collect();
+        let names: Vec<_> = names.into_iter().cloned().collect();
+        for name in names {
+            let mut value = self.get_or_base(&name).clone();
+            if !value.hold(live.get_or_base(&name)) {
+                continue;
+            }
+            is_held = true;
+            // It says itself what holds until then, unless the base says the same. That keeps a
+            // section somebody has taken out of the file.
+            let new = values(self.get_or_base(&name));
+            let base = values(&self.base);
+            let held = values(&value)
+                .into_iter()
+                .filter(|(key, value)| new.get(key) != Some(value) && base.get(key) != Some(value));
+            let held: Vec<_> = held.map(|(key, _)| key).collect();
+            if held.is_empty() && !self.sections.contains_key(&name) {
+                continue;
+            }
+            let one = self.section(&name);
+            one.value = value;
+            one.own.extend(held);
+        }
+        is_held
+    }
+
     fn parts(&self, path: &str) -> Vec<Part> {
         let mut all = Vec::new();
         for (name, one) in &self.sections {

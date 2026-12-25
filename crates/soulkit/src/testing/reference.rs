@@ -9,7 +9,7 @@ use crate::command::args::{Role, Shape};
 use crate::command::spec::{Command, Commands, SenderKind, all};
 use crate::command::{App, Group};
 #[cfg(feature = "config")]
-use crate::config::Section;
+use crate::config::{Entry, Section, Shown};
 use crate::message::Message;
 
 /// The variable that makes [`Reference::check`] write the page.
@@ -204,8 +204,12 @@ impl<'a> Reference<'a> {
                 self.line(&format!("\n{}", escaped(&about)));
             }
             let rows = part.entries.iter().map(|entry| {
-                let about = escaped(&one_line(entry.about));
-                [code(&entry.name), code(&entry.value), about]
+                let value = match entry.shown() {
+                    Shown::Secret { is_set: true } => "secret".to_owned(),
+                    // One that is not set is no secret.
+                    _ => code(&entry.value),
+                };
+                [code(&entry.name), value, about_setting(entry)]
             });
             self.table(["Setting", "Default", "What it does"], rows);
         }
@@ -299,6 +303,23 @@ fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// What a setting does, and behind it what its marks say.
+#[cfg(feature = "config")]
+fn about_setting(entry: &Entry) -> String {
+    let mut about = escaped(&one_line(entry.about));
+    if let Some(unit) = entry.marks.unit {
+        let _ = write!(about, " Unit: {}.", escaped(unit));
+    }
+    if let Some(none) = &entry.marks.none {
+        let _ = write!(about, " {}: none.", code(none));
+    }
+    let note = entry.marks.counts.note();
+    if !note.is_empty() {
+        let _ = write!(about, " **{note}**");
+    }
+    about
+}
+
 /// Text that Markdown shows as it is, but for code in it. Bars are left to the table.
 fn escaped(text: &str) -> String {
     let mut out = String::new();
@@ -311,4 +332,33 @@ fn escaped(text: &str) -> String {
         out.push(c);
     }
     out
+}
+
+#[cfg(all(test, feature = "config"))]
+mod tests {
+    use super::*;
+    use crate::config::{Text, Whole};
+
+    crate::settings! {
+        /// The zoo.
+        struct Zoo {
+            /// Animals at once.
+            animals: i32 = 9 => Whole(-1, 99); none(-1) unit "animals" restart,
+            /// Visitors at once.
+            visitors: i32 = 5 => Whole(0, 9),
+            /// For the back door.
+            password: String = "meow".to_owned() => Text; secret reload,
+        }
+    }
+
+    #[test]
+    fn the_marks_of_settings_are_shown() {
+        let mut page = Reference::plain("Zoo", "");
+        page.settings::<Zoo>();
+        let rows = "\
+            | `animals` | `9` | Animals at once. Unit: animals. `-1`: none. **Counts after a restart.** |\n\
+            | `visitors` | `5` | Visitors at once. |\n\
+            | `password` | secret | For the back door. **Counts after a reload.** |\n";
+        assert!(page.text.contains(rows), "{}", page.text);
+    }
 }

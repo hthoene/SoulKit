@@ -183,7 +183,7 @@ def trial(server):
     # Orders. Tour asks Warps while it hears that Warps makes one.
     start = server.order("later", 1)
     # A sandbox lets nobody in twice.
-    near = "warps: the plugin is running already" if server.warps_wasm else r"1 warps near \[stage\]"
+    near = "warps: the plugin is busy with the call this one comes from" if server.warps_wasm else r"1 warps near \[stage\]"
     expect("a question while Warps is in a call", f"tour makes the warp later, {near}", start)
     server.ends("later", "done", start)
     try_it("the end is known", "tour state", "tour State: done")

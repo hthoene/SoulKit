@@ -2,13 +2,13 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## Unreleased
+## 0.6.0 (2026-12-25)
 
 - New module `soulkit::report` for a file an admin can hand to whoever helps: versions, plugins and the settings that differ from the defaults, without names, addresses and paths. `soulkit_server::who::about_server` knows the server for it.
 - `soulkit_server::trouble` keeps the last kinds of errors for such a report. The library notes its own there, and `trouble::note` those of a plugin.
 - `files::time_name` makes a time part of the name of a file: `20260131-235959`.
 - `soulkit_server::api::LineEvent` tells events with lines of `key=value` in the plugin's own name, at once or a moment later, and says whether somebody hears them.
-- `Event::listen` of `soulkit-api` hears events with lines only from the plugin whose id their name begins with. Before, any plugin could fire them.
+- **Breaking:** `Event::listen` of `soulkit-api` hears events with lines only from the plugin whose id their name begins with. Before, any plugin could fire them.
 - What a command asks other plugins with an event of its own plugin (`is_refused`) is published in the plugin's name, too.
 - `worlds::find` with the id of a world takes 0.1 µs instead of 7: it no longer asks the server for everything about the world it has found. Functions for other plugins look up a world in each call.
 - A group can have one command without a name, which gets each line that begins with no name of the others: for names that only the running server knows, such as those other plugins add. `Runs::suggest_in` has to be there for its suggestions.

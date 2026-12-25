@@ -4,15 +4,26 @@
 //! Keys are written without the plugin's name; it is added where texts are looked up. Arguments
 //! are never interpreted, so a player's name or input cannot colour or fill in anything.
 //!
+//! How a message looks follows from its [`Tone`] alone, the same in every plugin:
+//!
+//! - What is put into a grey text is white: names, numbers, words. A text with arguments of its own
+//!   is grey again, and a whole sentence as an argument has to be [quiet](Tone::Quiet).
+//! - Of an [error](Tone::Error) the first sentence is red. What stands behind it, the way out, is grey.
+//! - What stands between backticks in a language file can be typed: ``Type `/zoo help` for more.``
+//!   It is gold, and a click puts it into the chat field if it begins with a slash. The console
+//!   shows no backticks.
+//!
 //! ```
 //! use soulkit::message::{Message, Tone};
 //!
-//! let going = Message::new("warp.going").arg("home").tone(Tone::Accent);
+//! let going = Message::new("warp.going").arg("home");
 //! let english = |key: &str| (key == "warp.going").then(|| "On your way to %s.".to_owned());
 //! assert_eq!(going.render(&english), "On your way to home.");
 //! ```
 
 use std::borrow::Cow;
+
+use crate::marks;
 
 /// A text of the language files with what stands for its `%s`, for errors of crates that show
 /// nothing themselves. Becomes a [`Message`] where it is shown.
@@ -59,36 +70,25 @@ pub enum Content {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Tone {
-    /// As the message around it; a whole message is a result: what a command has done or found.
+    /// As the message around it, or a value if it stands in a grey text. A whole message is a
+    /// text: what a command has done or found.
     #[default]
     Plain,
-    /// Something went wrong.
+    /// Something went wrong or is refused. Only the first sentence is red.
     Error,
-    /// The faulty place in what the player typed.
+    /// The faulty word or place in what the player typed.
     Marked,
-    /// Less important: hints, explanations.
+    /// Hints, explanations, and sentences within others.
     Quiet,
-    /// Something to notice or to click, such as the name of an entry in a list.
+    /// Something to click, such as an entry in a list.
     Accent,
-    /// Text that is neither a result nor a hint, such as what stands behind a name in a list.
-    Neutral,
     /// The title of a list, see [`Message::heading`].
     Heading,
-    /// What a value belongs to, and the brackets of a usage.
-    Label,
-    /// A value that stands out in its line.
+    /// A value: a number, a name, a place.
     Value,
-    /// A command that is named for the player to type or click.
+    /// A command or a word for the player to type or click, see [`Message::typed`].
     Command,
-    /// Where something is.
-    Place,
-    /// The name of something players have saved.
-    Saved,
-    /// The word in front of a message that stops somebody, such as a refusal.
-    Alert,
-    /// A command has changed something, in plugins that show this apart from what one has found.
-    Done,
-    /// The lines on both sides of a heading. Without a colour there are none.
+    /// What separates parts, see [`Message::dotted`].
     Line,
 }
 
@@ -152,6 +152,51 @@ impl Message {
     /// Several messages in a row.
     pub fn join(parts: impl IntoIterator<Item = Message>) -> Self {
         Self::of(Content::Parts(parts.into_iter().collect()))
+    }
+
+    /// What separates parts of a line, ` · `. In a language file it can stand as it is.
+    pub fn dot() -> Self {
+        Self::text(marks::DOT).tone(Tone::Line)
+    }
+
+    /// Parts of a line with ` · ` between them.
+    pub fn dotted(parts: impl IntoIterator<Item = Message>) -> Self {
+        let mut all = Vec::new();
+        for part in parts {
+            if !all.is_empty() {
+                all.push(Self::dot());
+            }
+            all.push(part);
+        }
+        Self::join(all)
+    }
+
+    /// Parts with commas between them.
+    pub fn listed(parts: impl IntoIterator<Item = Message>) -> Self {
+        let mut all = Vec::new();
+        for part in parts {
+            if !all.is_empty() {
+                all.push(Self::text(", "));
+            }
+            all.push(part);
+        }
+        Self::join(all)
+    }
+
+    /// Something to type as it stands. A click puts a command into the chat field, up to the first
+    /// `<` or `[`, where something of the player's own belongs. In a language file backticks do the
+    /// same.
+    pub fn typed(text: impl Into<String>) -> Self {
+        let text = text.into();
+        let click = text.starts_with('/').then(|| {
+            let own = text.find(['<', '[', '…']).unwrap_or(text.len());
+            Click::Suggest(text[..own].to_owned())
+        });
+        let message = Self::text(text).tone(Tone::Command);
+        match click {
+            Some(click) => message.click(click),
+            None => message,
+        }
     }
 
     const fn of(content: Content) -> Self {
@@ -223,7 +268,7 @@ impl Message {
             }
             Content::Parts(parts) => parts.iter().for_each(|part| part.write(pattern, out)),
             Content::Key(key, args) => match pattern(key) {
-                Some(text) => fill(&text, out, &mut |index, out| {
+                Some(text) => fill(&marks::without(&text), out, &mut |index, out| {
                     if let Some(arg) = args.get(index) {
                         arg.write(pattern, out);
                     }
@@ -235,7 +280,7 @@ impl Message {
 }
 
 /// Copies a pattern of a language file and calls `arg` for each `%s` and `%1$s`.
-fn fill(pattern: &str, out: &mut String, arg: &mut dyn FnMut(usize, &mut String)) {
+pub(crate) fn fill(pattern: &str, out: &mut String, arg: &mut dyn FnMut(usize, &mut String)) {
     let mut rest = pattern;
     let mut next = 0;
     while let Some((before, after)) = rest.split_once('%') {
@@ -317,6 +362,20 @@ mod tests {
             .arg(Message::new("inner").arg(7_u32));
         assert_eq!(message.render(&pattern), "100% of <7>, not a%s: a%s 5%");
         assert_eq!(Message::new("unknown").render(&pattern), "unknown");
+    }
+
+    #[test]
+    fn what_can_be_typed_stands_there_without_its_marks() {
+        let pattern = |_: &str| Some("Type `/feed %s` or `all`.".to_owned());
+        let message = Message::new("how").arg("cat");
+        assert_eq!(message.render(&pattern), "Type /feed cat or all.");
+        let click = |text: &str| Message::typed(text).click;
+        assert_eq!(click("/feed"), Some(Click::Suggest("/feed".to_owned())));
+        let open = Click::Suggest("/feed ".to_owned());
+        assert_eq!(click("/feed <animal> [count]"), Some(open));
+        assert_eq!(click("all"), None);
+        let dotted = Message::dotted(["a".into(), "b".into()]);
+        assert_eq!(dotted.render(&pattern), "a · b");
     }
 
     #[test]

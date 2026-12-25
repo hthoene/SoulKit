@@ -66,20 +66,54 @@
 //! let (zoo, problems) = Zoo::parse("config.toml", "open = false\n[lions]\nmeat = 5");
 //! assert!(!zoo.open && problems.len() == 1 && problems[0].is_notice());
 //! ```
+//!
+//! A table that gets other defaults or names as a whole stands behind that in `renewed`, with the
+//! new `config-version` and each [former setting](Former): its name, its default, and its name now.
+//! [`load`] then exchanges the table in an older file once. What an admin has set stays, the file as
+//! it was is kept beside it, and a notice says so:
+//!
+//! ```
+//! # use soulkit::config::Text;
+//! soulkit::settings! {
+//!     /// The look.
+//!     struct Look {
+//!         /// The colour of names.
+//!         name: String = "white".to_owned() => Text,
+//!     }
+//! }
+//!
+//! soulkit::settings! {
+//!     /// Settings of the zoo.
+//!     struct Zoo {
+//!         look: Look,
+//!     }
+//!     renewed 2 {
+//!         "look" => &[("title", "\"gold\"", "name"), ("line", "\"gray\"", "")],
+//!     }
+//! }
+//! # use soulkit::config::Section;
+//! # assert_eq!(Zoo::VERSION, 2);
+//! ```
 
 mod api;
 mod current;
+mod look;
 mod missing;
 mod named;
 mod reader;
+mod renewed;
 mod rule;
 mod section;
 
 pub use crate::files::Problem;
 pub use api::{Api, ApiSettings};
 pub use current::{Current, change, load, load_part, reloaded};
+pub use look::Colors;
+#[doc(hidden)]
+pub use look::look;
 pub use named::Named;
 pub use reader::{Reader, mistake};
+pub use renewed::{Former, Renewed};
 pub use rule::{
     ChatColor, ChatStyle, Choice, Decimal, Id, List, Rule, Switch, Table, Text, Value, Whole,
 };
@@ -100,16 +134,16 @@ pub use section::{Entry, Part, Section};
 #[macro_export]
 macro_rules! settings {
     ($(#[doc = $about:literal])* #[underscores] $vis:vis struct $name:ident { $($fields:tt)* }
-        $(gone { $($gone:tt)* })?
+        $(gone { $($gone:tt)* })? $(renewed $version:literal { $($renewed:tt)* })?
     ) => {
         $crate::__settings!(key_as_written; $(#[doc = $about])* $vis struct $name { $($fields)* }
-            $($($gone)*)?);
+            { $($($gone)*)? } $($version { $($renewed)* })?);
     };
     ($(#[doc = $about:literal])* $vis:vis struct $name:ident { $($fields:tt)* }
-        $(gone { $($gone:tt)* })?
+        $(gone { $($gone:tt)* })? $(renewed $version:literal { $($renewed:tt)* })?
     ) => {
         $crate::__settings!(key; $(#[doc = $about])* $vis struct $name { $($fields)* }
-            $($($gone)*)?);
+            { $($($gone)*)? } $($version { $($renewed)* })?);
     };
 }
 
@@ -121,13 +155,17 @@ macro_rules! __settings {
         $($(#[doc = $doc:literal])*
             $field:ident: $type:ty $(= $default:expr => $rule:expr)? $(=> $base:ident)?),*
         $(,)?
-    } $($gone:literal => $why:literal),* $(,)?) => {
+    } { $($gone:literal => $why:literal),* $(,)? }
+        $($version:literal { $($table:literal => $former:expr),* $(,)? })?
+    ) => {
         $(#[doc = $about])*
         #[derive(Clone, Debug, PartialEq)]
         #[allow(
             missing_docs,
+            clippy::doc_markdown,
             clippy::struct_excessive_bools,
-            reason = "a section is described at its type, and switches are independent"
+            reason = "a section is described at its type, its comments stand in a file, and switches \
+                      are independent"
         )]
         $vis struct $name { $($(#[doc = $doc])* $vis $field: $type),* }
 
@@ -139,6 +177,13 @@ macro_rules! __settings {
 
         impl $crate::config::Section for $name {
             const ABOUT: &'static str = concat!($($about, "\n"),*);
+            $(
+                const VERSION: u32 = $version;
+                const RENEWED: &'static [$crate::config::Renewed] = &[$($crate::config::Renewed {
+                    table: $table,
+                    former: $former,
+                }),*];
+            )?
 
             fn read(&mut self, reader: &mut $crate::config::Reader<'_>, path: &str) {
                 $(reader.gone(&$crate::config::key_as_written(path, $gone), $why);)*

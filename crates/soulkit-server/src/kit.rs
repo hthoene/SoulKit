@@ -128,6 +128,14 @@ impl<A: App> Kit<A> {
         }
     }
 
+    /// The name in front of answers, as the product writes it: `Zoo`. Without it the id stands
+    /// there. A plugin with a setting for it calls [`Texts::use_name`] as well.
+    #[must_use]
+    pub fn named(self, name: &str) -> Self {
+        self.shared.texts.use_name(name);
+        self
+    }
+
     /// Whether it answers to the names that can be switched off; it does unless told otherwise.
     #[must_use]
     pub const fn familiar(mut self, familiar: Familiar) -> Self {

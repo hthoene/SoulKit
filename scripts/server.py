@@ -214,7 +214,7 @@ def test_build(wasm):
     def ask(command, pattern):
         report("ok ", build, server.ask(command, pattern))
 
-    ask("warps", rf"{re.escape(VERSION)} \({build}\) on Soulshale {re.escape(release())} for Minecraft {GAME}")
+    ask("warps", rf"{re.escape(VERSION)} · {build} · Soulshale {re.escape(release())} for Minecraft {GAME}")
     ask("warps", "There are no warps yet")
     # A text of the library, and the marked line.
     ask("delwarp home", "delwarp home ← here")

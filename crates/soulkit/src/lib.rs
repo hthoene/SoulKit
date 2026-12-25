@@ -18,6 +18,7 @@
 //! | [`files`] | files that survive a crash |
 //! | [`records`] | a small file with data of the plugin for each player |
 //! | `report` | a file for whoever helps with a problem, without names, with the features `commands` and `config` |
+//! | [`marks`] | what stands between backticks in a language file, and the reason of a refusal |
 //! | [`uuid`] | UUIDs as texts |
 //! | `testing` | help for tests, with the feature `testing` |
 
@@ -30,6 +31,7 @@ pub mod config;
 pub mod files;
 #[cfg(feature = "foreign")]
 pub mod foreign;
+pub mod marks;
 pub mod message;
 pub mod palette;
 pub mod polygon;

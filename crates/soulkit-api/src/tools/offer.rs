@@ -7,8 +7,8 @@ use soulshale_plugin::calls::{ApiHandle, Call, Data, PluginKind};
 use soulshale_plugin::{Ctx, Load, Mode, Result as SdkResult, Serialized};
 
 use super::{
-    By, Caller, Description, Instead, MOST_BYTES, MOST_GUIDE, MOST_TOOLS, NAME, Tool, VERSION,
-    is_text, unsigned,
+    By, Caller, Description, Follow, Instead, MOST_BYTES, MOST_GUIDE, MOST_TOOLS, NAME, ORDER,
+    Progress, Tool, VERSION, is_text, unsigned,
 };
 use crate::extension::{DESCRIBE, name};
 use crate::function::Access;
@@ -97,6 +97,27 @@ impl<'l, P: Send + 'static, M: Threading<P>> Tools<'l, P, M> {
                 Ok(run(this, ctx, &caller, input)?.into_data())
             });
         self.description.tools.push(tool);
+        self
+    }
+
+    /// Says how far the orders are that the functions have answered with [`Instead::Order`], and stops
+    /// one if [`Follow::cancel`] is set. An id it does not know is refused with
+    /// [`Refused::not_found`]. Whoever follows an order asks about once a second, and once more for
+    /// its end, so keep that for some minutes. Whether the one who asks may know of the order is for
+    /// the plugin to say; nobody in a sandbox gets here unless the operator allows it.
+    pub fn orders(
+        mut self,
+        run: impl Fn(M::This<'_>, &Ctx<'_>, &Caller<'_>, Follow) -> Result<Progress, Instead>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Self {
+        self.offer = self
+            .offer
+            .named(ORDER, Access::Change, move |this, ctx, call| {
+                let (caller, follow) = asked(call, Access::Change, false)?;
+                Ok(run(this, ctx, &caller, follow)?.into_data())
+            });
         self
     }
 

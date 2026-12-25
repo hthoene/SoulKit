@@ -1,11 +1,41 @@
-# SoulKit
+<p align="center">
+  <img src="docs/assets/logo.svg" width="112" alt="SoulKit logo">
+</p>
 
-Shared building blocks for native [Soulshale](https://soulshale.org) plugins, written in Rust: commands, settings, messages, positions, safe files and data per player. A plugin describes each command and each setting once; reading, mistakes with their place, suggestions, help, the settings file and the registration at the server follow from that, for the native `.soul` package and for WASM from the same code.
+<h1 align="center">SoulKit</h1>
 
-| SoulKit | Oldest server | Rust |
-|---|---|---|
-| 0.5 | Soulshale 0.1.0-beta.39 for Minecraft 26.4.1 | 1.99 |
-| 0.1 to 0.4 | Soulshale 0.1.0-beta.37 for Minecraft 26.4.1 | 1.99 |
+<p align="center">
+  <b>Shared building blocks for Soulshale plugins.</b><br>
+  Commands, settings, messages, safe files and data per player, in Rust. Native and WASM from the same code.
+</p>
+
+<p align="center">
+  <a href="https://github.com/hthoene/SoulKit/tags"><img src="https://img.shields.io/github/v/tag/hthoene/SoulKit?sort=semver&label=version&color=e2ac3f" alt="Latest version"></a>
+  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-0.1.0--beta.39%20or%20newer-e2ac3f" alt="Needs Soulshale 0.1.0-beta.39 or newer"></a>
+  <img src="https://img.shields.io/badge/Minecraft-26.4.1-62b47a" alt="Minecraft 26.4.1">
+  <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/rust-1.99-dea584?logo=rust" alt="Rust 1.99"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0"></a>
+</p>
+
+<p align="center">
+  <a href="https://soulshale.org"><img src="https://img.shields.io/badge/website-soulshale.org-e2ac3f" alt="Website of Soulshale"></a>
+  <a href="docs/architecture.md"><img src="https://img.shields.io/badge/docs-in%20this%20repository-e2ac3f" alt="Documentation"></a>
+  <a href="https://discord.soulshale.org"><img src="https://img.shields.io/badge/Discord-join-5865f2?logo=discord&logoColor=white" alt="Discord"></a>
+</p>
+
+<p align="center">
+  <a href="#a-plugin">A plugin</a> ·
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#start-your-own">Start your own</a> ·
+  <a href="#crates">Crates</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="#help">Help</a>
+</p>
+
+> [!NOTE]
+> **For plugin developers.** SoulKit is no plugin and does nothing on a server by itself. It is young: below 1.0 a breaking change raises the middle number, so name a version as below and read the [changelog](CHANGELOG.md) before you take the next one.
+
+> **Built with AI.** SoulKit is developed with AI. A person decides what is changed and what is released, and every change has to pass the automatic checks first.
 
 ## A plugin
 
@@ -64,28 +94,99 @@ impl Plugin for DicePlugin {
 sdk::export_plugin!(DicePlugin);
 ```
 
-And `lang/en_us.json`: `{ "dice.roll.help": "Rolls a die.", "dice.roll.done": "You rolled %s." }`.
+`lang/en_us.json`:
 
-A player reads `Dice » You rolled 4.` in the colours of [all plugins](docs/chat-design.md).
+```json
+{ "dice.roll.help": "Rolls a die.", "dice.roll.done": "You rolled %s." }
+```
 
-`/roll x` now answers with "Not a whole number.", the line with the mistake marked, and `Usage: /roll [sides=6]`.
+A player who types `/roll` reads, in the colours of [all our plugins](docs/chat-design.md):
 
-## Where to go on
+```text
+Dice » You rolled 4.
+```
 
-- [`examples/warps`](examples/warps) is a whole plugin with arguments of its own, settings, saving, data per player and tests. It also offers functions to other plugins, described in [`examples/warps-api`](examples/warps-api). Copy it to start one. `scripts/package.sh` builds its packages into `dist/`, `scripts/server.py run` starts a server with it.
-- `cargo doc --open` is the reference; each module begins with an example.
-- The [design](docs/architecture.md) says what belongs into the library, what will come, and what counts as a breaking change. [CHANGELOG.md](CHANGELOG.md) says what changed.
+`/roll x` answers "Not a whole number.", with the mistake marked, and `Usage: /roll [sides=6]`.
+
+## What it does
+
+You describe each command and each setting once. The rest follows from that:
+
+- **Commands:** reading what was typed, mistakes with their place, suggestions, help and registration at the server.
+- **Settings:** a `config.toml` with explanations, checked, and carried over when defaults change.
+- **Messages:** one look for all plugins, and texts an operator can change or translate.
+- **Files and data per player** that survive a crash.
+- **Functions for other plugins,** and for AI agents, as types both sides share.
+- **Protection of places,** for plugins that need it.
+
+What a plugin does not use costs nothing while it runs.
+
+## Start your own
+
+Copy [`examples/warps`](examples/warps): a whole plugin with arguments of its own, settings, saving, data per player and tests. It also offers functions to other plugins, described in [`examples/warps-api`](examples/warps-api); [`examples/tour`](examples/tour) uses them.
+
+```sh
+scripts/package.sh            # its packages, in dist/
+scripts/server.py run         # a server with it
+```
+
+How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soulshale/blob/dev/docs/plugins.md).
+
+| SoulKit | Oldest server | Rust |
+|---|---|---|
+| 0.5 to 0.7 | Soulshale 0.1.0-beta.39 for Minecraft 26.4.1 | 1.99 |
+| 0.1 to 0.4 | Soulshale 0.1.0-beta.37 for Minecraft 26.4.1 | 1.99 |
+
+## Crates
 
 | Crate | Holds |
 |---|---|
-| `soulkit` | commands, settings, messages, positions, files, data per player; knows no server and is tested without one. Features: `commands` and `config` (on), `testing` for `dev-dependencies` |
-| `soulkit-server` | the connection to Soulshale, and its SDK as `soulkit_server::sdk` |
-| `soulkit-api` | for plugins that call others or are called: requests, answers, refusals, events and orders as types, the same on both sides |
-| `soulkit-protect` | only for plugins that protect places: what is done there, by whom, and the question whether it may be; without a server |
-| `soulkit-protect-server` | asks such a plugin before something happens on the server, and prevents what it refuses |
+| `soulkit` | Commands, settings, messages, positions, files, data per player; knows no server and is tested without one. Features: `commands` and `config` (on), `testing` for `dev-dependencies` |
+| `soulkit-server` | The connection to Soulshale, and its SDK as `soulkit_server::sdk` |
+| `soulkit-api` | For plugins that call others or are called: requests, answers, refusals, events and orders as types, the same on both sides |
+| `soulkit-protect` | Only for plugins that protect places: what is done there, by whom, and the question whether it may be; without a server |
+| `soulkit-protect-server` | Asks such a plugin before something happens on the server, and prevents what it refuses |
 
-## Check
+## Documentation
 
-`scripts/quick-check.sh` checks what a change can break, `scripts/check.sh` everything, `scripts/server.py test` the example on a real server, `scripts/interface.py` two plugins that use each other; `scripts/bench.sh` measures the hot paths. You need [Rust](https://rustup.rs) (the toolchain of `rust-toolchain.toml` installs itself), `cargo-deny`, git, bash and Python 3.11 or newer. The rules are in the [conventions](docs/CONVENTIONS.md).
+| Page | What is in it |
+|---|---|
+| `cargo doc --open` | The reference; each module begins with an example |
+| [Design](docs/architecture.md) | What belongs into the library, what will come, and what counts as a breaking change |
+| [Chat design](docs/chat-design.md) | One look for all messages |
+| [README design](docs/readme-design.md) | One look for the front pages of our repositories |
+| [Functions for agents](docs/tools.md) | The agreement by which a plugin offers functions to AI agents, in any language |
+| [Changelog](CHANGELOG.md) | What each version has brought |
 
-Licensed under the [Apache License 2.0](LICENSE).
+These pages describe `main`. Functions for agents whose work goes on after the answer come after 0.7.0.
+
+## Used by
+
+| | Plugin | What it is |
+|---|---|---|
+| <img src="https://raw.githubusercontent.com/hthoene/SoulEdit/main/docs/assets/logo.svg" width="32" alt=""> | [SoulEdit](https://github.com/hthoene/SoulEdit) | World editing: selections, brushes, schematics and undo |
+| <img src="https://raw.githubusercontent.com/hthoene/SoulGuard/main/docs/assets/logo.svg" width="32" alt=""> | [SoulGuard](https://github.com/hthoene/SoulGuard) | Region protection: who may build, use and fight where |
+| <img src="https://raw.githubusercontent.com/hthoene/SoulPlots/main/docs/assets/logo.svg" width="32" alt=""> | [SoulPlots](https://github.com/hthoene/SoulPlots) | Plots: worlds in which every player gets a place of their own |
+
+## Help
+
+- [Report a problem](https://github.com/hthoene/SoulKit/issues) or tell us what is missing
+- [Discord](https://discord.soulshale.org): questions and news about Soulshale and its plugins
+
+## Changing SoulKit
+
+You need [Rust](https://rustup.rs) (the toolchain of `rust-toolchain.toml` installs itself), `cargo-deny`, git, bash and Python 3.11 or newer.
+
+```sh
+scripts/quick-check.sh        # what a change can break, before every push
+scripts/check.sh              # everything
+scripts/server.py test        # the example on a real server
+scripts/interface.py          # two plugins that use each other
+scripts/bench.sh              # the hot paths
+```
+
+The rules are in the [conventions](docs/CONVENTIONS.md).
+
+## Licence
+
+[Apache License 2.0](LICENSE). SoulKit is not affiliated with Mojang or Microsoft.

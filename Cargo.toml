@@ -26,7 +26,9 @@ serde_json = "1.0.157"
 toml = { version = "1.2.3", default-features = false, features = ["std", "parse"] }
 # YAML piece by piece, each with its line, without a tree of the whole file.
 saphyr-parser = "0.4.1"
-# Protection: swaps a whole state while others read it, without a lock.
+# Folders: calls of the system without unsafe code of our own.
+rustix = { version = "1.1.7", default-features = false, features = ["std", "fs"] }
+# Swaps a whole state while others read it, without a lock.
 arc-swap = "1.9.5"
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
 

@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use super::section::{Entry, Part, VERSION_KEY, below, comment, is_within};
+use super::section::{Entry, Part, VERSION_ABOUT, VERSION_KEY, below, comment, is_within};
 
 /// What was missing in a file.
 #[derive(Debug)]
@@ -120,6 +120,17 @@ pub(super) fn replaced(text: &str, wanted: &[(String, String)]) -> Option<String
         new.replace_range(leaf.value..leaf.end, value);
     }
     (leaves.len() == wanted.len() && self::leaves(&new).is_some()).then_some(new)
+}
+
+/// A file without a `config-version` with this one. `None` if it is no TOML.
+pub(super) fn numbered(text: &str, version: u32) -> Option<String> {
+    let entry = Entry::named(VERSION_KEY.to_owned(), VERSION_ABOUT, version.to_string());
+    let first = [Part::new("", "", vec![entry])];
+    let file = Layout::of(text)?;
+    let new = file.add(&first, |part| Some(part.entries.iter().collect()));
+    let settings = new.settings.clone();
+    let new = new.into_text(&file);
+    holds_all(text, &new, &settings).then_some(new)
 }
 
 /// The file with a table as it is shipped in place of its own, and these settings in it. A file

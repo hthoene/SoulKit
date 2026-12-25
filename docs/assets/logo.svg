@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 200 200" role="img" aria-label="SoulKit">
+ <title>SoulKit</title>
+ <polygon points="100,18 134.5,38 100,58 65.5,38" fill="#e3b85c"/>
+ <polygon points="65.5,38 100,58 100,98 65.5,78" fill="#c08a2e"/>
+ <polygon points="134.5,38 100,58 100,98 134.5,78" fill="#8f6018"/>
+ <polygon points="61,100 95.5,120 61,140 26.5,120" fill="#e3b85c"/>
+ <polygon points="26.5,120 61,140 61,180 26.5,160" fill="#c08a2e"/>
+ <polygon points="95.5,120 61,140 61,180 95.5,160" fill="#8f6018"/>
+ <polygon points="139,100 173.5,120 139,140 104.5,120" fill="#e3b85c"/>
+ <polygon points="104.5,120 139,140 139,180 104.5,160" fill="#c08a2e"/>
+ <polygon points="173.5,120 139,140 139,180 173.5,160" fill="#8f6018"/>
+</svg>

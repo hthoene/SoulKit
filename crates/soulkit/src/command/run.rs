@@ -40,8 +40,8 @@ pub enum Outcome<A: App> {
     /// Keep the command until somebody has agreed to its question. A command gets there with
     /// [`Call::confirm`].
     Ask(Box<Asked<A>>),
-    /// Agree to the question that is open for the sender.
-    Confirm,
+    /// Agree to the question that is open for the sender, with its number if they have typed one.
+    Confirm(Option<u16>),
 }
 
 impl<A: App> Outcome<A> {
@@ -58,7 +58,7 @@ impl<A: App> Debug for Outcome<A> {
             Self::Later(_) => f.write_str("Later"),
             Self::Own(_) => f.write_str("Own"),
             Self::Ask(asked) => f.debug_tuple("Ask").field(asked).finish(),
-            Self::Confirm => f.write_str("Confirm"),
+            Self::Confirm(number) => f.debug_tuple("Confirm").field(number).finish(),
         }
     }
 }
@@ -314,7 +314,7 @@ impl Said {
             caller,
             command,
             line: &self.line,
-            agreement: &self.agreement.at_start(),
+            agreement: &self.agreement.at_start(caller.sender()),
         };
         match (command.run)(&mut reader, &call) {
             Err(Failure::Typed(fault)) if reader.is_before(&fault) => Err(fault),

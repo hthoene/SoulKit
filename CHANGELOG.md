@@ -8,7 +8,20 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - Wind asks for each candle it puts out on its own, with `Action::Explode` as before and the candle in `Case::what`. A policy that does not look at it answers as before. `Catalog::is_candle` tells candles.
 - Whoever may not ride on is not put down beyond the border in a WASM build either: the server sets riders down beside their vehicle at once, without telling the plugin whose call it was.
 - The effects somebody has are read with the call for them (`soulshale.entities` 1.34) and no longer out of the data of the whole player.
+- An event with lines of `key=value` can be told with fields as well, under a second name, so that plugins in Java and other languages hear it: `Event::and_fields` gives the name, `soulkit_server::api::BothForms` tells both, `Kit::asks` does it for what commands ask other plugins. The reference describes the one with fields.
+- `Event` is `Copy`, and `Event::read` reads the lines of one.
+- New shared file `scripts/java.py`: the Open Bukkit Layer and the jar of an example in Java, for trials on real servers. `scripts/interface.py` needs only `JAVA_HOME` for its plugin in Java now.
 - New module `soulkit::map_color`: what the numbers look like that blocks have on maps.
+- A `config.toml` without `config-version` gets it at the start if the plugin has tables behind `renewed`. Colours the plugin has added itself are no longer called defaults of an earlier version. Such a file counts as older only if it names a setting that is gone, and its former defaults are then exchanged once, as in a file with a version. What an admin has set stays.
+- **Breaking for whoever calls functions for agents:** `tools::Answer` has a third case, `Order`: the work goes on after the answer. `Tools::orders` and `Instead::Order` offer such work, `tools::follow_later` asks how far it is or stops it. The agreement `<plugin>:tools` is version 1.1 with this; functions and their answers can no longer have the name `order`.
+- A question can want a number of three digits that it shows: `Question::numbered`, with `Command::confirm_number` as the command that agrees. `Question::only` with `confirm::Whom` says which senders are asked at all.
+- **Breaking for whoever does without `Kit`:** `Outcome::Confirm` holds the number the sender has typed, `Waiting::take` takes it and answers with what they are told, and `Asked::drawn` gives a question its number before it is shown.
+- `Wake`, handlers that rest while nobody needs them, has moved from `soulkit-protect-server` to `soulkit-server`, for plugins that protect nothing. The old names stay.
+- `State`, a state that is read without a lock and replaced as a whole, has moved from `soulkit-protect` to `soulkit` with the feature `state`, for plugins that protect nothing. The old names stay.
+- `Kit::also` gives a first word further names an admin has chosen, and `command::spec::name_also` does it without `Kit`.
+
+- New module `soulkit::folders`, with the feature `folders`, for whole folders of any size: `Work` copies, measures and deletes them piece by piece, so that the caller sets the speed, shows progress and can stop at any time; `rename`, `flush_rename` and `write` keep what they have done after a loss of power; `can_rename` tells whether two places lie on the same disk. Links are never followed. Where the disk can share content between files, a copy writes nothing. The feature brings the crate `rustix` along on Linux and macOS.
+- `testing::Tree` keeps folders in memory for tests of such work. It can be cut off at any change, `cut_everywhere` does so at each, and it knows what a killed program or a loss of power leaves behind.
 
 ## 0.7.0 (2026-12-25)
 

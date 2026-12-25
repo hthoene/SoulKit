@@ -141,8 +141,9 @@ impl<S: Section> Current<S> {
 /// Settings the file does not have, because they came with a later version of the plugin, are
 /// added with comment and default where the shipped file has them, and a
 /// [notice](Problem::is_notice) names them. Everything else stays byte for byte. A setting that is
-/// commented out, `# delay-seconds = 3`, does not come back. A file that is no TOML or belongs to
-/// a newer version of the plugin is left alone.
+/// commented out, `# delay-seconds = 3`, does not come back. If tables have changed as a whole, a
+/// file without a `config-version` gets one. A file that is no TOML or belongs to a newer version of
+/// the plugin is left alone.
 pub fn load<S: Section>(path: &Path, name: &str) -> (S, Vec<Problem>) {
     match fs::read_to_string(path) {
         Ok(text) => {
@@ -189,9 +190,17 @@ fn renewed<S: Section>(path: &Path, name: &str, text: String) -> (String, Vec<Pr
     };
     match renew::<S>(&text) {
         Renewal::None => (text, Vec::new()),
-        Renewal::Unsure(keys) => {
-            let notice = notice("common.config.former", keys.join(", "));
-            (text, vec![notice])
+        Renewal::Kept { text: new, former } => {
+            let is_changed = new != text;
+            let failed = is_changed
+                .then(|| add(path, &text, &new))
+                .and_then(Result::err);
+            let text = if failed.is_none() { new } else { text };
+            let notices = (!former.is_empty())
+                .then(|| notice("common.config.former", former.join(", ")))
+                .into_iter();
+            let failed = failed.map(|error| Problem::failed(name, &error));
+            (text, notices.chain(failed).collect())
         }
         Renewal::Done { text: new, lost } => {
             let before = path.with_extension(format!("before-{}.toml", S::VERSION));
@@ -407,6 +416,55 @@ mod tests {
             }
             assert_eq!(fs::read_to_string(&path).unwrap(), text);
         }
+    }
+
+    settings! {
+        /// Colours.
+        struct Colors {
+            /// Names.
+            name: u8 = 1 => Whole(0, 9),
+            /// Texts.
+            text: u8 = 2 => Whole(0, 9),
+        }
+    }
+
+    settings! {
+        /// Settings.
+        struct Colored {
+            colors: Colors,
+        }
+        renewed 2 {
+            "colors" => &[("name", "5", "name"), ("text", "2", "text"), ("line", "6", "")],
+        }
+    }
+
+    #[test]
+    fn a_file_without_a_version_gets_it_at_the_first_start() {
+        let path = folder("current-unnumbered").join("config.toml");
+        let backup = path.with_extension("before-2.toml");
+        let old = "[colors]\nname = 5\ntext = 2\nline = 6\n";
+        let own = "[colors]\nname = 5\ntext = 3\n";
+        for (text, first, colors) in [
+            ("", vec!["common.config.added"], (1, 2)),
+            (own, vec![], (5, 3)),
+            (old, vec!["common.config.renewed"], (1, 2)),
+        ] {
+            fs::write(&path, text).unwrap();
+            for expected in [first, vec![]] {
+                let (current, problems) = Current::<Colored>::open(path.clone());
+                let now = current.get().colors.clone();
+                assert_eq!((now.name, now.text), colors, "{text}");
+                assert_eq!(problems.len(), expected.len(), "{text}: {problems:?}");
+                for (problem, key) in problems.iter().zip(expected) {
+                    assert!(problem.message().render(&|_| None).contains(key), "{text}");
+                }
+                let new = fs::read_to_string(&path).unwrap();
+                assert_eq!(new.matches("config-version = 2").count(), 1, "{new}");
+                assert!(text != own || new.ends_with(own), "{new}");
+            }
+            assert_eq!(backup.exists(), text == old);
+        }
+        assert_eq!(fs::read_to_string(backup).unwrap(), old);
     }
 
     #[test]

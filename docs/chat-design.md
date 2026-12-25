@@ -31,12 +31,12 @@ There are no others. In particular, green does not stand for success, and a valu
 2. **The text is grey, the values in it are white.** Units and punctuation belong to the text.
 3. **Gold in the text is a promise:** it can be clicked, or typed as it stands. A click that changes something only puts the command into the chat field; one that shows something or turns a page may run it. Pointing at it says in grey what the click does.
 4. **Refusals and mistakes are red,** with the faulty word underlined. The way out behind it is grey again, with the command in gold.
-5. **Lists and answers of several lines:** only the first line has the name. It is the title in white, with the page behind it if there is more than one. The lines below are indented by two spaces. Parts of a line are separated by ` · `. No frames and no lines of dashes.
+5. **Lists and answers of several lines:** only the first line has the name. It is the title in white, with the page behind it if there is more than one. The lines below are indented by two spaces. Parts of a line are separated by ` · `. No frames and no lines of dashes. An answer with several sections may have subtitles, in white and indented like the other lines.
 6. **Pages:** a last line with `‹ previous page · next page ›`, only with what exists.
 7. **Above the hotbar** stands only the short text, without the name.
-8. **One message is one short sentence** in plain words. No bold or italic text, no capitals for emphasis, no brackets around words, no exclamation marks, no emojis.
+8. **One message is one short sentence** in plain words. No bold or italic text, no capitals for emphasis, no brackets around words, no exclamation marks, no emojis. Two uses of brackets are fine: usage lines keep `<name>` for what is required and `[name]` for what is optional, and round brackets may hold a short addition to a value in a status page.
 9. **What people write stays as they wrote it:** the chat, greetings, texts of operators. Messages of the game itself (Vanilla) stay as they are.
-10. **The console and logs** get the same text without colours, and without the name where the log line names the plugin already.
+10. **The console and logs** get the same text without colours, and without the name where the log line names the plugin already. Answers of the server itself keep `Soulshale »` there, as their log line names nobody.
 11. **Colours and name can be changed** in the configuration; these are the defaults.
 
 ## In a plugin with SoulKit

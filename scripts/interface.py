@@ -13,73 +13,27 @@ The environment can name something else to use:
 
   SOULSHALE    the program of the server; without it the release `server.py` names
   WASM_LAYER   the folder of a WebAssembly layer to use instead of the server's own
-  OPENBUKKIT   the folder `build/dist` of a built Open Bukkit Layer; without it there is no Java
-  JAVA_HOME    a JDK the Open Bukkit Layer runs on
+  JAVA_HOME    a JDK of version 25 or newer; without it there is no plugin in Java
 
 `cost` tells what a call takes, as an upper bound: look at the load beside it.
 """
 
-import hashlib
 import json
 import os
 import pathlib
 import re
-import shutil
 import subprocess
 import sys
 import threading
-import urllib.request
 import zipfile
 
-from project import ROOT, TARGET
-from server import CACHE, Server, report
+import java
+from project import ROOT
+from server import Server, report
 
 PAIRS = ["native-native", "wasm-native", "native-wasm", "wasm-wasm"]
 JAVA_SOURCES = ROOT / "examples/tour/java"
-# What the plugin in Java is compiled against, out of the list the layer brings along.
-NEEDED = re.compile(r"io\.papermc\.paper:paper-api|net\.kyori:")
-JARS = "https://repo.papermc.io/repository/maven-public"
 ORDER_OVER = re.compile(r"the end of (\S+): (.*)")
-
-
-def java_libraries(layer):
-    """The interfaces the layer has, downloaded once and checked."""
-    with zipfile.ZipFile(layer / "plugins/openbukkit/openbukkit.jar") as package:
-        listed = package.read("libraries.txt").decode().splitlines()
-    CACHE.mkdir(parents=True, exist_ok=True)
-    for group, name, version, sha256 in (re.split("[: ]", l)[:4] for l in listed if NEEDED.match(l)):
-        file = CACHE / f"{name}-{version}.jar"
-        if not file.exists():
-            url = f"{JARS}/{group.replace('.', '/')}/{name}/{version}/{file.name}"
-            with urllib.request.urlopen(url) as answer:
-                content = answer.read()
-            if hashlib.sha256(content).hexdigest() != sha256:
-                sys.exit(f"{url}: another SHA-256 than expected")
-            file.write_bytes(content)
-        yield str(file)
-
-
-def java_plugin(layer):
-    """Compiles the plugin in Java, with the library of the layer in its jar."""
-    library = next(layer.glob("openbukkit-plugin-apis-*.jar"))
-    path = os.pathsep.join([str(library), *java_libraries(layer)])
-    out = TARGET / "java"
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True)
-    javac = pathlib.Path(os.environ["JAVA_HOME"]) / "bin/javac"
-    subprocess.run(
-        [javac, "--release", "21", "-nowarn", "-proc:none", "-cp", path, "-d", out,
-         JAVA_SOURCES / "WarpsVisitor.java"], check=True,
-    )  # fmt: skip
-    jar = TARGET / "WarpsVisitor.jar"
-    with zipfile.ZipFile(jar, "w") as package, zipfile.ZipFile(library) as shared:
-        package.write(JAVA_SOURCES / "plugin.yml", "plugin.yml")
-        for file in out.rglob("*.class"):
-            package.write(file, file.relative_to(out))
-        for name in shared.namelist():
-            if name.endswith(".class"):
-                package.writestr(name, shared.read(name))
-    return jar
 
 
 class Trial(Server):
@@ -99,7 +53,7 @@ class Trial(Server):
             del files["plugins/wasm"]
         self.has_java = bool(visitor) and pair == "native-native"
         if self.has_java:
-            files["plugins"] += [pathlib.Path(os.environ["OPENBUKKIT"]) / "plugins/openbukkit", visitor]
+            files["plugins"] += [java.layer(), visitor]
         self.start(f"interface-{pair}", files)
 
     def expect(self, what, pattern, start, seconds=10):
@@ -231,7 +185,7 @@ def trial(server):
     try_it("one order too many", "tour open more 1", "Warps refuses, limit: ")
     server.ends("only", "done", start)
     if server.has_java:
-        java(server)
+        try_java(server)
 
     # In the sandbox 50 ms are the end of a call.
     calls = 200 if server.tour_wasm else 20_000
@@ -273,7 +227,7 @@ def starts_first(server, first, second):
                 new.writestr(name, content)
 
 
-def java(server):
+def try_java(server):
     try_it, expect = server.try_it, server.expect
     adds = "warpsvisitor adds 2 kinds of places"
     expect("an extension in Java", adds, 0)
@@ -295,10 +249,9 @@ def main():
     if not os.environ.get("SKIP_BUILD"):
         for plugin in ("examples/warps", "examples/tour"):
             subprocess.run([ROOT / "scripts/package.sh"], check=True, env=os.environ | {"PLUGIN": plugin})
-    layer = os.environ.get("OPENBUKKIT")
-    visitor = java_plugin(pathlib.Path(layer)) if layer else None
+    visitor = java.plugin(JAVA_SOURCES) if java.is_there() else None
     if not visitor:
-        report("without OPENBUKKIT there is no plugin in Java")
+        report("without JAVA_HOME there is no plugin in Java")
     failed = {}
 
     def one(pair):

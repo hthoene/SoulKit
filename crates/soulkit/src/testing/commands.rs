@@ -321,8 +321,8 @@ impl<A: App> Debug for Typed<A> {
 }
 
 /// Types a line, with its slash, and gives the answer. Work off the tick is done at once. The
-/// command that agrees to a question does so if `who` has asked themselves; for a question to
-/// another player the answer also has what that player sees, and [`agree`] is their answer.
+/// command that agrees to a question does so if `who` has asked themselves; the number of a
+/// question is always 123. For a question to another player the answer also has what that player sees, and [`agree`] is their answer.
 ///
 /// # Panics
 ///
@@ -372,26 +372,31 @@ fn settle<A: App>(
             Outcome::Reply(lines) => (lines, None),
             Outcome::Own(effect) => (Vec::new(), Some(effect)),
             Outcome::Ask(asked) => {
+                let asked = Box::new(asked.drawn(23));
                 let mut lines = asked.lines(commands);
                 assert!(lines.len() > 1, "no command agrees to the question");
                 lines.splice(0..0, asked.told());
                 who.question.open(asked);
                 (lines, None)
             }
-            Outcome::Confirm => {
+            Outcome::Confirm(number) => {
                 let asked = who.question.take();
                 let (own, others): (Option<_>, _) = match asked {
                     Some(asked) if asked.question().asked().is_none() => (Some(asked), None),
                     other => (None, other),
                 };
-                if let Some(asked) = own {
-                    outcome = asked.agreed(who);
-                    continue;
-                }
-                if let Some(asked) = others {
+                let told = match own {
+                    Some(asked) if asked.fits(number) => {
+                        outcome = asked.agreed(who);
+                        continue;
+                    }
+                    Some(_) => "common.confirm.number",
+                    None => "common.confirm.nothing",
+                };
+                if let Some(asked) = own.or(others) {
                     who.question.open(asked);
                 }
-                (vec![Message::new("common.confirm.nothing")], None)
+                (vec![Message::new(told)], None)
             }
             Outcome::Later(job) => {
                 outcome = job(who).unwrap_or_else(|failure| panic!("unexplained: {failure:?}"));

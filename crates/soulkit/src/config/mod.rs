@@ -70,7 +70,8 @@
 //! A table that gets other defaults or names as a whole stands behind that in `renewed`, with the
 //! new `config-version` and each [former setting](Former): its name, its default, and its name now.
 //! [`load`] then exchanges the table in an older file once. What an admin has set stays, the file as
-//! it was is kept beside it, and a notice says so:
+//! it was is kept beside it, and a notice says so. A file without a `config-version` counts as older
+//! if it names a setting that is gone, and gets the version in any case:
 //!
 //! ```
 //! # use soulkit::config::Text;

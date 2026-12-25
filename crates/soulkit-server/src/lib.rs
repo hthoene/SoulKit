@@ -11,6 +11,7 @@
 //! | [`soon`] | saving once for many changes |
 //! | [`players`] | data for each player, in memory and as files |
 //! | [`trouble`] | what went wrong last, for a report |
+//! | [`wake`] | handlers that rest while nobody needs them |
 //! | [`who`] | what the server knows about whoever typed a command |
 //! | [`worlds`] | worlds and positions between the SDK and `soulkit` |
 //! | [`target`] | the difference between native and WASM |
@@ -65,6 +66,7 @@ pub mod soon;
 pub mod target;
 pub mod texts;
 pub mod trouble;
+pub mod wake;
 pub mod who;
 pub mod worlds;
 
@@ -80,4 +82,5 @@ pub use soon::{Soon, Wait};
 pub use soulshale_plugin as sdk;
 pub use target::by_target;
 pub use texts::Texts;
+pub use wake::Wake;
 pub use who::Who;

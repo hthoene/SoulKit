@@ -35,7 +35,7 @@ pub trait Interface {
     /// Describes a function.
     fn function<Q: Value, A: Value>(&mut self, function: &Function<Q, A>);
 
-    /// Describes an event with fields.
+    /// Describes an event with fields. Of one that is told in both forms, the one with fields.
     fn event<E: Value>(&mut self, event: &Event<E>);
 }
 
@@ -56,8 +56,16 @@ impl Interface for Reference<'_> {
     }
 
     fn event<E: Value>(&mut self, event: &Event<E>) {
-        let (name, about) = (code(event.name()), event.about().trim());
-        self.text(&format!("\n### {name}\n\n{about}"));
+        let about = event.about().trim();
+        match event.with_fields() {
+            Some(fields) => {
+                let (name, lines) = (code(fields.name()), code(event.name()));
+                self.text(&format!(
+                    "\n### {name}\n\n{about} The same as {lines}, which has lines."
+                ));
+            }
+            None => self.text(&format!("\n### {}\n\n{about}", code(event.name()))),
+        }
         self::form(self, "Fields", &E::form());
     }
 }

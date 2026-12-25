@@ -1,7 +1,9 @@
 //! A plugin's commands, texts and data tied together.
 
 use std::cell::OnceCell;
+use std::collections::hash_map::RandomState;
 use std::fmt;
+use std::hash::BuildHasher as _;
 use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
@@ -9,7 +11,7 @@ use std::time::{Duration, Instant};
 use soulkit::command::confirm::{Asked, Waiting};
 use soulkit::command::players::{KnownPlayer, NoPlayer};
 use soulkit::command::run::{self, Outcome};
-use soulkit::command::spec::{Familiar, Slashes, all, roots};
+use soulkit::command::spec::{Familiar, Slashes, all, name_also, roots};
 use soulkit::command::suggest::{Suggestions, suggest_in};
 use soulkit::command::{
     About, App, Caller, Command, Commands, Group, OnlinePlayer, Sender, caller::View,
@@ -18,10 +20,12 @@ use soulkit::command::{
 use soulkit::files::Problem;
 use soulkit::message::{Message, Tone};
 use soulkit::pos::BlockPos;
+use soulkit_api::Value;
 use soulshale_plugin::{
     Ctx, Error, Load, Mode, Owner, Result, Uuid, data_dir, error, raw, scheduler,
 };
 
+use crate::api::BothForms;
 use crate::register::{Names, Runs, Source};
 use crate::texts::Texts;
 use crate::who::{self, Who};
@@ -63,11 +67,15 @@ type Own<A> = Box<dyn Fn(Sender) -> <A as App>::Own + Send + Sync>;
 type Perform<A> =
     Box<dyn Fn(<A as App>::Effect, &Ask<'_, A>) -> Result<Vec<Message>> + Send + Sync>;
 
+/// Asks other plugins with an event of this plugin; what comes back is whether one refuses.
+type Asks = Box<dyn Fn(Option<&Ctx<'_>>, &str) -> Result<bool> + Send + Sync>;
+
 /// A plugin's commands, texts and data tied together. See the example of the [crate].
 pub struct Kit<A: App> {
     shared: Arc<Shared<A>>,
     familiar: Familiar,
     slashes: Slashes,
+    also: Vec<(&'static str, Vec<String>)>,
     names: OnceLock<Arc<Names<A>>>,
 }
 
@@ -79,6 +87,8 @@ struct Shared<A: App> {
     commands: Commands<A>,
     /// Commands that go on after somebody has agreed.
     waiting: Mutex<Waiting<A>>,
+    /// The event commands ask with that has a second form, and its name.
+    asks: OnceLock<(&'static str, Asks)>,
     started: Instant,
 }
 
@@ -120,10 +130,12 @@ impl<A: App> Kit<A> {
                 perform: Box::new(perform),
                 commands,
                 waiting: Mutex::default(),
+                asks: OnceLock::new(),
                 started: Instant::now(),
             }),
             familiar: Familiar::With,
             slashes: Slashes::AsNamed,
+            also: Vec::new(),
             names: OnceLock::new(),
         }
     }
@@ -133,6 +145,16 @@ impl<A: App> Kit<A> {
     #[must_use]
     pub fn named(self, name: &str) -> Self {
         self.shared.texts.use_name(name);
+        self
+    }
+
+    /// What commands ask other plugins with this event goes out in both forms. One event for each
+    /// plugin; the first counts.
+    #[must_use]
+    pub fn asks<E: Value + 'static>(self, event: BothForms<E>) -> Self {
+        let asks: Asks = Box::new(move |ctx, lines| event.ask(ctx, lines));
+        // The first counts.
+        let _ = self.shared.asks.set((event.name(), asks));
         self
     }
 
@@ -150,11 +172,23 @@ impl<A: App> Kit<A> {
         self
     }
 
+    /// Further names an admin has chosen for a first word, without the slash: with `warp` and
+    /// `["go"]` it also answers to `/go`. A name the plugin has already, or another plugin, stays
+    /// with it.
+    #[must_use]
+    pub fn also(mut self, name: &'static str, others: Vec<String>) -> Self {
+        self.also.push((name, others));
+        self
+    }
+
     /// Registers texts, permissions, commands and suggestions. Belongs into `load`.
     pub fn load<P: Send + 'static, M: Mode<P>>(&self, load: &mut Load<P, M>) -> Result<()> {
         self.shared.texts.register_own()?;
         self.log(&self.shared.read_texts());
-        let roots = roots(all(self.shared.commands), self.familiar, self.slashes);
+        let mut roots = roots(all(self.shared.commands), self.familiar, self.slashes);
+        for (name, others) in &self.also {
+            name_also(&mut roots, name, others);
+        }
         let names = self.names.get_or_init(|| Arc::new(Names::new(roots)));
         let runner = Runner(Arc::clone(&self.shared));
         names.register(load, &Arc::new(runner))
@@ -215,7 +249,7 @@ impl<A: App> Shared<A> {
                 })?;
             }
             Outcome::Ask(asked) => self.ask(*asked, ask),
-            Outcome::Confirm => self.confirm(ask)?,
+            Outcome::Confirm(number) => self.confirm(number, ask)?,
             // There is no other in this version.
             _ => {}
         }
@@ -243,6 +277,8 @@ impl<A: App> Shared<A> {
 
     /// Keeps a command until its question is answered, and asks it.
     fn ask(&self, asked: Asked<A>, ask: &Ask<'_, A>) {
+        // Its keys are random and others each time.
+        let asked = asked.drawn(RandomState::new().hash_one(self.now()));
         let (me, lines, told) = (ask.who.sender(), asked.lines(self.commands), asked.told());
         let by = asked.question().asked().cloned();
         let by = by.filter(|by| me != Sender::Player(by.id));
@@ -267,20 +303,22 @@ impl<A: App> Shared<A> {
     }
 
     /// Runs the command the sender has agreed to, as the one who typed it.
-    fn confirm(self: &Arc<Self>, ask: &Ask<'_, A>) -> Result<()> {
-        let taken = self.waiting().take(ask.who.sender(), self.now());
-        let refuse =
-            |key: &'static str| ask.later().send(vec![Message::new(key).tone(Tone::Error)]);
-        let Some((asker, asked)) = taken else {
-            refuse("common.confirm.nothing");
-            return Ok(());
+    fn confirm(self: &Arc<Self>, number: Option<u16>, ask: &Ask<'_, A>) -> Result<()> {
+        let taken = self.waiting().take(ask.who.sender(), number, self.now());
+        let refuse = |why: Message| ask.later().send(vec![why.tone(Tone::Error)]);
+        let (asker, asked) = match taken {
+            Ok(taken) => taken,
+            Err(why) => {
+                refuse(why);
+                return Ok(());
+            }
         };
         if asker == ask.who.sender() {
             return self.carry_out(asked.agreed(ask), ask);
         }
         let owner = match asker {
             Sender::Player(id) if !who::online().iter().any(|player| player.id == id) => {
-                refuse("common.confirm.gone");
+                refuse(Message::new("common.confirm.gone"));
                 return Ok(());
             }
             Sender::Player(id) => Owner::of_entity(Uuid::from_u128(id)),
@@ -445,10 +483,14 @@ impl<A: App> Caller<A> for Ask<'_, A> {
     fn is_refused(&self, event: &str, data: &[u8]) -> bool {
         let of = event.split_once(':').map(|(id, _)| id);
         let is_own = of == Some(self.shared.id);
-        let refused = raw::events::kind_of(event).and_then(|kind| match self.ctx() {
-            Some(ctx) => fire(ctx, (kind, is_own), data),
-            None => fire_from_afar((kind, is_own), data.to_vec()),
-        });
+        let both = self.shared.asks.get().filter(|(name, _)| *name == event);
+        let refused = match (both, str::from_utf8(data)) {
+            (Some((_, ask)), Ok(lines)) => ask(self.ctx(), lines),
+            _ => raw::events::kind_of(event).and_then(|kind| match self.ctx() {
+                Some(ctx) => fire(ctx, (kind, is_own), data),
+                None => fire_from_afar((kind, is_own), data.to_vec()),
+            }),
+        };
         refused.unwrap_or_else(|error| {
             trouble::note("asking other plugins", &error);
             error!("other plugins are not asked about {event}: {error}");

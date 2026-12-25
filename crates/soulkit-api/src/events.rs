@@ -48,16 +48,29 @@ use crate::value::{Fields, Unknown, Value, Wrong};
 ///
 /// The second one is for events that were there before the server knew fields. Of both only genuine
 /// ones are heard: those of the plugin whose id the name begins with.
+///
+/// Plugins in Java and other languages read fields only. So an event with lines can have a second name
+/// under which it is told [with fields](Self::and_fields) as well.
 pub struct Event<E> {
     name: &'static str,
     about: &'static str,
     /// Reads the lines, if it has some.
     lines: Option<Read<E>>,
+    /// The name under which an event with lines is told with fields.
+    fields: Option<&'static str>,
     _type: PhantomData<fn() -> E>,
 }
 
 /// Reads an event from its lines.
 type Read<E> = fn(&Lines<'_>) -> Result<E, Wrong>;
+
+impl<E> Clone for Event<E> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<E> Copy for Event<E> {}
 
 impl<E> fmt::Debug for Event<E> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -72,7 +85,18 @@ impl<E: Fields> Event<E> {
             name,
             about,
             lines: None,
+            fields: None,
             _type: PhantomData,
+        }
+    }
+
+    /// The same event with lines, which is told with fields under this name as well:
+    /// `BothForms` of `soulkit-server` does both. A plugin listens to one of the two.
+    #[must_use]
+    pub const fn and_fields(self, name: &'static str) -> Self {
+        Self {
+            fields: Some(name),
+            ..self
         }
     }
 }
@@ -84,6 +108,7 @@ impl<E> Event<E> {
             name,
             about,
             lines: Some(read),
+            fields: None,
             _type: PhantomData,
         }
     }
@@ -91,6 +116,26 @@ impl<E> Event<E> {
     /// Its name, `zoo:born`.
     pub const fn name(&self) -> &'static str {
         self.name
+    }
+
+    /// The event an event with lines is under its [other name](Self::and_fields), if it has one.
+    #[must_use]
+    pub const fn with_fields(&self) -> Option<Self> {
+        match self.fields {
+            Some(name) => Some(Self {
+                name,
+                lines: None,
+                fields: None,
+                ..*self
+            }),
+            None => None,
+        }
+    }
+
+    /// What these lines say, if it is an event with lines.
+    pub fn read(&self, lines: &Lines<'_>) -> Result<E, Wrong> {
+        let read = self.lines.ok_or_else(|| Wrong::new("it has no lines"))?;
+        read(lines)
     }
 
     /// When it comes.
@@ -249,6 +294,31 @@ fn unescaped(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record;
+
+    record! {
+        /// An animal was fed.
+        struct Fed {
+            /// Its name.
+            animal: String,
+        }
+    }
+
+    const FED: Event<Fed> = Event::of_lines("zoo:fed", "", |lines| {
+        let animal = lines.need("animal")?;
+        Ok(Fed { animal })
+    })
+    .and_fields("zoo:fed-fields");
+
+    #[test]
+    fn lines_have_a_second_name_with_fields() {
+        let fields = FED.with_fields().unwrap();
+        assert_eq!((FED.name(), fields.name()), ("zoo:fed", "zoo:fed-fields"));
+        assert!(fields.with_fields().is_none());
+        let lines = Lines::new(b"animal=lion\n").unwrap();
+        assert_eq!(FED.read(&lines).unwrap().animal, "lion");
+        assert!(fields.read(&lines).is_err());
+    }
 
     #[test]
     fn only_the_plugin_in_the_name_is_believed() {

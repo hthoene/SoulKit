@@ -72,13 +72,15 @@ flowchart TD
 | `marks` | what a pattern of a language file says about its look | new | always |
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
 | `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
+| `folders` | copy, measure and delete whole folders piece by piece, rename them, write a small file, all so that a crash at any moment leaves something that can be told apart; `Disk`, the calls it is made of, for the machine or for tests | new, for plugins that manage worlds | `folders` |
 | `records` | a file with data of the plugin for each player: its states in memory and on disk, unknown fields | SoulEdit `session::store` without history and clipboard, written anew | always |
 | `report` | a file for whoever helps: versions, settings that differ, the last errors; no names, addresses and paths | SoulGuard `admin::report`; the errors are new, for SoulEdit and SoulGuard | `commands` and `config` |
 | `uuid` | UUIDs as texts, with and without hyphens | from `records` and the players of commands | always |
 | `command` | description, arguments, argument types, reading, suggestions, running, help, pages, directions, sender | SoulEdit `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction`, `caller`, and the parts of `run` and `general::help` that know nothing of editing | `commands` |
 | `config` | settings from TOML with key and line of each mistake; `settings!`; the settings in force | SoulEdit `config`, the general half of `settings` and `state` | `config` |
+| `state` | `State`: what counts right now, read without a lock and replaced as a whole; `Follow`: what has to happen around a change | `soulkit-protect`, which names it still | `state` |
 | `foreign` | YAML of other plugins, read as a stream; their settings laid over ours | SoulGuard `store::yaml`, `import::options` | `foreign` |
-| `testing` | a sender, a folder, random numbers, checks over all commands, settings and texts, the reference of a plugin as Markdown | SoulEdit `common::testing`, the general half of `testing` | `testing` |
+| `testing` | a sender, a folder, folders in memory that can be cut off, random numbers, checks over all commands, settings and texts, the reference of a plugin as Markdown | SoulEdit `common::testing`, the general half of `testing` | `testing` |
 
 | `soulkit-server` | Holds | Comes from |
 |---|---|---|
@@ -90,6 +92,7 @@ flowchart TD
 | `players` | `PlayerData`: the records of players who come, leave or are not in the game | SoulEdit `players`, without what is about editing |
 | `who` | what the server knows about whoever typed a command | SoulEdit `server` |
 | `trouble` | the last kinds of errors, for `report` | new |
+| `wake` | `Wake`: handlers that rest while nobody needs them, so that the server does not even build their events | `soulkit-protect-server`, which names it still |
 | `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
 | `worlds` | loaded worlds by id or usual name; positions between SDK and library | SoulEdit `server` |
 | `api` | functions for other plugins with the settings `[api]`, their orders, what they add (section 13) | new |
@@ -100,9 +103,9 @@ flowchart TD
 
 `alloc-counter` stands apart: an allocator that counts, which only tests and benchmarks use. It needs `unsafe`, so it is no part of `soulkit::testing`.
 
-**Features.** `commands` and `config` are on by default. `foreign` (settings of other plugins, brings the YAML parser along) is off, and so is `testing`, which belongs into `dev-dependencies`. They exist to spare a small crate the TOML parser and compile time. At run time they make no difference: whatever a plugin does not call is not in its library. More features only for parts that bring an outside crate along.
+**Features.** `commands` and `config` are on by default. `foreign` (settings of other plugins, brings the YAML parser along), `folders` (brings `rustix` along) and `state` (brings `arc-swap` along) are off, and so is `testing`, which belongs into `dev-dependencies`. They exist to spare a small crate the TOML parser and compile time. At run time they make no difference: whatever a plugin does not call is not in its library. More features only for parts that bring an outside crate along.
 
-**Outside crates:** `toml` (parser only) and `serde_json`, both already in SoulEdit; `saphyr-parser` with the feature `foreign`; `arc-swap` in `soulkit-protect` alone. Their types never appear in a public signature, so that a new version of them is not a change for plugins. The SDK is the exception, on purpose (8.2).
+**Outside crates:** `toml` (parser only) and `serde_json`, both already in SoulEdit; `saphyr-parser` with the feature `foreign`; `rustix` with the feature `folders`, on Linux and macOS alone, for files that share their content on the disk, which the standard library does not offer and which would take unsafe code of our own; `arc-swap` with the feature `state`. Their types never appear in a public signature, so that a new version of them is not a change for plugins. The SDK is the exception, on purpose (8.2).
 
 **Decision: two crates for a plugin's own work.** One crate would tie every test to the SDK and let logic slip into places only a running server can test. One crate per topic (commands, settings, messages …) would mean more manifests and versions, and nothing gained: features and the linker already leave out what is unused, and the topics share `Message`.
 
@@ -374,6 +377,8 @@ A group typed without a command shows its list by itself, or runs the command th
 
 - A body calls `call.confirm(Question::new(text, stamp))?`. The stamp is whatever the answer depends on: for a plot its id, version and price. It is kept byte for byte, not as a sum, so two of them are never the same by chance.
 - `Question::by(player)` asks another player instead of the sender.
+- `Question::numbered(true)` wants a number of three digits that the question shows, for what cannot be undone. The plugin takes `Command::confirm_number` for it; a click on the question fills the number in. With another number the question stays open.
+- `Question::only(Whom)` says who is asked at all: everybody, players, all but command blocks, all but the console, nobody. For the others the command goes on at once. Another player is always asked.
 - The plugin's `Command::confirm(names, permission)` agrees. Then the body **runs again from its beginning, as the one who typed it**: permission, money and limits are checked once more. If it arrives with another stamp, the answer does not count. A body may ask several questions in a row, also in a job (`Call::agreement`).
 - `Kit` keeps at most one open question for each who is asked, for the seconds the question names. An own question replaces the open one. A question from somebody else never does: whoever is about to agree would otherwise agree to something they have not read. If the one who asked has left, nothing happens.
 - Without a question nothing is stored and no task runs.
@@ -420,7 +425,7 @@ settings! {
 This gives the structure with typed fields, its defaults, the reading with key and line of each mistake, and the text of the shipped file with the comments. Keys are the field names with hyphens, or with `#[underscores]` exactly the field names. **[T]** for structure, defaults, reading, nesting and text.
 
 - **`Rule`** says what a value may be: `Switch`, `Whole`, `Decimal`, `Choice`, `Text`, `Id`, `List(rule, most)`, `Table(rule, most)` for entries with free names such as limit groups. A plugin adds its own by implementing `Rule` with `read` and `write`.
-- `config-version` is added by the library. A version newer than the plugin knows is a mistake like any other.
+- `config-version` is added by the library. With tables behind `renewed` a file without one gets it at the start; it counts as older if it names a setting that is gone. A version newer than the plugin knows is a mistake like any other.
 - `Section::parts()` lists the tables with key, comment and present value of each setting, for a reference in the documentation and for tests.
 - **Sections with free names:** `worlds: Named<World> => world_defaults` reads `[worlds.<name>]` for any name. What a section does not say is as in `world_defaults`, wherever that stands in the file; `Named::over(base)` takes the base from elsewhere, such as another file. `Named` remembers which settings a section says itself: only those are written, so a changed default still reaches all others. `pin` writes down what must not follow the defaults, `says` answers which ones a section has itself. `config::mistake` names the line of a key for mistakes that show only when several settings are asked.
 - If a file has a `Table`, its entries replace the default ones, also when it is empty.
@@ -479,7 +484,7 @@ impl<A: App> Kit<A> {
 `act(…)` makes the outcome of a command from a call into the server; without it the compiler cannot tell the type of the closure.
 
 - **Any plugin type, both kinds of threading.** `load` needs neither the plugin's type nor its state, because `Kit` holds what it needs itself **[T]**. A plugin with `threading = "serialized"` works like a `concurrent` one.
-- **Options of `Kit`:** without the names that can be switched off (`familiar`), and answering to one and two slashes alike, as editors do.
+- **Options of `Kit`:** without the names that can be switched off (`familiar`), with further ones an admin has chosen (`also`), and answering to one and two slashes alike, as editors do.
 - **`Ask`** is `Caller` on the server and gives an effect the context of the callback; an `Act` gets it as `Here`, which does not know the plugin's type. After `Outcome::Later` there is no context, since the effect then runs in the background. `later()` of both gives a `Reply`, for answers that come after the call.
 - **Without `Kit`:** `register::Names` registers the names of the commands and keeps those the server gave the plugin; whoever runs its commands itself implements `register::Runs` for it. `Who` answers what `Caller` asks about the sender, `Texts` sends and logs.
 - **A text key that changes** is named in `Texts::rename`, so that what admins have changed under the old key goes on counting.
@@ -557,6 +562,7 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 | `Before`, names of several words, `SomePlayers`, `confirm`, `Named`, `Current::change` | SoulPlots needs all of them before its first command and is planned with them; the example is the second user |
 | `records`, `PlayerData` | SoulPlots keeps the switches of its players, grants and seen notices in it; the example is the second user, and SoulEdit's sessions can follow |
 | `polygon` | SoulEdit and SoulGuard must agree on every block of an edge, so there must be one version |
+| `folders` | a plugin that manages worlds needs it first. It is hard to get right, and other plugins delete and keep folders of worlds, too |
 | `Radii`, `Offset`, diagonal directions | come along with SoulEdit's argument types; leaving them out would split tested files |
 
 ### 7.2 Later
@@ -672,6 +678,7 @@ SoulEdit's tests of these files move along. The library also gives plugins what 
 | `check_random_lines` | no command panics on random lines |
 | `check_settings` | every entry has a comment; the shipped file, read again, gives the defaults |
 | `Reference` | writes a page about all commands, permissions, settings and other lists of a plugin and fails when the file in the repository differs |
+| `Tree` | folders in memory as a `Disk`: work on them is cut off at every change, as by a killed program or a loss of power, and the test looks at what is left |
 | `Rng`, `folder` | repeatable random numbers, an empty folder |
 
 Each is one line in a plugin's test.
@@ -786,7 +793,6 @@ flowchart LR
 | `catalog` | which action using a block is, what an item in the hand makes of it, which class a being belongs to |
 | `ground` | `Ground` and `Spot`: how a plugin answers |
 | `ask` | the way from an action and its places to the answer, in the order of 12.1; which places a piston, a door, a bed or a double chest has |
-| `state` | `State`: a state that is read without a lock and swapped as a whole |
 | `effect` | game mode, flight, speeds, status effects, time, weather, healing and feeding: what is wanted, what was there before, handing over between two plugins |
 | `testing` | `Squares`, small second rules; the table of situations that runs with any rules |
 
@@ -796,7 +802,7 @@ flowchart LR
 | `kept` | what is kept for the plugin between events: players and catalog; reads the catalog at the start and after a reload of data packs |
 | `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `growth` (trees and bone meal, block by block), `sponges`, `explosions`, `fighting` with `hurting`, `beings` (appearing, mobs, shots, vehicles, portals), `items`. `Topic::actions`: which actions each handler asks for |
 | `handler::probe` | the questions the handlers would ask if a player did something, built by the same functions; for a command that explains |
-| `wake` | which handlers rest |
+| `wake` | which handlers rest; the module of `soulkit-server` |
 | `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
 | `players` | who is online and where, the last step |
 | `movement` | the trait `Follows`: who reaches another block and how, setting back; the effects on the server, the event between two plugins, the notes on disk |
@@ -1024,6 +1030,7 @@ Fields as `Data` of the SDK, CBOR on the way. All plugins use the same forms:
 - **Numbers of block states** hold for one run of the server, for all its plugins. Whoever stores something stores names.
 - **Large lists** come in pages: `after` (the last name) and `count`. A page ends at 512 KiB at the latest, and `next` says where to go on. Nothing depends on the server's bound of 1 MiB.
 - **Events that exist keep their lines `key=value`.** They are documented and in use; new keys are allowed. New events have fields. The crates read both, so an author sees no difference.
+- **An event with lines has a second name with fields,** `soulguard:cross` and `soulguard:cross-fields`, because the library for Java reads fields only and never calls the listener of an event with lines. The plugin writes the lines alone; `BothForms` makes the fields of them with the reader of the crate, so the two cannot differ. Each name costs nothing while nobody listens to it. A plugin listens to one of the two. An event that can be cancelled is told with lines first; if one of those listeners cancels it, it is decided, and the fields are not told.
 - **Events are published with `events.publish`,** and the crates listen to genuine ones only. Those with lines go the same way (`LineEvent` in `soulkit-server`), and a listener looks at the plugin the server names as their source. `souledit:select` is the exception: it is a request that others fire.
 
 *Alternatives:* **a table of C functions** (`provide_service`) reaches only native plugins, needs `unsafe` on both sides and dangles when the plugin is reloaded; with whole sections it would save about 1 ns per block (13.11). **JSON or lines of text** would need a parser of our own for what the SDK does already, and has no bytes. **"Run this command for me"** exists already as a server call, but its answers are sentences for people.
@@ -1189,7 +1196,7 @@ flowchart TD
 | | Holds |
 |---|---|
 | **`soulkit-api`** | `record!`, `words!`, `Function`, `Api`, `Offer`, `Refused`, `Page`, `Shape`, `Section`, `Event` for both forms, `Orders` of the caller, `extension` |
-| **`soulkit-server::api`** | our side: `Gate` and `offer` (settings, log), `Orders` (the list of orders), `Tell` (their ends as events), `LineEvent` (events with lines, and whether somebody hears them), `Extensions` (who adds something) |
+| **`soulkit-server::api`** | our side: `Gate` and `offer` (settings, log), `Orders` (the list of orders), `Tell` (their ends as events), `LineEvent` (events with lines, and whether somebody hears them), `BothForms` (the same with fields as well), `Extensions` (who adds something) |
 | **`soulkit::config`** | `api_settings!`, the section `[api]`; `config::Api` for a plugin without settings of its own there |
 | **`<plugin>-api`** (in the repository of each plugin) | the requests and answers of this plugin as types, one method for each function, its events, its placeholders and contract questions; no logic |
 
@@ -1245,7 +1252,7 @@ Edit::paste(house, world, pos).player(player).start(ctx, move |ctx, end| {
 
 ### 13.13 Java and the compatibility jars
 
-A Java plugin calls the same functions; `docs/api.md` describes fields and forms. `examples/tour/java` is one that calls, orders, hears events and adds something.
+A Java plugin calls the same functions; `docs/api.md` describes fields and forms. `examples/tour/java` is one that calls, orders, hears events and adds something. Events with lines it hears under their second name (13.5). `scripts/java.py` fetches the layer and compiles such an example, in every repository.
 
 The jars that make plugins for the originals run (a project of its own, the last one) need nothing more:
 

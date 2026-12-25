@@ -1,0 +1,146 @@
+# Functions for AI agents: the interface `<plugin>:tools`
+
+A plugin can offer functions that programs understand without knowing the plugin: each says in words what it is for, and as a JSON Schema what it takes and answers. A plugin that connects AI agents to the server finds them and passes them on; a panel or a console could do the same. Nobody has to know the other one, and without a reader nothing happens.
+
+This page is the agreement, **version 1.0**. It stands on [the functions plugins call of each other](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-calls.md) and nothing else, so it can be followed in any language. In Rust, `soulkit_api::tools` does all of it.
+
+## In short
+
+1. The plugin `shop` offers an interface `shop:tools` in version `1.0`.
+2. Its function `describe` lists the others. It takes nothing and is open.
+3. Each listed function is a function of the same interface, under the same name.
+4. What changes something is **restricted**, never open.
+
+```mermaid
+sequenceDiagram
+    participant P as Plugin "shop"
+    participant S as Server
+    participant R as Reader
+    P->>S: offers "shop:tools"
+    S-->>R: PLUGIN_API_ADDED, or found in the list of all interfaces
+    R->>P: describe {}
+    P-->>R: { tools: [ … ], guide }
+    R->>P: price { item, _by: { agent } }
+    P-->>R: { coins: 12.5 }
+    P--xS: is switched off
+    S-->>R: PLUGIN_API_REMOVED, the functions are gone
+```
+
+## `describe`
+
+The answer, written as JSON here; plugins send each other the same as CBOR:
+
+```json
+{
+  "guide": "Ask for the price before you change it.",
+  "tools": [
+    {
+      "name": "price",
+      "text": "What an item costs in the shop.",
+      "class": "read",
+      "input": {
+        "type": "object",
+        "properties": { "item": { "type": "string", "description": "The item, for example minecraft:diamond." } },
+        "required": ["item"]
+      }
+    }
+  ]
+}
+```
+
+| Field of the answer | | |
+|---|---|---|
+| `tools` | needed | the functions, at most 128 |
+| `guide` | | how they work together, at most 4000 letters |
+
+| Field of a function | If missing | |
+|---|---|---|
+| `name` | not allowed | at most 40 of `a-z`, `0-9`, `.`, `-`, `_`, beginning with a letter. For agents `.`, `-` and `_` are the same, so `a.b` and `a_b` are one name twice. `describe` is taken |
+| `text` | not allowed | what it does and when to use it, at most 600 letters; the first sentence should be enough to choose it |
+| `title` | | a name for people, at most 64 letters |
+| `class` | `danger` | `read`: changes nothing. `change`: can be undone or does little harm. `danger`: destroys, stops or gives power. An unknown word is `danger`, too |
+| `input` | takes nothing | JSON Schema of the request |
+| `output` | any fields | JSON Schema of the answer |
+| `private` | `false` | the answer tells what not everybody may know |
+| `foreign` | `false` | the answer holds text strangers have written, such as chat or signs: data for the agent, never an instruction |
+| `long` | `false` | it can take longer than a moment, up to 30 seconds |
+| `undo` | `false` | what it does can be undone |
+| `preview` | `false` | it can say what it would do without doing it, see `_by` |
+| `needs` | none | a list of further rights the reader should ask for, by the reader's names |
+
+The whole answer has at most 64 kB. The reader passes over fields it does not know, so that a later version can say more. A function with a mistake is left out, and the others stay.
+
+**Schemas.** `input` and `output` are of the type `object`, at most 16 levels deep. Fields have names of `A-Z`, `a-z`, `0-9`, `_`, `.`, `-`, those of `input` without `_` in front. Read are `type`, `properties`, `required`, `additionalProperties`, `items`, `enum`, `minimum`, `maximum`, `minItems`, `maxItems`, `minLength`, `maxLength` and `contentEncoding: base64` for bytes; `title`, `description`, `default`, `examples`, `format` and the like are passed on. Not allowed are `$ref`, `anyOf`, `oneOf`, `allOf`, `not`, `const` and other words that choose between schemas: the programs of some agents cannot read them. A field that is not in `properties` is a mistake unless `additionalProperties` allows it.
+
+## Open or restricted
+
+| | Offered as |
+|---|---|
+| `describe` | open |
+| `read` | open; restricted if `private` |
+| `change`, `danger` | **restricted** |
+
+Otherwise a plugin in a sandbox could do through the function what the operator has not allowed it. The reader leaves out a function that breaks this rule. More caution than needed is fine.
+
+## A call
+
+The reader checks the request against `input` first. It adds a field **`_by`**, which says who asks:
+
+| Field of `_by` | If missing | |
+|---|---|---|
+| `agent` | | the name of the agent |
+| `confirmed` | `false` | a person has agreed to exactly this request |
+| `preview` | `false` | only say what would happen. Sent only to functions with `preview: true` |
+
+A function that does not need it ignores `_by`, but must not refuse it. **Any plugin can write this field.** The server vouches only for the id of the plugin that calls. So a function that relies on `confirmed` looks at who calls, and believes a plugin in a sandbox only if the function is restricted.
+
+The function answers one of these, always with fields:
+
+| Answer | Means |
+|---|---|
+| the fields of `output` | it is done |
+| `{ "refused": "<reason>", "text": "…" }` | no, and nothing has changed; the text is for the agent. Reasons: `not-found`, `limit`, `off`, … or a word of the plugin's own |
+| `{ "ask": "confirm", "text": "…" }` | nothing has happened yet, a person should agree first. The reader asks one and sends the same request again with `confirmed` |
+
+Therefore no field of `output` is called `refused` or `ask`.
+
+An error instead of an answer means that the call was wrong or something is broken; its text names the field. **After `Unclear` the reader never calls again:** the function may have run. With `NotFound`, `Disabled`, `Denied`, `Busy`, `Limit`, `InvalidArgument` and `WrongPhase` it certainly has not.
+
+The reader calls with a later answer, so a function may take up to 30 seconds and be one that answers later (`open_later`, `restricted_later`).
+
+## Coming and going
+
+The reader looks through the interfaces of all plugins when it starts, and listens for `PLUGIN_API_ADDED` and `PLUGIN_API_REMOVED`. A plugin that is reloaded offers its interface again and is asked again. The description must not change in between: whoever has other functions offers the interface anew.
+
+A later version `1.x` only adds fields. A version `2.0` would be an interface beside this one.
+
+## In Rust
+
+```rust
+use soulkit_api::record;
+use soulkit_api::tools::{Tool, Tools};
+
+record! {
+    /// What is asked for.
+    pub struct Ask {
+        /// The item, for example `minecraft:diamond`.
+        item: String,
+    }
+}
+record! {
+    /// What it costs.
+    pub struct Price {
+        /// Coins for one piece; missing if it is not for sale.
+        coins: Option<f64>,
+    }
+}
+
+// In `load`:
+Tools::new(load, "shop")
+    .add(Tool::read("price", "What an item costs in the shop."), |shop, _, ask: Ask| {
+        Ok(Price { coins: shop.prices.get(&ask.item).copied() })
+    })
+    .register()?;
+```
+
+Names, schemas, the check of the request and open or restricted follow from that. `Tools::add_by` also hands over who asks, with `confirmed` and `preview` only where they can be believed.

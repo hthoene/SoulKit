@@ -1,0 +1,457 @@
+//! Functions for AI agents and other programs that read what a function is for before they call it.
+//!
+//! A plugin offers an interface `<its id>:tools`: a function `describe` that lists the others with a
+//! text and a JSON Schema, and those functions. Whoever wants to can read it. `docs/tools.md` holds
+//! the agreement, for plugins in any language; here is the Rust side of it.
+//!
+//! | | For |
+//! |---|---|
+//! | [`Tools`], [`Tool`], [`Instead`], [`Caller`] | the plugin that offers functions |
+//! | [`Offered`], [`call_later`], [`Answer`], [`By`] | the one that reads and calls them |
+//! | [`Schema`], [`json`] | what a function takes and answers, and the way from JSON and back |
+//!
+//! ```no_run
+//! use soulkit_api::record;
+//! use soulkit_api::tools::{Tool, Tools};
+//! use soulshale_plugin::prelude::*;
+//!
+//! record! {
+//!     /// What an animal is asked for.
+//!     pub struct Animal {
+//!         /// Its name, for example `lion`.
+//!         name: String,
+//!     }
+//! }
+//! record! {
+//!     /// How hungry it is.
+//!     pub struct Hunger {
+//!         /// From 0 to 10; missing if there is no such animal.
+//!         hunger: Option<u32>,
+//!     }
+//! }
+//!
+//! struct Zoo;
+//!
+//! impl Plugin for Zoo {
+//!     fn load(load: &mut Load<Self>) -> Result<Self> {
+//!         Tools::new(load, "zoo")
+//!             .add(Tool::read("hunger", "How hungry an animal is."), |_, _, animal: Animal| {
+//!                 Ok(Hunger { hunger: (animal.name == "lion").then_some(9) })
+//!             })
+//!             .register()?;
+//!         Ok(Self)
+//!     }
+//! }
+//! # fn main() {}
+//! ```
+
+use soulshale_plugin::calls::Data;
+use soulshale_plugin::{Ctx, Error, ErrorCode, Owner, Result as SdkResult};
+
+use crate::api::Api;
+use crate::function::Access;
+use crate::refused::{Fault, Refused};
+use crate::value::{Fields, Unknown, Value, Wrong};
+
+pub mod json;
+mod offer;
+mod offered;
+mod schema;
+#[cfg(test)]
+mod tests;
+
+pub use offer::Tools;
+pub use offered::{LeftOut, Offered};
+pub use schema::Schema;
+
+/// What stands behind the `:` in the name of the interface.
+pub const NAME: &str = "tools";
+
+/// The version of the agreement, which is that of the interface.
+pub const VERSION: (u32, u32) = (1, 0);
+
+/// How many functions a plugin can have.
+pub const MOST_TOOLS: usize = 128;
+
+/// How many bytes the whole description has at most.
+pub const MOST_BYTES: usize = 64 * 1024;
+
+/// How many letters the name of a function has at most.
+pub const MOST_NAME: usize = 40;
+
+/// How many letters a title has at most.
+pub const MOST_TITLE: usize = 64;
+
+/// How many letters the text of a function has at most.
+pub const MOST_TEXT: usize = 600;
+
+/// How many letters a guide has at most.
+pub const MOST_GUIDE: usize = 4000;
+
+/// The field of a request that says who asks.
+const BY: &str = "_by";
+/// The field by which a question is known, and what stands in it.
+const ASK: (&str, &str) = ("ask", "confirm");
+const TEXT: &str = "text";
+
+crate::words! {
+    /// What a function does to the server.
+    pub enum Class {
+        /// It changes nothing.
+        Read = "read",
+        /// It changes something that can be undone, or does little harm.
+        Change = "change",
+        /// It destroys something, stops something or gives power.
+        Danger = "danger",
+    }
+}
+
+impl Class {
+    /// The class that counts: a word nobody knows is a danger.
+    #[must_use]
+    pub fn known(self) -> Self {
+        match self {
+            Self::Other(_) => Self::Danger,
+            known => known,
+        }
+    }
+}
+
+crate::record! {
+    /// A function, as `describe` lists it.
+    #[non_exhaustive]
+    pub struct Tool {
+        /// Its name in the interface: lower-case letters, digits, `.`, `-` and `_`, beginning with a
+        /// letter, at most 40.
+        name: String,
+        /// A name for people, at most 64 letters.
+        title: Option<String>,
+        /// What it does and when to use it, at most 600 letters. The first sentence should be enough
+        /// to choose it.
+        text: String,
+        /// What it does to the server.
+        class: Class = Class::Danger,
+        /// The JSON Schema of the request. Missing: it takes nothing.
+        input: Schema = Schema::of::<()>(),
+        /// The JSON Schema of the answer. Missing: any fields.
+        output: Schema = Schema::any(),
+        /// Further rights the reader should ask for, by the names the reader gives them.
+        needs: Vec<String> = Vec::new(),
+        /// Whether the answer tells what not everybody may know.
+        private: bool = false,
+        /// Whether the answer holds text strangers have written, such as chat or signs.
+        foreign: bool = false,
+        /// Whether it can take longer than a moment, up to 30 seconds.
+        long: bool = false,
+        /// Whether what it does can be undone.
+        undo: bool = false,
+        /// Whether it can say what it would do without doing it.
+        preview: bool = false,
+    }
+}
+
+impl Tool {
+    /// A function that changes nothing.
+    pub fn read(name: impl Into<String>, text: impl Into<String>) -> Self {
+        Self::new(name.into(), text.into(), Class::Read)
+    }
+
+    /// A function whose effect can be undone, or does little harm.
+    pub fn change(name: impl Into<String>, text: impl Into<String>) -> Self {
+        Self::new(name.into(), text.into(), Class::Change)
+    }
+
+    /// A function that destroys, stops or gives power.
+    pub fn danger(name: impl Into<String>, text: impl Into<String>) -> Self {
+        Self::new(name.into(), text.into(), Class::Danger)
+    }
+
+    fn new(name: String, text: String, class: Class) -> Self {
+        Self {
+            name,
+            title: None,
+            text,
+            class,
+            input: Schema::of::<()>(),
+            output: Schema::any(),
+            needs: Vec::new(),
+            private: false,
+            foreign: false,
+            long: false,
+            undo: false,
+            preview: false,
+        }
+    }
+
+    /// Takes the fields of `I` and answers those of `O`. [`Tools`] does this by itself.
+    #[must_use]
+    pub fn of<I: Fields, O: Fields>(mut self) -> Self {
+        (self.input, self.output) = (Schema::of::<I>(), Schema::of::<O>());
+        self
+    }
+
+    /// Has a name for people.
+    #[must_use]
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// Needs one more right.
+    #[must_use]
+    pub fn needs(mut self, right: impl Into<String>) -> Self {
+        self.needs.push(right.into());
+        self
+    }
+
+    /// Tells what not everybody may know. It is restricted then, even if it only reads.
+    #[must_use]
+    pub fn private(mut self) -> Self {
+        self.private = true;
+        self
+    }
+
+    /// Answers text strangers have written.
+    #[must_use]
+    pub fn foreign(mut self) -> Self {
+        self.foreign = true;
+        self
+    }
+
+    /// Can take up to 30 seconds.
+    #[must_use]
+    pub fn long(mut self) -> Self {
+        self.long = true;
+        self
+    }
+
+    /// Can be undone.
+    #[must_use]
+    pub fn undo(mut self) -> Self {
+        self.undo = true;
+        self
+    }
+
+    /// Can say what it would do. It has to look at [`Caller::preview`] then, so it is added with
+    /// [`Tools::add_by`].
+    #[must_use]
+    pub fn preview(mut self) -> Self {
+        self.preview = true;
+        self
+    }
+
+    /// Who may call it, which follows from what it does.
+    pub fn access(&self) -> Access {
+        match (&self.class, self.private) {
+            (Class::Read, false) => Access::Open,
+            (Class::Read, true) => Access::Restricted,
+            _ => Access::Change,
+        }
+    }
+
+    /// Says what is wrong with the description, with the name of the field.
+    pub fn verify(&self) -> Result<(), Wrong> {
+        self.verify_texts()?;
+        self.input.verify().map_err(|w| w.within("input"))?;
+        self.output.verify().map_err(|w| w.within("output"))?;
+        let has = |schema: &Schema, is: &dyn Fn(&str) -> bool| {
+            schema.names().find(|name| is(name)).map(str::to_owned)
+        };
+        if let Some(name) = has(&self.input, &|name| name.starts_with('_')) {
+            let what = "names with _ in front belong to the agreement";
+            return Err(Wrong::new(what).within(&name).within("input"));
+        }
+        if let Some(name) = has(&self.output, &|name| name == "refused" || name == ASK.0) {
+            let what = "a refusal or a question is known by this name";
+            return Err(Wrong::new(what).within(&name).within("output"));
+        }
+        Ok(())
+    }
+
+    fn verify_texts(&self) -> Result<(), Wrong> {
+        let is_letter =
+            |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-' | '_');
+        let name = self.name.as_str();
+        let is_name = name.starts_with(|c: char| c.is_ascii_lowercase())
+            && name.len() <= MOST_NAME
+            && name.chars().all(is_letter);
+        if !is_name {
+            let what = format!(
+                "it has at most {MOST_NAME} lower-case letters, digits, dots, - and _, and begins \
+                 with a letter"
+            );
+            return Err(Wrong::new(what).within("name"));
+        }
+        if name == crate::extension::DESCRIBE {
+            let what = "the function that describes the others is called so";
+            return Err(Wrong::new(what).within("name"));
+        }
+        is_text(&self.text, MOST_TEXT).map_err(|w| w.within("text"))?;
+        let title = self.title.as_deref();
+        title.map_or(Ok(()), |title| {
+            is_text(title, MOST_TITLE).map_err(|w| w.within("title"))
+        })
+    }
+
+    /// The name as agents see it, for whom `.`, `-` and `_` are the same.
+    fn plain_name(&self) -> String {
+        self.name.replace(['.', '-'], "_")
+    }
+}
+
+/// Whether there is a text, and not too much of it.
+fn is_text(text: &str, most: usize) -> Result<(), Wrong> {
+    if text.trim().is_empty() {
+        return Err(Wrong::new("it is empty"));
+    }
+    match text.chars().count() {
+        count if count > most => Err(Wrong::new(format!(
+            "it has {count} letters, at most {most}"
+        ))),
+        _ => Ok(()),
+    }
+}
+
+crate::record! {
+    /// What `describe` answers. What a later version adds is passed over.
+    struct Description {
+        /// The functions, at most 128.
+        tools: Vec<Tool>,
+        /// How they work together, at most 4000 letters.
+        guide: Option<String>,
+    }
+}
+
+crate::record! {
+    /// Who has asked for a call: the field `_by` of a request.
+    pub struct By {
+        /// The agent, by the name people know it by.
+        agent: Option<String>,
+        /// Whether a person has agreed to exactly this request.
+        confirmed: bool = false,
+        /// Whether the function shall only say what it would do.
+        preview: bool = false,
+    }
+}
+
+/// Who calls a function, for [`Tools::add_by`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Caller<'a> {
+    /// The id of the plugin that calls, for which the server vouches.
+    pub plugin: &'a str,
+    /// The agent behind it, by the word of that plugin.
+    pub agent: Option<String>,
+    /// Whether a person has agreed to exactly this request, by the word of that plugin.
+    pub confirmed: bool,
+    /// Whether the function shall only say what it would do. Never set for a function without
+    /// [`Tool::preview`], which refuses such a call by itself.
+    pub preview: bool,
+}
+
+/// What a function says instead of its answer. All faults of a call become one with `?` and `into`.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Instead {
+    /// Nothing has happened yet: a person should agree first, and this is what they are asked. The
+    /// same request comes again with [`Caller::confirmed`].
+    Ask(String),
+    /// It is refused, or has failed.
+    Fault(Fault),
+}
+
+impl<T: Into<Fault>> From<T> for Instead {
+    fn from(fault: T) -> Self {
+        Self::Fault(fault.into())
+    }
+}
+
+impl Instead {
+    /// What is sent.
+    pub(crate) fn into_data(self) -> SdkResult<Data> {
+        match self {
+            Self::Ask(text) => Ok(crate::value::schema([
+                (ASK.0, ASK.1.into()),
+                (TEXT, text.into()),
+            ])),
+            Self::Fault(Fault::Refused(refused)) => Ok(refused.into_data()),
+            Self::Fault(fault) => Err(fault.into()),
+        }
+    }
+}
+
+/// What a function has said.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Answer {
+    /// It is done, and these are the fields of the answer.
+    Done(Data),
+    /// Nothing has happened: a person should agree to this first. Then the same request again, with
+    /// [`By::confirmed`].
+    Ask(String),
+}
+
+impl Answer {
+    /// Reads what came back from a call. A refusal is a [`Fault::Refused`].
+    pub fn read(answer: SdkResult<Data>) -> Result<Self, Fault> {
+        let answer = answer.map_err(Fault::of)?;
+        if let Some(refused) = Refused::find(&answer) {
+            return Err(refused.into());
+        }
+        let Data::Fields(fields) = &answer else {
+            // The function did run.
+            let what = "the answer has no fields";
+            return Err(Error::new(ErrorCode::Unclear, what).into());
+        };
+        let text = |name| match fields.get(name) {
+            Some(Data::Text(text)) => text.as_str(),
+            _ => "",
+        };
+        Ok(if text(ASK.0) == ASK.1 {
+            Self::Ask(text(TEXT).to_owned())
+        } else {
+            Self::Done(answer)
+        })
+    }
+}
+
+/// Calls a function of an interface `<plugin>:tools`, from any thread. `input` is what
+/// [`Schema::check`] has let through. `reply` gets the answer on `owner`, exactly once and after 30
+/// seconds at the latest; after an error here it does not run.
+///
+/// If the answer [is unclear](Fault::is_unclear), it may have happened: do not call again.
+pub fn call_later(
+    api: &Api,
+    owner: Owner,
+    tool: &str,
+    input: Data,
+    by: By,
+    reply: impl FnOnce(&Ctx<'_>, Result<Answer, Fault>) -> SdkResult<()> + Send + 'static,
+) -> Result<(), Fault> {
+    let request = signed(input, by)?;
+    let reply = move |ctx: &Ctx<'_>, answer| reply(ctx, Answer::read(answer));
+    let called = api.functions().call_later(owner, tool, request, reply);
+    called.map_err(Fault::of)
+}
+
+/// The request with the name of who asks.
+fn signed(input: Data, by: By) -> Result<Data, Wrong> {
+    let Data::Fields(mut fields) = input else {
+        return Err(Wrong::other("fields", &input));
+    };
+    fields.insert(BY.to_owned(), by.into_data());
+    Ok(Data::Fields(fields))
+}
+
+/// Takes who asks out of a request. `None`: nobody has said it, and the request is as it was.
+fn unsigned(request: &Data) -> Result<Option<(Data, By)>, Wrong> {
+    let Some(by) = request.field(BY) else {
+        return Ok(None);
+    };
+    // A later version may say more of the agent.
+    let by = By::read(by, Unknown::Skipped).map_err(|wrong| wrong.within(BY))?;
+    let mut request = request.clone();
+    if let Data::Fields(fields) = &mut request {
+        fields.remove(BY);
+    }
+    Ok(Some((request, by)))
+}

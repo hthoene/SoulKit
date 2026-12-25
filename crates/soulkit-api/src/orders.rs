@@ -54,11 +54,15 @@ impl<E: Value> Value for Taken<E> {
         form.fields.0.push('.');
         form.fields.1.push(Field {
             name: END,
-            about: "How the order has ended, as the event says it. Missing: not yet.",
+            about: ABOUT_END,
             form: E::form(),
             missing: Some(String::new()),
         });
         form
+    }
+
+    fn schema() -> Data {
+        crate::record::object([(END, ABOUT_END, E::schema(), Some(Data::Null))])
     }
 
     fn into_data(self) -> Data {
@@ -77,6 +81,7 @@ impl<E: Value> Value for Taken<E> {
 }
 
 const END: &str = "end";
+const ABOUT_END: &str = "How the order has ended, as the event says it. Missing: not yet.";
 
 type End<E> = Box<dyn FnOnce(&Ctx<'_>, Outcome<E>) -> SdkResult<()> + Send>;
 

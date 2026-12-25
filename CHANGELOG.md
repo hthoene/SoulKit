@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## Unreleased
+
+- New module `soulkit::map_color`: what the numbers look like that blocks have on maps.
+
 ## 0.7.0 (2026-12-25)
 
 - **One look for the messages of all plugins,** described in [docs/chat-design.md](docs/chat-design.md). `Texts::send` puts the name in front of the first line and indents the others. The palette has the design's colours, pages end with `‹ previous page · next page ›`, and the answer to a mistake marks the faulty word. `Kit::named` or `Texts::use_name` gives the name; without them the plugin's id stands there.

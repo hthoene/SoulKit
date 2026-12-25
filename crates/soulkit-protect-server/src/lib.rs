@@ -8,7 +8,7 @@
 //! | [`handler`] | the events, one file per topic |
 //! | [`handlers`] | where they are registered, and a plugin's own |
 //! | [`movement`] | who reaches another block, whether they may, and what holds for them there |
-//! | [`wake`] | which handlers rest |
+//! | [`wake`] | which handlers rest; from `soulkit-server` |
 //! | [`behind`] | who is behind an arrow, burning TNT, a mob |
 //! | [`refuse`] | preventing something, and what follows; also for the plugin's own handlers |
 //! | [`contract`] | answering other plugins that ask the server whether something may be |
@@ -88,11 +88,10 @@ pub mod players;
 pub mod protects;
 mod recent;
 pub mod refuse;
-pub mod wake;
 
 pub use contract::{Answers, Contract};
 pub use handlers::{Handlers, Holds};
 pub use kept::Kept;
 pub use movement::Follows;
 pub use protects::{Protects, Refusal, Told};
-pub use wake::Wake;
+pub use soulkit_server::wake::{self, Wake};

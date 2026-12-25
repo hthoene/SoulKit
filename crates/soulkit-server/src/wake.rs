@@ -1,18 +1,62 @@
 //! Which handlers rest. As long as all handlers of an event rest, the server does not even build
 //! it, so what nobody needs costs nothing.
 //!
-//! The plugin says what is needed, and calls this from the [`Follow`](soulkit_protect::Follow) of
-//! its state: it wakes handlers before a new state counts and puts the others to rest only
-//! afterwards. So nothing slips through in between, and only one thread at a time does it.
+//! The plugin says what is needed whenever that changes: it [wakes](Wake::wake) handlers before
+//! what needs them counts, and puts the others to [rest](Wake::rest) only afterwards. So nothing
+//! slips through in between. Only one thread at a time may do it, best where the plugin exchanges
+//! its state.
+//!
+//! ```no_run
+//! use std::sync::Mutex;
+//!
+//! use soulkit_server::Wake;
+//! use soulkit_server::sdk::event::PlayerMove;
+//! use soulkit_server::sdk::prelude::*;
+//! use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, export_plugin};
+//!
+//! /// What a handler is for.
+//! #[derive(Clone, Copy, Debug, PartialEq)]
+//! enum Topic {
+//!     Traps,
+//! }
+//!
+//! struct Zoo {
+//!     wake: Wake<Topic>,
+//!     traps: Mutex<Vec<u32>>,
+//! }
+//!
+//! impl Zoo {
+//!     fn set_traps(&self, traps: Vec<u32>) {
+//!         let mut now = self.traps.lock().unwrap();
+//!         let is_needed = |topic| topic == Topic::Traps && !traps.is_empty();
+//!         self.wake.wake(is_needed);
+//!         *now = traps.clone();
+//!         self.wake.rest(is_needed);
+//!     }
+//! }
+//!
+//! impl ConcurrentPlugin for Zoo {
+//!     fn load(load: &mut Load<Self, Concurrent>) -> Result<Self> {
+//!         let mut wake = Wake::default();
+//!         let traps = load.on::<PlayerMove>().handle(|_, _, _| Ok(()))?;
+//!         wake.add(Topic::Traps, traps);
+//!         // Nothing is needed yet.
+//!         wake.rest(|_| false);
+//!         Ok(Self { wake, traps: Mutex::default() })
+//!     }
+//! }
+//! # export_plugin!(concurrent Zoo);
+//! # fn main() {}
+//! ```
 
 use std::fmt::Debug;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use soulkit_server::sdk::{Result, Subscription, debug, error};
-use soulkit_server::trouble;
+use soulshale_plugin::{Result, Subscription, debug, error};
 
-/// Handlers that can rest. `T` names what they are for, that of the shared ones is
-/// [`Topic`](crate::handler::Topic).
+use crate::trouble;
+
+/// Handlers that can rest. `T` names what they are for, such as an enum of the plugin.
 #[derive(Debug)]
 pub struct Wake<T> {
     handlers: Vec<Handler<T>>,

@@ -37,6 +37,34 @@
 //! let answer = type_line(COMMANDS, "/yes", &anna, &english);
 //! assert!(answer.lines[0].starts_with("Something has changed"));
 //! ```
+//!
+//! For what cannot be undone, the answer can need a number that the question shows, with
+//! [`Question::numbered`] and [`Command::confirm_number`]. [`Question::only`] says which senders are
+//! asked at all. Both take what an admin has set:
+//!
+//! ```
+//! # use soulkit::command::{App, Command, Commands};
+//! # use soulkit::testing::{English, Somebody, type_line};
+//! # struct Zoo;
+//! # impl App for Zoo { type Own = (); type Effect = (); }
+//! use soulkit::command::confirm::{Question, Whom};
+//! use soulkit::message::Message;
+//!
+//! const CLOSE: Command<Zoo> = Command::new(&["close"], "zoo.close", |_, call| {
+//!     let question = Question::new(Message::text("Close the zoo?"), ());
+//!     call.confirm(question.numbered(true).only(Whom::Players))?;
+//!     Ok(Message::text("It is closed.").into())
+//! });
+//! const YES: Command<Zoo> = Command::confirm_number(&["yes"], "zoo.yes");
+//! const COMMANDS: Commands<Zoo> = &[&[&CLOSE, &YES]];
+//!
+//! let typed = |line, who| type_line(COMMANDS, line, who, &English::default()).lines;
+//! let (anna, console) = (Somebody::player(()), Somebody::console(()));
+//! // On a server the number is another one each time.
+//! assert_eq!(typed("/close", &anna)[1], "Type /yes 123 within 20 seconds to agree.");
+//! assert_eq!(typed("/yes 123", &anna), ["It is closed."]);
+//! assert_eq!(typed("/close", &console), ["It is closed."]);
+//! ```
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -60,6 +88,37 @@ pub struct Question {
     by: Option<OnlinePlayer>,
     stamp: Stamp,
     seconds: u32,
+    is_numbered: bool,
+    whom: Whom,
+}
+
+/// Which senders are asked before a command goes on; for all others it does so at once.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Whom {
+    /// Everybody.
+    #[default]
+    Everybody,
+    /// Only players.
+    Players,
+    /// Everybody but command blocks, and whom they or functions run commands as.
+    NotBlocks,
+    /// Everybody but the console.
+    NotConsole,
+    /// Nobody.
+    Nobody,
+}
+
+impl Whom {
+    /// Whether this sender is asked.
+    pub const fn asks(self, sender: Sender) -> bool {
+        match self {
+            Self::Everybody => true,
+            Self::Players => matches!(sender, Sender::Player(_)),
+            Self::NotBlocks => matches!(sender, Sender::Player(_) | Sender::Console),
+            Self::NotConsole => !matches!(sender, Sender::Console),
+            Self::Nobody => false,
+        }
+    }
 }
 
 /// What an answer depends on, kept as it is: two stamps are the same only if all of it is.
@@ -87,6 +146,8 @@ impl Question {
             by: None,
             stamp: bytes,
             seconds: SECONDS,
+            is_numbered: false,
+            whom: Whom::Everybody,
         }
     }
 
@@ -101,6 +162,22 @@ impl Question {
     #[must_use]
     pub const fn seconds(mut self, seconds: u32) -> Self {
         self.seconds = seconds;
+        self
+    }
+
+    /// Whether the answer needs a number of three digits that the question shows, so that nobody
+    /// agrees out of habit. The plugin needs a [`Command::confirm_number`] for it.
+    #[must_use]
+    pub const fn numbered(mut self, is_numbered: bool) -> Self {
+        self.is_numbered = is_numbered;
+        self
+    }
+
+    /// Which senders are asked at all; everybody unless told otherwise. [Another player](Self::by)
+    /// is always asked, whoever has typed the command.
+    #[must_use]
+    pub const fn only(mut self, whom: Whom) -> Self {
+        self.whom = whom;
         self
     }
 
@@ -134,6 +211,8 @@ struct Answered {
 /// [`Call::agreement`](super::Call::agreement).
 #[derive(Clone, Debug, Default)]
 pub struct Agreement {
+    /// Who typed the command.
+    sender: Option<Sender>,
     given: Vec<Answered>,
     next: Cell<usize>,
 }
@@ -142,6 +221,10 @@ impl Agreement {
     /// Goes on only if this has been agreed to. A command can ask several questions one after the
     /// other.
     pub fn confirm(&self, question: Question) -> Result<(), Failure> {
+        let is_asked = self.sender.is_none_or(|who| question.whom.asks(who));
+        if !is_asked && question.by.is_none() {
+            return Ok(());
+        }
         let at = self.next.replace(self.next.get() + 1);
         match self.given.get(at) {
             None => Err(Failure::Confirm(Box::new(question))),
@@ -151,8 +234,9 @@ impl Agreement {
     }
 
     /// The same as at the beginning of the command.
-    pub(super) fn at_start(&self) -> Self {
+    pub(super) fn at_start(&self, sender: Sender) -> Self {
         Self {
+            sender: Some(sender),
             given: self.given.clone(),
             next: Cell::new(0),
         }
@@ -164,6 +248,7 @@ pub struct Asked<A: App> {
     command: &'static Command<A>,
     said: Said,
     question: Question,
+    number: Option<u16>,
 }
 
 impl<A: App> Debug for Asked<A> {
@@ -181,7 +266,23 @@ impl<A: App> Asked<A> {
             command,
             said,
             question,
+            number: None,
         }
+    }
+
+    /// Gives a question that is [numbered](Question::numbered) its number, before it is shown.
+    /// `random` is any number nobody can foresee.
+    #[must_use]
+    pub fn drawn(mut self, random: u64) -> Self {
+        // Always three digits, and so always within the type.
+        let number = u16::try_from(100 + random % 900).ok();
+        self.number = number.filter(|_| self.question.is_numbered);
+        self
+    }
+
+    /// Whether this is the number of the question. One that has none takes any answer.
+    pub fn fits(&self, typed: Option<u16>) -> bool {
+        self.number.is_none() || self.number == typed
     }
 
     /// What was asked.
@@ -194,7 +295,8 @@ impl<A: App> Asked<A> {
     pub fn lines(&self, commands: Commands<A>) -> Vec<Message> {
         let mut lines = vec![self.question.why.clone()];
         if let Some(confirm) = self.confirmed_with(commands) {
-            let typed = confirm.typed();
+            let number = self.number.map(|number| format!(" {number}"));
+            let typed = confirm.typed() + &number.unwrap_or_default();
             let how = Message::new("common.confirm.how").arg(Message::typed(typed));
             lines.push(how.arg(self.question.seconds));
         }
@@ -279,10 +381,21 @@ impl<A: App> Waiting<A> {
         is_free
     }
 
-    /// The question somebody agrees to, with who typed the command. It is closed then.
-    pub fn take(&mut self, who: Sender, now: Duration) -> Option<(Sender, Asked<A>)> {
-        let open = self.open.remove(&who)?;
-        (now < open.until).then_some((open.asker, open.asked))
+    /// The question somebody agrees to with this number, and who typed the command. It is closed
+    /// then. Otherwise what they are told; with the wrong number the question stays open.
+    pub fn take(
+        &mut self,
+        who: Sender,
+        number: Option<u16>,
+        now: Duration,
+    ) -> Result<(Sender, Asked<A>), Message> {
+        let open = self.open.remove(&who).filter(|open| now < open.until);
+        let open = open.ok_or_else(|| Message::new("common.confirm.nothing"))?;
+        if !open.asked.fits(number) {
+            self.open.insert(who, open);
+            return Err(Message::new("common.confirm.number"));
+        }
+        Ok((open.asker, open.asked))
     }
 }
 
@@ -399,8 +512,9 @@ mod tests {
             waiting.borrow_mut().ask(who, asked(line, &anna), now)
         };
         let take = |who, now| {
-            let taken = waiting.borrow_mut().take(who, Duration::from_secs(now));
-            taken.map(|(asker, _)| asker)
+            let now = Duration::from_secs(now);
+            let taken = waiting.borrow_mut().take(who, None, now);
+            taken.ok().map(|(asker, _)| asker)
         };
         // One of their own replaces the one before and is open for 20 seconds.
         assert!(ask(me, "/zoo give", 0) && ask(me, "/zoo 3 give", 10));
@@ -414,5 +528,87 @@ mod tests {
         assert!(ask(me, "/zoo give Ben", 3) && ask(ben, "/zoo give", 4));
         assert_eq!(take(ben, 5), Some(ben));
         assert!(ask(me, "/zoo give Ben", 6) && ask(cleo, "/zoo give Ben", 11));
+    }
+
+    #[test]
+    fn a_question_with_a_number_stays_open_until_the_number_is_right() {
+        const CLOSE: Command<Bare> = Command::new(&["close"], "zoo.close", |_, call| {
+            let sure = Question::new(Message::text("Close?"), ());
+            call.confirm(sure.numbered(true).seconds(30))?;
+            Ok(Message::text("Closed.").into())
+        });
+        const SURE: Command<Bare> = Command::confirm_number(&["sure"], "zoo.yes");
+        const COMMANDS: Commands<Bare> = &[&[&CLOSE, &SURE]];
+        const WRONG: &str = "Answer with the number of the question. It is still open.";
+        let typed = |line, who| type_line(COMMANDS, line, who, &English::default()).lines;
+
+        assert_eq!(SURE.usage(), " [number]");
+        let anna = Somebody::player("");
+        assert_eq!(
+            typed("/close", &anna),
+            ["Close?", "Type /sure 123 within 30 seconds to agree."]
+        );
+        assert_eq!(typed("/sure", &anna), [WRONG]);
+        assert_eq!(typed("/sure 124", &anna), [WRONG]);
+        assert_eq!(typed("/sure 12", &anna).len(), 3);
+        assert_eq!(typed("/sure 123", &anna), ["Closed."]);
+        assert_eq!(typed("/sure 123", &anna), ["There is nothing to confirm."]);
+
+        // The same among the open questions of a server.
+        typed("/close", &anna);
+        let (mut waiting, me) = (Waiting::default(), Sender::Player(1));
+        for random in [0, 899, 900, u64::MAX] {
+            let asked = anna.question.take().unwrap().drawn(random);
+            let number = asked.number.unwrap();
+            assert!((100..1000).contains(&number));
+            waiting.ask(me, asked, Duration::ZERO);
+            let mut take = |number, now| waiting.take(me, number, Duration::from_secs(now));
+            assert_eq!(
+                take(None, 1).unwrap_err(),
+                Message::new("common.confirm.number")
+            );
+            assert!(take(Some(number ^ 1), 2).is_err());
+            assert!(take(Some(number), 29).is_ok());
+            typed("/close", &anna);
+        }
+        waiting.ask(me, anna.question.take().unwrap().drawn(5), Duration::ZERO);
+        let late = waiting.take(me, Some(105), Duration::from_secs(30));
+        assert_eq!(late.unwrap_err(), Message::new("common.confirm.nothing"));
+    }
+
+    #[test]
+    fn only_those_an_admin_wants_are_asked() {
+        const GIVE: Command<Bare> = Command::new(&["give"], "zoo.give", |_, call| {
+            let sure = |text| Question::new(Message::text(text), ()).only(Whom::Nobody);
+            call.confirm(sure("Give?"))?;
+            let agreement = call.agreement();
+            Ok(Outcome::later(move |caller| {
+                agreement.confirm(sure("Really?"))?;
+                let ben = caller.player("Ben").ok_or(Message::text("gone"))?;
+                agreement.confirm(sure("Take it?").by(ben))?;
+                Ok(Message::text("Done.").into())
+            }))
+        });
+        const YES: Command<Bare> = Command::confirm(&["yes"], "zoo.yes");
+        const COMMANDS: Commands<Bare> = &[&[&GIVE, &YES]];
+
+        let senders = [
+            Sender::Player(1),
+            Sender::Console,
+            Sender::Block(1, [0; 3]),
+            Sender::Entity(5),
+        ];
+        let asked = |whom: Whom| senders.map(|sender| whom.asks(sender));
+        assert_eq!(asked(Whom::Everybody), [true; 4]);
+        assert_eq!(asked(Whom::Players), [true, false, false, false]);
+        assert_eq!(asked(Whom::NotBlocks), [true, true, false, false]);
+        assert_eq!(asked(Whom::NotConsole), [true, false, true, true]);
+        assert_eq!(asked(Whom::Nobody), [false; 4]);
+
+        // Off the tick as well; but another player always is.
+        let (anna, english) = (Somebody::player(""), English::default());
+        let lines = type_line(COMMANDS, "/give", &anna, &english).lines;
+        assert_eq!(lines[1], "Take it?");
+        assert_eq!(agree(COMMANDS, &anna, &english).lines, ["Done."]);
     }
 }

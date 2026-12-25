@@ -164,7 +164,7 @@ fn a_request_with_anything_unknown_is_refused_and_a_hint_is_not() {
     );
     check(Read::new("a", Some("b")), 1);
     let mut list = List::new("a");
-    (list.sort, list.r#where) = (Some(Sort::by("b")), vec![Where::is("b", 1)]);
+    (list.sort, list.r#where) = (vec![Sort::by("b")], vec![Where::is("b", 1)]);
     check(list, 3);
     check(Options::new("a", "b"), 1);
     // The request, the change, and the value in it.
@@ -480,7 +480,8 @@ fn a_later_field_goes_only_to_an_owner_that_knows_it() {
         assert_eq!(refused.refused().unwrap().reason, Reason::NotUnderstood);
         assert_eq!(*asked.lock().unwrap(), 0);
         let new = Reader::new(ask, Asked::default()).owner_can(vec![ability.to_owned()]);
-        assert_eq!(new.list(list).unwrap().rows[0].object, "max");
+        // By kind and weight, as the table says.
+        assert_eq!(new.list(list).unwrap().rows[0].object, "leo");
     }
 }
 
@@ -600,4 +601,39 @@ fn a_refusal_names_as_many_places_as_fit() {
     let many = Refused::new(Reason::Invalid, "no").at_places(places(1000));
     let named = u32::try_from(many.places().len()).unwrap();
     assert!(named > 200 && many.get::<u32>("left-out") == Some(1000 - named));
+}
+
+#[test]
+fn an_owner_checks_everything_a_shape_says() {
+    let place = |world: &str| data!({ "x": 1, "y": 2.5, "z": 3, "world": world });
+    let part = Shape::record([Part::new("a", Shape::yes_no())]);
+    let area = "cuboid minecraft:overworld 1,64,-3 9,70,4";
+    for (shape, right, wrong) in [
+        (
+            Shape::decimal(0.0, 9.0).decimals(2),
+            data!(1.23),
+            data!(1.234),
+        ),
+        (Shape::id(None), data!("stone"), data!("a stone")),
+        (Shape::world(), data!("minecraft:overworld"), data!("")),
+        (Shape::color(true), data!("#e6b04a bold"), data!("golden")),
+        (Shape::color(false), data!("red"), data!("red bold")),
+        (Shape::area(), data!(area), data!("cuboid here")),
+        (
+            Shape::position(),
+            place("minecraft:overworld"),
+            place("Not So"),
+        ),
+        (
+            Shape::list(part, 2),
+            data!([data!({ "a": true })]),
+            data!([data!({ "a": true, "b": 1 })]),
+        ),
+    ] {
+        assert_eq!(shape.check_own(&right), Ok(()), "{shape:?}");
+        assert!(shape.check_own(&wrong).is_err(), "{shape:?}");
+    }
+    // A panel lets through what a later version may know.
+    let part = Shape::record([Part::new("a", Shape::yes_no())]);
+    assert_eq!(part.check(&data!({ "a": true, "b": 1 })), Ok(()));
 }

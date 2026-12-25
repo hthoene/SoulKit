@@ -63,6 +63,7 @@ use soulshale_plugin::calls::PluginKind;
 
 use crate::soon::Pass;
 
+mod earlier;
 mod find;
 mod pages;
 mod requests;
@@ -79,6 +80,7 @@ pub use settings::Settings;
 pub use step::{Ready, Step};
 pub use table::{Objects, Table};
 
+use earlier::Earlier;
 use values::Shared;
 
 /// Why something is not done. Nothing has changed.
@@ -186,11 +188,14 @@ struct How<'a> {
     is_waited_for: bool,
     /// No files.
     is_on_tick: bool,
+    /// What the changes before these would make. Only while nothing is carried out.
+    earlier: Option<&'a Earlier>,
 }
 
 impl<'a> How<'a> {
     const fn new(who: &'a Asker) -> Self {
         Self {
+            earlier: None,
             who,
             is_dry: false,
             is_agreed: false,
@@ -210,6 +215,8 @@ struct Applied {
     done: Vec<Changed>,
     /// What counts later, in the same order; empty: nothing.
     counts: Vec<std::collections::BTreeMap<String, Counts>>,
+    /// If it is only looked at: what the page would hold.
+    planned: Option<earlier::Planned>,
     /// Takes it back. Answers whether that went well.
     undo: Option<Undo>,
     /// What has to be written yet.
@@ -223,6 +230,7 @@ impl Applied {
         Self {
             done,
             counts: Vec::new(),
+            planned: None,
             undo: None,
             passes: Vec::new(),
             unsaved: Vec::new(),

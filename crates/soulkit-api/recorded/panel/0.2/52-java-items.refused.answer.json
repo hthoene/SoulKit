@@ -1,0 +1,12 @@
+{
+  "at": [
+    {
+      "change": 0,
+      "path": "place",
+      "value": 0,
+      "version": "cfcd2084-95d5-35ef-a6e7-dff9f98764da"
+    }
+  ],
+  "refused": "conflict",
+  "text": "Somebody else has changed it"
+}

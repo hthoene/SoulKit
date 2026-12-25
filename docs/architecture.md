@@ -72,7 +72,7 @@ flowchart TD
 | `palette` | `Color`, `Style`, `Palette`: how each `Tone` looks | the one look of all plugins | always |
 | `marks` | what a pattern of a language file says about its look | new | always |
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
-| `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
+| `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Kept` for one that may be edited by hand, which it never writes over; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
 | `folders` | copy, measure and delete whole folders piece by piece, rename them, write a small file, all so that a crash at any moment leaves something that can be told apart; `Disk`, the calls it is made of, for the machine or for tests | new, for plugins that manage worlds | `folders` |
 | `price` | `Price`, items or money; `Ledger`, which writes payments down so that a crash at any moment costs nobody anything (6.1) | SoulPlots `payment`, written anew for any plugin with money | always |
 | `records` | a file with data of the plugin for each player: its states in memory and on disk, unknown fields | SoulEdit `session::store` without history and clipboard, written anew | always |
@@ -1404,7 +1404,7 @@ Two callers who change the same thing must not overwrite each other unnoticed, a
 
 ### 13.18 Pages for a panel
 
-A plugin can show and change its settings and contents in a panel, or let a program do it, with an interface `<its id>:panel`. [panel.md](panel.md) is the agreement, so that it can be followed without SoulKit; it is a draft, version 0.1. This is how the library follows it and why it is so.
+A plugin can show and change its settings and contents in a panel, or let a program do it, with an interface `<its id>:panel`. [panel.md](panel.md) is the agreement, so that it can be followed without SoulKit; it is a draft, version 0.2. This is how the library follows it and why it is so.
 
 | Where | What |
 |---|---|
@@ -1415,9 +1415,10 @@ A plugin can show and change its settings and contents in a panel, or let a prog
 
 **What the server side does with a change:**
 
-- **All or nothing over several pages:** first every page only looks, so that all mistakes and questions come at once. Then settings are written, since a disk can fail, then objects change in memory. If one still fails, those before it are taken back; if that is not possible because somebody else was there meanwhile, the answer says that nobody knows.
+- **All or nothing over several pages:** first every page only looks, so that all mistakes and questions come at once. Those behind learn from `Step::earlier` what those before would make: a rule of the plugin has to ask for it, since only the plugin knows its own state, and changing that before every page has agreed would let players see what is taken back a moment later. Then settings are written, since a disk can fail, then objects change in memory. If one still fails, those before it are taken back; if that is not possible because somebody else was there meanwhile, the answer says that nobody knows.
 - **Versions are compared under the lock** that also keeps the change: that of the file for settings, that of the plugin for objects, in `Step::compare`. Whoever forgets it hands out no change. The version of a setting covers the value in force and that of the file, so an edit by hand is not lost either.
 - **A secret's version has a key** drawn at each start; a checksum alone would let anybody guess. It is in no answer, not in `before`, and requests are never written into the log, only which values they changed.
+- **A shape promises nothing that nobody checks:** `Block::check_own` looks at everything a shape says, also ids, colours, areas, digits behind the point and fields a record does not have. A panel uses `check`, which lets through what a later version may know.
 - **"Saved" is a fact:** `Soon::after` gives a `Pass` that is done when a work that began after the change has succeeded. `order` asks it; nobody has to be told. `Soon::hurry` saves at once when a person waits.
 - **No tick waits for a disk:** functions run in the background. Called on a tick, a change of settings answers `order` and is done beside it, `check` answers `busy`, and `read` comes from memory.
 - **The last 1,024 requests** are remembered, at most 1 MiB, by the plugin that made them. After a restart reading tells.
@@ -1432,4 +1433,4 @@ A plugin can show and change its settings and contents in a panel, or let a prog
 - **`scripts/interface-lock`** compares the list with that of `main` and of the last release: only new lines, a new field of a request only with an ability, nothing new that is always needed. While the version is 0.x a change may raise the number behind the point instead.
 - **The Rust types grow, too:** `#[non_exhaustive]`, builders, methods with defaults.
 
-**A kit that finds nothing proves nothing.** So it is tried against an owner written by hand with 16 mistakes on purpose, each of which it has to find, and against the plugin in Java of panel.md.
+**A kit that finds nothing proves nothing.** So it is tried against an owner written by hand with 18 mistakes on purpose, each of which it has to find, and against the plugin in Java of panel.md.

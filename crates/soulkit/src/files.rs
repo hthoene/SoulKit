@@ -8,10 +8,13 @@
 //! # Ok::<(), std::io::Error>(())
 //! ```
 
+use std::collections::hash_map::DefaultHasher;
 use std::ffi::OsString;
 use std::fs::{self, File};
+use std::hash::Hasher as _;
 use std::io::{self, BufWriter, Write as _};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::message::{Message, Tone};
@@ -175,6 +178,81 @@ impl Drop for Part {
             let _ = fs::remove_file(&self.0);
         }
     }
+}
+
+/// A file that a plugin writes and that somebody may edit as well. What was edited is never written
+/// over: it is another file than the plugin has read or written last, and writing it is refused until
+/// the plugin has [read](Self::read) it again.
+///
+/// ```
+/// use soulkit::files::Kept;
+///
+/// # let folder = soulkit::testing::folder("kept-example");
+/// let path = folder.join("warps.json");
+/// let file = Kept::new(&path);
+/// assert_eq!(file.read()?, None);
+/// file.write(b"{}")?;
+/// std::fs::write(&path, "{\"home\": 1}")?;
+/// assert!(file.write(b"{}").is_err());
+/// // The command that reads the files again.
+/// assert_eq!(file.read()?.as_deref(), Some(&b"{\"home\": 1}"[..]));
+/// file.write(b"{}")?;
+/// # Ok::<(), std::io::Error>(())
+/// ```
+///
+/// It reads the whole file before it writes, so it is for files of a few megabytes, beside the tick.
+#[derive(Debug)]
+pub struct Kept {
+    path: PathBuf,
+    /// Stands for the content that was last read or written; `None`: there was no file.
+    known: Mutex<Option<u64>>,
+}
+
+impl Kept {
+    /// The file at this path, which nobody has read yet.
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        Self {
+            path: path.into(),
+            known: Mutex::new(None),
+        }
+    }
+
+    /// Reads it, also what somebody has edited. `None`: there is no file.
+    pub fn read(&self) -> io::Result<Option<Vec<u8>>> {
+        let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
+        let content = content(&self.path)?;
+        *known = content.as_deref().map(mark);
+        Ok(content)
+    }
+
+    /// Writes it like [`write()`], unless somebody has edited it since. A file that is gone is written
+    /// again.
+    pub fn write(&self, content: &[u8]) -> io::Result<()> {
+        let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
+        let now = self::content(&self.path)?.as_deref().map(mark);
+        if now.is_some() && now != *known {
+            let name = self.path.file_name().unwrap_or_default().to_string_lossy();
+            let text = format!("somebody has edited {name}, and it has to be read again first");
+            return Err(io::Error::other(text));
+        }
+        write(&self.path, content)?;
+        *known = Some(mark(content));
+        Ok(())
+    }
+}
+
+fn content(path: &Path) -> io::Result<Option<Vec<u8>>> {
+    match fs::read(path) {
+        Ok(content) => Ok(Some(content)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn mark(content: &[u8]) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    hasher.write(content);
+    hasher.finish()
 }
 
 /// Puts a damaged file aside, so that a new one can take its place and nothing is lost. Answers

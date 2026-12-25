@@ -516,7 +516,7 @@ fn a_list_is_searched_sorted_and_cut() {
     list.r#where = vec![Where::is("kind", "lion")];
     let mut sort = Sort::by("weight");
     sort.down = true;
-    list.sort = Some(sort);
+    list.sort = vec![sort];
     list.count = Some(30);
     let first = reader.list(list.clone()).unwrap();
     assert_eq!(
@@ -692,7 +692,7 @@ fn a_page_made_by_hand_has_values_that_come_later() {
     assert_eq!((page(1), page(2)), (2, 3));
     let mut list = soulkit_api::panel::List::new("lands");
     list.r#where = vec![soulkit_api::panel::Where::is("people", "g:kings")];
-    list.sort = Some(soulkit_api::panel::Sort::by("flags.song"));
+    list.sort = vec![soulkit_api::panel::Sort::by("flags.song")];
     let rows = console.list(list).unwrap().rows;
     assert_eq!((rows.len(), &*rows[0].object), (2, "west"));
     assert_eq!(rows[0].help.as_deref(), Some("The land west."));
@@ -726,4 +726,213 @@ fn a_page_made_by_hand_has_values_that_come_later() {
     let progress = console.order(soulkit_api::panel::Order::new("3")).unwrap();
     assert_eq!(progress.end, Some(soulkit_api::panel::End::Unsaved));
     assert_eq!(&*progress.text.unwrap(), "somebody has edited the file");
+}
+
+soulkit_api::record! {
+    /// A shelf.
+    struct Shelf {
+        /// What stands on it.
+        label: String,
+    }
+}
+
+soulkit_api::record! {
+    /// Something on a shelf.
+    struct Thing {
+        /// Where it stands.
+        shelf: String,
+        /// The lowest comes first.
+        place: u32,
+    }
+}
+
+#[derive(Clone, Default)]
+struct Stock {
+    shelves: BTreeMap<String, Shelf>,
+    things: BTreeMap<String, Thing>,
+}
+
+/// Two pages of one plugin that depend on each other, under one lock.
+struct Shelves(Arc<Mutex<Stock>>, Soon);
+struct Things(Arc<Mutex<Stock>>, Soon);
+
+impl Objects for Shelves {
+    type Object = Shelf;
+
+    fn list(&self, ask: &Ask) -> Found<Shelf> {
+        ask.find(self.0.lock().unwrap().shelves.clone())
+    }
+
+    fn get(&self, name: &str) -> Option<Shelf> {
+        self.0.lock().unwrap().shelves.get(name).cloned()
+    }
+
+    fn apply(&self, step: &mut Step<Shelf>) -> Result<(), No> {
+        let mut stock = self.0.lock().unwrap();
+        step.compare(|name| stock.shelves.get(name).cloned())?;
+        let mut things: BTreeMap<_, _> = stock.things.clone();
+        for (name, thing) in step.earlier::<Thing>("things") {
+            match thing {
+                Some(thing) => things.insert(name, thing),
+                None => things.remove(&name),
+            };
+        }
+        for gone in step.wanted().iter().filter(|one| one.after.is_none()) {
+            if things.values().any(|thing| thing.shelf == gone.name) {
+                return Err(step.refuse(gone, "", "it is not empty").into());
+            }
+        }
+        for one in step.take() {
+            match one.after {
+                Some(after) => stock.shelves.insert(one.name, after),
+                None => stock.shelves.remove(&one.name),
+            };
+        }
+        Ok(())
+    }
+
+    fn saving(&self) -> &Soon {
+        &self.1
+    }
+}
+
+impl Objects for Things {
+    type Object = Thing;
+
+    fn list(&self, ask: &Ask) -> Found<Thing> {
+        ask.find(self.0.lock().unwrap().things.clone())
+    }
+
+    fn get(&self, name: &str) -> Option<Thing> {
+        self.0.lock().unwrap().things.get(name).cloned()
+    }
+
+    fn apply(&self, step: &mut Step<Thing>) -> Result<(), No> {
+        let mut stock = self.0.lock().unwrap();
+        step.compare(|name| stock.things.get(name).cloned())?;
+        let earlier = step.earlier::<Shelf>("shelves");
+        for one in step.wanted() {
+            let Some(thing) = &one.after else { continue };
+            let is_there = match earlier.get(&thing.shelf) {
+                Some(shelf) => shelf.is_some(),
+                None => stock.shelves.contains_key(&thing.shelf),
+            };
+            if !is_there {
+                return Err(step.refuse(one, "shelf", "there is no such shelf").into());
+            }
+        }
+        let most = step.earlier_settings::<Zoo>("settings");
+        if most.is_some_and(|most| most.most_animals < 2) {
+            return Err(Refused::new(Reason::Limit, "too many").into());
+        }
+        for one in step.take() {
+            match one.after {
+                Some(after) => stock.things.insert(one.name, after),
+                None => stock.things.remove(&one.name),
+            };
+        }
+        Ok(())
+    }
+
+    fn saving(&self) -> &Soon {
+        &self.1
+    }
+}
+
+#[test]
+fn each_page_sees_the_changes_before_it() {
+    let shelf = |label: &str| Shelf {
+        label: label.to_owned(),
+    };
+    let thing = |shelf: &str, place| Thing {
+        shelf: shelf.to_owned(),
+        place,
+    };
+    let things = [
+        ("axe", thing("old", 2)),
+        ("bow", thing("top", 5)),
+        ("cup", thing("old", 1)),
+    ];
+    let shelves = [("old", shelf("Old")), ("top", shelf("Top"))];
+    let stock = Arc::new(Mutex::new(Stock {
+        shelves: shelves.map(|(name, one)| (name.to_owned(), one)).into(),
+        things: things.map(|(name, one)| (name.to_owned(), one)).into(),
+    }));
+    let soon = || Soon::new("stock", WAIT, || Ok::<_, String>(()));
+    let (settings, _) = Current::<Zoo>::open(folder("panel-earlier").join("config.toml"));
+    let settings = Arc::new(settings);
+    let shelves = Table::new(
+        "shelves",
+        "Shelves",
+        Arc::new(Shelves(stock.clone(), soon())),
+    )
+    .mark(&Mark::Normal, ["label"])
+    .can_make(Mark::Normal)
+    .can_remove("It is gone.");
+    let things = Table::new("things", "Things", Arc::new(Things(stock.clone(), soon())))
+        .mark(&Mark::Normal, ["shelf", "place"])
+        .order("place", Some("shelf"))
+        .can_make(Mark::Normal)
+        .can_remove("It is gone.");
+    let pages = Panel::new("zoo")
+        .settings(Settings::new("settings", "Settings", &settings))
+        .table(shelves)
+        .table(things)
+        .pages();
+    let send = |function: &str, request: Data| Ok(pages.answer(function, &request));
+    let reader = Reader::new(send, Asked::by(Person::new(Asks::Console)));
+    let names = |sort: Vec<soulkit_api::panel::Sort>| -> Vec<String> {
+        let mut list = soulkit_api::panel::List::new("things");
+        list.sort = sort;
+        let rows = reader.list(list).unwrap().rows.into_iter();
+        rows.map(|row| row.object).collect()
+    };
+    // Together by their shelf, and there by their place.
+    assert_eq!(names(Vec::new()), ["cup", "axe", "bow"]);
+    let mut by_shelf = soulkit_api::panel::Sort::by("shelf");
+    by_shelf.down = true;
+    let by_place = soulkit_api::panel::Sort::by("place");
+    assert_eq!(names(vec![by_shelf, by_place]), ["bow", "cup", "axe"]);
+
+    let seen = |name: &str| reader.read_all("things", Some(name)).unwrap();
+    let old = reader.read_all("shelves", Some("old")).unwrap();
+    let make = |name: &str| {
+        let label = BTreeMap::from([("label".to_owned(), "New".into())]);
+        Change::on("shelves", Some(name)).make(label)
+    };
+    let moved = |name: &str, to: &str| {
+        let version = seen(name).values["shelf"].version.clone();
+        Change::on("things", Some(name)).set("shelf", to, version)
+    };
+    let gone = Change::on("shelves", Some("old")).remove(old.version.unwrap());
+    // Out of the old one, before it goes: the pages take turns.
+    let axe = Change::on("things", Some("axe")).remove(seen("axe").version.unwrap());
+    let all = vec![make("new"), moved("cup", "new"), axe, gone.clone()];
+    assert!(matches!(
+        reader.check(all.clone()),
+        Ok(Checked::Fine(would)) if would.len() == 4
+    ));
+    // The other way round it does not go, and nothing is left of it.
+    let mut wrong = all.clone();
+    wrong.rotate_right(1);
+    let refused = refusal(reader.apply(Apply::new("1", wrong)));
+    assert_eq!(
+        (refused.reason.clone(), refused.places()[0].change),
+        (Reason::Invalid, 0)
+    );
+    let refused = refusal(reader.apply(Apply::new("2", vec![moved("cup", "new"), make("new")])));
+    assert_eq!(refused.places()[0].path.as_deref(), Some("shelf"));
+    assert_eq!(stock.lock().unwrap().shelves.len(), 2);
+    let version = reader.read_all("settings", None).unwrap().values["most-animals"].clone();
+    let few = Change::on("settings", None).set("most-animals", 1, version.version);
+    let refused = refusal(reader.check(vec![few, moved("cup", "top")]));
+    assert_eq!(refused.reason, Reason::Limit);
+
+    assert!(matches!(
+        reader.apply(Apply::new("3", all)),
+        Ok(Outcome::Done { .. })
+    ));
+    assert_eq!(names(Vec::new()), ["bow", "cup"]);
+    let stock = stock.lock().unwrap();
+    assert!(!stock.shelves.contains_key("old") && stock.things["cup"].shelf == "new");
 }

@@ -1,0 +1,72 @@
+{
+  "blocks": [
+    {
+      "columns": [
+        {
+          "path": "price",
+          "shape": {
+            "decimals": 2,
+            "from": 0.01,
+            "kind": "decimal",
+            "to": 1000000
+          },
+          "sort": true,
+          "title": "Price"
+        },
+        {
+          "path": "place",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 10000
+          },
+          "sort": true,
+          "title": "Place"
+        }
+      ],
+      "empty": "Nothing is for sale.",
+      "filters": [
+        "price"
+      ],
+      "id": "all",
+      "kind": "table",
+      "noun": {
+        "many": "items",
+        "one": "item"
+      },
+      "order": {
+        "path": "place"
+      }
+    }
+  ],
+  "object": [
+    {
+      "default": 1.0,
+      "id": "price",
+      "kind": "field",
+      "mark": "normal",
+      "path": "price",
+      "shape": {
+        "decimals": 2,
+        "from": 0.01,
+        "kind": "decimal",
+        "to": 1000000
+      },
+      "title": "Price"
+    },
+    {
+      "default": 0,
+      "id": "place",
+      "kind": "field",
+      "mark": "normal",
+      "path": "place",
+      "shape": {
+        "from": 0,
+        "kind": "whole",
+        "to": 10000
+      },
+      "title": "Place"
+    }
+  ],
+  "removal": "Nobody can buy it any more."
+}

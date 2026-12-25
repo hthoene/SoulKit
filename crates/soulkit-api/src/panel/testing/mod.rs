@@ -500,7 +500,7 @@ impl<'a> Trial<'a> {
 
     fn secret(&self, place: &Place, path: &str, block: &Block, now: &Stamped) -> Found {
         let shape = block.shape().and_then(|shape| shape.usable());
-        let Some(super::Kind::Text { least, most }) = shape.map(|shape| shape.kind()) else {
+        let Some(super::Kind::Text { least, most, .. }) = shape.map(|shape| shape.kind()) else {
             return Ok(());
         };
         let length = 16.max(least);

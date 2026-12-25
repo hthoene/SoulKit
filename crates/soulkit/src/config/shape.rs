@@ -44,6 +44,9 @@ pub enum Shape {
         least: usize,
         /// The most, if there is a limit.
         most: Option<usize>,
+        /// How colours are written in it, if it can have some: `minimessage` for `<gold>Name`,
+        /// `legacy` for `&6Name`.
+        markup: Option<&'static str>,
     },
     /// One of these words.
     #[non_exhaustive]
@@ -86,6 +89,7 @@ impl Shape {
     pub const TEXT: Self = Self::Text {
         least: 0,
         most: None,
+        markup: None,
     };
 
     /// A whole number between two others, both included.
@@ -100,7 +104,20 @@ impl Shape {
 
     /// A text with so many characters.
     pub const fn text(least: usize, most: Option<usize>) -> Self {
-        Self::Text { least, most }
+        Self::Text {
+            least,
+            most,
+            markup: None,
+        }
+    }
+
+    /// A text with colours, written like this: `minimessage`, `legacy` or another way with a name.
+    pub const fn markup(markup: &'static str) -> Self {
+        Self::Text {
+            least: 0,
+            most: None,
+            markup: Some(markup),
+        }
     }
 
     /// One of these words.

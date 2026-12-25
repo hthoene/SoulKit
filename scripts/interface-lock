@@ -12,7 +12,7 @@ import sys
 FOLDER = "crates/soulkit-api/recorded/panel"
 LOCK = f"{FOLDER}/interface.lock"
 # What a plugin or a panel is sent. A new line here has to be one the other side can do without.
-SENT = re.compile(r"(request|answer|done|refused|checked|event|hint|block|shape|column|address|noun|choice|part)\b")
+SENT = re.compile(r"(request|answer|done|refused|checked|event|hint|block|shape|column|sequence|address|noun|choice|part)\b")
 
 
 def git(*command):

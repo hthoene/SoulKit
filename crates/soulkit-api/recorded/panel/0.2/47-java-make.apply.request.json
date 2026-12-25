@@ -1,0 +1,18 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "changes": [
+    {
+      "make": {
+        "place": 0,
+        "price": 1.0
+      },
+      "object": "trial-14",
+      "page": "items"
+    }
+  ],
+  "id": "trial-15"
+}

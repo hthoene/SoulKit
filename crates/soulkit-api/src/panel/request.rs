@@ -326,13 +326,19 @@ impl Where {
 }
 
 crate::record! {
-    /// How a list is sorted.
+    /// One of the values a list is sorted by.
     #[non_exhaustive]
     pub struct Sort {
         /// By this value.
         path: String,
         /// The largest first.
         down: bool = false,
+    }
+}
+
+impl PartialEq for Sort {
+    fn eq(&self, other: &Self) -> bool {
+        (&self.path, self.down) == (&other.path, other.down)
     }
 }
 
@@ -363,8 +369,9 @@ crate::record! {
         search: Option<String>,
         /// Only those for which all of this holds.
         r#where: Vec<Where> = Vec::new(),
-        /// In this order; missing: in that of the owner.
-        sort: Option<Sort>,
+        /// Sorted by the first of these, those that are equal there by the next one, and so on;
+        /// missing: in the order of the owner.
+        sort: Vec<Sort> = Vec::new(),
         /// Only these values of each; missing: those of the columns.
         paths: Option<Vec<String>>,
     }
@@ -386,7 +393,7 @@ impl List {
             skip: None,
             search: None,
             r#where: Vec::new(),
-            sort: None,
+            sort: Vec::new(),
             paths: None,
         }
     }

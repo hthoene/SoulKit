@@ -1,0 +1,13 @@
+{
+  "values": {
+    "kind": {
+      "value": "ape",
+      "version": "3"
+    },
+    "weight": {
+      "value": 60,
+      "version": "3"
+    }
+  },
+  "version": "3"
+}

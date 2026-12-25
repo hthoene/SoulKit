@@ -41,6 +41,10 @@
       "noun": {
         "many": "animals",
         "one": "animal"
+      },
+      "order": {
+        "path": "weight",
+        "within": "kind"
       }
     }
   ],

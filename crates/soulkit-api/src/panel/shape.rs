@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use soulkit::palette::Color;
 use soulshale_plugin::calls::Data;
 
 use super::{Choice, MOST_LEVELS};
@@ -51,6 +52,8 @@ pub enum Kind {
         from: f64,
         /// The highest.
         to: f64,
+        /// The most digits behind the point, if there is a limit.
+        decimals: Option<usize>,
     },
     /// A text, its length counted in characters.
     #[non_exhaustive]
@@ -59,6 +62,8 @@ pub enum Kind {
         least: usize,
         /// The most, if there is a limit.
         most: Option<usize>,
+        /// How colours are written in it, if it can have some.
+        markup: Option<String>,
     },
     /// One of some words.
     #[non_exhaustive]
@@ -177,6 +182,8 @@ impl Part {
 const KIND: &str = "kind";
 const GROUPS: &str = "groups";
 const NAMES: &str = "names";
+const MARKUP: &str = "markup";
+const DECIMALS: &str = "decimals";
 pub(super) const ELSE: &str = "else";
 
 /// What a shape or a block can say: name, form, and whether it is needed.
@@ -207,6 +214,7 @@ pub(super) const KINDS: &[(&str, &[Property])] = &[
         &[
             ("least", "a whole number", false),
             ("most", "a whole number", false),
+            ("markup", "a word", false),
         ],
     ),
     ("word", &[("words", "a list of choices", true)]),
@@ -233,6 +241,11 @@ pub(super) const KINDS: &[(&str, &[Property])] = &[
     ("color", &[("bold", "`true` or `false`", false)]),
     ("checked", &[]),
 ];
+
+/// The [markup](Shape::markup) with tags: `<gold>Welcome`.
+pub const MINIMESSAGE: &str = "minimessage";
+/// The [markup](Shape::markup) with codes: `&6Welcome`, `&#e6b04aWelcome`.
+pub const LEGACY: &str = "legacy";
 
 impl Shape {
     /// A kind by its name, for one this version has no function for.
@@ -270,6 +283,19 @@ impl Shape {
     /// A number between two others, both included.
     pub fn decimal(from: f64, to: f64) -> Self {
         Self::new("decimal").with("from", from).with("to", to)
+    }
+
+    /// Of a [`decimal`](Self::decimal): with at most so many digits behind the point.
+    #[must_use]
+    pub fn decimals(self, most: usize) -> Self {
+        self.with(DECIMALS, count(most))
+    }
+
+    /// Of a [`text`](Self::text): with colours, written as [`MINIMESSAGE`] or [`LEGACY`] or another
+    /// way with a name. A side that knows it can show what the text looks like.
+    #[must_use]
+    pub fn markup(self, markup: impl Into<String>) -> Self {
+        self.with(MARKUP, markup.into())
     }
 
     /// A text with so many characters.
@@ -469,10 +495,15 @@ impl Shape {
             "decimal" => Kind::Decimal {
                 from: decimal("from").unwrap_or(f64::MIN),
                 to: decimal("to").unwrap_or(f64::MAX),
+                decimals: self.count_of(DECIMALS),
             },
             "text" => Kind::Text {
                 least: self.count_of("least").unwrap_or(0),
                 most,
+                markup: match self.0.get(MARKUP) {
+                    Some(Data::Text(markup)) => Some(markup.clone()),
+                    _ => None,
+                },
             },
             "word" => Kind::Word {
                 words: self.all("words"),
@@ -526,11 +557,21 @@ impl Shape {
     /// Whether a value fits, as far as this version can tell. What it does not know it lets through:
     /// the owner checks as well.
     pub fn check(&self, value: &Data) -> Result<(), Wrong> {
-        self.usable()
-            .map_or(Ok(()), |shape| shape.check_kind(value))
+        self.check_as(value, Unknown::Skipped)
     }
 
-    fn check_kind(&self, value: &Data) -> Result<(), Wrong> {
+    /// The same for the owner of the value, who knows all there is: fields a record does not have
+    /// are refused, too.
+    pub fn check_own(&self, value: &Data) -> Result<(), Wrong> {
+        self.check_as(value, Unknown::Refused)
+    }
+
+    fn check_as(&self, value: &Data, unknown: Unknown) -> Result<(), Wrong> {
+        self.usable()
+            .map_or(Ok(()), |shape| shape.check_kind(value, unknown))
+    }
+
+    fn check_kind(&self, value: &Data, unknown: Unknown) -> Result<(), Wrong> {
         let text = |wanted| crate::value::text(value, wanted);
         match self.kind() {
             Kind::YesNo => bool::read(value, Unknown::Skipped).map(drop),
@@ -538,10 +579,10 @@ impl Shape {
                 let number = i64::read(value, Unknown::Skipped)?;
                 within((from..=to).contains(&number), &from, &to)
             }
-            Kind::Decimal { from, to } => {
+            Kind::Decimal { from, to, decimals } => {
                 let number = f64::read(value, Unknown::Skipped)?;
                 within((from..=to).contains(&number), &from, &to)?;
-                let Some(digits) = self.count_of("decimals") else {
+                let Some(digits) = decimals else {
                     return Ok(());
                 };
                 // As it is written: 0.29 is not quite 29 hundredths.
@@ -549,7 +590,7 @@ impl Shape {
                 let count = text.split_once('.').map_or(0, |(_, digits)| digits.len());
                 fits(count, Some(digits), "digits behind the point")
             }
-            Kind::Text { least, most } => {
+            Kind::Text { least, most, .. } => {
                 let count = text("a text")?.chars().count();
                 if count < least {
                     return Err(Wrong::new(format!(
@@ -572,15 +613,23 @@ impl Shape {
                 };
                 fits(all.len(), most, "values")?;
                 let mut all = all.iter().enumerate();
-                all.try_for_each(|(at, one)| of.check(one).map_err(|wrong| wrong.at(at)))
+                all.try_for_each(|(at, one)| {
+                    of.check_as(one, unknown).map_err(|wrong| wrong.at(at))
+                })
             }
             Kind::Record { fields } => {
                 let Data::Fields(values) = value else {
                     return Err(Wrong::other("fields", value));
                 };
+                let is_known = |name: &str| fields.iter().any(|field| field.name == name);
+                if unknown == Unknown::Refused
+                    && let Some(name) = values.keys().find(|name| !is_known(name))
+                {
+                    return Err(Wrong::new("there is no such field").within(&short(name)));
+                }
                 fields.iter().try_for_each(|field| {
                     let checked = match values.get(&field.name) {
-                        Some(value) => field.shape.check(value),
+                        Some(value) => field.shape.check_as(value, unknown),
                         // The owner says what is missing in a part nobody else understands.
                         None if field.optional || field.shape.usable().is_none() => Ok(()),
                         None => Err(Wrong::new("it is missing")),
@@ -595,7 +644,8 @@ impl Shape {
                 fits(values.len(), most, "entries")?;
                 let mut values = values.iter();
                 values.try_for_each(|(name, one)| {
-                    of.check(one).map_err(|wrong| wrong.within(&short(name)))
+                    of.check_as(one, unknown)
+                        .map_err(|wrong| wrong.within(&short(name)))
                 })
             }
             Kind::Player => {
@@ -618,11 +668,34 @@ impl Shape {
                     let one = one.ok_or_else(|| Wrong::new("it is missing"));
                     let one = one.and_then(|one| f64::read(one, Unknown::Skipped));
                     one.map(drop).map_err(|wrong| wrong.within(name))
-                })
+                })?;
+                for name in ["yaw", "pitch"] {
+                    let turn = value
+                        .field(name)
+                        .map(|turn| f64::read(turn, Unknown::Skipped));
+                    turn.transpose().map_err(|wrong| wrong.within(name))?;
+                }
+                let world = value.field("world");
+                let world = world.map(|world| Self::world().check(world));
+                world.transpose().map_err(|wrong| wrong.within("world"))?;
+                Ok(())
             }
-            Kind::World | Kind::Area | Kind::Id | Kind::Color { .. } | Kind::Checked => {
-                text("a text").map(drop)
+            Kind::World | Kind::Id => {
+                let id = text("an id")?;
+                let what = || Wrong::new(format!("\"{}\" is no id", short(id)));
+                is_id(id).then_some(()).ok_or_else(what)
             }
+            Kind::Area => crate::Shape::read(value, unknown).map(drop),
+            Kind::Color { bold } => {
+                let color = text("a colour")?;
+                let bare = color.strip_suffix(" bold").filter(|_| bold);
+                // Bold, and in the colour of the text around it.
+                let is_color =
+                    bare == Some("none") || bare.unwrap_or(color).parse::<Color>().is_ok();
+                let what = || Wrong::new(format!("\"{}\" is no colour", short(color)));
+                is_color.then_some(()).ok_or_else(what)
+            }
+            Kind::Checked => text("a text").map(drop),
             Kind::Other(_) => Ok(()),
         }
     }
@@ -807,6 +880,16 @@ fn within(is: bool, from: &impl ToString, to: &impl ToString) -> Result<(), Wron
         ))
     };
     is.then_some(()).ok_or_else(what)
+}
+
+/// Whether this can be the id of something in the game. Without a namespace it is one of `minecraft`.
+fn is_id(text: &str) -> bool {
+    let (space, name) = text.split_once(':').unwrap_or(("minecraft", text));
+    let is_made_of = |text: &str, more: &[u8]| {
+        let is_known = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || more.contains(&b);
+        !text.is_empty() && text.bytes().all(is_known)
+    };
+    is_made_of(space, b"_-.") && is_made_of(name, b"_-./")
 }
 
 fn fits(count: usize, most: Option<usize>, of: &str) -> Result<(), Wrong> {

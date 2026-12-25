@@ -6,7 +6,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use soulkit_api::panel::{
     Block, Change, Choice, Column, List, Mark, Noun, Options, PageInfo, PageText, Press, Pressed,
-    Proposals, Read, Row, Rows, Shape, Stamped, Values, Verb,
+    Proposals, Read, Row, Rows, Sequence, Shape, Stamped, Values, Verb,
 };
 use soulkit_api::{Fields, Reason, Refused};
 use soulshale_plugin::calls::Data;
@@ -24,7 +24,7 @@ pub trait Objects: Send + Sync + 'static {
     /// the paths, for ever. It holds everything that must not get lost: a removal that has to be
     /// taken back makes the object again from it. What nobody shall change gets
     /// [`Mark::Locked`].
-    type Object: Fields + Clone + Send + 'static;
+    type Object: Fields + Clone + Send + Sync + 'static;
 
     /// Those that are asked for. Usually `ask.find(…)` with all of them, from the state in memory.
     /// Whoever does without heeds everything in [`Ask::list`], also `skip`.
@@ -33,8 +33,10 @@ pub trait Objects: Send + Sync + 'static {
     /// The one with this name.
     fn get(&self, name: &str) -> Option<Self::Object>;
 
-    /// Changes them, all or nothing; see [`Step`] for how. Of several pages in one request each is
-    /// first asked whether it would work, and sees nothing of what the others change.
+    /// Changes them, all or nothing; see [`Step`] for how. Before a request with several pages is
+    /// carried out, each is asked whether it would work. Then nothing has changed yet: a rule that
+    /// looks at objects of another page, such as whether a category exists, asks
+    /// [`Step::earlier`] as well.
     fn apply(&self, step: &mut Step<Self::Object>) -> Result<(), No>;
 
     /// What writes them. It is asked after each change, and the answer says "saved" once it has
@@ -101,6 +103,7 @@ pub struct Table<T: Objects> {
     columns: Vec<String>,
     searched: Vec<String>,
     filters: Vec<String>,
+    order: Option<Sequence>,
     noun: Option<(Noun, String)>,
     removal: Option<String>,
     extras: Extras,
@@ -123,6 +126,7 @@ impl<T: Objects> Table<T> {
             columns: Vec::new(),
             searched: Vec::new(),
             filters: Vec::new(),
+            order: None,
             noun: None,
             removal: None,
             extras: Extras::default(),
@@ -189,6 +193,18 @@ impl<T: Objects> Table<T> {
     /// The values the table can be filtered by.
     pub fn filters(mut self, paths: impl IntoIterator<Item = &'static str>) -> Self {
         self.filters = paths.into_iter().map(str::to_owned).collect();
+        self
+    }
+
+    /// The objects have an order: by this number, the lowest first, and if `within` names a value,
+    /// with an order of its own for each of these, such as a category. A panel can let people move
+    /// them then, which changes both values. Without another wish [`Ask::find`] lists them so.
+    pub fn order(mut self, path: &str, within: Option<&str>) -> Self {
+        let order = Sequence::by(path);
+        self.order = Some(match within {
+            Some(within) => order.within(within),
+            None => order,
+        });
         self
     }
 
@@ -283,6 +299,9 @@ impl<T: Objects> Table<T> {
         let mut table = Block::table("all", columns.iter().filter_map(column));
         if !self.filters.is_empty() {
             table = table.filters(self.filters.clone());
+        }
+        if let Some(order) = &self.order {
+            table = table.order(order.clone());
         }
         if let Some((noun, empty)) = &self.noun {
             table = table.noun(noun.clone(), &**empty);
@@ -455,6 +474,7 @@ impl<T: Objects> Page for TablePage<T> {
             list,
             most,
             searched: self.table.searched.clone(),
+            order: self.table.order.clone(),
             rules: Arc::clone(&made.rules),
         };
         ask.verify()?;
@@ -505,13 +525,16 @@ impl<T: Objects> Page for TablePage<T> {
             // The step is over; what it was is needed for the way back.
             ready.append(&mut step.taken());
         }
+        let planned = step.planned();
         let Some(done) = step.end() else {
             let id = &self.table.info.id;
             soulshale_plugin::error!("the page {id} has not carried out what it was asked for");
             return Err(Refused::new(Reason::Closed, "the plugin has a mistake here").into());
         };
         if how.is_dry {
-            return Ok(Applied::new(done));
+            let mut applied = Applied::new(done);
+            applied.planned = Some(planned);
+            return Ok(applied);
         }
         let pass = objects.saving().after();
         if how.is_waited_for {

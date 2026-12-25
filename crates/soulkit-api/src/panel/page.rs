@@ -5,7 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use soulshale_plugin::calls::Data;
 
 use super::block::{BUTTON, FIELD, SECTION, TABLE};
-use super::{Block, Column, Kind, Limits, MOST_LEVELS, MOST_PATH, Mark, Most, Shape, is_name};
+use super::{
+    Block, Column, Kind, Limits, MOST_LEVELS, MOST_PATH, Mark, Most, Sequence, Shape, is_name,
+};
 use crate::record::short;
 use crate::value::{Value, Wrong};
 
@@ -207,8 +209,34 @@ pub fn verify_page(page: &PageText, takes: &Limits) -> Result<(), Wrong> {
         }
         count += seen.ids.len();
     }
+    if page.object.is_some() {
+        verify_orders(page)?;
+    }
     if count > most_blocks {
         return Err(Wrong::new(format!("{count} blocks, at most {most_blocks}")));
+    }
+    Ok(())
+}
+
+/// Whether each order of a table is by a number its objects have.
+fn verify_orders(page: &PageText) -> Result<(), Wrong> {
+    let values = page.values();
+    let tables = page.blocks.iter().filter(|block| block.kind() == TABLE);
+    for table in tables.filter(|table| table.fields().contains_key("order")) {
+        let wrong = |what: String| Wrong::new(what).within("order").within(&short(table.id()));
+        let order = table.get::<Sequence>("order");
+        let Sequence { path, within } = order.ok_or_else(|| wrong("it has no path".to_owned()))?;
+        let shape = values.get(&path).and_then(Block::shape);
+        let kind = shape.map(|shape| shape.kind());
+        if !matches!(kind, Some(Kind::Whole { .. } | Kind::Decimal { .. })) {
+            return Err(wrong(format!(
+                "{} is no number of the objects",
+                short(&path)
+            )));
+        }
+        if let Some(within) = within.filter(|within| !values.contains_key(within)) {
+            return Err(wrong(format!("the objects have no {}", short(&within))));
+        }
     }
     Ok(())
 }
@@ -305,12 +333,12 @@ fn verify_shape(shape: &Shape, level: usize) -> Result<(), Wrong> {
     match shape.kind() {
         Kind::Whole { from, to } if from > to => empty(),
         // Also if one of them is no number.
-        Kind::Decimal { from, to }
+        Kind::Decimal { from, to, .. }
             if from.partial_cmp(&to).is_none_or(std::cmp::Ordering::is_gt) =>
         {
             empty()
         }
-        Kind::Text { least, most } if most.is_some_and(|most| most < least) => empty(),
+        Kind::Text { least, most, .. } if most.is_some_and(|most| most < least) => empty(),
         Kind::Word { words } if words.is_empty() => empty(),
         Kind::List { of, .. } | Kind::Map { of, .. } if of.name().is_empty() => {
             Err(Wrong::new("it is missing").within("of"))

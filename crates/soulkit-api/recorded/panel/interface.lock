@@ -1,6 +1,6 @@
 # The interface <plugin>:panel, written by a test. `scripts/interface-lock` compares
 # it with the last one. UPDATE_REFERENCE=1 cargo test --package=soulkit-api lock
-version 0.1
+version 0.2
 function describe: open
 answer describe pages: a list, each fields, always
 answer describe pages[].id: a text, always
@@ -78,9 +78,9 @@ request list where[].path: a text, always
 request list where[].is: a list, each anything, optional
 request list where[].from: a number, optional
 request list where[].to: a number, optional
-request list sort: fields, optional
-request list sort.path: a text, always
-request list sort.down: `true` or `false`, optional, then false
+request list sort: a list, each fields, optional, then []
+request list sort[].path: a text, always
+request list sort[].down: `true` or `false`, optional, then false
 request list paths: a list, each a text, optional
 answer list rows: a list, each fields, always
 answer list rows[].object: a text, always
@@ -316,7 +316,8 @@ block three-way optional: `true` or `false`, optional
 block three-way options: `true` or `false`, optional
 block table
 block table columns: a list of columns, always
-block table sort: a sorting, optional
+block table sort: a list of sortings, optional
+block table order: a sequence, optional
 block table filters: a list of paths, optional
 block table noun: a noun, optional
 block table empty: a text, optional
@@ -339,6 +340,8 @@ column sort: `true` or `false`, optional, then false
 column search: `true` or `false`, optional, then false
 column edit: `true` or `false`, optional, then false
 column narrow: `true` or `false`, optional, then false
+sequence path: a text, always
+sequence within: a text, optional
 address plugin: a text, optional
 address page: a text, always
 address object: a text, optional
@@ -363,6 +366,7 @@ shape decimal decimals: a whole number, optional
 shape text
 shape text least: a whole number, optional
 shape text most: a whole number, optional
+shape text markup: a word, optional
 shape word
 shape word words: a list of choices, always
 shape list

@@ -1,0 +1,16 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "asked": true,
+  "changes": [
+    {
+      "object": "trial-14",
+      "page": "items",
+      "remove": "an-old-one"
+    }
+  ],
+  "id": "trial-30"
+}

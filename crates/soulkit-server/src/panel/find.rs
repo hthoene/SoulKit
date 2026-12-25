@@ -2,11 +2,12 @@
 
 use std::cell::OnceCell;
 use std::cmp::Ordering;
+use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash as _, Hasher as _};
 use std::sync::Arc;
 
-use soulkit_api::panel::{List, Where};
+use soulkit_api::panel::{List, Sequence, Where};
 use soulkit_api::{Fields, Reason, Refused};
 use soulshale_plugin::calls::Data;
 
@@ -22,6 +23,8 @@ pub struct Ask {
     pub most: usize,
     /// The paths the search looks into.
     pub(super) searched: Vec<String>,
+    /// The order people give to the objects.
+    pub(super) order: Option<Sequence>,
     pub(super) rules: Arc<Rules>,
 }
 
@@ -55,7 +58,9 @@ impl<O> Found<O> {
 }
 
 impl Ask {
-    /// Picks, sorts and cuts. `all` are the objects with their names, in the order of the plugin.
+    /// Picks, sorts and cuts. `all` are the objects with their names, in the order of the plugin. If
+    /// the table has an [order](super::Table::order) and nobody asks for another one, they come in
+    /// that: groups as the plugin has them, and within a group the lowest number first.
     /// It goes through all of them each time, which takes about a millisecond for a thousand; for
     /// more of them there is [`find_by`](Self::find_by).
     pub fn find<O: Fields + Clone>(&self, all: impl IntoIterator<Item = (String, O)>) -> Found<O> {
@@ -92,6 +97,8 @@ impl Ask {
             .as_deref()
             .map(str::to_lowercase)
             .filter(|text| !text.is_empty());
+        let order = self.order.as_ref().filter(|_| sort.is_empty());
+        let mut groups = HashMap::new();
         let mut found = Vec::new();
         for (name, object) in all {
             let holds = |one: &Where| holds(one, value(&object, &one.path).as_ref());
@@ -101,14 +108,49 @@ impl Ask {
                 name.to_lowercase().contains(text) || self.searched.iter().any(value)
             };
             if r#where.iter().all(holds) && search.as_deref().is_none_or(has) {
-                let key = sort.as_ref().and_then(|sort| value(&object, &sort.path));
-                found.push((Key::of(key), name, object));
+                let key = |path: &String| Key::of(value(&object, path));
+                // Mostly there is one, which needs no memory of its own.
+                let (first, more) = match (&**sort, order) {
+                    ([first, more @ ..], _) => (
+                        key(&first.path),
+                        more.iter().map(|by| key(&by.path)).collect(),
+                    ),
+                    (
+                        [],
+                        Some(Sequence {
+                            path, within: None, ..
+                        }),
+                    ) => (key(path), Vec::new()),
+                    (
+                        [],
+                        Some(Sequence {
+                            path,
+                            within: Some(within),
+                            ..
+                        }),
+                    ) => {
+                        let group = value(&object, within);
+                        let group = group.and_then(|group| group.encode().ok());
+                        let next = groups.len();
+                        let place = *groups.entry(group).or_insert(next);
+                        (Key::Place(place), vec![key(path)])
+                    }
+                    ([], None) => (Key::None, Vec::new()),
+                };
+                found.push(((first, more), name, object));
             }
         }
-        if let Some(sort) = sort {
-            found.sort_by(|(one, ..), (other, ..)| {
-                let order = one.compare(other);
-                if sort.down { order.reverse() } else { order }
+        if !sort.is_empty() || order.is_some() {
+            let is_down = |at: usize| sort.get(at).is_some_and(|by| by.down);
+            found.sort_by(|((one, ones), ..), ((other, others), ..)| {
+                let pairs = std::iter::once((one, other)).chain(ones.iter().zip(others));
+                let mut orders = pairs.enumerate().map(|(at, (one, other))| {
+                    let order = one.compare(other);
+                    if is_down(at) { order.reverse() } else { order }
+                });
+                orders
+                    .find(|order| order.is_ne())
+                    .unwrap_or(Ordering::Equal)
             });
         }
         let names: Vec<_> = found.iter().map(|(_, name, _)| &**name).collect();
@@ -203,6 +245,8 @@ fn has(value: &Data, text: &str) -> bool {
 /// What a value is sorted by: what is missing first, texts by their letters.
 enum Key {
     None,
+    /// The place of its group.
+    Place(usize),
     Bool(bool),
     Number(f64),
     /// In small letters, and as it is.
@@ -227,8 +271,10 @@ impl Key {
             Self::Number(_) => 2,
             Self::Text(..) => 3,
             Self::Other => 4,
+            Self::Place(_) => 5,
         };
         match (self, other) {
+            (Self::Place(one), Self::Place(other)) => one.cmp(other),
             (Self::Bool(one), Self::Bool(other)) => one.cmp(other),
             (Self::Number(one), Self::Number(other)) => one.total_cmp(other),
             (Self::Text(one, whole), Self::Text(other, other_whole)) => {

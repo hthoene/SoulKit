@@ -1,0 +1,19 @@
+{
+  "rows": [
+    {
+      "object": "bread",
+      "values": {
+        "place": {
+          "value": 0,
+          "version": "cfcd2084-95d5-35ef-a6e7-dff9f98764da"
+        },
+        "price": {
+          "value": 1.0,
+          "version": "e4c2e8ed-ac36-3aca-b712-3654b9e73432"
+        }
+      },
+      "version": "16a4b545-10fc-3eee-a6e2-a7cf8f2e0686"
+    }
+  ],
+  "total": 1
+}

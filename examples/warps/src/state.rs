@@ -1,14 +1,14 @@
 //! The warps and the settings.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
-use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
 use soulkit::config::{Api, Current, Named, Whole};
-use soulkit::files::{self, Problem};
+use soulkit::files::{self, Kept, Problem};
 use soulkit::message::Message;
 use soulkit::pos::BlockPos;
 use soulkit::records::Record;
@@ -127,8 +127,9 @@ impl State {
     /// Reads settings and warps from the plugin's folder. Touches files.
     pub fn open(folder: &Path) -> (Self, Vec<Problem>) {
         let (settings, mut problems) = Current::open(folder.join("config.toml"));
-        let file = folder.join("warps.json");
-        let (places, problem) = read(&file);
+        let path = folder.join("warps.json");
+        let file = Kept::new(&path);
+        let (places, problem) = read(&path, &file);
         problems.extend(problem);
         let places = Arc::new(Mutex::new(places));
         let saved = Arc::clone(&places);
@@ -172,18 +173,18 @@ impl State {
 
 /// The warps of a file. One that is damaged is put aside, since the next saving would replace
 /// what can still be repaired by hand.
-fn read(file: &Path) -> (Places, Option<Problem>) {
+fn read(path: &Path, file: &Kept) -> (Places, Option<Problem>) {
     let failed = |error| (Places::new(), Some(Problem::failed("warps.json", &error)));
-    let text = match fs::read_to_string(file) {
-        Ok(text) => text,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return (Places::new(), None),
+    let text = match file.read() {
+        Ok(Some(text)) => text,
+        Ok(None) => return (Places::new(), None),
         Err(error) => return failed(error),
     };
-    let error = match serde_json::from_str(&text) {
+    let error = match serde_json::from_slice(&text) {
         Ok(places) => return (places, None),
         Err(error) => error,
     };
-    match files::put_aside(file) {
+    match files::put_aside(path) {
         Ok(aside) => {
             let name = aside.file_name().unwrap_or_default().to_string_lossy();
             let what = Message::new("store.damaged")
@@ -195,7 +196,7 @@ fn read(file: &Path) -> (Places, Option<Problem>) {
     }
 }
 
-fn save(file: &Path, places: &Mutex<Places>) -> io::Result<()> {
+fn save(file: &Kept, places: &Mutex<Places>) -> io::Result<()> {
     let json = serde_json::to_vec_pretty(&*places.lock().unwrap_or_else(PoisonError::into_inner))?;
-    files::write(file, &json)
+    file.write(&json)
 }

@@ -109,9 +109,27 @@ fn steer<F: Follows>(follows: &F, ctx: &Ctx<'_>, event: &mut VehicleSteerEvent<'
     event.cancel();
     if !is_deep(follows, ctx, from) {
         for player in refused {
-            // Fails only when they have got off already.
-            let _ = ctx.entity(player).dismount();
+            get_off(follows, ctx, player, &old);
         }
+    }
+}
+
+/// Takes a player off who may not go on from here.
+fn get_off<F: Follows>(follows: &F, ctx: &Ctx<'_>, player: Uuid, here: &Location) {
+    let being = ctx.entity(player);
+    // Fails only when they have got off already.
+    if being.dismount().is_err() {
+        return;
+    }
+    // The server puts them down beside the vehicle, which can be where they may not go. A WASM
+    // build does not hear of it, because it is the plugin's own call.
+    let Ok(at) = being.location() else {
+        return;
+    };
+    let (from, to) = (Place::of(here), Place::of(&at));
+    let step = Step::new(from, to, Way::Ride);
+    if from != to && !may(follows, ctx, player.to_u128(), &step) {
+        let _ = being.teleport(here);
     }
 }
 
@@ -170,7 +188,7 @@ fn carried<F: Follows>(follows: &F, ctx: &Ctx<'_>, event: &PlayersCarriedEvent<'
             });
             let _ = vehicle.teleport(&before);
             // Now that the vehicle is back, the player gets off outside.
-            let _ = ctx.entity(one.player).dismount();
+            get_off(follows, ctx, one.player, &before);
         }
     }
     if !is_crossing {

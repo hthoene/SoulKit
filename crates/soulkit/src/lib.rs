@@ -30,6 +30,7 @@ pub mod config;
 pub mod files;
 #[cfg(feature = "foreign")]
 pub mod foreign;
+pub mod map_color;
 pub mod message;
 pub mod palette;
 pub mod polygon;

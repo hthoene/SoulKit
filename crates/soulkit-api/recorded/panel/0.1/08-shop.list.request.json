@@ -1,0 +1,23 @@
+{
+  "_by": {
+    "kind": "player",
+    "name": "Alex",
+    "player": "00000000-0000-0000-0000-000000000007"
+  },
+  "_can": [
+    "later-1"
+  ],
+  "_limits": {},
+  "page": "animals",
+  "sort": {
+    "path": "weight"
+  },
+  "where": [
+    {
+      "is": [
+        "lion"
+      ],
+      "path": "kind"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "blocks": [
+    {
+      "id": "open",
+      "kind": "field",
+      "mark": "normal",
+      "path": "open",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Open"
+    },
+    {
+      "id": "most-items",
+      "kind": "field",
+      "mark": "normal",
+      "path": "most-items",
+      "shape": {
+        "from": 1,
+        "kind": "whole",
+        "to": 1000
+      },
+      "title": "Most items"
+    },
+    {
+      "id": "greeting",
+      "kind": "field",
+      "mark": "normal",
+      "path": "greeting",
+      "shape": {
+        "kind": "text",
+        "most": 100
+      },
+      "title": "Greeting"
+    }
+  ]
+}

@@ -7,6 +7,7 @@ set -uo pipefail
 
 pids=()
 step "conventions" python3 scripts/lint.py & pids+=($!)
+step "the interface only grows" scripts/interface-lock & pids+=($!)
 step "formatting" cargo fmt --all -- --check & pids+=($!)
 step "licences and sources" cargo deny --locked check licenses bans sources & pids+=($!)
 all "${pids[@]}" || exit 1

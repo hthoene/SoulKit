@@ -1,0 +1,19 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "changes": [
+    {
+      "page": "shop",
+      "set": {
+        "greeting": {
+          "value": "aaaaa",
+          "version": "1"
+        }
+      }
+    }
+  ],
+  "id": "trial-3"
+}

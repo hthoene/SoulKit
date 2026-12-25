@@ -1,0 +1,22 @@
+{
+  "can": [
+    "jump-1"
+  ],
+  "pages": [
+    {
+      "id": "shop",
+      "title": "Shop"
+    },
+    {
+      "id": "animals",
+      "kind": "objects",
+      "mark": "careful",
+      "title": "Animals",
+      "verbs": [
+        "change",
+        "make",
+        "remove"
+      ]
+    }
+  ]
+}

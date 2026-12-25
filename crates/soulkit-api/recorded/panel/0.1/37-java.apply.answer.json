@@ -1,0 +1,17 @@
+{
+  "done": [
+    {
+      "before": {
+        "greeting": "Welcome!"
+      },
+      "page": "shop",
+      "values": {
+        "greeting": {
+          "value": "aaaaa",
+          "version": "2"
+        }
+      }
+    }
+  ],
+  "saved": true
+}

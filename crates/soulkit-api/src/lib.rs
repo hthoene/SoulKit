@@ -12,6 +12,7 @@
 //! | [`Refused`], [`Fault`] | a no that belongs to the matter, and all the ways a call can go wrong |
 //! | [`Shape`], [`Section`], [`Places`] | areas and blocks |
 //! | [`Page`] | long lists in parts |
+//! | [`Version`], [`Conflicts`], [`Stored`] | changes that do not overwrite those of others unnoticed, and whether they are [on the disk](versions) |
 //! | [`Orders`] | what takes longer than a call |
 //! | [`extension`] | adding something to another plugin |
 //! | [`tools`] | functions for AI agents and other programs, with a description they can read |
@@ -43,6 +44,7 @@ pub mod testing;
 mod tests;
 pub mod tools;
 mod value;
+pub mod versions;
 
 pub use api::Api;
 pub use events::{Event, Heard, Lines};
@@ -55,3 +57,4 @@ pub use section::{Places, Section};
 pub use shape::Shape;
 pub use soulshale_plugin as sdk;
 pub use value::{Bytes, Field, Fields, Form, Shown, Unknown, Value, Wrong, world_id};
+pub use versions::{By, Conflict, Conflicts, Stored, Version, Versions, Who};

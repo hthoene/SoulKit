@@ -5,7 +5,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use soulkit_api::{Event, Value};
-use soulshale_plugin::{Ctx, Owner, error, scheduler};
+use soulshale_plugin::{Ctx, Owner, Result, error, has_handlers, raw, scheduler};
 
 use crate::trouble;
 
@@ -19,6 +19,8 @@ pub struct Tell<E: 'static>(Arc<Shared<E>>);
 
 struct Shared<E: 'static> {
     event: Event<E>,
+    /// The server's number for the event, if it is only told while somebody listens.
+    kind: Option<u32>,
     queue: Mutex<Queue<E>>,
 }
 
@@ -37,13 +39,25 @@ impl<E> fmt::Debug for Tell<E> {
 impl<E: Value + Send + 'static> Tell<E> {
     /// Tells this event.
     pub fn new(event: Event<E>) -> Self {
+        Self::with(event, None)
+    }
+
+    /// Tells this event as long as somebody listens. What is added while nobody does is dropped at once,
+    /// without a task. In `load`.
+    pub fn while_heard(event: Event<E>) -> Result<Self> {
+        let kind = raw::events::kind_of(event.name())?;
+        Ok(Self::with(event, Some(kind)))
+    }
+
+    fn with(event: Event<E>, kind: Option<u32>) -> Self {
         let queue = Mutex::default();
-        Self(Arc::new(Shared { event, queue }))
+        Self(Arc::new(Shared { event, kind, queue }))
     }
 
     /// Tells it a moment later. From any thread.
     pub fn add(&self, says: E) {
-        if !self.0.queue().add(says) {
+        let is_heard = |kind| has_handlers(kind).unwrap_or(false);
+        if !self.0.kind.is_none_or(is_heard) || !self.0.queue().add(says) {
             return;
         }
         let this = Arc::downgrade(&self.0);

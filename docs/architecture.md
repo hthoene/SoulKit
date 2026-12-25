@@ -768,7 +768,7 @@ flowchart LR
 | **State** | reading without a lock, swapping as a whole | what is in it |
 | **Movement** | who reached another block, on foot, riding or by teleport; setting back | where a player is, who may enter, what is said on the way |
 | **Effects on players** | game mode, flight, speeds, status effects, time, weather, healing, feeding: applied, compared, taken back, also after a crash | which values hold where |
-| **Contract** | registering while something is protected, translating `may` and `may_area`, a box answered block by block | the answer; a faster one for a box; what tools may less than hands |
+| **Contract** | registering while something is protected, translating `may` and `may_area`, with the block or kind of being whoever asks has named, a box answered block by block | the answer; a faster one for a box; what tools may less than hands |
 
 **Not shared,** although two plugins may have it: greetings and titles, blocked commands, flags with their kinds and storage, bypass permissions, commands. The rules differ, and the common rest is a few lines. What only one plugin needs stays there and moves when a second one gets it (7).
 
@@ -907,6 +907,7 @@ pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub plac
 - **Second rules of the same plugin** that have nothing to do with places, such as a permission for each kind of block, are a `Protects` of their own. The plugin `Holds` them, `Kept::beside` gives them its players and catalog, and `handler::add_beside` takes in the shared handlers once more for them, `Handlers::only` those for the topics they have a say in. Registered later, they are asked later and never about what the first rules have refused. `Holds::rules` answers `None` while they are switched off: a resting handler is still called while another one of its event is awake. The compiler resolves it, so a plugin with one set of rules does not pay for it.
 - **Each shared `Topic` names the actions its handlers ask for** (`Topic::actions`). A plugin only says whether it has a say in an action, and thus which handlers may rest.
 - **An action that nobody does carries what is known:** always the target, and the source where the event names it (fluids, pistons, hoppers, dispensers, falling blocks). Otherwise the subject is unknown.
+- **A question of another plugin is the one our own events ask.** It can name the block and the kind of being (`soulshale.services` 1.3): a chest is asked as `OpenContainer`, a cow as `HurtAnimal`, a door or bed at both halves, a chest beside another one as `JoinChest` and `SplitChest`, too. The world is not read, so what only it could tell counts as usual: an empty hand, a saddle that is on, a being that is not tame, a frame whose item changes. Without a name a block counts as a door (`Operate`) and a being as an animal.
 - **No plugin's word in it:** no region, plot, flag, permission or text key. `scripts/lint.py` looks for the names of the plugins, for `region` and `plot`, and for dependencies on a plugin.
 
 ### 12.4 What a plugin chooses
@@ -1132,7 +1133,7 @@ sequenceDiagram
 | Our plugin is not installed | `is_there()` is false, calls answer `Missing` |
 | It is older than needed | the same, with both versions in the text |
 | It is reloaded | functions are found again by the SDK; open orders end with `Lost` |
-| It calls before its own `enable` | `WrongPhase`; events and extensions are set up in `load`. A WASM plugin gets it within `enable` too (13.14) |
+| It calls before its own `enable` | `WrongPhase`; events and extensions are set up in `load` |
 | The caller is reloaded | what we keep for it in memory (clipboards) goes with `PLUGIN_DISABLE`; its orders end; its flags stay known until the next start |
 
 ### 13.11 Cost
@@ -1256,12 +1257,12 @@ None stops the work.
 |---|---|---|
 | **1** `soulshale.interop`, `has_handlers`, `may_area` | **there** since beta.39, which brings WASM layer 0.1.4 and Open Bukkit Layer 0.1.54 along | none |
 | **2** SDK on crates.io | `soulshale-plugin` 1.0.1, `soulshale-keys` an empty placeholder, the WASM guest missing | SDK 2, ABI, keys and guest with each release |
-| **3** One right for a whole plugin | `plugins.call.soulguard` allows reading a region and deleting all of them | a right for each API name as well, so that a plugin can offer `soulguard` and `soulguard:read` |
+| **3** One right for a whole plugin | **there** in the layer after 0.1.4: `plugins.call.soulguard:read` allows only the API of this name. Nothing of ours is divided into several yet | none |
 | **4** Costs between two WASM plugins | "not measured" | measure them |
 | **5** Comparing values | `Uuid`, `BlockPos` and `WorldHandle` have neither `==` nor a hash | derive them |
 | **6** Names known only at run time | `PluginApi` takes only `&'static str`, so the name of each plugin that adds something is leaked once | an owned name |
 | **7** The plugin's own id | not to be had as text | a function for it |
-| **8** Calls in `enable` | a WASM plugin gets `WrongPhase` there, because the layer reports it as enabled only afterwards. A plugin whose WASM build is switched on while the server runs finds extensions only at the next reload of the settings; at the start of the server they are found, a moment later | report it before |
+| **8** Calls in `enable` | **there** for WASM plugins as well since the layer after 0.1.4 (`soulshale.hosting` 1.6) | none |
 | **9** Events with raw data | the SDK has safe calls to publish and to hear genuine ones only for fields. For lines we use the raw function and look at the source ourselves, which the server does before it calls anybody | both also for bytes |
 
 ### 13.15 Order of the work

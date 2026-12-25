@@ -28,6 +28,7 @@ use soulkit_protect::{Action, Blast, Gate, Mob, Origin, Shot, Thing};
 use soulkit_server::sdk::event::ResourcesReloaded;
 use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Load, Result};
 
+pub(crate) use blocks::of_halves;
 pub use fighting::is_stab;
 pub(crate) use read::state_at;
 

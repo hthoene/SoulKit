@@ -18,8 +18,8 @@ soulkit-server = { path = "crates/soulkit-server" }
 soulkit-protect = { path = "crates/soulkit-protect" }
 soulkit-protect-server = { path = "crates/soulkit-protect-server" }
 # The SDK and the WASM guest name the same Soulshale commit; `scripts/lint.py` checks it.
-soulshale-plugin = { git = "https://github.com/hthoene/soulshale", rev = "97f726290f57f04b0151e1e8021d735ffc0f46ed" }
-soulshale-wasm-guest = { git = "https://github.com/hthoene/soulshale-wasm", rev = "f3a8e59b1b7b61f5bc23fcc27a94bbc38d06eaf8" }
+soulshale-plugin = { git = "https://github.com/hthoene/soulshale", rev = "9f2a426fb2eead332762fd8cdd6e6329f83c9e20" }
+soulshale-wasm-guest = { git = "https://github.com/hthoene/soulshale-wasm", rev = "814bd40ebc52243aa43fbc657655c5298531c46c" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 # Settings: the parser alone, since values are read with their line.

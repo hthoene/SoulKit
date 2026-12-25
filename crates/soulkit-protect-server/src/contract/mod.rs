@@ -5,26 +5,31 @@
 //! that permits hides every one below it, and one that only ever refuses can stand above all
 //! others. Both is said once, in [`Contract::new`].
 //!
+//! Whoever asks can name the block or the kind of being it is about. Then the question is the one our
+//! own events ask: a chest is no door and a monster no animal. The world is not read for it.
+//!
 //! Tools that change many blocks ask for a whole box, see [`Answers::edit`]. There a plugin can be
 //! stricter than with hands.
 //!
 //! As long as nothing is protected the plugin is no provider, and whoever asks costs nothing.
 
 mod area;
+mod asked;
 
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use area::{Area, Edit, Parts, by_block};
 use soulkit::pos::{BlockBox, BlockPos};
-use soulkit_protect::catalog::{Harm, Kind};
-use soulkit_protect::{Action, Being, Case, Ground, Spot as _, Subject, What};
+use soulkit_protect::{Action, Case, Ground, Spot as _, Subject, What};
 use soulkit_server::sdk::services::{
     self, Action as Asked, AreaBlocks, AreaProtection, AreaProtectionProvider, Protection,
     ProtectionProvider, ServicePriority,
 };
 use soulkit_server::sdk::{self, Uuid, World, WorldHandle, warn};
 
+use self::asked::Named;
+use crate::handler::of_halves;
 use crate::{Kept, Protects, Refusal};
 
 /// Why something may not be, in the words of the plugin.
@@ -152,9 +157,25 @@ impl<A: Answers> ProtectionProvider for Provider<A> {
         world: World,
         pos: sdk::BlockPos,
     ) -> Protection {
-        let at = BlockPos::new(pos.x, pos.y, pos.z);
-        let player = player.map(Uuid::to_u128);
-        answer(&self.answers, self.yes, player, action, world.0, at)
+        self.check_subject(player, action, services::Subject::new(), world, pos)
+    }
+
+    fn check_subject(
+        &self,
+        player: Option<Uuid>,
+        action: Asked,
+        subject: services::Subject,
+        world: World,
+        pos: sdk::BlockPos,
+    ) -> Protection {
+        let question = Question {
+            player: player.map(Uuid::to_u128),
+            asked: action,
+            named: subject.into(),
+            world: world.0,
+            at: BlockPos::new(pos.x, pos.y, pos.z),
+        };
+        question.answer(&self.answers, self.yes)
     }
 }
 
@@ -208,77 +229,111 @@ impl<A: Answers> AreaProtectionProvider for Provider<A> {
     }
 }
 
-fn answer<A: Answers>(
-    answers: &A,
-    yes: Yes,
+/// A question about one place.
+#[derive(Clone, Copy, Debug)]
+struct Question {
     player: Option<u128>,
     asked: Asked,
+    named: Named,
     world: WorldHandle,
     at: BlockPos,
-) -> Protection {
-    let is_online = |player| answers.kept().players.is_online(player);
-    let Some(mut case) = case(asked, player, is_online) else {
-        let is_kept_out = matches!(asked, Asked::Enter)
-            && player.is_some_and(|player| !answers.may_enter(player, world, at));
-        return if is_kept_out {
-            Protection::Deny
-        } else {
-            Protection::Abstain
-        };
-    };
-    case.subject = player.map_or(Subject::Unknown, Subject::Player);
-    let here = BlockBox::new(at, at);
-    let said = answers.ground(world, |ground| {
-        ground.spot(case.action, here)?.answer(&case, at)
-    });
-    let is_overruled = |why| {
-        let refusal = Refusal {
-            world,
-            case: &case,
-            places: &[at],
-            why,
-        };
-        player.is_some_and(|player| answers.overrule(player, &refusal))
-    };
-    match said.flatten() {
-        None => Protection::Abstain,
-        Some(Err(why)) if !is_overruled(why) => Protection::Deny,
-        Some(_) => match yes {
-            Yes::Allowed => Protection::Allow,
-            Yes::NoOpinion => Protection::Abstain,
-        },
-    }
 }
 
-/// What a question is about; `None` for coming in, and for hurting oneself, which nobody
-/// protects from. The server names neither the block nor the kind of a being.
-fn case(asked: Asked, player: Option<u128>, is_online: impl Fn(u128) -> bool) -> Option<Case> {
-    Some(match asked {
-        Asked::Place => Case::new(Action::Place, What::Nothing),
-        Asked::Break => Case::new(Action::Break, What::Nothing),
-        Asked::Interact => Case::new(Action::Operate, What::Nothing),
-        Asked::Damage(victim) => {
-            let id = victim.to_u128();
-            if player == Some(id) {
-                return None;
-            }
-            let action = if is_online(id) {
-                Action::HurtPlayer
-            } else {
-                Action::HurtAnimal
+impl Question {
+    fn answer<A: Answers>(&self, answers: &A, yes: Yes) -> Protection {
+        let &Self {
+            player,
+            asked,
+            named,
+            world,
+            at,
+        } = self;
+        if matches!(asked, Asked::Enter) {
+            let is_kept_out = |player| !answers.may_enter(player, world, at);
+            return match player {
+                Some(player) if is_kept_out(player) => Protection::Deny,
+                _ => Protection::Abstain,
             };
-            let being = Being {
-                kind: Kind::Other,
-                harm: Harm::Nothing,
-                is_tame: false,
-                number: 0,
-                id,
-            };
-            Case::new(action, What::Being(being))
         }
-        // Of what later versions of the server ask about nothing is known, so nothing is said.
-        _ => return None,
-    })
+        let kept = answers.kept();
+        let is_online = |player| kept.players.is_online(player);
+        let catalog = kept.catalog();
+        let Some(mut case) = asked::case(&catalog, asked, named, player, is_online) else {
+            return Protection::Abstain;
+        };
+        let block = match case.what {
+            What::Block(state) => Some((catalog.halves(state, at), catalog.is_container(state))),
+            _ => None,
+        };
+        drop(catalog);
+        case.subject = player.map_or(Subject::Unknown, Subject::Player);
+        let Some((halves, is_container)) = block else {
+            return self.judge(answers, yes, &case, &[at]);
+        };
+        let halves = halves.as_slice();
+        // A chest beside this one stays where it is when this one comes or goes.
+        let beside = match case.action {
+            Action::Break => Action::SplitChest,
+            Action::Place => Action::JoinChest,
+            _ => return self.judge(answers, yes, &case, halves),
+        };
+        let [(_, own), (_, other)] = of_halves(halves, is_container, [case.action, beside]);
+        let said = self.judge(answers, yes, &case, own);
+        case.action = beside;
+        if said != Protection::Deny
+            && !other.is_empty()
+            && self.judge(answers, yes, &case, other) == Protection::Deny
+        {
+            return Protection::Deny;
+        }
+        said
+    }
+
+    /// The answer for all of these places together. Where the plugin has no say in one of them,
+    /// others may have, so it says yes only for all.
+    fn judge<A: Answers>(
+        &self,
+        answers: &A,
+        yes: Yes,
+        case: &Case,
+        places: &[BlockPos],
+    ) -> Protection {
+        let world = self.world;
+        let is_overruled = |why| {
+            let refusal = Refusal {
+                world,
+                case,
+                places,
+                why,
+            };
+            let overrules = |player| answers.overrule(player, &refusal);
+            self.player.is_some_and(overrules)
+        };
+        let said = answers.ground(world, |ground| {
+            let (&first, rest) = places.split_first()?;
+            let first = BlockBox::new(first, first);
+            let within = rest
+                .iter()
+                .fold(first, |all, &at| all.union(&BlockBox::new(at, at)));
+            let spot = ground.spot(case.action, within)?;
+            let mut has_say = true;
+            for &at in places {
+                match spot.answer(case, at) {
+                    Some(Err(why)) => return Some(Err(why)),
+                    said => has_say &= said.is_some(),
+                }
+            }
+            has_say.then_some(Ok(()))
+        });
+        match said.flatten() {
+            None => Protection::Abstain,
+            Some(Err(why)) if !is_overruled(why) => Protection::Deny,
+            Some(_) => match yes {
+                Yes::Allowed => Protection::Allow,
+                Yes::NoOpinion => Protection::Abstain,
+            },
+        }
+    }
 }
 
 #[cfg(test)]
@@ -347,7 +402,14 @@ mod tests {
                 generation: 0,
             };
             let at = BlockPos::new(x, 64, 5);
-            [Yes::Allowed, Yes::NoOpinion].map(|yes| answer(&town, yes, player, asked, world, at))
+            let question = Question {
+                player,
+                asked,
+                named: Named::default(),
+                world,
+                at,
+            };
+            [Yes::Allowed, Yes::NoOpinion].map(|yes| question.answer(&town, yes))
         };
         let (anna, ben) = (Some(ANNA), Some(BEN));
         // Anna's square begins at 0; nothing lies far out and in the other world.
@@ -401,7 +463,14 @@ mod tests {
             for x in from..=to {
                 for (y, z) in [(63, 14), (63, 17), (64, 14), (64, 16)] {
                     let at = BlockPos::new(x, y, z);
-                    let alone = answer(&town, Yes::Allowed, player, Asked::Place, edit.world, at);
+                    let alone = Question {
+                        player,
+                        asked: Asked::Place,
+                        named: Named::default(),
+                        world: edit.world,
+                        at,
+                    };
+                    let alone = alone.answer(&town, Yes::Allowed);
                     let expected = match alone {
                         Protection::Abstain => None,
                         alone => Some(alone == Protection::Allow),
@@ -416,13 +485,5 @@ mod tests {
             seen.push(area);
         }
         assert_eq!(seen, [Mixed, Refused, Mixed, Allowed, Refused, Mixed, Open]);
-    }
-
-    #[test]
-    fn a_victim_is_a_player_or_an_animal() {
-        let victim = Asked::Damage(Uuid::from_u128(ANNA));
-        let action = |is_online| case(victim, Some(BEN), |_| is_online).unwrap().action;
-        assert_eq!(action(true), Action::HurtPlayer);
-        assert_eq!(action(false), Action::HurtAnimal);
     }
 }

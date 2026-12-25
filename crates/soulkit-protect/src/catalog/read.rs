@@ -188,6 +188,17 @@ impl Catalog {
         self.class(block).clicked(held, sneaks)
     }
 
+    /// What using a block is if nobody knows what is in the hand: what an empty hand does, or else
+    /// any item, or else stepping on it without harm to it. `None` if it reacts to none of them.
+    pub fn used(&self, block: BlockState) -> Option<Action> {
+        let class = self.class(block);
+        let clicked = |held| class.clicked(held, || false);
+        let stepped = || class.stepped().filter(|&action| action != Action::Trample);
+        clicked(Held::Nothing)
+            .or_else(|| clicked(Held::Other))
+            .or_else(stepped)
+    }
+
     /// What a left click on a block is before it breaks; `None` if nothing happens then.
     #[inline]
     pub fn hit(&self, block: BlockState) -> Option<Action> {
@@ -594,6 +605,9 @@ mod tests {
         assert_eq!((catalog.hit(chest), catalog.stepped(chest)), (None, None));
         assert_eq!(catalog.stepped(plate), Some(Action::PressPlate));
         assert_eq!(catalog.clicked(plate, Held::Nothing, || false), None);
+        let used = [egg, plate, chest, dirt].map(|state| catalog.used(state));
+        let expected = [A::AdjustBlock, A::PressPlate, A::OpenContainer].map(Some);
+        assert_eq!(used, [expected[0], expected[1], expected[2], None]);
         assert_eq!(catalog.fertilized(dirt), Action::FertilizeGround);
         assert_eq!(catalog.fertilized(chest), Action::Fertilize);
         assert_eq!(catalog.fluid(Held::Lava), BlockState(5));

@@ -129,6 +129,12 @@ impl Kind {
         })
     }
 
+    /// What using such a being is if nobody knows what is in the hand or how things are there: a
+    /// saddle counts as being on. `None` as for [`clicked`](Self::clicked).
+    pub fn used(self) -> Option<Action> {
+        self.clicked(Held::Nothing, |look| look == Look::IsSaddled)
+    }
+
     /// What placing such a being is.
     pub const fn placed(self) -> Action {
         match self {
@@ -179,6 +185,9 @@ mod tests {
             assert_eq!(with(kind, held, looks), Some(action), "{kind:?} {held:?}");
         }
         assert_eq!(with(Kind::Hanging, Held::Other, &[]), None);
+        assert_eq!(Kind::Saddled.used(), Some(Mount));
+        assert_eq!(Kind::ChestBoat.used(), Some(Mount));
+        assert_eq!(Kind::Player.used(), None);
         assert_eq!(Kind::ChestBoat.placed(), Action::PlaceVehicle);
         assert_eq!(Kind::Other.placed(), Action::PlaceThing);
     }

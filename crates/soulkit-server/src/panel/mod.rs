@@ -1,0 +1,204 @@
+//! Pages of a plugin for a panel: the interface `<id>:panel` that `docs/panel.md` describes,
+//! made of the settings and the objects a plugin has anyway.
+//!
+//! | | For |
+//! |---|---|
+//! | [`Panel`] | the pages of a plugin, tied together |
+//! | [`Settings`] | a page made of a [`settings!`](soulkit::settings) |
+//! | [`Table`], [`Objects`], [`Step`] | a page with things that come and go |
+//! | [`Pages`] | what is offered to other plugins, and to a test |
+//!
+//! Versions, conflicts, all or nothing, repeated requests, secrets, "saved" only once it is on the
+//! disk: all of that is done here. A plugin that has no panel carries none of it, and one that has
+//! does nothing until somebody asks.
+//!
+//! The plugin should be a [concurrent](soulshale_plugin::ConcurrentPlugin) one: a serialized one
+//! does nothing else while the server runs a function of it in the background.
+//!
+//! ```no_run
+//! # soulkit::settings! {
+//! #     /// Settings.
+//! #     struct Zoo {
+//! #         /// Animals at once.
+//! #         animals: u32 = 10 => soulkit::config::Whole(1, 100),
+//! #         api: soulkit::config::Api,
+//! #     }
+//! # }
+//! use std::sync::Arc;
+//! use soulkit::config::Current;
+//! use soulkit_server::api::Gate;
+//! use soulkit_server::panel::{Pages, Panel, Settings};
+//! use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Load, Result, data_dir};
+//!
+//! struct ZooPlugin {
+//!     pages: Pages,
+//! }
+//!
+//! impl ConcurrentPlugin for ZooPlugin {
+//!     fn load(load: &mut Load<Self, Concurrent>) -> Result<Self> {
+//!         let (settings, _) = Current::<Zoo>::open(data_dir()?.join("config.toml"));
+//!         let settings = Arc::new(settings);
+//!         let pages = Panel::new("zoo")
+//!             .settings(Settings::new("settings", "Settings", &settings))
+//!             .pages();
+//!         let gate = Gate::new(move || settings.get(), |settings| &settings.api);
+//!         pages.offer(load, &gate)?;
+//!         Ok(Self { pages })
+//!     }
+//! }
+//! ```
+
+use std::fmt;
+use std::sync::Arc;
+
+use soulkit::config::Section;
+use soulkit_api::Refused;
+use soulkit_api::panel::{
+    Change, Changed, Counts, List, Options, PageInfo, PageText, Press, Pressed, Proposals, Read,
+    Rows, Values,
+};
+
+use crate::soon::Pass;
+
+mod find;
+mod pages;
+mod requests;
+mod settings;
+mod step;
+mod table;
+#[cfg(test)]
+mod tests;
+mod values;
+
+pub use find::{Ask, Found};
+pub use pages::Pages;
+pub use settings::Settings;
+pub use step::{Ready, Step};
+pub use table::{Objects, Table};
+
+use values::Shared;
+
+/// Why something is not done. Nothing has changed.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum No {
+    /// It is refused.
+    Refused(Refused),
+    /// A person should agree to this first.
+    Ask(String),
+}
+
+impl From<Refused> for No {
+    fn from(refused: Refused) -> Self {
+        Self::Refused(refused)
+    }
+}
+
+/// The pages of a plugin, in the order of the menu.
+#[must_use = "nothing is offered without `pages`"]
+pub struct Panel {
+    id: String,
+    shared: Shared,
+    pages: Vec<Box<dyn Page>>,
+}
+
+impl fmt::Debug for Panel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let pages = self.pages.iter().map(|page| &page.info().id);
+        f.debug_list().entries(pages).finish()
+    }
+}
+
+impl Panel {
+    /// No pages yet. `id` is that of the plugin.
+    pub fn new(id: &str) -> Self {
+        Self {
+            id: id.to_owned(),
+            shared: Shared::default(),
+            pages: Vec::new(),
+        }
+    }
+
+    /// Adds a page with settings.
+    pub fn settings<S: Section>(mut self, page: Settings<S>) -> Self {
+        self.pages.push(page.page(self.shared.clone()));
+        self
+    }
+
+    /// Adds a page with objects.
+    pub fn table<T: Objects>(mut self, page: Table<T>) -> Self {
+        self.pages.push(page.page(self.shared.clone()));
+        self
+    }
+
+    /// The pages, ready to be offered.
+    pub fn pages(self) -> Pages {
+        Pages::new(self.id, self.shared, self.pages)
+    }
+}
+
+/// How something is to be done.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "they have nothing to do with each other"
+)]
+#[derive(Clone, Copy, Debug, Default)]
+struct How {
+    /// Only look whether it would work.
+    is_dry: bool,
+    /// A person has said yes.
+    is_agreed: bool,
+    /// Somebody looks at it until it is saved.
+    is_waited_for: bool,
+    /// No files.
+    is_on_tick: bool,
+}
+
+type Undo = Box<dyn FnOnce() -> bool + Send>;
+
+/// What a page has done.
+struct Applied {
+    /// One for each change, in their order.
+    done: Vec<Changed>,
+    /// What counts later, in the same order; empty: nothing.
+    counts: Vec<std::collections::BTreeMap<String, Counts>>,
+    /// Takes it back. Answers whether that went well.
+    undo: Option<Undo>,
+    /// What has to be written yet.
+    passes: Vec<Pass>,
+    /// Why something will not be written at all.
+    unsaved: Option<String>,
+}
+
+impl Applied {
+    const fn new(done: Vec<Changed>) -> Self {
+        Self {
+            done,
+            counts: Vec::new(),
+            undo: None,
+            passes: Vec::new(),
+            unsaved: None,
+        }
+    }
+}
+
+/// A page, whatever it is about.
+trait Page: Send + Sync {
+    fn info(&self) -> &PageInfo;
+    fn text(&self) -> PageText;
+    /// Whether it needs `list`, `options` or `do`.
+    fn has(&self, function: &str) -> bool;
+    /// Whether changing it does. Then that never happens on a tick.
+    fn touches_files(&self) -> bool;
+    fn read(&self, read: &Read, how: How) -> Result<Values, Refused>;
+    /// At most `most` rows.
+    fn list(&self, list: List, most: usize) -> Result<Rows, Refused>;
+    fn options(&self, options: &Options) -> Result<Proposals, Refused>;
+    /// Also answers what has to be written yet.
+    fn press(&self, press: &Press) -> Result<(Pressed, Vec<Pass>), No>;
+    /// All of the changes or none, each with its place in the request.
+    fn apply(&self, changes: Vec<(usize, Change)>, how: How) -> Result<Applied, No>;
+}
+
+/// The pages as `Arc`, for work in the background.
+type All = Arc<[Box<dyn Page>]>;

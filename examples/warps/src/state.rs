@@ -13,7 +13,10 @@ use soulkit::message::Message;
 use soulkit::pos::BlockPos;
 use soulkit::records::Record;
 use soulkit::settings;
+use soulkit_api::By;
+use soulkit_api::panel::News;
 use soulkit_server::api::Extensions;
+use soulkit_server::panel::Pages;
 use soulkit_server::{PlayerData, Soon, Wait, players};
 use warps_api::Kinds;
 
@@ -28,7 +31,7 @@ settings! {
     /// How players travel to a warp that does not say otherwise.
     pub struct Travel {
         /// Seconds between typing /warp and the teleport.
-        delay_seconds: u32 = 0 => Whole(0, 60),
+        delay_seconds: u32 = 0 => Whole(0, 60); mark(normal),
     }
 }
 
@@ -36,7 +39,7 @@ settings! {
     /// Settings of Warps. `/warps reload` reads them again.
     pub struct Settings {
         /// Warps there may be at most.
-        most_warps: u32 = 100 => Whole(1, 10_000),
+        most_warps: u32 = 100 => Whole(1, 10_000); mark(normal),
         defaults: Travel,
         /// A section for each warp that differs from [defaults], such as [warps.home].
         /// `/editwarp home delay 3` writes one.
@@ -115,6 +118,8 @@ pub struct State {
     /// The kinds of places other plugins add, and who is asked for them. Empty without a server.
     pub kinds: Arc<KnownKinds>,
     pub added: OnceLock<Extensions<Kinds>>,
+    /// Hears of changes by commands. Empty without a server.
+    pub pages: OnceLock<Pages>,
     places: Arc<Mutex<Places>>,
 }
 
@@ -133,9 +138,30 @@ impl State {
             travellers: PlayerData::new("warps", folder.join("players"), players::WAIT),
             kinds: Arc::default(),
             added: OnceLock::new(),
+            pages: OnceLock::new(),
             places,
         };
         (state, problems)
+    }
+
+    /// Saves soon, and tells a panel, after somebody has changed this warp.
+    pub fn changed(&self, warp: &str, by: By) {
+        self.saving.ask();
+        let mut news = News::new("warps");
+        news.object = Some(warp.to_owned());
+        self.tell(news, by);
+    }
+
+    /// Tells a panel that the settings may be others.
+    pub fn settings_changed(&self, by: By) {
+        self.tell(News::new("settings"), by);
+    }
+
+    fn tell(&self, mut news: News, by: By) {
+        if let Some(pages) = self.pages.get() {
+            news.by = Some(by);
+            pages.changed(news);
+        }
     }
 
     /// The warps, for a moment.

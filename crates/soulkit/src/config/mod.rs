@@ -132,6 +132,7 @@ mod current;
 mod look;
 mod missing;
 mod named;
+mod plain;
 mod reader;
 mod renewed;
 mod rule;
@@ -146,6 +147,7 @@ pub use look::Colors;
 #[doc(hidden)]
 pub use look::look;
 pub use named::Named;
+pub use plain::Plain;
 pub use reader::{Reader, mistake};
 pub use renewed::{Former, Renewed};
 #[cfg(feature = "testing")]

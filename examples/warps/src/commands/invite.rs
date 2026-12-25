@@ -4,6 +4,7 @@ use soulkit::arguments;
 use soulkit::command::players::{Everyone, KnownPlayer, PlayerNames, SomePlayers};
 use soulkit::command::{Before, Required};
 use soulkit::message::Message;
+use soulkit_server::api::by;
 
 use super::{EDIT, WarpName, chosen};
 use crate::state::uuid;
@@ -20,6 +21,7 @@ pub const COMMAND: Command = Command::new(&["invite"], "warps.set", |given, call
     let input = Input::read(given)?;
     let name = chosen(input.warp, call)?;
     let state = Arc::clone(call.own());
+    let by = by(call.caller().sender());
     input.guests.look_up(call.caller(), move |guests, _| {
         let ids = guests.known.iter().map(|guest| uuid(guest.id)).collect();
         let mut places = state.places();
@@ -27,7 +29,7 @@ pub const COMMAND: Command = Command::new(&["invite"], "warps.set", |given, call
         let place = place.ok_or_else(|| Message::new("no-warp"))?;
         place.guests = (!guests.everyone).then_some(ids);
         drop(places);
-        state.saving.ask();
+        state.changed(&name, by);
         if guests.everyone {
             return Ok(Message::new("invite.everybody").arg(name).into());
         }

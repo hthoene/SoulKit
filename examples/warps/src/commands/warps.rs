@@ -4,6 +4,7 @@ use soulkit::command::kind::Choice;
 use soulkit::command::{Optional, Outcome};
 use soulkit::message::{Click, Message, Tone};
 use soulkit::{arguments, config};
+use soulkit_api::By;
 
 use crate::state::State;
 use crate::{Command, Warps};
@@ -44,6 +45,7 @@ pub const COMMAND: Command = Command::new(&["warps"], "warps.use", |given, call|
         let state = Arc::clone(call.own());
         return Ok(Outcome::later(move |caller| {
             let settings = state.settings.reload();
+            state.settings_changed(By::file());
             // Another plugin may be shut out now, or no longer.
             if let Some(added) = state.added.get() {
                 added.look_soon();

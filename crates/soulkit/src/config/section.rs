@@ -203,7 +203,7 @@ impl Part {
     }
 
     /// The whole key of a setting of this table.
-    pub(crate) fn key(&self, entry: &Entry) -> String {
+    pub fn key(&self, entry: &Entry) -> String {
         below(&self.path, &entry.name)
     }
 }

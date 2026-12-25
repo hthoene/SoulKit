@@ -104,7 +104,16 @@ impl<S: Section> Current<S> {
     pub fn settings(&self) -> Result<(Vec<Setting>, Vec<Problem>), Vec<Problem>> {
         let _file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
         let stored = self.read_stored()?;
-        Ok((self.beside(&stored), stored.problems))
+        Ok((
+            self.beside(&stored.settings, &stored.problems),
+            stored.problems,
+        ))
+    }
+
+    /// The same without looking into the file: what stands there is what was last read from it or
+    /// written into it. Touches no files.
+    pub fn settings_in_memory(&self) -> Vec<Setting> {
+        self.beside(&self.stored(), &[])
     }
 
     /// Changes settings by their keys, all of them or none, in the file as [`change`](super::change)
@@ -219,12 +228,12 @@ impl<S: Section> Current<S> {
     }
 
     /// The settings in force beside those of the file.
-    fn beside(&self, file: &Stored<S>) -> Vec<Setting> {
-        let mut stored: BTreeMap<_, _> = entries(&file.settings).into_iter().collect();
+    fn beside(&self, file: &S, problems: &[Problem]) -> Vec<Setting> {
+        let mut stored: BTreeMap<_, _> = entries(file).into_iter().collect();
         let mut all = Vec::new();
         for (key, live) in entries(&*self.get()) {
             let own = stored.remove(&key);
-            let mut problems = file.problems.iter();
+            let mut problems = problems.iter();
             let is_wrong = problems.any(|problem| is_within(&problem.key, &key));
             let stored = if is_wrong { Some(live.clone()) } else { own };
             let live = Some(live);
@@ -244,7 +253,7 @@ impl<S: Section> Current<S> {
         wanted: &[(String, String)],
         file: &Stored<S>,
     ) -> Result<Vec<Setting>, NotApplied<E>> {
-        let all = self.beside(file).into_iter();
+        let all = self.beside(&file.settings, &file.problems).into_iter();
         let all: BTreeMap<_, _> = all.map(|one| (one.key.clone(), one)).collect();
         let one = |(key, _): &(String, String)| {
             let found = all.get(key).cloned();
@@ -409,6 +418,7 @@ mod tests {
         let (all, _) = zoo.settings().unwrap();
         let differ: Vec<_> = all.iter().filter(|one| !one.is_same()).collect();
         assert_eq!(differ.len(), 2);
+        assert!(zoo.settings_in_memory().iter().all(Setting::is_same));
 
         let wanted = set(&[("cage.warmth", "20")]);
         let refused = zoo.apply(&wanted, |now| {

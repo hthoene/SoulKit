@@ -475,6 +475,7 @@ name = "soulkit-api"
 version = "0.6.1"
 dependencies = [
  "criterion",
+ "serde_json",
  "soulkit",
  "soulkit-api",
  "soulshale-plugin",

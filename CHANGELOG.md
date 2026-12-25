@@ -2,6 +2,12 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## Unreleased
+
+- New module `soulkit_api::tools`: a plugin offers functions to AI agents and other programs, each with a text, a class (read, change, danger) and a JSON Schema that comes from `record!`. What changes something is always restricted. [docs/tools.md](docs/tools.md) holds the agreement `<plugin>:tools`, which works without SoulKit and in any language.
+- `Value::schema` gives the JSON Schema of a value. Types with their own `impl Value` count as anything until they have one.
+- `Called::function` is no longer `'static`.
+
 ## 0.6.1 (2026-12-25)
 
 - `scripts/release.sh` links crates that call CoreFoundation, such as `chrono` with `clock`, for macOS too, without Apple's SDK. A plugin that needs more of a framework names the calls there.

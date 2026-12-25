@@ -1116,6 +1116,8 @@ sequenceDiagram
 - **Names:** the short one (`mcjobs-xp`) belongs to whoever comes first; the same name and kind from two plugins is shared, another kind is refused with a line in the log. Ours always win.
 - **Bounds:** at most 256 entries for each plugin, names up to 64 characters. A `describe` that fails is a line in the log, nothing more.
 
+**Functions for AI agents** are such an extension, added to `tools`: any plugin may offer `<its id>:tools`, and any may read it. The agreement is a page of its own, [tools.md](tools.md), so that it can be followed without SoulKit; `soulkit_api::tools` is the Rust side of it. JSON stays outside: plugins send each other the same data as everywhere, and only whoever talks to an agent makes JSON of them.
+
 *Alternative: a function `register` on our side,* as the originals have it. It would have to be called at the right moment, again after each reload, and somebody would have to clear up afterwards.
 
 ### 13.10 Threads, reload, a missing plugin

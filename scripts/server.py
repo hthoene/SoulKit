@@ -12,6 +12,8 @@ suggested, answers questions and travels. SOULSHALE names another program of the
 pinned release, and WASM_LAYER the folder of a WebAssembly layer to use instead of its own.
 """
 
+import atexit
+import fcntl
 import hashlib
 import json
 import os
@@ -19,6 +21,7 @@ import pathlib
 import platform
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -86,6 +89,27 @@ def release():
     return said.split()[1]
 
 
+STARTED = []
+
+
+@atexit.register
+def end_servers():
+    """Left behind, one would go on saving into the folder of the next one, whose own save fails."""
+    for process in STARTED:
+        process.kill()
+    for process in STARTED:
+        process.wait(5)
+
+
+def end_by_signal(number, _):
+    end_servers()
+    # At once: the other threads would go on with their trials first.
+    os._exit(128 + number)
+
+
+signal.signal(signal.SIGTERM, end_by_signal)
+
+
 class Server:
     """A running server; its console output is kept in console.log and in `lines`."""
 
@@ -99,6 +123,7 @@ class Server:
     def start(self, name, files, console=False, wait=START_SECONDS):
         """In a folder with this name; `files` says what is copied into which folder below it."""
         self.folder = TARGET / "server" / name
+        self.claim().close()
         # Minecraft's data stays unpacked for the next start, everything else is new.
         for entry in self.folder.glob("*"):
             if entry.name != "cache":
@@ -117,20 +142,42 @@ class Server:
         (self.folder / "server.properties").write_text(f"server-port={port}\n{SETTINGS}")
         self.run(console, wait)
 
+    def claim(self):
+        """The lock of the folder. The server inherits it, so that it lasts as long as the server
+        does, even if this program is killed. The server's own lock lies in the folder we clear."""
+        self.folder.parent.mkdir(parents=True, exist_ok=True)
+        lock = open(self.folder.with_name(f"{self.folder.name}.lock"), "a+")
+        end = time.monotonic() + 5
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return lock
+            except BlockingIOError:
+                # One that was just killed takes a moment.
+                if time.monotonic() > end:
+                    lock.seek(0)
+                    sys.exit(f"process {lock.read()} is a server that still runs in {self.folder}: end it first")
+            time.sleep(0.05)
+
     def run(self, console=False, wait=START_SECONDS):
         """Starts the program, again after a stop, with everything as it was left."""
         self.lines = []
         self.news = threading.Condition()
-        self.process = subprocess.Popen(
-            [server_program()],
-            cwd=self.folder,
-            stdin=None if console else subprocess.PIPE,
-            stdout=None if console else subprocess.PIPE,
-            stderr=None if console else subprocess.STDOUT,
-            text=True,
-            errors="replace",
-        )
+        with self.claim() as lock:
+            self.process = subprocess.Popen(
+                [server_program()],
+                cwd=self.folder,
+                stdin=None if console else subprocess.PIPE,
+                stdout=None if console else subprocess.PIPE,
+                stderr=None if console else subprocess.STDOUT,
+                text=True,
+                errors="replace",
+                pass_fds=[lock.fileno()],
+            )
+            lock.truncate(0)
+            lock.write(str(self.process.pid))
         if not console:
+            STARTED.append(self.process)
             threading.Thread(target=self.read, daemon=True).start()
             self.wait_for(r"Done \(", wait)
 

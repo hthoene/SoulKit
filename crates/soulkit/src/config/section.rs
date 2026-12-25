@@ -11,6 +11,9 @@ use crate::message::Message;
 /// The key of [`Section::VERSION`] in a file.
 pub(super) const VERSION_KEY: &str = "config-version";
 
+/// The comment above it.
+pub(super) const VERSION_ABOUT: &str = "The format of this file. Do not change it.";
+
 /// Settings that belong together: a whole file or a table in one. Made by
 /// [`settings!`](crate::settings), or by hand where names or defaults are not known before.
 pub trait Section: Clone + Default + Send + Sync + 'static {
@@ -65,7 +68,8 @@ pub trait Section: Clone + Default + Send + Sync + 'static {
         for part in self.parts("") {
             comment(&mut out, part.about);
             if part.path.is_empty() {
-                out.push_str("\n# The format of this file. Do not change it.\n");
+                out.push('\n');
+                comment(&mut out, VERSION_ABOUT);
                 let _ = writeln!(out, "{VERSION_KEY} = {}", Self::VERSION);
             } else if !part.entries.is_empty() || part.is_listed {
                 let _ = writeln!(out, "[{}]", part.header);

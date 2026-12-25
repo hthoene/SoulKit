@@ -20,6 +20,7 @@
 //! | `folders` | copying, measuring, renaming and deleting whole folders, with the feature `folders` |
 //! | [`records`] | a small file with data of the plugin for each player |
 //! | `report` | a file for whoever helps with a problem, without names, with the features `commands` and `config` |
+//! | `state` | a state that is read without a lock and replaced as a whole, with the feature `state` |
 //! | [`marks`] | what stands between backticks in a language file, and the reason of a refusal |
 //! | [`uuid`] | UUIDs as texts |
 //! | `testing` | help for tests, with the feature `testing` |
@@ -46,6 +47,8 @@ pub mod records;
 #[cfg(all(feature = "commands", feature = "config"))]
 pub mod report;
 pub mod selection;
+#[cfg(feature = "state")]
+pub mod state;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub mod texts;

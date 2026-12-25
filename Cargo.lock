@@ -493,6 +493,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 name = "soulkit"
 version = "0.7.0"
 dependencies = [
+ "arc-swap",
  "rustix",
  "saphyr-parser",
  "serde_json",
@@ -515,7 +516,6 @@ dependencies = [
 name = "soulkit-protect"
 version = "0.7.0"
 dependencies = [
- "arc-swap",
  "criterion",
  "soulkit",
  "soulkit-protect",

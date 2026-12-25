@@ -8,16 +8,6 @@
     "later-1"
   ],
   "_limits": {},
-  "page": "animals",
-  "sort": {
-    "path": "weight"
-  },
-  "where": [
-    {
-      "is": [
-        "lion"
-      ],
-      "path": "kind"
-    }
-  ]
+  "object": "max",
+  "page": "animals"
 }

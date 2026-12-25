@@ -105,7 +105,8 @@ pub(super) const KINDS: &[(&str, &[Property])] = &[
         TABLE,
         &[
             ("columns", "a list of columns", true),
-            ("sort", "a sorting", false),
+            ("sort", "a list of sortings", false),
+            ("order", "a sequence", false),
             ("filters", "a list of paths", false),
             ("noun", "a noun", false),
             ("empty", "a text", false),
@@ -181,6 +182,35 @@ impl Noun {
             one: one.into(),
             many: many.into(),
         }
+    }
+}
+
+crate::record! {
+    /// An order people give to the objects of a table: by a number each of them has.
+    #[non_exhaustive]
+    pub struct Sequence {
+        /// The value with the number; the lowest comes first.
+        path: String,
+        /// The value that says which of them belong together, each with an order of its own, such as
+        /// a category.
+        within: Option<String>,
+    }
+}
+
+impl Sequence {
+    /// By this number, all in one order.
+    pub fn by(path: impl Into<String>) -> Self {
+        Self {
+            path: path.into(),
+            within: None,
+        }
+    }
+
+    /// With an order of its own for each of these values.
+    #[must_use]
+    pub fn within(mut self, path: impl Into<String>) -> Self {
+        self.within = Some(path.into());
+        self
     }
 }
 
@@ -469,6 +499,12 @@ impl Block {
         self.with("filters", paths)
     }
 
+    /// Of a table: its objects have an order, which people may change by moving them.
+    #[must_use]
+    pub fn order(self, order: Sequence) -> Self {
+        self.with("order", order)
+    }
+
     /// Counts later than at once.
     #[must_use]
     pub fn counts(self, counts: Counts) -> Self {
@@ -639,10 +675,23 @@ impl Block {
 
     /// Whether a value fits: the one that means "none", or one of the shape.
     pub fn check(&self, value: &Data) -> Result<(), Wrong> {
+        self.checked(value, Shape::check)
+    }
+
+    /// The same for the owner of the value, as [`Shape::check_own`].
+    pub fn check_own(&self, value: &Data) -> Result<(), Wrong> {
+        self.checked(value, Shape::check_own)
+    }
+
+    fn checked(
+        &self,
+        value: &Data,
+        check: impl Fn(&Shape, &Data) -> Result<(), Wrong>,
+    ) -> Result<(), Wrong> {
         if self.0.get("none") == Some(value) {
             return Ok(());
         }
-        self.shape().map_or(Ok(()), |shape| shape.check(value))
+        self.shape().map_or(Ok(()), |shape| check(&shape, value))
     }
 
     /// This block and all in it that have a value, by its path.

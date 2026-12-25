@@ -153,7 +153,8 @@ pub use renewed::{Former, Renewed};
 #[cfg(feature = "testing")]
 pub(crate) use rule::bare_or_quoted;
 pub use rule::{
-    ChatColor, ChatStyle, Choice, Decimal, Id, List, Rule, Switch, Table, Text, Value, Whole,
+    ChatColor, ChatStyle, Choice, Decimal, Id, List, MiniText, Rule, Switch, Table, Text, Value,
+    Whole,
 };
 pub use section::{Entry, Part, Section};
 #[doc(hidden)]

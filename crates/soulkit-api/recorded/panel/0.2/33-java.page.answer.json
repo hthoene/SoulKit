@@ -1,6 +1,7 @@
 {
   "blocks": [
     {
+      "default": true,
       "id": "open",
       "kind": "field",
       "mark": "normal",
@@ -11,6 +12,7 @@
       "title": "Open"
     },
     {
+      "default": 64,
       "id": "most-items",
       "kind": "field",
       "mark": "normal",
@@ -23,6 +25,7 @@
       "title": "Most items"
     },
     {
+      "default": "Welcome!",
       "id": "greeting",
       "kind": "field",
       "mark": "normal",

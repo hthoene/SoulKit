@@ -19,14 +19,14 @@ pub fn other(shape: &Shape, now: Option<&Data>) -> Option<Data> {
             let near = near.into_iter().filter(|one| (from..=to).contains(one));
             differs(near.chain([from, to]).map(Data::Int).collect())
         }
-        Kind::Decimal { from, to } => {
+        Kind::Decimal { from, to, .. } => {
             // A whole one, so that no rule for the digits behind the point is hurt.
             let whole = [1.0, 2.0]
                 .into_iter()
                 .filter(|one| (from..=to).contains(one));
             differs(whole.chain([from, to]).map(Data::Float).collect())
         }
-        Kind::Text { least, most } => {
+        Kind::Text { least, most, .. } => {
             let text = |letter: &str| {
                 let length = 5.max(least).min(most.unwrap_or(usize::MAX));
                 Data::Text(letter.repeat(length))

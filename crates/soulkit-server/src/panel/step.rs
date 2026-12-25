@@ -8,8 +8,10 @@ use soulkit_api::panel::{At, Block, Change, Changed, Kind, Mark, PageInfo, Verb}
 use soulkit_api::{Fields, Reason, Refused, Unknown, Version};
 use soulshale_plugin::calls::Data;
 
+use super::earlier::{Earlier, Planned};
 use super::values::{Shared, Wrongs};
 use super::{Asker, How};
+use soulkit::config::Section;
 
 /// An object as fields.
 type Held = BTreeMap<String, Data>;
@@ -74,6 +76,8 @@ pub struct Step<O> {
     wanted: Wanted<O>,
     rules: Arc<Rules>,
     who: Asker,
+    /// Empty once changes are carried out.
+    earlier: Earlier,
     is_dry: bool,
     is_agreed: bool,
     is_compared: bool,
@@ -97,12 +101,13 @@ impl<O> fmt::Debug for Step<O> {
     }
 }
 
-impl<O: Fields + Clone> Step<O> {
+impl<O: Fields + Clone + Send + Sync + 'static> Step<O> {
     pub(super) fn new(changes: Vec<(usize, Change)>, rules: Arc<Rules>, how: How<'_>) -> Self {
         Self {
             wanted: Wanted::Changes(changes),
             rules,
             who: how.who.clone(),
+            earlier: how.earlier.cloned().unwrap_or_default(),
             is_dry: how.is_dry,
             is_agreed: how.is_agreed,
             is_compared: false,
@@ -148,9 +153,61 @@ impl<O: Fields + Clone> Step<O> {
         self.is_agreed
     }
 
+    /// What the changes before these in the same request make of the objects of a page: those that
+    /// are others then, by their names, and `None` for one that goes. `T` is the
+    /// [object](super::Objects::Object) of that page. For rules that look beyond this step:
+    ///
+    /// ```no_run
+    /// # use std::collections::BTreeMap;
+    /// # use soulkit_server::panel::Step;
+    /// # soulkit_api::record! {
+    /// #     /// A category.
+    /// #     struct Category {
+    /// #         /// Its name for people.
+    /// #         title: String,
+    /// #     }
+    /// # }
+    /// # fn rule<O: soulkit_api::Fields + Clone + Send + Sync + 'static>(
+    /// #     step: &Step<O>, categories: &BTreeMap<String, Category>, name: &str,
+    /// # ) -> bool {
+    /// let earlier = step.earlier::<Category>("categories");
+    /// let is_there = match earlier.get(name) {
+    ///     Some(category) => category.is_some(),
+    ///     None => categories.contains_key(name),
+    /// };
+    /// # is_there
+    /// # }
+    /// ```
+    ///
+    /// It is empty while the changes are carried out, since then they are in force already.
+    pub fn earlier<T: Clone + Send + Sync + 'static>(
+        &self,
+        page: &str,
+    ) -> BTreeMap<String, Option<T>> {
+        let planned = self.earlier.get::<BTreeMap<String, Option<T>>>(page);
+        planned.map_or_else(BTreeMap::new, |all| (*all).clone())
+    }
+
+    /// The same for a page with settings: all of them as they will be, or `None` if the request
+    /// changes none there. Settings are changed before all objects.
+    pub fn earlier_settings<S: Section>(&self, page: &str) -> Option<Arc<S>> {
+        self.earlier.get(page)
+    }
+
+    /// What this page would hold for the changes behind these.
+    pub(super) fn planned(&self) -> Planned {
+        let mut all = self.earlier::<O>(&self.rules.info.id);
+        let ready = self.ready.iter();
+        all.extend(ready.map(|one| (one.name.clone(), one.after.clone())));
+        Arc::new(all)
+    }
+
     /// Compares what was seen with what there is, and checks the new values. `now` gives an object
     /// as it is; the lock that keeps it so has to be held until the changes are done.
     pub fn compare(&mut self, now: impl Fn(&str) -> Option<O>) -> Result<(), Refused> {
+        // The request may have been here before, with another page in between.
+        let earlier = self.earlier::<O>(&self.rules.info.id);
+        let now = |name: &str| earlier.get(name).cloned().unwrap_or_else(|| now(name));
         (self.ready, self.done) = match &self.wanted {
             Wanted::Changes(changes) => {
                 let mut work = Work {
@@ -326,7 +383,7 @@ impl<O: Fields + Clone> Work<'_, O> {
             Some(block) if block.power() == Mark::Locked => {
                 Err("it cannot be changed here".to_owned())
             }
-            Some(block) => block.check(value).map_err(|wrong| wrong.to_string()),
+            Some(block) => block.check_own(value).map_err(|wrong| wrong.to_string()),
         };
         if let Err(text) = checked {
             self.wrongs.invalid(At::new(index).path(path).text(text));

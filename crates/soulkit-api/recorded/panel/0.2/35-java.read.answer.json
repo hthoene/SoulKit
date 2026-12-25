@@ -1,0 +1,16 @@
+{
+  "values": {
+    "greeting": {
+      "value": "Welcome!",
+      "version": "9a843f20-677a-32ca-b9af-903123147af0"
+    },
+    "most-items": {
+      "value": 64,
+      "version": "ea5d2f1c-4608-332e-87d3-aa3d998e5135"
+    },
+    "open": {
+      "value": true,
+      "version": "b326b506-2b2f-3e69-8468-10717534cb09"
+    }
+  }
+}

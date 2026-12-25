@@ -74,7 +74,7 @@ fn holds(new: &Data, old: &Data) -> bool {
 fn messages_of_every_version_can_be_read() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("recorded/panel");
     if std::env::var_os("UPDATE_REFERENCE").is_some() {
-        record(&folder.join("0.1"));
+        record(&folder.join("0.2"));
     }
     let mut count = 0;
     for version in std::fs::read_dir(folder)
@@ -140,7 +140,10 @@ fn record(folder: &Path) {
         .version
         .clone();
     let mut list = List::new("animals");
-    (list.sort, list.r#where) = (Some(Sort::by("weight")), vec![Where::is("kind", "lion")]);
+    (list.sort, list.r#where) = (
+        vec![Sort::by("kind"), Sort::by("weight")],
+        vec![Where::is("kind", "lion")],
+    );
     reader.list(list).unwrap();
     reader.options(Options::new("animals", "kind")).unwrap();
     let change = Change::on("shop", None).set("price", 11, seen);
@@ -152,6 +155,14 @@ fn record(folder: &Path) {
         .apply(Apply::new("save-2", vec![change]))
         .unwrap_err();
     reader.order(Order::new("save-1")).unwrap();
+    let max = reader.read(Read::new("animals", Some("max"))).unwrap();
+    let new = [("kind", "ape".into()), ("weight", 55.into())];
+    let new = new.map(|(path, value): (&str, Data)| (path.to_owned(), value));
+    let both = vec![
+        Change::on("animals", Some("ada")).make(new.into()),
+        Change::on("animals", Some("max")).remove(max.version.unwrap()),
+    ];
+    reader.apply(Apply::new("save-4", both)).unwrap();
     reader.press(Press::new("save-3", "shop", "ring")).unwrap();
     let mut news = News::new("animals");
     (news.object, news.paths) = (Some("leo".to_owned()), Some(vec!["weight".to_owned()]));

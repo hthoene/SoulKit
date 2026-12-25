@@ -73,7 +73,7 @@ pub(crate) fn samples(shape: &Shape) -> Vec<(String, bool)> {
             let others = owned(&[("nan", false), ("'1'", false)]);
             ends.into_iter().chain(beyond).chain(others).collect()
         }
-        &Shape::Text { least, most } => {
+        &Shape::Text { least, most, .. } => {
             let long = |length: usize| text(&"a".repeat(length));
             let mut values = vec![(long(least), true), ("1".to_owned(), false)];
             values.extend(least.checked_sub(1).map(|less| (long(less), false)));

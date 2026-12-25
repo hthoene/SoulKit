@@ -234,6 +234,27 @@ impl Rule for Text {
     }
 }
 
+/// Any text, with colours in `MiniMessage` if it has some: `<gold>Name</gold>`. A program that shows
+/// the setting can show what it looks like.
+#[derive(Clone, Copy, Debug)]
+pub struct MiniText;
+
+impl Rule for MiniText {
+    type Value = String;
+
+    fn read(&self, value: &Value<'_>) -> Result<String, Message> {
+        Text.read(value)
+    }
+
+    fn write(&self, value: &String) -> String {
+        Text.write(value)
+    }
+
+    fn shape(&self) -> Shape {
+        Shape::markup("minimessage")
+    }
+}
+
 /// The id of something in the game; `minecraft:` may be missing.
 #[derive(Clone, Copy, Debug)]
 pub struct Id;
@@ -464,6 +485,7 @@ mod tests {
         has_true_shape(&Decimal(-0.5, 9.0), &0.0);
         has_true_shape(&Choice(&[("a", 1), ("b\"", 2)]), &1);
         has_true_shape(&Text, &String::new());
+        has_true_shape(&MiniText, &String::new());
         has_true_shape(&Id, &String::new());
         has_true_shape(&ChatColor, &None);
         has_true_shape(&ChatStyle, &Style::NONE);
@@ -491,7 +513,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(rules, 14);
+        assert_eq!(rules, 15);
     }
 
     #[test]

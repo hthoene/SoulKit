@@ -14,6 +14,7 @@ use soulshale_plugin::calls::{ApiHandle, Data, PluginKind};
 use soulshale_plugin::scheduler::run_async;
 use soulshale_plugin::{Load, Owner, Result as SdkResult, error, info};
 
+use super::earlier::Earlier;
 use super::requests::{Over, Requests};
 use super::values::{Shared, Wrongs};
 use super::{All, Applied, Asker, How, No, Page, Unsaved};
@@ -424,9 +425,14 @@ impl Pages {
                 let refused = Refused::new(Reason::Invalid, "this page cannot be changed");
                 return Err(refused.at_places(place()).into());
             }
-            let known = parts
-                .iter_mut()
-                .find(|(of, _)| of.info().id == page.info().id);
+            // Each page sees what those before it have done, so only neighbours belong together.
+            // Settings see nothing of the others, and are changed all at once.
+            let is_same = |of: &dyn Page| of.info().id == page.info().id;
+            let known = if page.touches_files() {
+                parts.iter_mut().find(|(of, _)| is_same(*of))
+            } else {
+                parts.last_mut().filter(|(of, _)| is_same(*of))
+            };
             match known {
                 Some((_, part)) => part.push((index, change)),
                 None => parts.push((page, vec![(index, change)])),
@@ -476,10 +482,21 @@ impl Pages {
         let mut asks = Vec::new();
         let mut wrongs = Wrongs::default();
         let mut first = None;
+        let mut earlier = Earlier::default();
         for (page, part) in parts {
             let places: Vec<_> = part.iter().map(|(index, _)| *index).collect();
+            let how = How {
+                earlier: Some(&earlier),
+                ..how
+            };
             match page.apply(part.clone(), how) {
-                Ok(applied) => all.add(&places, applied),
+                Ok(mut applied) => {
+                    let planned = applied.planned.take();
+                    all.add(&places, applied);
+                    if let Some(planned) = planned {
+                        earlier.put(&page.info().id, planned);
+                    }
+                }
                 Err(No::Ask(text)) => asks.push(text),
                 Err(No::Refused(refused)) => {
                     wrongs.take(&refused);

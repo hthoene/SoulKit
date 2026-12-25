@@ -1,8 +1,10 @@
 //! Everything that can be tried with a page of objects.
 
+use soulshale_plugin::calls::Data;
+
 use super::{Found, Place, Trial, check_values, with_unknown};
 use crate::panel::{
-    Change, Column, JUMP, List, PageInfo, PageText, Read, Row, Rows, Sort, Verb, Where,
+    Change, Column, JUMP, List, PageInfo, PageText, Read, Row, Rows, Sequence, Sort, Verb, Where,
 };
 use crate::refused::Reason;
 use crate::value::{Shown, Value};
@@ -62,22 +64,28 @@ impl Objects<'_, '_> {
         Ok(rows)
     }
 
-    /// The names of all objects, however many answers that takes.
-    fn names(&self, mut list: List) -> Found<Vec<String>> {
-        let mut names = Vec::new();
+    /// The names of all objects.
+    fn names(&self, list: List) -> Found<Vec<String>> {
+        let rows = self.rows(list)?.into_iter();
+        Ok(rows.map(|row| row.object).collect())
+    }
+
+    /// All rows, however many answers that takes.
+    fn rows(&self, mut list: List) -> Found<Vec<Row>> {
+        let mut all = Vec::new();
         loop {
             let rows = self.list(list.clone())?;
             if rows.next.is_some() && rows.rows.is_empty() {
                 return Err("list: `next` behind no rows".to_owned());
             }
-            names.extend(rows.rows.into_iter().map(|row| row.object));
+            all.extend(rows.rows);
             // More than anybody tries out: it goes round in circles.
-            if names.len() > 100_000 {
+            if all.len() > 100_000 {
                 return Err("list: it does not end".to_owned());
             }
             match rows.next {
                 Some(next) => list.after = Some(next),
-                None => return Ok(names),
+                None => return Ok(all),
             }
         }
     }
@@ -105,7 +113,7 @@ impl Objects<'_, '_> {
         let mut list = List::new(&*self.info.id);
         let path = self.text.values().into_keys().next().unwrap_or_default();
         list.r#where = vec![Where::is(&*path, 1)];
-        list.sort = Some(Sort::by(path));
+        list.sort = vec![Sort::by(path)];
         for (place, request) in with_unknown(&list.into_data()) {
             let why = Some(&Reason::NotUnderstood);
             let refused = self.trial.is_refused("list", &request, why);
@@ -115,7 +123,7 @@ impl Objects<'_, '_> {
         let mut by = List::new(&*self.info.id);
         by.r#where = vec![Where::is(unknown, 1)];
         let mut sorted = List::new(&*self.info.id);
-        sorted.sort = Some(Sort::by(unknown));
+        sorted.sort = vec![Sort::by(unknown)];
         for list in [by, sorted] {
             self.trial.is_refused("list", &list.into_data(), None)?;
         }
@@ -130,12 +138,27 @@ impl Objects<'_, '_> {
             .iter()
             .filter(|block| block.kind() == "table");
         for table in tables {
-            for column in table.get::<Vec<Column>>("columns").unwrap_or_default() {
+            let columns = table.get::<Vec<Column>>("columns").unwrap_or_default();
+            let sorted: Vec<_> = columns.into_iter().filter(|column| column.sort).collect();
+            for column in &sorted {
                 let path = &column.path;
-                if column.sort {
-                    self.sorted(path)
-                        .map_err(|why| format!("list sorted by {path}: {why}"))?;
-                }
+                self.sorted(path)
+                    .map_err(|why| format!("list sorted by {path}: {why}"))?;
+            }
+            if let [first, .., last] = &*sorted {
+                let paths = [&*first.path, &*last.path];
+                let mut list = List::new(&*self.info.id);
+                list.sort = paths.map(Sort::by).into();
+                self.follows(list, &paths, true)
+                    .map_err(|why| format!("list sorted by {}: {why}", paths.join(", then ")))?;
+            }
+            if let Some(Sequence { path, within }) = table.get("order") {
+                let paths: Vec<_> = within.iter().chain([&path]).map(|path| &**path).collect();
+                let list = List::new(&*self.info.id);
+                self.follows(list, &paths, within.is_none())
+                    .map_err(|why| {
+                        format!("list without a wish, by the order of the table: {why}")
+                    })?;
             }
             for path in table.get::<Vec<String>>("filters").unwrap_or_default() {
                 self.filtered(&path)
@@ -145,14 +168,35 @@ impl Objects<'_, '_> {
         Ok(())
     }
 
+    /// Whether what is equal in the first value stands together, and there in the second one. Numbers
+    /// have to rise as well; how texts are sorted is up to the owner.
+    fn follows(&self, mut list: List, paths: &[&str], first_rises: bool) -> Found {
+        list.paths = Some(paths.iter().map(|path| (*path).to_owned()).collect());
+        let value = |row: &Row, path: &str| row.values.get(path).and_then(|one| one.value.clone());
+        let rows = self.rows(list)?;
+        let rows = rows
+            .iter()
+            .map(|row| paths.iter().map(|path| value(row, path)).collect());
+        let rows: Vec<Vec<_>> = rows.collect();
+        if is_in_order(&rows, 0, first_rises) {
+            Ok(())
+        } else {
+            Err(format!(
+                "the rows are not in the order of {}",
+                paths.join(", then ")
+            ))
+        }
+    }
+
     fn sorted(&self, path: &str) -> Found {
         let mut list = List::new(&*self.info.id);
-        list.sort = Some(Sort::by(path));
+        list.sort = vec![Sort::by(path)];
         let up = self.names(list.clone())?;
-        list.sort = Some(Sort {
+        self.follows(list.clone(), &[path], true)?;
+        list.sort = vec![Sort {
             path: path.to_owned(),
             down: true,
-        });
+        }];
         let mut down = self.names(list)?;
         down.sort();
         let mut all = up;
@@ -272,4 +316,35 @@ impl Objects<'_, '_> {
         }
         Ok(())
     }
+}
+
+/// Whether rows are grouped by the value at this place, and each group by those behind it.
+fn is_in_order(rows: &[Vec<Option<Data>>], at: usize, rises: bool) -> bool {
+    // Whoever does not look at small and large letters mixes them.
+    let key = |row: &Vec<Option<Data>>| match row.get(at).cloned().flatten() {
+        Some(Data::Text(text)) => Some(Data::Text(text.to_lowercase())),
+        value => value,
+    };
+    if rows.first().is_none_or(|row| at >= row.len()) {
+        return true;
+    }
+    let groups: Vec<_> = rows.chunk_by(|one, other| key(one) == key(other)).collect();
+    let keys: Vec<_> = groups
+        .iter()
+        .filter_map(|group| group.first().map(key))
+        .collect();
+    let number = |key: &Option<Data>| key.as_ref().and_then(|key| key.to::<f64>().ok());
+    let is_up = |pair: &[Option<Data>]| match pair {
+        [one, other] => !matches!((number(one), number(other)), (Some(a), Some(b)) if a > b),
+        _ => true,
+    };
+    let is_once = keys
+        .iter()
+        .enumerate()
+        .all(|(place, key)| !keys.iter().take(place).any(|one| one == key));
+    is_once
+        && (!rises || keys.windows(2).all(is_up))
+        && groups
+            .into_iter()
+            .all(|group| is_in_order(group, at + 1, true))
 }

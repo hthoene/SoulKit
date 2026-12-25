@@ -9,7 +9,7 @@ use soulshale_plugin::calls::Data;
 use crate::panel::{
     Apply, Asked, At, Block, Change, Changed, Check, Checked, Choice, Column, Description, End,
     JUMP, List, Mark, Noun, Options, Order, Outcome, Owner, PageAsk, PageInfo, PageText, Press,
-    Pressed, Progress, Proposals, Read, Row, Rows, Shape, Stamped, Values, When, Would,
+    Pressed, Progress, Proposals, Read, Row, Rows, Sequence, Shape, Stamped, Values, When, Would,
     not_understood,
 };
 use crate::{Reason, Refused, Unknown, Value, Version};
@@ -34,9 +34,11 @@ pub enum Flaw {
     MakesOver,
     ErrorsForUnknownPage,
     ForgetsOrders,
+    ValuesFirst,
+    ListsAnyhow,
 }
 
-pub const FLAWS: [Flaw; 16] = [
+pub const FLAWS: [Flaw; 18] = [
     Flaw::IgnoresVersions,
     Flaw::NamesNoPlace,
     Flaw::HalfDone,
@@ -53,6 +55,8 @@ pub const FLAWS: [Flaw; 16] = [
     Flaw::MakesOver,
     Flaw::ErrorsForUnknownPage,
     Flaw::ForgetsOrders,
+    Flaw::ValuesFirst,
+    Flaw::ListsAnyhow,
 ];
 
 type Held = BTreeMap<String, (Data, u64)>;
@@ -179,6 +183,7 @@ impl Shop {
                 let mut second = Column::new("weight", "Weight", weight.clone());
                 (first.sort, second.sort, second.unit) = (true, true, Some("kg".to_owned()));
                 let table = Block::table("all", [first, second]).filters(["kind"]);
+                let table = table.order(Sequence::by("weight").within("kind"));
                 let table = table.noun(Noun::new("animal", "animals"), "No animals yet.");
                 let mut page = PageText::new(vec![table]);
                 page.object = Some(vec![
@@ -310,13 +315,21 @@ impl Shop {
                     .is_some_and(|(value, _)| is.contains(value))
             });
         }
-        if let Some(sort) = &list.sort {
-            known(&sort.path)?;
-            let key = |held: &Held| held.get(&sort.path).map(|(value, _)| value.encode().ok());
-            all.sort_by_key(|(_, held)| key(held));
-            if sort.down {
-                all.reverse();
-            }
+        let mut sort: Vec<_> = list.sort.iter().map(|by| (&*by.path, by.down)).collect();
+        if sort.is_empty() && self.flaw != Flaw::ListsAnyhow {
+            sort = vec![("kind", false), ("weight", false)];
+        }
+        // The last one first: what is equal there keeps its place.
+        for (path, is_down) in sort.into_iter().rev() {
+            known(path)?;
+            let key = |held: &Held| {
+                held.get(path)
+                    .map(|(value, _)| (value.to::<i64>().ok(), value.to::<String>().ok()))
+            };
+            all.sort_by(|(_, one), (_, other)| {
+                let order = key(one).cmp(&key(other));
+                if is_down { order.reverse() } else { order }
+            });
         }
         let after = list.after.and_then(|after| after.parse().ok()).unwrap_or(0);
         let start = after + list.skip.map_or(0, |skip| skip as usize);
@@ -415,10 +428,15 @@ impl Shop {
             return Ok(done);
         }
         for (path, set) in change.set.iter().flatten() {
+            if !fields.contains_key(path) {
+                return Err(refused(Reason::NotFound, "no such value", at(path)));
+            }
             let (old, seen) = held.get(path).cloned().unwrap_or((Data::Null, 0));
             let is_right = self.flaw == Flaw::TellsSecretIsRight && old == set.value;
             if set.version != version(seen) && self.flaw != Flaw::IgnoresVersions && !is_right {
-                check(path, &set.value)?;
+                if self.flaw == Flaw::ValuesFirst {
+                    check(path, &set.value)?;
+                }
                 let is_secret = path == PASSWORD;
                 let at = at(path).now((!is_secret).then_some(old), version(seen));
                 return Err(refused(Reason::Conflict, "it is another one by now", at));

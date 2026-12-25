@@ -99,6 +99,10 @@ impl Wrongs {
         }
     }
 
+    pub(super) const fn is_empty(&self) -> bool {
+        self.conflicts.is_empty() && self.invalid.is_empty()
+    }
+
     pub(super) fn end(self) -> Result<(), Refused> {
         if !self.conflicts.is_empty() {
             let text = "somebody else has changed this meanwhile";
@@ -194,7 +198,7 @@ impl Extras {
         for (path, value) in &press.values {
             let field = fields.iter().find(|field| field.path() == Some(path));
             let checked = match field {
-                Some(field) => field.check(value).map_err(|wrong| wrong.to_string()),
+                Some(field) => field.check_own(value).map_err(|wrong| wrong.to_string()),
                 None => Err("the button does not ask for it".to_owned()),
             };
             if let Err(text) = checked {

@@ -171,6 +171,12 @@ impl<S: Section> Current<S> {
         self.apply_or_try(wanted, check, Go::Dry)
     }
 
+    /// The settings with these values, which [`apply`](Self::apply) would write. `None` if they are
+    /// not allowed. Changes nothing, and touches no files.
+    pub fn preview(&self, wanted: &[(String, String)]) -> Option<S> {
+        with(&*self.stored(), &self.name(), wanted).ok()
+    }
+
     fn apply_or_try<E>(
         &self,
         wanted: &[(String, String)],

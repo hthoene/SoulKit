@@ -1,0 +1,19 @@
+{
+  "done": [
+    {
+      "before": {
+        "place": 0
+      },
+      "object": "trial-14",
+      "page": "items",
+      "values": {
+        "place": {
+          "value": 1,
+          "version": "c4ca4238-a0b9-3382-8dcc-509a6f75849b"
+        }
+      },
+      "version": "078919cc-d4ff-3fb5-bfd3-73fbe7372262"
+    }
+  ],
+  "saved": true
+}

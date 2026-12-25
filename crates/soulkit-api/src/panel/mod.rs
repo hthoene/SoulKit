@@ -52,20 +52,20 @@ pub use answer::{
     At, Changed, Checked, End, Origin, Outcome, Pressed, Progress, Proposals, Row, Rows, Stamped,
     State, Values, Would,
 };
-pub use block::{Address, Block, Column, Noun, When};
+pub use block::{Address, Block, Column, Noun, Sequence, When};
 pub use page::{Description, Holds, PageInfo, PageText, Verb, verify, verify_page};
 pub use reader::Reader;
 pub use request::{
     Apply, Asked, Asks, Change, Check, Limits, List, Most, Options, Order, PageAsk, Person, Press,
     Read, Set, Sort, Where, not_understood,
 };
-pub use shape::{Kind, Part, Shape};
+pub use shape::{Kind, LEGACY, MINIMESSAGE, Part, Shape};
 
 /// What stands behind the `:` in the name of the interface.
 pub const NAME: &str = "panel";
 
 /// The version of the agreement, which is that of the interface.
-pub const VERSION: (u32, u32) = (0, 1);
+pub const VERSION: (u32, u32) = (0, 2);
 
 /// How deep blocks and shapes lie in each other at most.
 pub const MOST_LEVELS: usize = 8;

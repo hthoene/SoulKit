@@ -185,6 +185,13 @@ impl One<'_, '_> {
         if place.version.as_ref() != Some(&now.version) {
             return Err("`at` does not have its version now".to_owned());
         }
+        // Whoever has seen something old has to look again in any case.
+        if let Some(wrong) = self.fields.get(&self.path).and_then(wrong) {
+            let refused = self
+                .trial
+                .refused_change(&[self.set(wrong, &old)], Some(&Reason::Conflict));
+            refused.map_err(|why| format!("with a wrong value: {why}"))?;
+        }
         Ok(())
     }
 
@@ -226,6 +233,13 @@ impl One<'_, '_> {
                 return Err(what);
             }
         }
+        // All or nothing holds over pages, too.
+        let both = [
+            self.set(self.new.clone(), &mine.version),
+            Change::on("no-such-page", None).set("any", 1, Version::none()),
+        ];
+        let refused = self.trial.refused_change(&both, None);
+        refused.map_err(|why| format!("together with a page that is not there: {why}"))?;
         Ok(())
     }
 

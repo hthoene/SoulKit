@@ -178,7 +178,15 @@ fn shape(of: &config::Shape) -> Shape {
         config::Shape::Switch => Shape::yes_no(),
         config::Shape::Whole { from, to, .. } => Shape::whole(*from, *to),
         config::Shape::Decimal { from, to, .. } => Shape::decimal(*from, *to),
-        config::Shape::Text { least, most, .. } => Shape::text(*least, *most),
+        config::Shape::Text {
+            least,
+            most,
+            markup,
+            ..
+        } => {
+            let text = Shape::text(*least, *most);
+            markup.map_or_else(|| text.clone(), |markup| text.clone().markup(markup))
+        }
         config::Shape::Word { words, .. } => {
             Shape::word(words.iter().map(|word| Choice::new(&**word)))
         }
@@ -328,12 +336,33 @@ impl<S: Section> SettingsPage<S> {
         (self.words)(&problem.what)
     }
 
+    /// Which of these values are others by now than whoever names them has seen.
+    fn compare<'w>(
+        &self,
+        seen: impl IntoIterator<Item = (&'w Seen, &'w Setting)>,
+        wrongs: &mut Wrongs,
+    ) {
+        for (one, now) in seen {
+            let version = self.version(now);
+            if version == one.version {
+                continue;
+            }
+            let stands = now.stored.as_ref().or(now.live.as_ref());
+            let shown = stands
+                .filter(|entry| !entry.marks.is_secret)
+                .map(Self::data);
+            let by = self.shared.last(&self.info.id, None, Some(&one.key));
+            wrongs.conflict(At::new(one.index).path(&*one.key).now(shown, version), by);
+        }
+    }
+
     /// The settings a request names, as TOML, each with its place in it.
     fn wanted(&self, changes: &[(usize, Change)]) -> Result<Vec<Wanted>, Refused> {
         let known = self.current.settings_in_memory().into_iter();
         let known: BTreeMap<_, _> = known.filter_map(|one| Some((one.key, one.live?))).collect();
         let mut wanted: Vec<Wanted> = Vec::new();
         let mut wrongs = Wrongs::default();
+        let mut all_seen = Vec::new();
         for (index, change) in changes {
             let only_set =
                 change.make.is_none() && change.remove.is_none() && change.object.is_none();
@@ -357,23 +386,34 @@ impl<S: Section> SettingsPage<S> {
                     let refused = Refused::not_found(&format!("setting {path}"));
                     return Err(refused.at_places(vec![at]));
                 };
+                let seen = Seen {
+                    index: *index,
+                    version: set.version.clone(),
+                    key: path.clone(),
+                };
+                all_seen.push(seen.clone());
                 let block = self.block(path, entry);
                 if block.power() == Mark::Locked {
                     wrongs.invalid(at.text("it can only be changed in the file"));
                     continue;
                 }
                 let toml = to_toml(&entry.shape, &set.value);
-                match (block.check(&set.value), toml) {
+                match (block.check_own(&set.value), toml) {
                     (Err(wrong), _) => wrongs.invalid(at.text(wrong.to_string())),
                     (_, None) => wrongs.invalid(at.text("a file cannot hold this")),
-                    (_, Some(toml)) => wanted.push(Wanted {
-                        index: *index,
-                        seen: set.version.clone(),
-                        key: path.clone(),
-                        toml,
-                    }),
+                    (_, Some(toml)) => wanted.push(Wanted { seen, toml }),
                 }
             }
+        }
+        if !wrongs.is_empty() {
+            // Whoever has seen something old hears that first, and not what is wrong with the rest.
+            let now = self.current.settings();
+            let now = now.map_or_else(|_| self.current.settings_in_memory(), |(all, _)| all);
+            let seen = all_seen.iter().filter_map(|seen| {
+                let now = now.iter().find(|one| one.key == seen.key)?;
+                Some((seen, now))
+            });
+            self.compare(seen, &mut wrongs);
         }
         wrongs.end()?;
         Ok(wanted)
@@ -381,8 +421,8 @@ impl<S: Section> SettingsPage<S> {
 
     fn refused(&self, why: NotApplied<Refused>, wanted: &[Wanted]) -> Refused {
         let index = |key: &str| {
-            let one = wanted.iter().find(|one| one.key == key);
-            one.map_or(0, |one| one.index)
+            let one = wanted.iter().find(|one| one.seen.key == key);
+            one.map_or(0, |one| one.seen.index)
         };
         match why {
             NotApplied::Refused(refused) => refused,
@@ -410,10 +450,16 @@ impl<S: Section> SettingsPage<S> {
 
 /// A setting that is to be another one.
 struct Wanted {
-    index: usize,
-    seen: Version,
-    key: String,
+    seen: Seen,
     toml: String,
+}
+
+/// A setting somebody has seen, by the place in the request.
+#[derive(Clone)]
+struct Seen {
+    index: usize,
+    version: Version,
+    key: String,
 }
 
 /// When a new value counts, if not at once.
@@ -490,23 +536,13 @@ impl<S: Section> Page for SettingsPage<S> {
 
     fn apply(&self, changes: Vec<(usize, Change)>, how: How<'_>) -> Result<Applied, No> {
         let wanted = self.wanted(&changes)?;
-        let values = wanted.iter().map(|one| (one.key.clone(), one.toml.clone()));
+        let values = wanted
+            .iter()
+            .map(|one| (one.seen.key.clone(), one.toml.clone()));
         let values: Vec<_> = values.collect();
-        let page = &*self.info.id;
         let compare = |now: &[Setting]| {
             let mut wrongs = Wrongs::default();
-            for (one, now) in wanted.iter().zip(now) {
-                let version = self.version(now);
-                if version == one.seen {
-                    continue;
-                }
-                let stands = now.stored.as_ref().or(now.live.as_ref());
-                let shown = stands
-                    .filter(|entry| !entry.marks.is_secret)
-                    .map(Self::data);
-                let by = self.shared.last(page, None, Some(&one.key));
-                wrongs.conflict(At::new(one.index).path(&*one.key).now(shown, version), by);
-            }
+            self.compare(wanted.iter().map(|one| &one.seen).zip(now), &mut wrongs);
             wrongs.end()
         };
         let applied = if how.is_dry {
@@ -521,7 +557,7 @@ impl<S: Section> Page for SettingsPage<S> {
             let mut changed = Changed::new(&*change.page, None);
             let mut counting = BTreeMap::new();
             let settings = applied.before.iter().zip(&applied.after);
-            for (one, (before, after)) in wanted.iter().zip(settings) {
+            for (one, (before, after)) in wanted.iter().map(|one| &one.seen).zip(settings) {
                 if one.index != *index {
                     continue;
                 }
@@ -540,6 +576,8 @@ impl<S: Section> Page for SettingsPage<S> {
         let mut answer = Applied::new(done);
         answer.counts = later;
         if how.is_dry {
+            let planned = self.current.preview(&values);
+            answer.planned = planned.map(|settings| Arc::new(settings) as _);
             return Ok(answer);
         }
         if !applied.unsaved.is_empty() {

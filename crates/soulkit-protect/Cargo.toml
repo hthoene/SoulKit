@@ -13,8 +13,7 @@ publish.workspace = true
 testing = []
 
 [dependencies]
-arc-swap.workspace = true
-soulkit.workspace = true
+soulkit = { workspace = true, features = ["state"] }
 
 [dev-dependencies]
 criterion.workspace = true

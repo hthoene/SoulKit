@@ -476,6 +476,35 @@ pub fn roots<A: App, R>(
     roots
 }
 
+/// Lets a first word have further names an admin has chosen. A name the plugin answers to already
+/// stays as it is, and so does everything if there is no such first word.
+///
+/// ```
+/// # use soulkit::command::{App, Command, Commands};
+/// # use soulkit::command::spec::{Familiar, Slashes, all, name_also, roots};
+/// # use soulkit::message::Message;
+/// # struct Zoo;
+/// # impl App for Zoo { type Own = (); type Effect = (); }
+/// const FEED: Command<Zoo> = Command::new(&["feed"], "zoo.feed", |_, _| {
+///     Ok(Message::text("Done.").into())
+/// });
+/// const COMMANDS: Commands<Zoo> = &[&[&FEED]];
+///
+/// let mut roots = roots(all(COMMANDS), Familiar::With, Slashes::AsNamed);
+/// name_also(&mut roots, "feed", &["nourish".to_owned()]);
+/// assert!(roots.contains_key("feed") && roots.contains_key("nourish"));
+/// ```
+pub fn name_also<A: App, R>(roots: &mut Roots<A, R>, name: &str, others: &[String]) {
+    for other in others {
+        let root = match roots.get(name) {
+            Some(Root::Command(command)) => Root::Command(command),
+            Some(Root::Group(group, commands)) => Root::Group(group, commands.clone()),
+            None => return,
+        };
+        roots.entry(other.clone()).or_insert(root);
+    }
+}
+
 /// The names as registered: `schem` also as `/schem` if both `/schem` and `//schem` shall work.
 fn spellings(name: &str, slashes: Slashes) -> impl Iterator<Item = String> {
     std::iter::once(name.to_owned()).chain(with_two_slashes(name, slashes))

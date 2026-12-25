@@ -93,8 +93,9 @@ impl Texts {
     }
 
     /// Sets the name in front of answers to players, at any time; the plugin's id until then. It
-    /// is `SoulEdit`, or [markup](Message::markup) with the sign behind the name, such as
-    /// `<gray>SoulEdit:`. Nothing: no name. The console names the plugin anyway.
+    /// is `Zoo`, or a text with colours in `MiniMessage` and its own sign behind the name, such as
+    /// `<gray>Zoo:`, whatever [`read_markup_as`](Self::read_markup_as) says. An empty one: no
+    /// name. The console names the plugin anyway.
     pub fn use_name(&self, name: &str) {
         *self.name.write().unwrap_or_else(PoisonError::into_inner) = Some(in_front(name));
     }
@@ -508,7 +509,8 @@ fn in_front(name: &str) -> Message {
     if name.is_empty() {
         Message::text("")
     } else if name.contains('<') {
-        Message::markup(format!("{name} "))
+        // Always read in the same way, whatever the plugin reads its own markup as.
+        Message::colored(format!("{name} "))
     } else {
         let sign = Message::text(" » ").tone(Tone::Line);
         Message::join([Message::text(name).tone(Tone::Accent), sign])
@@ -749,6 +751,7 @@ mod tests {
         texts.use_name("Zoo");
         assert_eq!(name(&parts()), "Zoo");
         assert_eq!(parts()[1]["translate"], "zoo.fed");
+        texts.read_markup_as(Markup::Legacy);
         texts.use_name("<aqua>Zoo:");
         assert!(parts()[0].to_string().contains("aqua"));
         texts.use_name(" ");

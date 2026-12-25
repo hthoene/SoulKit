@@ -128,7 +128,7 @@ impl<A: App> Kit<A> {
         }
     }
 
-    /// The name in front of answers, as the product writes it: `SoulEdit`. Without it the id stands
+    /// The name in front of answers, as the product writes it: `Zoo`. Without it the id stands
     /// there. A plugin with a setting for it calls [`Texts::use_name`] as well.
     #[must_use]
     pub fn named(self, name: &str) -> Self {

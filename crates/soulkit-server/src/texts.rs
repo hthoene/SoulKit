@@ -3,13 +3,16 @@
 //! The server has the language files and shows each player their language; this adds the
 //! library's own texts and those an admin has changed. Every text goes through here, so this is
 //! also where an admin's markup and the placeholders of other plugins are read.
+//!
+//! The look is the same in all plugins: the name in front of an answer, further lines indented,
+//! colours by [`Tone`]. A plugin does nothing for it.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
@@ -20,15 +23,15 @@ use soulkit::palette::{Palette, Style};
 use soulkit::texts::{self, Overrides};
 use soulshale_plugin::{Player, Result, Text, Uuid, info, services, translations, warn};
 
-use crate::fillers::{self, Fillers};
+use crate::fillers::{self, Filler, Fillers, Taken};
 use crate::repeats::Repeats;
 use crate::trouble;
 
 /// The language of the console and of players whose language has no texts.
 const LOCALE: &str = "en_us";
 
-/// How many hyphens and letters fill a line of the chat beside a heading, about.
-const LINE: usize = 45;
+/// What stands before each line of an answer but the first one.
+const INDENT: &str = "  ";
 
 /// How [`Message::markup`] is read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,8 +54,8 @@ pub struct Texts {
     is_legacy: AtomicBool,
     /// `None` until the plugin gives one.
     palette: RwLock<Option<Palette>>,
-    /// What stands in front of answers.
-    prefix: RwLock<Option<Message>>,
+    /// What stands in front of answers. `None` until the plugin gives something: its id.
+    name: RwLock<Option<Message>>,
     /// What players were told last.
     repeats: Repeats,
     renamed: OnceLock<Renamed>,
@@ -64,12 +67,12 @@ pub struct Texts {
 
 impl Texts {
     /// The texts of the plugin with this id.
-    pub const fn new(plugin: &'static str) -> Self {
+    pub fn new(plugin: &'static str) -> Self {
         Self {
             plugin,
             is_legacy: AtomicBool::new(false),
             palette: RwLock::new(None),
-            prefix: RwLock::new(None),
+            name: RwLock::new(None),
             repeats: Repeats::new(),
             renamed: OnceLock::new(),
             originals: Mutex::new(BTreeMap::new()),
@@ -89,11 +92,11 @@ impl Texts {
         *now = Some(palette);
     }
 
-    /// Sets what stands in front of answers to players, such as the plugin's name in brackets, at
-    /// any time; nothing until then. It brings its own space behind it. The console names the
-    /// plugin anyway.
-    pub fn use_prefix(&self, prefix: Option<Message>) {
-        *self.prefix.write().unwrap_or_else(PoisonError::into_inner) = prefix;
+    /// Sets the name in front of answers to players, at any time; the plugin's id until then. It
+    /// is `SoulEdit`, or [markup](Message::markup) with the sign behind the name, such as
+    /// `<gray>SoulEdit:`. Nothing: no name. The console names the plugin anyway.
+    pub fn use_name(&self, name: &str) {
+        *self.name.write().unwrap_or_else(PoisonError::into_inner) = Some(in_front(name));
     }
 
     /// Sets how long [`send`](Self::send) waits until a player reads the same line again right
@@ -116,96 +119,156 @@ impl Texts {
 
     fn shown(&self, message: &Message, player: Option<Uuid>) -> Value {
         let palette = *self.palette.read().unwrap_or_else(PoisonError::into_inner);
-        let palette = palette.unwrap_or_default();
+        self.whole(message, player, &palette.unwrap_or_default())
+    }
+
+    /// A message with nothing around it.
+    fn whole(&self, message: &Message, player: Option<Uuid>, palette: &Palette) -> Value {
         // An admin's own markup alone decides how it looks.
-        let is_result =
-            message.tone == Tone::Plain && !matches!(message.content, Content::Markup(_));
-        let result = palette.style(Tone::Plain);
-        let is_bold = is_result && result.is_bold;
-        let mut component = self.component(message, player, &palette, is_bold);
-        if message.tone == Tone::Heading {
-            component = self.between_lines(message, component, &palette);
-        }
-        if is_result {
-            paint(&mut component, result, false);
+        let is_text = message.tone == Tone::Plain && !matches!(message.content, Content::Markup(_));
+        let text = palette.style(Tone::Plain);
+        let around = Around {
+            tone: Tone::Plain,
+            is_bold: is_text && text.is_bold,
+        };
+        let mut component = self.component(message, message.tone, player, palette, around);
+        if is_text {
+            paint(&mut component, text, false);
         }
         component
     }
 
-    /// A heading with a line on both sides that fills the width of the chat. Its length follows
-    /// the English text, since only the server knows the player's.
-    fn between_lines(&self, message: &Message, heading: Value, palette: &Palette) -> Value {
-        let letters = self.plain(message).chars().count();
-        let hyphens = LINE.saturating_sub(letters) / 2;
-        if palette.color(Tone::Line).is_none() || hyphens == 0 {
-            return heading;
-        }
-        let mut line = json!({ "text": "-".repeat(hyphens), "strikethrough": true });
-        paint(&mut line, palette.style(Tone::Line), false);
-        let space = json!({ "text": " " });
-        json!({ "text": "", "extra": [line, space, heading, space, line] })
-    }
-
-    /// `in_bold`: whether the message around it is bold.
+    /// `tone`: that of the message, or what it gets from its place.
     fn component(
         &self,
         message: &Message,
+        tone: Tone,
         player: Option<Uuid>,
         palette: &Palette,
-        in_bold: bool,
+        around: Around,
     ) -> Value {
-        let style = match message.tone {
+        let style = match tone {
             Tone::Plain => Style::NONE,
             tone => palette.style(tone),
         };
-        let is_bold = if style == Style::NONE {
-            in_bold
-        } else {
-            style.is_bold
-        };
-        let each = |parts: &[Message]| -> Vec<_> {
-            let parts = parts.iter();
-            parts
-                .map(|part| self.component(part, player, palette, is_bold))
-                .collect()
+        let inside = Around {
+            tone: if tone == Tone::Plain {
+                around.tone
+            } else {
+                tone
+            },
+            is_bold: if style == Style::NONE {
+                around.is_bold
+            } else {
+                style.is_bold
+            },
         };
         let mut component = match &message.content {
             Content::Text(text) => json!({ "text": text }),
             Content::Markup(text) => self.markup(text, player),
             Content::Colored(text) => colored(&parsed(&Text::mini(text))),
-            Content::Key(key, args) => {
-                let (key, mut with) = (self.full(key), each(args));
-                if let Some(values) = self.fillers.values(&key, player) {
-                    with.resize(fillers::FIRST, json!({ "text": "" }));
-                    with.extend(values.iter().map(|value| json!({ "text": value })));
-                }
-                if with.is_empty() {
-                    json!({ "translate": key })
-                } else {
-                    json!({ "translate": key, "with": with })
-                }
-            }
+            Content::Key(key, args) => self.translated(key, args, player, palette, inside),
             Content::Parts(parts) if parts.is_empty() => json!({ "text": "" }),
-            Content::Parts(parts) => json!({ "text": "", "extra": each(parts) }),
+            Content::Parts(parts) => {
+                let parts = parts.iter();
+                let parts = parts.map(|p| self.component(p, p.tone, player, palette, inside));
+                json!({ "text": "", "extra": parts.collect::<Vec<_>>() })
+            }
             // Without a text rather than without an answer.
             _ => json!({ "text": "" }),
         };
-        paint(&mut component, style, in_bold);
+        paint(&mut component, style, around.is_bold);
         let Value::Object(fields) = &mut component else {
             return component;
         };
-        if message.tone == Tone::Marked {
+        if tone == Tone::Marked {
             fields.insert("underlined".to_owned(), true.into());
         }
         if let Some(click) = &message.click {
             fields.extend(event(click));
         }
         if let Some(explanation) = message.explanation() {
-            let shown = self.component(&explanation, player, palette, false);
+            let shown = self.whole(&explanation, player, palette);
             let hover = json!({ "action": "show_text", "value": shown });
             fields.insert("hover_event".to_owned(), hover);
         }
         component
+    }
+
+    /// A text of the language files. Of a mistake with several sentences only the first one is
+    /// red.
+    fn translated(
+        &self,
+        key: &str,
+        args: &[Message],
+        player: Option<Uuid>,
+        palette: &Palette,
+        around: Around,
+    ) -> Value {
+        let full = self.full(key);
+        let taken = self.taken(key);
+        let filled = taken.as_deref().filter(|taken| !taken.fillers.is_empty());
+        let one = |key: String, around: Around| {
+            let each = args.iter().map(|arg| {
+                let tone = in_text(arg, around.tone);
+                self.component(arg, tone, player, palette, around)
+            });
+            let mut with: Vec<_> = each.collect();
+            if let Some(taken) = filled {
+                with.resize(fillers::FIRST, json!({ "text": "" }));
+                with.extend(taken.fillers.iter().map(|filler| {
+                    let filler = self.filler(filler, args, player);
+                    self.component(&filler, filler.tone, player, palette, around)
+                }));
+            }
+            if with.is_empty() {
+                json!({ "translate": key })
+            } else {
+                json!({ "translate": key, "with": with })
+            }
+        };
+        if around.tone != Tone::Error || !taken.as_ref().is_some_and(|taken| taken.is_split) {
+            return one(full, around);
+        }
+        let hint = palette.style(Tone::Quiet);
+        let reason = one(format!("{full}{}", fillers::REASON), around);
+        let behind = Around {
+            tone: Tone::Quiet,
+            is_bold: hint.is_bold,
+        };
+        let mut way_out = one(format!("{full}{}", fillers::WAY_OUT), behind);
+        paint(&mut way_out, hint, around.is_bold);
+        json!({ "text": "", "extra": [reason, way_out] })
+    }
+
+    /// What an argument behind those of the message shows.
+    fn filler(&self, filler: &Filler, args: &[Message], player: Option<Uuid>) -> Message {
+        match filler {
+            Filler::Placeholder(name) => Message::text(fillers::value(name, player)),
+            Filler::Typed(typed) if typed.contains('%') => {
+                let args = args.iter().map(|arg| Message::text(self.plain(arg)));
+                let typed = args.fold(Message::new(typed.clone()), Message::arg);
+                Message::typed(typed.render(&|pattern| Some(pattern.to_owned())))
+            }
+            Filler::Typed(typed) => Message::typed(typed.as_str()),
+            Filler::Dot => Message::dot(),
+        }
+    }
+
+    /// A text of the language files as it is sent; `None` without such a text.
+    fn taken(&self, key: &str) -> Option<Arc<Taken>> {
+        let full = self.full(key);
+        let package = || {
+            let own = translations::pattern(&full, LOCALE).ok();
+            own.or_else(|| texts::own(key).map(str::to_owned))
+        };
+        self.fillers
+            .text(&full, LOCALE, package, |locale, patterns| {
+                // Fails only if the server has no place for more texts; it shows the keys then.
+                if let Err(error) = translations::register(locale, &texts::json(patterns)) {
+                    trouble::note("registering texts", &error);
+                }
+            })
     }
 
     /// The text an admin has written. Placeholders are filled in after the markup is read, so
@@ -231,13 +294,11 @@ impl Texts {
 
     /// The message for the console and the log, in English and without colours.
     pub fn plain(&self, message: &Message) -> String {
-        self.filled_in(message).render(&|key| {
-            let own = translations::pattern(&self.full(key), LOCALE).ok();
-            own.or_else(|| texts::own(key).map(str::to_owned))
-        })
+        let english = |key: &str| self.taken(key).map(|taken| taken.english.clone());
+        self.filled_in(message).render(&english)
     }
 
-    /// The message with all its markup read and the values of its placeholders as arguments.
+    /// The message with all its markup read and the values of its fillers as arguments.
     fn filled_in(&self, message: &Message) -> Message {
         let each =
             |parts: &[Message]| -> Vec<_> { parts.iter().map(|p| self.filled_in(p)).collect() };
@@ -249,12 +310,14 @@ impl Texts {
             }
             Content::Parts(parts) => Message::join(each(parts)),
             Content::Key(key, args) => {
-                let mut args = each(args);
-                if let Some(values) = self.fillers.values(&self.full(key), None) {
-                    args.resize(fillers::FIRST, Message::text(""));
-                    args.extend(values.into_iter().map(Message::text));
+                let mut with = each(args);
+                let taken = self.taken(key);
+                if let Some(taken) = taken.filter(|taken| !taken.fillers.is_empty()) {
+                    with.resize(fillers::FIRST, Message::text(""));
+                    let fillers = taken.fillers.iter();
+                    with.extend(fillers.map(|filler| self.filler(filler, args, None)));
                 }
-                args.into_iter()
+                with.into_iter()
                     .fold(Message::new(key.clone()), Message::arg)
             }
             _ => message.clone(),
@@ -276,21 +339,22 @@ impl Texts {
         translations::register(LOCALE, &texts::json(&missing))
     }
 
-    /// An answer to a player: the message with the [prefix](Self::use_prefix) in front of it.
-    /// Headings have none, since a line on each side marks them.
+    /// The first line of an answer to a player: the message with the [name](Self::use_name) in
+    /// front of it. What stands above the hotbar has none, so that takes [`text`](Self::text).
     pub fn answer(&self, message: &Message, player: Option<Uuid>) -> Text {
-        let prefix = self.prefix.read().unwrap_or_else(PoisonError::into_inner);
-        let prefix = prefix.clone().filter(|_| message.tone != Tone::Heading);
-        let Some(prefix) = prefix else {
-            return self.text(message, player);
-        };
-        let parts = [prefix, message.clone()].map(|part| self.shown(&part, player));
+        let name = self.name.read().unwrap_or_else(PoisonError::into_inner);
+        let name = name.clone().unwrap_or_else(|| in_front(self.plugin));
+        self.behind(&name, message, player)
+    }
+
+    fn behind(&self, first: &Message, message: &Message, player: Option<Uuid>) -> Text {
+        let parts = [first, message].map(|part| self.shown(part, player));
         Text::json(json!({ "text": "", "extra": parts }).to_string())
     }
 
-    /// Tells somebody something; what is for no player goes to the log. Of several lines only the
-    /// first one gets the [prefix](Self::use_prefix). A line the player has just read can be left
-    /// out, see [`repeat_after`](Self::repeat_after).
+    /// Tells somebody something; what is for no player goes to the log. Of several lines the first
+    /// one gets the [name](Self::use_name), and the others are indented. A line the player has just
+    /// read can be left out, see [`repeat_after`](Self::repeat_after).
     pub fn send(&self, to: Sender, lines: Vec<Message>) {
         if let Sender::Player(player) = to
             && !self.repeats.is_news(player, &lines, Instant::now())
@@ -303,12 +367,13 @@ impl Texts {
                 let text = if at == 0 {
                     self.answer(&line, Some(uuid))
                 } else {
-                    self.text(&line, Some(uuid))
+                    self.behind(&Message::text(INDENT), &line, Some(uuid))
                 };
                 // Fails only when the player has left.
                 let _ = Player::new(uuid).send(text);
             } else {
-                info!("{}", self.plain(&line));
+                let indent = if at == 0 { "" } else { INDENT };
+                info!("{indent}{}", self.plain(&line));
             }
         }
     }
@@ -367,9 +432,7 @@ impl Texts {
     /// who gets the text; what a message puts into it is never searched for them.
     /// Answers with the texts that do not exist.
     pub fn change(&self, changed: &Overrides) -> Result<Vec<Problem>> {
-        let mut changed = self.by_present_keys(changed);
-        self.fillers.take(&mut changed);
-        let changed = &changed;
+        let changed = &self.by_present_keys(changed);
         let mut problems = Vec::new();
         let mut originals = self
             .originals
@@ -391,7 +454,7 @@ impl Texts {
                         .strip_prefix(self.plugin)
                         .is_some_and(|key| key.starts_with('.'));
                     match translations::pattern(key, locale) {
-                        Ok(original) if own => entry.insert(original),
+                        Ok(now) if own => entry.insert(self.of_package(key, now)),
                         _ => {
                             problems.push(texts::unknown(locale, key));
                             continue;
@@ -405,7 +468,50 @@ impl Texts {
         for (locale, texts) in texts {
             translations::register(&locale, &soulkit::texts::json(&texts))?;
         }
+        self.fillers.change(changed.clone());
         Ok(problems)
+    }
+
+    /// The text of the package behind the one the server has `now`.
+    fn of_package(&self, key: &str, now: String) -> String {
+        let is_english = translations::pattern(key, LOCALE).is_ok_and(|english| english == now);
+        let package = is_english.then(|| self.fillers.of_package(key)).flatten();
+        package.unwrap_or(now)
+    }
+}
+
+/// What a part of a message stands in.
+#[derive(Clone, Copy)]
+struct Around {
+    /// Never that of the part itself; `Plain` is a text.
+    tone: Tone,
+    is_bold: bool,
+}
+
+/// How an argument looks: in a grey text what has no tone is a value, unless it is a text with
+/// values of its own.
+fn in_text(arg: &Message, around: Tone) -> Tone {
+    let is_value = match &arg.content {
+        Content::Key(_, args) => args.is_empty(),
+        _ => true,
+    };
+    if arg.tone == Tone::Plain && matches!(around, Tone::Plain | Tone::Quiet) && is_value {
+        Tone::Value
+    } else {
+        arg.tone
+    }
+}
+
+/// The name in front of an answer, with the sign and the space behind it.
+fn in_front(name: &str) -> Message {
+    let name = name.trim();
+    if name.is_empty() {
+        Message::text("")
+    } else if name.contains('<') {
+        Message::markup(format!("{name} "))
+    } else {
+        let sign = Message::text(" » ").tone(Tone::Line);
+        Message::join([Message::text(name).tone(Tone::Accent), sign])
     }
 }
 
@@ -452,13 +558,15 @@ fn colored(component: &Value) -> Value {
     }
 }
 
-/// Gives a component a look. `in_bold`: whether what is around it is bold.
+/// Gives a component a look; colours somebody has written stay. `in_bold`: whether what is around
+/// it is bold.
 fn paint(component: &mut Value, style: Style, in_bold: bool) {
     let Value::Object(component) = component else {
         return;
     };
     if let Some(color) = style.color {
-        component.insert("color".to_owned(), color.to_string().into());
+        let color = color.to_string();
+        component.entry("color").or_insert_with(|| color.into());
     }
     if style != Style::NONE && style.is_bold != in_bold {
         component.insert("bold".to_owned(), style.is_bold.into());
@@ -532,20 +640,24 @@ mod tests {
 
     #[test]
     fn messages_are_components_as_the_sdk_writes_them() {
-        let message = Message::new("fed").arg("<red>cat").arg(3).tone(Tone::Error);
+        let message = Message::new("fed").arg("<red>cat").tone(Tone::Error);
         let message = Message::join([message, Message::text("!").click(Click::Run("/a".into()))]);
-        let expected = Component::empty().children([
+        let gold = TextColor::parse("#e6b04a").unwrap();
+        let expected = Component::empty().color(TextColor::GRAY).children([
             Component::translatable("zoo.fed")
-                .args([Component::text("<red>cat"), Component::text("3")])
+                .args([Component::text("<red>cat")])
                 .color(TextColor::RED),
             Component::text("!")
                 .click(ClickEvent::RunCommand("/a".into()))
                 .hover(HoverEvent::ShowText(Box::new(
                     Component::translatable("zoo.common.click.run")
-                        .args([Component::text("/a").color(TextColor::AQUA)]),
+                        .args([Component::text("/a").color(gold)])
+                        .color(TextColor::GRAY),
                 ))),
         ]);
-        let expected: Value = serde_json::from_str(Text::from(expected).as_str()).unwrap();
+        // The SDK writes colours in capitals.
+        let expected = Text::from(expected).as_str().replace("#E6B04A", "#e6b04a");
+        let expected: Value = serde_json::from_str(&expected).unwrap();
         assert_eq!(json(&message), expected);
     }
 
@@ -563,54 +675,84 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_palette_colors_whole_messages_and_headings() {
-        let texts = Texts::new("zoo");
-        let palette = Palette::new().with(Tone::Plain, Some(Color::Green));
-        let palette = palette.with(Tone::Error, Some(Color::Rgb(0xff_00_00)));
-        texts.use_palette(palette.with(Tone::Heading, Some(Color::White)));
-        let json = |message: &Message| -> Value {
-            serde_json::from_str(texts.text(message, None).as_str()).unwrap()
-        };
-        let fed = json(&Message::new("fed").arg("cat"));
-        assert_eq!(
-            (&fed["color"], &fed["with"][0]["color"]),
-            (&"green".into(), &Value::Null)
-        );
-        assert_eq!(
-            json(&Message::text("x").tone(Tone::Error))["color"],
-            "#ff0000"
-        );
-        assert_eq!(json(&Message::markup("x"))["color"], Value::Null);
-        let title = Message::text("Zoos").heading();
-        assert_eq!(json(&title)["color"], "white");
-
-        texts.use_palette(palette.with(Tone::Line, Some(Color::Gold)));
-        let between = &json(&title)["extra"];
-        assert_eq!(between[0], between[4]);
-        assert_eq!(between[0]["color"], "gold");
-        assert_eq!(between[0]["text"].as_str().unwrap().len(), 20);
-        assert_eq!(texts.plain(&title), "Zoos");
-        let long = Message::text("x".repeat(LINE)).heading();
-        assert_eq!(json(&long)["extra"][0]["text"], "x".repeat(LINE));
+    fn colors(component: &Value) -> Value {
+        component["color"].clone()
     }
 
     #[test]
-    fn answers_have_the_prefix_but_headings_do_not() {
-        let texts = Texts::new("zoo");
-        let json = |message: &Message| -> Value {
-            serde_json::from_str(texts.answer(message, None).as_str()).unwrap()
-        };
-        let fed = Message::new("fed").tone(Tone::Error);
-        assert_eq!(json(&fed)["translate"], "zoo.fed");
-        texts.use_prefix(Some(Message::text("Zoo ").tone(Tone::Accent)));
-        let parts = json(&fed)["extra"].clone();
+    fn a_text_is_grey_and_what_is_put_into_it_white() {
+        let inner = Message::new("inner").arg(3);
+        let quiet = Message::new("sentence").tone(Tone::Quiet);
+        let message = Message::new("fed").arg("cat").arg(inner).arg(quiet);
+        let shown = json(&message.arg(Message::new("nobody")));
+        assert_eq!(colors(&shown), "gray");
+        let with = &shown["with"];
+        let args = [0, 1, 2, 3].map(|at| colors(&with[at]));
         assert_eq!(
-            (&parts[0]["text"], &parts[1]["translate"]),
-            (&"Zoo ".into(), &"zoo.fed".into())
+            args,
+            [json!("white"), Value::Null, json!("gray"), json!("white")]
         );
-        assert_ne!(parts[0]["color"], parts[1]["color"]);
-        assert!(!json(&fed.heading()).to_string().contains("Zoo "));
+        assert_eq!(colors(&with[1]["with"][0]), "white");
+        assert_eq!(colors(&json(&Message::markup("x"))), Value::Null);
+        assert_eq!(colors(&json(&Message::text("x").heading())), "white");
+    }
+
+    #[test]
+    fn the_way_out_behind_a_mistake_is_grey() {
+        // A text of the library stands for one of the plugin.
+        let word = Message::text("moon").tone(Tone::Marked);
+        let shown = json(
+            &Message::new("common.unknown-flag")
+                .arg(word)
+                .tone(Tone::Error),
+        );
+        assert_eq!(colors(&shown), "red");
+        let [reason, way_out] = [0, 1].map(|part| &shown["extra"][part]);
+        assert_eq!(reason["translate"], "zoo.common.unknown-flag#reason");
+        assert_eq!(reason["with"][0]["underlined"], true);
+        assert_eq!(way_out["translate"], "zoo.common.unknown-flag#way-out");
+        assert_eq!(colors(way_out), "gray");
+        let typed = &way_out["with"][fillers::FIRST];
+        assert_eq!(
+            (&typed["text"], colors(typed)),
+            (&json!("--"), json!("#e6b04a"))
+        );
+        // A value in the reason is as red as the rest.
+        let shown = json(&Message::new("common.last-page").arg(3).tone(Tone::Error));
+        assert_eq!(colors(&shown["with"][0]), Value::Null);
+        let texts = Texts::new("zoo");
+        let plain = texts.plain(&Message::new("common.unknown-flag").arg("x"));
+        assert_eq!(
+            plain,
+            "There is no flag x here. Put -- in front if it is no flag."
+        );
+    }
+
+    #[test]
+    fn answers_begin_with_the_name() {
+        let texts = Texts::new("zoo");
+        let parts = || -> Value {
+            let fed = Message::new("fed").tone(Tone::Error);
+            let shown: Value = serde_json::from_str(texts.answer(&fed, None).as_str()).unwrap();
+            shown["extra"].clone()
+        };
+        let name = |parts: &Value| {
+            let name = &parts[0]["extra"];
+            assert_eq!(name[1]["text"], " » ");
+            assert_eq!(
+                [colors(&name[0]), colors(&name[1])],
+                ["#e6b04a", "dark_gray"]
+            );
+            name[0]["text"].clone()
+        };
+        assert_eq!(name(&parts()), "zoo");
+        texts.use_name("Zoo");
+        assert_eq!(name(&parts()), "Zoo");
+        assert_eq!(parts()[1]["translate"], "zoo.fed");
+        texts.use_name("<aqua>Zoo:");
+        assert!(parts()[0].to_string().contains("aqua"));
+        texts.use_name(" ");
+        assert_eq!(parts()[0]["text"], "");
     }
 
     #[test]

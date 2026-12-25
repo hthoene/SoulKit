@@ -3,6 +3,7 @@
 use std::fmt::Write as _;
 
 use super::reader::Reader;
+use super::renewed::Renewed;
 use super::rule::Whole;
 use crate::files::Problem;
 use crate::message::Message;
@@ -18,6 +19,9 @@ pub trait Section: Clone + Default + Send + Sync + 'static {
 
     /// The newest `config-version` the plugin knows, for the settings of a whole file.
     const VERSION: u32 = 1;
+
+    /// Tables that have changed as a whole with [`VERSION`](Self::VERSION).
+    const RENEWED: &'static [Renewed] = &[];
 
     /// Replaces what the file names below `path`; the path of the whole file is empty.
     fn read(&mut self, reader: &mut Reader<'_>, path: &str);
@@ -47,6 +51,11 @@ pub trait Section: Clone + Default + Send + Sync + 'static {
         let mut version = Self::VERSION;
         reader.read(VERSION_KEY, &mut version, &Whole(1, Self::VERSION));
         settings.read(&mut reader, "");
+        for renewed in Self::RENEWED {
+            for (key, ..) in renewed.former {
+                reader.gone(&below(renewed.table, key), "Delete it.");
+            }
+        }
         (settings, reader.finish())
     }
 

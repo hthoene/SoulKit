@@ -43,7 +43,7 @@ impl ConcurrentPlugin for WarpsPlugin {
         let (state, problems) = State::open(&data_dir()?);
         let state = Arc::new(state);
         let own = Arc::clone(&state);
-        let kit = Kit::new("warps", commands::ALL, move |_| Arc::clone(&own));
+        let kit = Kit::new("warps", commands::ALL, move |_| Arc::clone(&own)).named("Warps");
         kit.log(&problems);
         kit.load(load)?;
         state.travellers.load(load)?;

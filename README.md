@@ -55,7 +55,7 @@ struct DicePlugin;
 
 impl Plugin for DicePlugin {
     fn load(load: &mut Load<Self>) -> Result<Self> {
-        let kit = Kit::new("dice", COMMANDS, |_| ());
+        let kit = Kit::new("dice", COMMANDS, |_| ()).named("Dice");
         kit.load(load)?;
         Ok(Self)
     }
@@ -65,6 +65,8 @@ sdk::export_plugin!(DicePlugin);
 ```
 
 And `lang/en_us.json`: `{ "dice.roll.help": "Rolls a die.", "dice.roll.done": "You rolled %s." }`.
+
+A player reads `Dice » You rolled 4.` in the colours of [all plugins](docs/chat-design.md).
 
 `/roll x` now answers with "Not a whole number.", the line with the mistake marked, and `Usage: /roll [sides=6]`.
 

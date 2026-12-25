@@ -48,7 +48,7 @@ use super::App;
 use super::caller::{Caller, OnlinePlayer, Sender};
 use super::run::{Failure, Outcome, Said};
 use super::spec::{Command, Commands, all};
-use crate::message::{Click, Message, Tone};
+use crate::message::Message;
 
 /// How long a question is open unless it says otherwise.
 const SECONDS: u32 = 20;
@@ -195,18 +195,15 @@ impl<A: App> Asked<A> {
         let mut lines = vec![self.question.why.clone()];
         if let Some(confirm) = self.confirmed_with(commands) {
             let typed = confirm.typed();
-            let click = Message::text(&typed)
-                .tone(Tone::Command)
-                .click(Click::Run(typed));
-            let how = Message::new("common.confirm.how");
-            lines.push(how.arg(click).arg(self.question.seconds).tone(Tone::Quiet));
+            let how = Message::new("common.confirm.how").arg(Message::typed(typed));
+            lines.push(how.arg(self.question.seconds));
         }
         lines
     }
 
     /// What the sender is told while another player has to agree.
     pub fn told(&self) -> Option<Message> {
-        let by = Message::text(&self.question.by.as_ref()?.name).tone(Tone::Value);
+        let by = self.question.by.as_ref()?.name.as_str();
         let told = Message::new("common.confirm.asked");
         Some(told.arg(by).arg(self.question.seconds))
     }
@@ -342,7 +339,7 @@ mod tests {
             typed("/zoo 3 give", &anna),
             [
                 "Give pen Some(3)?",
-                "Type or click /zoo yes within 20 seconds to agree."
+                "Type /zoo yes within 20 seconds to agree."
             ]
         );
         assert_eq!(typed("/zoo yes", &anna), ["Nobody has it."]);
@@ -371,7 +368,7 @@ mod tests {
             [
                 "Ben has to agree within 5 seconds.",
                 "Take it?",
-                "Type or click /zoo yes within 5 seconds to agree."
+                "Type /zoo yes within 5 seconds to agree."
             ]
         );
         assert_eq!(typed("/zoo yes", &anna), ["There is nothing to confirm."]);

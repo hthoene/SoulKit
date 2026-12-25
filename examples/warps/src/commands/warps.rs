@@ -57,20 +57,18 @@ pub const COMMAND: Command = Command::new(&["warps"], "warps.use", |given, call|
         .arg(about.format)
         .arg(about.server);
     let places = call.own().places();
-    let names = places.keys().enumerate().flat_map(|(index, name)| {
-        let comma = (index > 0).then(|| Message::text(", "));
+    let names = places.keys().map(|name| {
         let run = Click::Run(format!("/warp \"{name}\""));
         let explained = Message::new("list.travel").arg(name.as_str());
         let name = Message::text(name).tone(Tone::Accent);
-        let name = name.click(run).hover(explained);
-        comma.into_iter().chain([name])
+        name.click(run).hover(explained)
     });
     let list = if places.is_empty() {
         Message::new("list.none")
     } else {
-        Message::new("list.names").arg(Message::join(names))
+        Message::new("list.names").arg(Message::listed(names))
     };
-    Ok(vec![about.tone(Tone::Quiet), list].into())
+    Ok(vec![about, list].into())
 })
 .text("list")
 .takes(Input::PARAMS);

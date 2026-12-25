@@ -1,18 +1,17 @@
-//! Which colour each [`Tone`] has in the chat, and which are bold. A plugin gives its palette in one place; messages
-//! only ever name a tone.
+//! Which colour each [`Tone`] has in the chat. The default is the one look of all plugins, so a plugin only
+//! hands on what an admin has set, see [`color_settings!`](crate::color_settings). Messages only ever
+//! name a tone.
 //!
 //! ```
 //! use soulkit::message::Tone;
 //! use soulkit::palette::{Color, Palette, Style};
 //!
-//! const PALETTE: Palette = Palette::new()
-//!     .with(Tone::Plain, Some(Color::Green))
-//!     .with(Tone::Error, Some(Color::Rgb(0xff_55_00)))
-//!     .with_style(Tone::Alert, Style::of(Color::Red).bold());
+//! const PALETTE: Palette = Palette::STANDARD.with(Tone::Error, Some(Color::Rgb(0xff_55_00)));
 //!
 //! assert_eq!(PALETTE.color(Tone::Error).unwrap().to_string(), "#ff5500");
+//! assert_eq!(PALETTE.color(Tone::Accent), Some(Color::SOULSHALE));
 //! assert_eq!("green".parse(), Ok(Color::Green));
-//! assert!(PALETTE.style(Tone::Alert).is_bold);
+//! assert!(Style::of(Color::Red).bold().is_bold);
 //! ```
 
 use std::fmt::{Display, Formatter};
@@ -98,6 +97,11 @@ colors! {
     White = "white",
 }
 
+impl Color {
+    /// The gold of Soulshale.
+    pub const SOULSHALE: Self = Self::Rgb(0xe6_b0_4a);
+}
+
 /// A text that names no colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotColor;
@@ -169,19 +173,23 @@ impl Palette {
     }
 }
 
+impl Palette {
+    /// The look of all plugins, as `docs/chat-design.md` describes it.
+    pub const STANDARD: Self = Self::new()
+        .with(Tone::Plain, Some(Color::Gray))
+        .with(Tone::Quiet, Some(Color::Gray))
+        .with(Tone::Error, Some(Color::Red))
+        .with(Tone::Marked, Some(Color::Red))
+        .with(Tone::Accent, Some(Color::SOULSHALE))
+        .with(Tone::Command, Some(Color::SOULSHALE))
+        .with(Tone::Heading, Some(Color::White))
+        .with(Tone::Value, Some(Color::White))
+        .with(Tone::Line, Some(Color::DarkGray));
+}
+
 impl Default for Palette {
-    /// What a plugin has that gives none: mistakes, hints, and one colour for all that stands out.
     fn default() -> Self {
-        let palette = Self::new()
-            .with(Tone::Error, Some(Color::Red))
-            .with_style(Tone::Alert, Style::of(Color::Red).bold())
-            .with(Tone::Marked, Some(Color::Red))
-            .with(Tone::Quiet, Some(Color::Gray));
-        [Tone::Accent, Tone::Command, Tone::Heading]
-            .into_iter()
-            .fold(palette, |palette, tone| {
-                palette.with(tone, Some(Color::Aqua))
-            })
+        Self::STANDARD
     }
 }
 

@@ -4,6 +4,13 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- **One look for the messages of all plugins,** described in [docs/chat-design.md](docs/chat-design.md). `Texts::send` puts the name in front of the first line and indents the others. The palette has the design's colours, pages end with `‹ previous page · next page ›`, and the answer to a mistake marks the faulty word. `Kit::named` or `Texts::use_name` gives the name; without them the plugin's id stands there.
+- **Breaking:** `Tone::Neutral`, `Label` and `Done` are gone, take `Plain`. So are `Place` and `Saved` (an argument is a value by itself, or take `Value`) and `Alert` (take `Error`). `Tone::Line` colours what separates parts; there are no more lines beside headings.
+- **Breaking:** an argument without a tone is white in a grey text. A whole sentence as an argument needs `Tone::Quiet`. Of a `Tone::Error` only the first sentence is red.
+- **Breaking:** `Texts::use_prefix` is `use_name`, which takes a text. The texts `common.page` and `common.help.line` are gone.
+- Backticks in a language file mark what can be typed: gold, and a click puts a command into the chat field. ` · ` in one has the colour of separators. `Message::typed`, `dotted` and `listed` do the same in code. The command that agrees to a question goes into the chat field instead of running at once.
+- `color_settings!` and `message_settings!` declare the settings of the look, the same in every plugin; `config::Colors` is ready to use.
+- `renewed` behind `settings!` exchanges a table whose defaults or names have changed in the file of an earlier version, once. What an admin has set stays, and the file as it was is kept beside it.
 - New module `soulkit_api::tools`: a plugin offers functions to AI agents and other programs, each with a text, a class (read, change, danger) and a JSON Schema that comes from `record!`. What changes something is always restricted. [docs/tools.md](docs/tools.md) holds the agreement `<plugin>:tools`, which works without SoulKit and in any language.
 - `Value::schema` gives the JSON Schema of a value. Types with their own `impl Value` count as anything until they have one.
 - `Called::function` is no longer `'static`.

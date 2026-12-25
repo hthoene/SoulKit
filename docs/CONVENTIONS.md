@@ -181,7 +181,7 @@ similar_names = "allow"
 
 # Part 2: SoulKit
 
-- **Crates:** `soulkit` knows no server, `soulkit-server` connects it to Soulshale. On top of them, for plugins that protect places, `soulkit-protect` and `soulkit-protect-server`, split the same way. [The architecture](architecture.md) says what belongs where.
+- **Crates:** `soulkit` knows no server, `soulkit-server` connects it to Soulshale. On top of them, for plugins that protect places, `soulkit-protect` and `soulkit-protect-server`, split the same way. `soulkit-web` stands alone and is for native builds only. [The architecture](architecture.md) says what belongs where.
 - **Our own names:** commands, aliases and arguments are those people know from the original plugin, but no command or alias stands for that plugin's own name, not even behind a setting: no `/worldedit`, `/we`, `/fawe`, `/worldguard`, `/wg`, `/plotsquared`, `/p2`, `/ps`, `/2` or `/plotme`. A plugin goes by its own name: `/souledit`, `/soulguard`, `/soulplots`.
 - **Nothing of one plugin:** no names, permissions, keys, texts or types of a plugin in `crates/`.
 - **A second user first.** A change that adds a part names the two plugins that use it, or the part stands in section 7.1 of the architecture.

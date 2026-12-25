@@ -144,6 +144,7 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 | `soulkit` | Commands, settings, messages, positions, files, data per player; knows no server and is tested without one. Features: `commands` and `config` (on), `testing` for `dev-dependencies` |
 | `soulkit-server` | The connection to Soulshale, and its SDK as `soulkit_server::sdk` |
 | `soulkit-api` | For plugins that call others or are called: requests, answers, refusals, events and orders as types, the same on both sides |
+| `soulkit-web` | Only for native builds: fetches files from the web and sends them there, without reaching what only the server can reach |
 | `soulkit-protect` | Only for plugins that protect places: what is done there, by whom, and the question whether it may be; without a server |
 | `soulkit-protect-server` | Asks such a plugin before something happens on the server, and prevents what it refuses |
 

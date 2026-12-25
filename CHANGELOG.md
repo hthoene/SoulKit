@@ -33,6 +33,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - `testing::Tree` keeps folders in memory for tests of such work. It can be cut off at any change, `cut_everywhere` does so at each, and it knows what a killed program or a loss of power leaves behind.
 - New module `soulkit_server::travel`: `Travel` takes a player somewhere, and no tick waits for a chunk. The chunks are requested, a place is looked for in memory, and the player goes on playing until the step. A journey ends once, and `Journey::then` is told how: arrived, too long, replaced by another one, gone and more. `Journey::first` waits for something before it, such as a world that is loaded, and `Journey::last` right before the step, such as for a price. `Journey::facing` says where they look on arrival, and `Journey::over` sends them over in a way of the plugin's own, such as with what they ride.
 - New module `soulkit::place`: the nearest place somebody can arrive at, with room for the body and something to stand on. The blocks come from a trait, so it is tested without a server; `travel::Land` reads those of a world.
+- New crate `soulkit-web`, for native builds: `Client` fetches a file from the web and sends one there, over https only, within a size and a time, and never to an address that is not public, also behind a redirect. `Address` reads what somebody has typed, and `Stop` ends a transfer at once.
 
 ## 0.7.0 (2026-12-25)
 

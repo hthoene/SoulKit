@@ -103,6 +103,8 @@ flowchart TD
 
 `soulkit-api` holds what both sides of a call between plugins share: section 13. A plugin that calls others can use it alone.
 
+`soulkit-web` fetches files from the web and sends them there, for SoulEdit (schematics) and SoulMCP (plugins). It depends on no other crate, and only the native build of a plugin can have it, since the sandbox has no network. A name that leads to any address that is not public is refused, and the connection goes to an address that was looked at, so nobody who types an address reaches what only the server can reach. Size and time have bounds, and a transfer can be stopped at any moment. Which servers may be asked, and by whom, is a matter of the plugin.
+
 `soulkit-protect` and `soulkit-protect-server` stand on top of these two and are only for plugins that protect places: section 12.
 
 `alloc-counter` stands apart: an allocator that counts, which only tests and benchmarks use. It needs `unsafe`, so it is no part of `soulkit::testing`.

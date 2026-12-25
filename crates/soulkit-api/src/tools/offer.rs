@@ -8,7 +8,7 @@ use soulshale_plugin::{Ctx, Load, Mode, Result as SdkResult, Serialized};
 
 use super::more::{Follows, HAPPENED, More, reads};
 use super::{
-    By, Caller, Description, Feed, Follow, Instead, Kind, MOST_BYTES, MOST_GUIDE, MOST_MORE,
+    Bound, By, Caller, Description, Feed, Follow, Instead, Kind, MOST_BYTES, MOST_GUIDE, MOST_MORE,
     MOST_TOOLS, NAME, ORDER, Progress, Prompt, Resource, Tool, VERSION, is_text, plain_name,
     unsigned,
 };
@@ -77,8 +77,8 @@ impl<'l, P: Send + 'static, M: Threading<P>> Tools<'l, P, M> {
         tool: Tool,
         run: impl Fn(M::This<'_>, &Ctx<'_>, I) -> Result<O, Instead> + Send + Sync + 'static,
     ) -> Self {
-        if tool.preview {
-            let wrong = Wrong::new("a function with a preview is added with `add_by`");
+        if tool.preview || !tool.heeds.is_empty() {
+            let wrong = Wrong::new("a function with a preview or bounds is added with `add_by`");
             self.wrong.get_or_insert(wrong.within(&tool.name));
         }
         self.add_by(tool, move |this, ctx, _, input| run(this, ctx, input))
@@ -94,11 +94,11 @@ impl<'l, P: Send + 'static, M: Threading<P>> Tools<'l, P, M> {
         + 'static,
     ) -> Self {
         let tool = tool.of::<I, O>();
-        let (access, has_preview) = (tool.access(), tool.preview);
+        let knows = Knows::of(&tool);
         self.offer = self
             .offer
-            .named(&tool.name, access, move |this, ctx, call| {
-                let (caller, input) = asked(call, access, has_preview)?;
+            .named(&tool.name, tool.access(), move |this, ctx, call| {
+                let (caller, input) = asked(call, &knows)?;
                 Ok(run(this, ctx, &caller, input)?.into_data())
             });
         self.description.tools.push(tool);
@@ -120,7 +120,7 @@ impl<'l, P: Send + 'static, M: Threading<P>> Tools<'l, P, M> {
         self.offer = self
             .offer
             .named(ORDER, Access::Change, move |this, ctx, call| {
-                let (caller, follow) = asked(call, Access::Change, false)?;
+                let (caller, follow) = asked(call, &Knows::nothing(Access::Change))?;
                 Ok(run(this, ctx, &caller, follow)?.into_data())
             });
         self
@@ -167,20 +167,66 @@ impl<'l, P: Send + 'static, M: Threading<P>> Tools<'l, P, M> {
     }
 }
 
+/// What a function understands of who asks.
+pub(super) struct Knows {
+    pub access: Access,
+    pub preview: bool,
+    pub heeds: Vec<Bound>,
+}
+
+impl Knows {
+    fn of(tool: &Tool) -> Self {
+        Self {
+            access: tool.access(),
+            preview: tool.preview,
+            heeds: tool.heeds.clone(),
+        }
+    }
+
+    const fn nothing(access: Access) -> Self {
+        Self {
+            access,
+            preview: false,
+            heeds: Vec::new(),
+        }
+    }
+
+    /// Refuses what the function would pass over.
+    fn check(&self, by: &By) -> Result<(), Refused> {
+        if by.preview && !self.preview {
+            let text = "this function cannot say beforehand what it would do";
+            return Err(Refused::new("no-preview".into(), text));
+        }
+        let bounds = [
+            (Bound::Player, by.player.is_some()),
+            (Bound::Area, by.area.is_some()),
+            (Bound::Blocks, by.blocks.is_some()),
+        ];
+        let mut unknown = bounds.into_iter();
+        let unknown = unknown.find(|(bound, is_set)| *is_set && !self.heeds.contains(bound));
+        unknown.map_or(Ok(()), |(bound, _)| {
+            let text = format!(
+                "this function cannot keep to the {} of a call",
+                bound.word()
+            );
+            Err(Refused::new("not-heeded".into(), text))
+        })
+    }
+}
+
 /// Who calls, and what for.
-fn asked<'c, I: Value>(
-    call: &'c Call<'_>,
-    access: Access,
-    has_preview: bool,
-) -> Result<(Caller<'c>, I), Instead> {
+fn asked<'c, I: Value>(call: &'c Call<'_>, knows: &Knows) -> Result<(Caller<'c>, I), Instead> {
     // The server lets a sandbox call everything open, so its word counts for nothing there.
-    let is_trusted = access != Access::Open || call.caller_kind() != PluginKind::Sandboxed;
-    let (by, input) = read(call.data(), is_trusted, has_preview)?;
+    let is_trusted = knows.access != Access::Open || call.caller_kind() != PluginKind::Sandboxed;
+    let (by, input) = read(call.data(), is_trusted, knows)?;
     let caller = Caller {
         plugin: call.caller(),
         agent: by.agent,
         confirmed: by.confirmed,
         preview: by.preview,
+        player: by.player,
+        area: by.area,
+        blocks: by.blocks,
     };
     Ok((caller, input))
 }
@@ -188,21 +234,23 @@ fn asked<'c, I: Value>(
 pub(super) fn read<I: Value>(
     request: &Data,
     is_trusted: bool,
-    has_preview: bool,
+    knows: &Knows,
 ) -> Result<(By, I), Instead> {
-    let nobody = |preview| By {
-        agent: None,
-        confirmed: false,
-        preview,
-    };
     let Some((input, by)) = unsigned(request)? else {
-        return Ok((nobody(false), I::read(request, Unknown::Refused)?));
+        return Ok((By::agent(None), I::read(request, Unknown::Refused)?));
     };
-    if by.preview && !has_preview {
-        let text = "this function cannot say beforehand what it would do";
-        return Err(Refused::new("no-preview".into(), text).into());
-    }
-    let by = if is_trusted { by } else { nobody(by.preview) };
+    knows.check(&by)?;
+    let by = if is_trusted {
+        by
+    } else {
+        // What bounds a call counts from everybody.
+        By {
+            agent: None,
+            confirmed: false,
+            player: None,
+            ..by
+        }
+    };
     Ok((by, I::read(&input, Unknown::Refused)?))
 }
 

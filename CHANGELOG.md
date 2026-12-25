@@ -4,6 +4,9 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- New module `soulkit_server::normal`: `Normal` sets the game mode a player has normally and whether they can fly, for a plugin that says so for whole worlds. Where a region or plot of another plugin has set its own, that stays, and the player gets the normal one on leaving. Whoever loses their flight in the air lands softly.
+- `Word::FlightBase` tells plugins with places whether a player flies normally, as `Word::ModeBase` does for the game mode. Plugins built with an earlier version do not know it: they give back what the player had when they came.
+- `GameMode` has moved from `soulkit-protect` to `soulkit::game_mode`, with its number and whether everybody flies in it. The old name stays.
 - **Settings describe themselves,** so that a program can make a page from them. `Rule::shape` says what a rule allows (`Shape`: range, words, length, list, table and more), and every `Entry` of `Section::parts` has it. A plugin's own rule without `shape` counts as a text that only its `read` can check; one that wraps another rule passes on that one's shape.
 - Behind a rule in `settings!` can stand marks: `=> Whole(-1, 9); restart unit "MB" none(-1) title "Most memory" mark(careful)`, and `reload` and `secret`. The file says above a setting when it counts, and the generated reference shows that, unit and "none". Without marks nothing changes. The settings every plugin shares, `[api]`, `[colors]`, `[messages]` and the defaults of commands, have theirs.
 - `Current` keeps the value of a setting marked `restart` as it was at the start: `get` has what is in force, `stored` what the file has, `waiting` what differs, and `reload` names it in a notice. `Current::compare` also finds what somebody has written into the file since it was last read.

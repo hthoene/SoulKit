@@ -13,6 +13,7 @@
 //! | `command` | describing, reading, running and explaining commands, with the feature `commands` |
 //! | `config` | settings from a TOML file, with the feature `config` |
 //! | `foreign` | settings of another plugin in YAML, for those that take its files over, with the feature `foreign` |
+//! | [`game_mode`] | the game modes |
 //! | [`message`] | texts for players with arguments, colours and clicks |
 //! | [`palette`] | which colour each kind of message has |
 //! | [`texts`] | the library's own texts and those an admin has changed |
@@ -37,6 +38,7 @@ pub mod files;
 pub mod folders;
 #[cfg(feature = "foreign")]
 pub mod foreign;
+pub mod game_mode;
 pub mod map_color;
 pub mod marks;
 pub mod message;

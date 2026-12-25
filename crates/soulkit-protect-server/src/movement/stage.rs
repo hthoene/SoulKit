@@ -14,8 +14,8 @@ use super::Follows;
 use super::notes::Notes;
 
 /// The event: the UUID of the player in hexadecimal digits, a space, and a [`Word`]. Whoever
-/// takes it cancels it.
-pub(super) const EVENT: &str = "soulkit:effect";
+/// takes it cancels it. Plugins without places of their own use it as well.
+pub(super) use soulkit_server::normal::EVENT;
 
 /// The most food there is.
 const FOOD: f64 = 20.0;
@@ -100,16 +100,6 @@ fn read(data: &[u8]) -> Option<(u128, Word)> {
     Some((u128::from_str_radix(player, 16).ok()?, Word::read(word)?))
 }
 
-/// The number the server gives a game mode.
-const fn number(mode: GameMode) -> i64 {
-    match mode {
-        GameMode::Survival => 0,
-        GameMode::Creative => 1,
-        GameMode::Adventure => 2,
-        GameMode::Spectator => 3,
-    }
-}
-
 impl<'a, F: Follows> OnServer<'a, F> {
     pub(super) fn new(follows: &'a F, ctx: &'a Ctx<'a>, player: u128) -> Self {
         let uuid = Uuid::from_u128(player);
@@ -145,12 +135,14 @@ impl<'a, F: Follows> OnServer<'a, F> {
 
 impl<F: Follows> Stage for OnServer<'_, F> {
     fn mode(&self) -> Option<GameMode> {
-        let mode = self.player().game_mode().ok()?;
-        GameMode::ALL.into_iter().find(|one| number(*one) == mode)
+        GameMode::of_number(self.player().game_mode().ok()?)
     }
 
     fn set_mode(&self, mode: GameMode) {
-        self.tried("game mode", self.player().set_game_mode(number(mode)));
+        self.tried(
+            "game mode",
+            self.player().set_game_mode(mode.number().into()),
+        );
     }
 
     fn may_fly(&self) -> Option<bool> {

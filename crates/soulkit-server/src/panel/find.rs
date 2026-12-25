@@ -251,6 +251,8 @@ enum Key {
     Number(f64),
     /// In small letters, and as it is.
     Text(String, String),
+    /// By the first entry, then by the next one.
+    Many(Vec<Key>),
     Other,
 }
 
@@ -260,8 +262,15 @@ impl Key {
             None | Some(Data::Null) => Self::None,
             Some(Data::Bool(value)) => Self::Bool(value),
             Some(Data::Text(text)) => Self::Text(text.to_lowercase(), text),
+            Some(Data::List(entries)) => Self::many(entries),
+            Some(Data::Fields(fields)) => Self::many(fields.into_values()),
             Some(value) => number(&value).map_or(Self::Other, Self::Number),
         }
+    }
+
+    fn many(values: impl IntoIterator<Item = Data>) -> Self {
+        let keys = values.into_iter().map(|value| Self::of(Some(value)));
+        Self::Many(keys.collect())
     }
 
     fn compare(&self, other: &Self) -> Ordering {
@@ -270,8 +279,9 @@ impl Key {
             Self::Bool(_) => 1,
             Self::Number(_) => 2,
             Self::Text(..) => 3,
-            Self::Other => 4,
-            Self::Place(_) => 5,
+            Self::Many(_) => 4,
+            Self::Other => 5,
+            Self::Place(_) => 6,
         };
         match (self, other) {
             (Self::Place(one), Self::Place(other)) => one.cmp(other),
@@ -280,7 +290,42 @@ impl Key {
             (Self::Text(one, whole), Self::Text(other, other_whole)) => {
                 one.cmp(other).then_with(|| whole.cmp(other_whole))
             }
+            (Self::Many(ones), Self::Many(others)) => {
+                let pairs = ones.iter().zip(others);
+                let mut orders = pairs.map(|(one, other)| one.compare(other));
+                let first = orders.find(|order| order.is_ne());
+                first.unwrap_or_else(|| ones.len().cmp(&others.len()))
+            }
             _ => kind(self).cmp(&kind(other)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use soulkit_api::sdk::data;
+
+    use super::*;
+
+    #[test]
+    fn lists_are_sorted_by_their_entries() {
+        let mut all = [
+            data!(["b"]),
+            data!(["a", "c"]),
+            data!([]),
+            data!(["B", 1]),
+            data!(["a"]),
+            Data::Null,
+        ];
+        all.sort_by(|one, other| Key::of(Some(one.clone())).compare(&Key::of(Some(other.clone()))));
+        let sorted = [
+            Data::Null,
+            data!([]),
+            data!(["a"]),
+            data!(["a", "c"]),
+            data!(["B", 1]),
+            data!(["b"]),
+        ];
+        assert_eq!(all, sorted);
     }
 }

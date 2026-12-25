@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.6.2 (2026-12-25)
+
+- `scripts/release.sh` links for macOS again when a crate needs `libc`, which asks for iconv. With 0.6.1 such a plugin found CoreFoundation, but no longer iconv.
+
 ## 0.6.1 (2026-12-25)
 
 - `scripts/release.sh` links crates that call CoreFoundation, such as `chrono` with `clock`, for macOS too, without Apple's SDK. A plugin that needs more of a framework names the calls there.

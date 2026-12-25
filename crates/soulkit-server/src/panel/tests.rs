@@ -14,10 +14,10 @@ use soulkit_api::panel::{
     Apply, Asked, Asks, Block, Change, Checked, Choice, Mark, News, Noun, Order, Outcome, Owner,
     Person, Pressed, Progress, Reader, Shape,
 };
-use soulkit_api::{Reason, Refused};
+use soulkit_api::{Form, Reason, Refused, Unknown, Value, Wrong};
 use soulshale_plugin::calls::Data;
 
-use super::{Ask, Found, No, Objects, Pages, Panel, Settings, Step, Table};
+use super::{Ask, Asker, Found, No, Objects, Pages, Panel, Settings, Step, Table};
 use crate::soon::{Soon, Wait};
 
 soulkit::settings! {
@@ -544,4 +544,186 @@ fn a_list_is_searched_sorted_and_cut() {
     assert_eq!(reader.list(list.clone()).unwrap().rows.len(), 1);
     list.r#where = vec![Where::is("code", "1234")];
     assert_eq!(refusal(reader.list(list)).reason, Reason::Invalid);
+}
+
+/// A place with flags, whose names are only known while the plugin runs.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Land(BTreeMap<String, Data>);
+
+impl Value for Land {
+    fn form() -> Form {
+        Form::new("a land")
+    }
+
+    fn into_data(self) -> Data {
+        Data::Fields(self.0)
+    }
+
+    fn read(data: &Data, _: Unknown) -> Result<Self, Wrong> {
+        let Data::Fields(all) = data else {
+            return Err(Wrong::new("it is no land"));
+        };
+        // A rule the shape does not know.
+        if all.get("flags.song") == Some(&"noise".into()) {
+            return Err(Wrong::new("that is no song").within("flags.song"));
+        }
+        Ok(Self(all.clone()))
+    }
+
+    fn size(&self) -> usize {
+        Data::Fields(self.0.clone()).size()
+    }
+}
+
+impl soulkit_api::Fields for Land {}
+
+struct Lands {
+    all: Mutex<BTreeMap<String, Land>>,
+    saving: Soon,
+    /// The file was edited by hand and is left alone.
+    is_kept: AtomicBool,
+}
+
+impl Objects for Lands {
+    type Object = Land;
+
+    fn list(&self, ask: &Ask) -> Found<Land> {
+        let all = self.all.lock().unwrap();
+        let named = all.iter().map(|(name, land)| (name.clone(), land));
+        let found = ask.find_by(named, |land, path| land.0.get(path).cloned());
+        Found {
+            objects: found
+                .objects
+                .into_iter()
+                .map(|(name, land)| (name, land.clone()))
+                .collect(),
+            next: found.next,
+            total: found.total,
+        }
+    }
+
+    fn get(&self, name: &str) -> Option<Land> {
+        self.all.lock().unwrap().get(name).cloned()
+    }
+
+    fn apply(&self, step: &mut Step<Land>) -> Result<(), No> {
+        let mut all = self.all.lock().unwrap();
+        step.compare(|name| all.get(name).cloned())?;
+        if step.who().person.kind == Asks::Player
+            && let Some(one) = step.wanted().first()
+        {
+            return Err(step.forbid(one, "flags.song", "only the console").into());
+        }
+        for one in step.take() {
+            all.insert(one.name, one.after.unwrap());
+        }
+        Ok(())
+    }
+
+    fn saving(&self) -> &Soon {
+        &self.saving
+    }
+
+    fn may_see(&self, who: &Asker) -> bool {
+        who.person.kind != Asks::Agent
+    }
+
+    fn unsaved(&self, _: &str) -> Option<String> {
+        let text = "somebody has edited the file".to_owned();
+        self.is_kept.load(Ordering::SeqCst).then_some(text)
+    }
+
+    fn help(&self, name: &str, _: &Land) -> Option<String> {
+        Some(format!("The land {name}."))
+    }
+}
+
+#[test]
+fn a_page_made_by_hand_has_values_that_come_later() {
+    let land = |song: &str| {
+        let people = vec![Data::from("g:kings"), "n:Max".into()];
+        Land(BTreeMap::from([
+            ("flags.song".to_owned(), song.into()),
+            ("people".to_owned(), Data::List(people)),
+        ]))
+    };
+    let all = [("east", land("La")), ("west", land("Do"))];
+    let lands = Arc::new(Lands {
+        all: Mutex::new(all.map(|(name, land)| (name.to_owned(), land)).into()),
+        saving: Soon::new("lands", WAIT, || Ok::<_, String>(())),
+        is_kept: AtomicBool::new(false),
+    });
+    let flags = Arc::new(AtomicU32::new(1));
+    let state = Arc::clone(&flags);
+    let blocks = move || {
+        let names = ["song", "dance"].into_iter();
+        let flags = names.take(state.load(Ordering::SeqCst) as usize);
+        let flag = |name: &str| {
+            let shape = Shape::text(1, Some(9));
+            let block = Block::field(format!("flags.{name}"), name, shape);
+            block.optional().mark(Mark::Normal)
+        };
+        let people = Shape::list(Shape::player().or_groups().or_names(), 9);
+        let people = Block::field("people", "People", people).mark(Mark::Normal);
+        vec![
+            Block::flags(
+                "flags",
+                "Flags",
+                Noun::new("flag", "flags"),
+                flags.map(flag),
+            ),
+            Block::section("who", "People", [people]),
+        ]
+    };
+    let state = Arc::clone(&flags);
+    let table = Table::new("lands", "Lands", Arc::clone(&lands))
+        .object(move || state.load(Ordering::SeqCst).into(), blocks)
+        .columns(["flags.song", "people"])
+        .filters(["people"]);
+    let pages = Panel::new("zoo").table(table).pages();
+    Trial::new(&pages).settled(|| lands.saving.finish()).run();
+
+    let send = |function: &str, request: Data| Ok(pages.answer(function, &request));
+    let console = Reader::new(send, Asked::by(Person::new(Asks::Console)));
+    let page = |count| {
+        flags.store(count, Ordering::SeqCst);
+        console.page("lands").unwrap().values().len()
+    };
+    assert_eq!((page(1), page(2)), (2, 3));
+    let mut list = soulkit_api::panel::List::new("lands");
+    list.r#where = vec![soulkit_api::panel::Where::is("people", "g:kings")];
+    list.sort = Some(soulkit_api::panel::Sort::by("flags.song"));
+    let rows = console.list(list).unwrap().rows;
+    assert_eq!((rows.len(), &*rows[0].object), (2, "west"));
+    assert_eq!(rows[0].help.as_deref(), Some("The land west."));
+
+    let set = |id: &str, song: &str| {
+        let seen = console.read_all("lands", Some("west")).unwrap();
+        let version = seen.values["flags.song"].version.clone();
+        Apply::new(
+            id,
+            vec![Change::on("lands", Some("west")).set("flags.song", song, version)],
+        )
+    };
+    let refused = refusal(console.apply(set("1", "noise")));
+    assert_eq!(refused.places()[0].path.as_deref(), Some("flags.song"));
+    // The plugin knows who asks, and the next one hears whose change was first.
+    let max = soulshale_plugin::Uuid::from_u128(7);
+    let player = Reader::new(send, Asked::by(Person::player(max, "Max")));
+    let refused = refusal(player.apply(set("2", "Re")));
+    assert_eq!(refused.reason, Reason::NotAllowed);
+    let agent = Reader::new(send, Asked::by(Person::new(Asks::Agent)));
+    let refused = refusal(agent.read_all("lands", Some("west")));
+    assert_eq!(refused.reason, Reason::NotAllowed);
+
+    lands.is_kept.store(true, Ordering::SeqCst);
+    let done = console.apply(set("3", "Mi"));
+    assert!(
+        matches!(done, Ok(Outcome::Done { saved: false, .. })),
+        "{done:?}"
+    );
+    lands.saving.finish();
+    let progress = console.order(soulkit_api::panel::Order::new("3")).unwrap();
+    assert_eq!(progress.end, Some(soulkit_api::panel::End::Unsaved));
+    assert_eq!(&*progress.text.unwrap(), "somebody has edited the file");
 }

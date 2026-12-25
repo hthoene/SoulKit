@@ -46,6 +46,7 @@ const CHANGE: &str = "needs-to-change";
 /// The kinds every side knows.
 pub(super) const FIELD: &str = "field";
 pub(super) const SECTION: &str = "section";
+pub(super) const FLAGS: &str = "flags";
 pub(super) const TABLE: &str = "table";
 pub(super) const BUTTON: &str = "button";
 
@@ -86,6 +87,13 @@ pub(super) const KINDS: &[(&str, &[Property])] = &[
         &[
             (BLOCKS, "a list of blocks", true),
             ("folded", "`true` or `false`", false),
+        ],
+    ),
+    (
+        FLAGS,
+        &[
+            (BLOCKS, "a list of blocks", true),
+            ("noun", "a noun", false),
         ],
     ),
     (FIELD, VALUE),
@@ -351,6 +359,18 @@ impl Block {
         let blocks = blocks.into_iter().map(Value::into_data).collect();
         let section = Self::new(SECTION, id).title(title);
         section.with(BLOCKS, Data::List(blocks))
+    }
+
+    /// Many values most of which are missing: only those that are there are shown, and the others can
+    /// be searched and added.
+    pub fn flags(
+        id: impl Into<String>,
+        title: impl Into<String>,
+        noun: Noun,
+        blocks: impl IntoIterator<Item = Self>,
+    ) -> Self {
+        let flags = Self::section(id, title, blocks);
+        flags.with(KIND, FLAGS.to_owned()).with("noun", noun)
     }
 
     /// A value. The site chooses what edits it from the shape. Its path is its id as well.

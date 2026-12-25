@@ -7,6 +7,7 @@ use soulkit_api::panel::{End, Progress};
 use soulkit_api::{Reason, Refused, Value as _};
 use soulshale_plugin::calls::Data;
 
+use super::Unsaved;
 use crate::soon::{Pass, Passed};
 
 /// So many requests are remembered.
@@ -42,6 +43,8 @@ pub(super) struct Over {
     pub(super) end: End,
     /// What has to be written before it has really ended.
     pub(super) passes: Vec<Pass>,
+    /// Asked once, after that.
+    pub(super) unsaved: Vec<Unsaved>,
     pub(super) text: Option<String>,
 }
 
@@ -51,7 +54,17 @@ impl Over {
             answer,
             end,
             passes: Vec::new(),
+            unsaved: Vec::new(),
             text: None,
+        }
+    }
+
+    /// Notes what is not on the disk although everything is written.
+    pub(super) fn settle(&mut self) {
+        let texts = self.unsaved.drain(..).filter_map(|ask| ask());
+        let text = texts.collect::<Vec<_>>().join("; ");
+        if !text.is_empty() {
+            (self.end, self.text) = (End::Unsaved, Some(text));
         }
     }
 
@@ -72,6 +85,7 @@ impl Over {
             );
             return Progress::going_on().text(text);
         }
+        self.settle();
         if let (End::Done, Data::Fields(answer)) = (&self.end, &mut self.answer) {
             answer.insert("saved".to_owned(), true.into());
         }

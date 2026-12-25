@@ -16,7 +16,7 @@ use soulkit_api::{Reason, Refused, Version};
 use soulshale_plugin::calls::Data;
 
 use super::values::{Extras, Shared, Wrongs, cut, help, title};
-use super::{Applied, How, No, Page};
+use super::{Applied, Asker, How, No, Page};
 use crate::soon::Pass;
 
 type Custom = Box<dyn Fn(Block) -> Block + Send + Sync>;
@@ -460,7 +460,7 @@ impl<S: Section> Page for SettingsPage<S> {
         true
     }
 
-    fn read(&self, read: &Read, how: How) -> Result<Values, Refused> {
+    fn read(&self, read: &Read, how: How<'_>) -> Result<Values, Refused> {
         if read.object.is_some() {
             return Err(Refused::not_found("object on this page"));
         }
@@ -476,11 +476,11 @@ impl<S: Section> Page for SettingsPage<S> {
         cut(values, read.paths.as_deref(), read.after.as_deref())
     }
 
-    fn list(&self, _: List, _: usize) -> Result<Rows, Refused> {
+    fn list(&self, _: List, _: usize, _: &Asker) -> Result<Rows, Refused> {
         Err(Refused::not_found("list on this page"))
     }
 
-    fn options(&self, options: &Options) -> Result<Proposals, Refused> {
+    fn options(&self, options: &Options, _: &Asker) -> Result<Proposals, Refused> {
         self.extras.propose(options)
     }
 
@@ -488,7 +488,7 @@ impl<S: Section> Page for SettingsPage<S> {
         Ok((self.extras.press(press)?, Vec::new()))
     }
 
-    fn apply(&self, changes: Vec<(usize, Change)>, how: How) -> Result<Applied, No> {
+    fn apply(&self, changes: Vec<(usize, Change)>, how: How<'_>) -> Result<Applied, No> {
         let wanted = self.wanted(&changes)?;
         let values = wanted.iter().map(|one| (one.key.clone(), one.toml.clone()));
         let values: Vec<_> = values.collect();
@@ -544,7 +544,8 @@ impl<S: Section> Page for SettingsPage<S> {
         }
         if !applied.unsaved.is_empty() {
             let keys = applied.unsaved.join(", ");
-            answer.unsaved = Some(format!("the file has no place for {keys}"));
+            let text = format!("the file has no place for {keys}");
+            answer.unsaved.push(Box::new(move || Some(text)));
         }
         if let Some(then) = &self.then {
             then();

@@ -9,6 +9,7 @@ use soulkit_api::{Fields, Reason, Refused, Unknown, Version};
 use soulshale_plugin::calls::Data;
 
 use super::values::{Shared, Wrongs};
+use super::{Asker, How};
 
 /// An object as fields.
 type Held = BTreeMap<String, Data>;
@@ -27,6 +28,17 @@ impl Rules {
         let has_secret = held.keys().any(is_secret);
         self.shared
             .version(Some(&Data::Fields(held.clone())), has_secret)
+    }
+}
+
+impl Rules {
+    /// The value a [`Wrong`](soulkit_api::Wrong) is about, whose path can have dots itself.
+    fn path_of<'w>(&self, field: &'w str) -> &'w str {
+        let ends = field.match_indices(['.', '[']).map(|(at, _)| at);
+        let mut paths = ends.chain([field.len()]).filter_map(|end| field.get(..end));
+        let first = paths.clone().next().unwrap_or_default();
+        let known = paths.rfind(|path| self.fields.contains_key(*path));
+        known.unwrap_or(first)
     }
 }
 
@@ -61,6 +73,7 @@ pub struct Ready<O> {
 pub struct Step<O> {
     wanted: Wanted<O>,
     rules: Arc<Rules>,
+    who: Asker,
     is_dry: bool,
     is_agreed: bool,
     is_compared: bool,
@@ -85,17 +98,13 @@ impl<O> fmt::Debug for Step<O> {
 }
 
 impl<O: Fields + Clone> Step<O> {
-    pub(super) fn new(
-        changes: Vec<(usize, Change)>,
-        rules: Arc<Rules>,
-        is_dry: bool,
-        is_agreed: bool,
-    ) -> Self {
+    pub(super) fn new(changes: Vec<(usize, Change)>, rules: Arc<Rules>, how: How<'_>) -> Self {
         Self {
             wanted: Wanted::Changes(changes),
             rules,
-            is_dry,
-            is_agreed,
+            who: how.who.clone(),
+            is_dry: how.is_dry,
+            is_agreed: how.is_agreed,
             is_compared: false,
             ready: Vec::new(),
             taken: Vec::new(),
@@ -104,7 +113,7 @@ impl<O: Fields + Clone> Step<O> {
     }
 
     /// The way back from what was ready.
-    pub(super) fn back(ready: Vec<Ready<O>>, rules: Arc<Rules>) -> Self {
+    pub(super) fn back(ready: Vec<Ready<O>>, rules: Arc<Rules>, who: &Asker) -> Self {
         let back = ready.into_iter().map(|one| Ready {
             before: one.after,
             after: one.before,
@@ -112,13 +121,26 @@ impl<O: Fields + Clone> Step<O> {
         });
         Self {
             wanted: Wanted::Back(back.collect()),
-            ..Self::new(Vec::new(), rules, false, true)
+            is_agreed: true,
+            ..Self::new(Vec::new(), rules, How::new(who))
         }
     }
 
     /// Whether the plugin has done its part, and what the answer says then.
     pub(super) fn end(self) -> Option<Vec<Changed>> {
         (self.is_compared && (self.is_dry || self.ready.is_empty())).then_some(self.done)
+    }
+
+    /// Who wants it, for a plugin whose own rules say who may do what. It is another plugin that
+    /// vouches for the person.
+    pub const fn who(&self) -> &Asker {
+        &self.who
+    }
+
+    /// Whether this takes back what this step has done a moment ago, since another part of the
+    /// request could not be done. Then nobody is asked what they may do.
+    pub const fn is_back(&self) -> bool {
+        matches!(self.wanted, Wanted::Back(_))
     }
 
     /// Whether a person has said yes to what [`No::Ask`](super::No::Ask) has asked.
@@ -165,9 +187,17 @@ impl<O: Fields + Clone> Step<O> {
 
     /// Refuses the whole step because of a value of this object.
     pub fn refuse(&self, object: &Ready<O>, path: &str, text: impl Into<String>) -> Refused {
-        let text = text.into();
+        Self::no(Reason::Invalid, object, path, text.into())
+    }
+
+    /// Refuses the whole step because [whoever wants it](Self::who) may not change this value.
+    pub fn forbid(&self, object: &Ready<O>, path: &str, text: impl Into<String>) -> Refused {
+        Self::no(Reason::NotAllowed, object, path, text.into())
+    }
+
+    fn no(reason: Reason, object: &Ready<O>, path: &str, text: String) -> Refused {
         let at = At::new(object.change).path(path).text(&*text);
-        Refused::new(Reason::Invalid, text).at_places(vec![at])
+        Refused::new(reason, text).at_places(vec![at])
     }
 
     /// Hands out what is to be done now, once: nothing if it is only to be checked, or if
@@ -399,7 +429,7 @@ impl<O: Fields + Clone> Work<'_, O> {
             let after = match object.now.as_ref().map(read).transpose() {
                 Ok(after) => after,
                 Err(wrong) => {
-                    let path = wrong.field().split(['.', '[']).next().unwrap_or_default();
+                    let path = self.rules.path_of(wrong.field());
                     let at = At::new(object.change).path(path);
                     self.wrongs.invalid(at.text(wrong.to_string()));
                     continue;

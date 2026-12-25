@@ -1,5 +1,6 @@
 //! Which objects of a page are asked for.
 
+use std::cell::OnceCell;
 use std::cmp::Ordering;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash as _, Hasher as _};
@@ -55,8 +56,32 @@ impl<O> Found<O> {
 
 impl Ask {
     /// Picks, sorts and cuts. `all` are the objects with their names, in the order of the plugin.
-    /// It goes through all of them each time, which takes about a millisecond for a thousand.
+    /// It goes through all of them each time, which takes about a millisecond for a thousand; for
+    /// more of them there is [`find_by`](Self::find_by).
     pub fn find<O: Fields + Clone>(&self, all: impl IntoIterator<Item = (String, O)>) -> Found<O> {
+        let all = all
+            .into_iter()
+            .map(|(name, object)| (name, (object, OnceCell::new())));
+        let found = self.find_by(all, |(object, fields), path| {
+            let fields = fields.get_or_init(|| held(object.clone()));
+            fields.get(path).cloned()
+        });
+        let objects = found.objects.into_iter();
+        Found {
+            objects: objects.map(|(name, (object, _))| (name, object)).collect(),
+            next: found.next,
+            total: found.total,
+        }
+    }
+
+    /// The same for tens of thousands: `value` gives one value of an object, and is only asked for
+    /// those that matter to the request. `T` is whatever finds the object again, such as a
+    /// reference; only those that are found have to be made into objects, a hundred at most.
+    pub fn find_by<T>(
+        &self,
+        all: impl IntoIterator<Item = (String, T)>,
+        value: impl Fn(&T, &str) -> Option<Data>,
+    ) -> Found<T> {
         let List {
             r#where,
             sort,
@@ -69,25 +94,20 @@ impl Ask {
             .filter(|text| !text.is_empty());
         let mut found = Vec::new();
         for (name, object) in all {
-            // Without a wish nothing is made of the object.
-            if r#where.is_empty() && search.is_none() && sort.is_none() {
-                found.push((Data::Null, name, object));
-                continue;
-            }
-            let fields = held(object.clone());
-            let holds = |one: &Where| holds(one, fields.get(&one.path));
+            let holds = |one: &Where| holds(one, value(&object, &one.path).as_ref());
             let has = |text: &str| {
-                let value = |path: &String| fields.get(path).is_some_and(|value| has(value, text));
+                let value =
+                    |path: &String| value(&object, path).is_some_and(|value| has(&value, text));
                 name.to_lowercase().contains(text) || self.searched.iter().any(value)
             };
             if r#where.iter().all(holds) && search.as_deref().is_none_or(has) {
-                let key = sort.as_ref().and_then(|sort| fields.get(&sort.path));
-                found.push((key.cloned().unwrap_or(Data::Null), name, object));
+                let key = sort.as_ref().and_then(|sort| value(&object, &sort.path));
+                found.push((Key::of(key), name, object));
             }
         }
         if let Some(sort) = sort {
             found.sort_by(|(one, ..), (other, ..)| {
-                let order = compare(one, other);
+                let order = one.compare(other);
                 if sort.down { order.reverse() } else { order }
             });
         }
@@ -153,10 +173,15 @@ fn number(value: &Data) -> Option<f64> {
 }
 
 fn holds(one: &Where, value: Option<&Data>) -> bool {
+    // Of a list one of its entries is enough, such as a member.
+    let is_one = |all: &Vec<Data>, value: &Data| match value {
+        Data::List(entries) if entries.iter().any(|entry| all.contains(entry)) => true,
+        value => all.contains(value),
+    };
     let is = one
         .is
         .as_ref()
-        .is_none_or(|all| value.is_some_and(|value| all.contains(value)));
+        .is_none_or(|all| value.is_some_and(|value| is_one(all, value)));
     let number = value.and_then(number);
     let from = one
         .from
@@ -175,20 +200,41 @@ fn has(value: &Data, text: &str) -> bool {
     }
 }
 
-/// Numbers by their size, texts by their letters, what is missing first.
-fn compare(one: &Data, other: &Data) -> Ordering {
-    match (one, other) {
-        (Data::Text(one), Data::Text(other)) => one
-            .to_lowercase()
-            .cmp(&other.to_lowercase())
-            .then_with(|| one.cmp(other)),
-        (Data::Bool(one), Data::Bool(other)) => one.cmp(other),
-        (Data::Null, Data::Null) => Ordering::Equal,
-        (Data::Null, _) => Ordering::Less,
-        (_, Data::Null) => Ordering::Greater,
-        _ => match (number(one), number(other)) {
-            (Some(one), Some(other)) => one.total_cmp(&other),
-            _ => Ordering::Equal,
-        },
+/// What a value is sorted by: what is missing first, texts by their letters.
+enum Key {
+    None,
+    Bool(bool),
+    Number(f64),
+    /// In small letters, and as it is.
+    Text(String, String),
+    Other,
+}
+
+impl Key {
+    fn of(value: Option<Data>) -> Self {
+        match value {
+            None | Some(Data::Null) => Self::None,
+            Some(Data::Bool(value)) => Self::Bool(value),
+            Some(Data::Text(text)) => Self::Text(text.to_lowercase(), text),
+            Some(value) => number(&value).map_or(Self::Other, Self::Number),
+        }
+    }
+
+    fn compare(&self, other: &Self) -> Ordering {
+        let kind = |key: &Self| match key {
+            Self::None => 0,
+            Self::Bool(_) => 1,
+            Self::Number(_) => 2,
+            Self::Text(..) => 3,
+            Self::Other => 4,
+        };
+        match (self, other) {
+            (Self::Bool(one), Self::Bool(other)) => one.cmp(other),
+            (Self::Number(one), Self::Number(other)) => one.total_cmp(other),
+            (Self::Text(one, whole), Self::Text(other, other_whole)) => {
+                one.cmp(other).then_with(|| whole.cmp(other_whole))
+            }
+            _ => kind(self).cmp(&kind(other)),
+        }
     }
 }

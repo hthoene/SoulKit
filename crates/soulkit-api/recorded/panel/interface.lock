@@ -256,6 +256,9 @@ block * was: a list of paths or names, optional
 block section
 block section blocks: a list of blocks, always
 block section folded: `true` or `false`, optional
+block flags
+block flags blocks: a list of blocks, always
+block flags noun: a noun, optional
 block field
 block field path: a path, always
 block field shape: a shape, always
@@ -371,6 +374,8 @@ shape map
 shape map of: a shape, always
 shape map most: a whole number, optional
 shape player
+shape player groups: `true` or `false`, optional
+shape player names: `true` or `false`, optional
 shape world
 shape position
 shape area
@@ -415,6 +420,7 @@ reason = off
 reason = stopping
 reason = not-understood
 reason = invalid
+reason = not-allowed
 reason = busy
 reason = not-saved
 number name: 64

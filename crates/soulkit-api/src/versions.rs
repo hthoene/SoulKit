@@ -106,7 +106,7 @@ crate::words! {
     pub enum Who {
         /// Another plugin, through the interface; `id` is that of the plugin.
         Plugin = "plugin",
-        /// A player with a command; `id` is their UUID.
+        /// A player with a command or in a panel; `id` is their UUID.
         Player = "player",
         /// The console, a command block or a function.
         Console = "console",

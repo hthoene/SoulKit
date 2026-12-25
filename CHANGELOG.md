@@ -4,6 +4,9 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- **Changes through an interface no longer overwrite each other unnoticed:** new module `soulkit_api::versions`. `Version` is made of the content of a value (`soulkit_server::api::version`), a change can say which ones its caller has seen, and `Conflicts` makes the refusal `conflict`, which names each value, what it is now, its version and who has changed it. `Refused::conflicts` reads it. `soulkit_server::api::Changers` remembers who has changed what, from the moment somebody asks for versions.
+- `Stored` says whether values are on the disk, wait for it, could not be written or do not count any more. `Tell::while_heard` tells an event with fields only while somebody listens. Both plugins that save soon after a change use them the same way; [section 13.17 of the design](docs/architecture.md#1317-versions-and-whether-a-change-is-saved) has the form.
+- `soulkit-server` brings the crate `sha2` along, `soulkit-api` does not.
 - Behind an optional argument that stands before several required ones, such as `[world] <action> <property>`, suggestions are those of the next one instead of the one after it.
 - Flags can have a word, with a letter or without: `LongSwitch` for `--raw`, `LongSetting` for `--page <page>`, `LongEither` for `--seed [seed]`, whose value may be left out. Suggestions, usage, help and reference show the word. In commands without such flags `--word` stays a text.
 - **Breaking for whoever reads descriptions of commands:** the flags of `Role` are a `Flag` with word and letter instead of a letter, `Role::flag` replaces `Role::letter`, and `Command::flag_help` takes a `Flag`.

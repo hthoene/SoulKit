@@ -20,6 +20,8 @@ crate::words! {
         NotFound = "not-found",
         /// The name is taken.
         Exists = "exists",
+        /// A value is not as the caller has seen it; [`Refused::conflicts`] names each one.
+        Conflict = "conflict",
         /// The world is not loaded.
         NotLoaded = "not-loaded",
         /// A text cannot be read; `at` is the place in it.

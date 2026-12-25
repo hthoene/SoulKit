@@ -10,6 +10,7 @@
 //! | [`Tell`] | the ends alone, for a plugin with a list of its own |
 //! | [`LineEvent`] | events with lines of `key=value`, and whether somebody hears them |
 //! | [`BothForms`] | the same events with fields as well, for plugins in every language |
+//! | [`version`], [`Changers`] | versions of values, and who has changed one: [`soulkit_api::versions`] |
 //! | [`Extensions`] | what other plugins add to this one |
 //!
 //! ```no_run
@@ -53,6 +54,7 @@
 //! # fn main() {}
 //! ```
 
+mod changers;
 mod extensions;
 mod gate;
 mod lines;
@@ -65,6 +67,7 @@ use soulkit_api::Shape;
 
 use crate::worlds::sdk_block;
 
+pub use changers::{Changers, by, version};
 pub use extensions::{Extensions, News};
 pub use gate::{Gate, offer};
 pub use lines::{BothForms, LineEvent};

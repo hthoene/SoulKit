@@ -35,6 +35,8 @@
 > [!NOTE]
 > **For plugin developers.** SoulKit is no plugin and does nothing on a server by itself. It is young: below 1.0 a breaking change raises the middle number, so name a version as below and read the [changelog](CHANGELOG.md) before you take the next one.
 
+> **Built with AI.** SoulKit is developed with AI. A person decides what is changed and what is released, and every change has to pass the automatic checks first.
+
 ## A plugin
 
 `Cargo.toml`, with `crate-type = ["cdylib"]` below `[lib]`:

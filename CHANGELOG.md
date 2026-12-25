@@ -4,7 +4,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
-- Built with the SDK of a commit after Soulshale 0.1.0-beta.39 (`soulshale.events` 1.78), which needs a server of the same state. The WASM build waits for a WebAssembly layer for it.
+- Built with the SDK of a commit after Soulshale 0.1.0-beta.39 (`soulshale.events` 1.80), which needs a server of the same state, and with the WebAssembly guest for the same commit: the WASM build needs a layer after 0.1.4.
 - **Breaking:** new `Action::CarryItem` for copper golems at containers and `Action::JumpEgg` for a dragon egg that jumps. Every policy has to answer them; permitting them always is what happened before. `Held::Cushion` is gone: a cushion is asked for with `ENTITY_PLACE`, as `Action::PlaceThing`.
 - `soulkit-protect-server` asks for riders of every mount and for all players on it: `VEHICLE_STEER` before a step that is steered, `PLAYERS_CARRIED` after one of a minecart or a drifting boat, which is undone. Whoever is refused gets off, unless there are more than three blocks of air below. `movement::Topic::Steer` rests as long as nobody asks about steps, and `VEHICLE_MOVE` has no handler any more.
 - The push of explosions and maces is asked like the harm they do, also where they do none, and so is lightning from a trident that transforms a being.

@@ -9,14 +9,14 @@ use soulkit_api::panel::{
     MOST_NAME, NAME, News, Options, Order, Outcome, PageAsk, Press, Read, VERSION, Verb, Would,
     not_understood, offer, refused,
 };
-use soulkit_api::{By, Called, Event, Offer, Reason, Refused, Threading, Value, Watch};
-use soulshale_plugin::calls::{ApiHandle, Data};
+use soulkit_api::{Called, Event, Offer, Reason, Refused, Threading, Value, Watch};
+use soulshale_plugin::calls::{ApiHandle, Data, PluginKind};
 use soulshale_plugin::scheduler::run_async;
 use soulshale_plugin::{Load, Owner, Result as SdkResult, error, info};
 
 use super::requests::{Over, Requests};
 use super::values::{Shared, Wrongs};
-use super::{All, Applied, How, No, Page};
+use super::{All, Applied, Asker, How, No, Page, Unsaved};
 use crate::api::{Gate, Tell, version};
 use crate::soon::Pass;
 use crate::trouble;
@@ -45,9 +45,16 @@ impl fmt::Debug for Pages {
 #[derive(Clone)]
 struct Caller {
     plugin: String,
+    kind: PluginKind,
     is_on_tick: bool,
     /// Says whether changes are written into the log.
     gate: Option<Gate>,
+}
+
+impl Caller {
+    fn asker(&self, asked: &Asked) -> Asker {
+        Asker::new(self.plugin.clone(), self.kind, asked.by.clone())
+    }
 }
 
 /// Lets a call in or not. Writing it down is done with the change, since the request itself can
@@ -66,7 +73,7 @@ struct Whole {
     done: Vec<Changed>,
     counts: Vec<BTreeMap<String, soulkit_api::panel::Counts>>,
     passes: Vec<Pass>,
-    unsaved: Vec<String>,
+    unsaved: Vec<Unsaved>,
 }
 
 /// What a request wants of one page, each change with its place in the request.
@@ -89,6 +96,7 @@ impl soulkit_api::panel::Owner for Pages {
     fn answer(&self, function: &str, request: &Data) -> Data {
         let caller = Caller {
             plugin: "trial".to_owned(),
+            kind: PluginKind::Native,
             is_on_tick: false,
             gate: None,
         };
@@ -134,6 +142,7 @@ impl Pages {
         let functions = offer(functions, has, move |function, ctx, call| {
             let caller = Caller {
                 plugin: call.caller().to_owned(),
+                kind: call.caller_kind(),
                 is_on_tick: !matches!(ctx.owner(), Ok(Owner::Background)),
                 gate: Some(gate.clone()),
             };
@@ -166,6 +175,12 @@ impl Pages {
         }
     }
 
+    /// Whether anybody wants to know what has changed. For a plugin that has to look for the
+    /// difference first, and can do without while this is `false`.
+    pub fn is_followed(&self) -> bool {
+        self.0.shared.changers.is_following() || self.0.tell.get().is_some_and(Tell::is_heard)
+    }
+
     fn page(&self, id: &str) -> Result<&dyn Page, Refused> {
         let mut pages = self.0.pages.iter();
         let page = pages.find(|page| page.info().id == id);
@@ -179,10 +194,6 @@ impl Pages {
     }
 
     fn answer(&self, function: &str, request: &Data, caller: &Caller) -> Result<Data, Refused> {
-        let how = How {
-            is_on_tick: caller.is_on_tick,
-            ..How::default()
-        };
         if matches!(function, "read" | "list") {
             self.0.shared.changers.follow();
         }
@@ -196,20 +207,34 @@ impl Pages {
                 self.page(&page)?.text().into_data()
             }
             "read" => {
-                let (_, read): (_, Read) = Asked::read(request)?;
+                let (asked, read): (_, Read) = Asked::read(request)?;
+                let who = caller.asker(&asked);
+                let how = How {
+                    is_on_tick: caller.is_on_tick,
+                    ..How::new(&who)
+                };
                 self.page(&read.page)?.read(&read, how)?.into_data()
             }
             "list" => {
                 let (asked, list): (_, List) = Asked::read(request)?;
                 let most = asked.limits.most().rows.min(Limits::new().most().rows);
-                self.page(&list.page)?.list(list, most)?.into_data()
+                self.page(&list.page)?
+                    .list(list, most, &caller.asker(&asked))?
+                    .into_data()
             }
             "options" => {
-                let (_, options): (_, Options) = Asked::read(request)?;
-                self.page(&options.page)?.options(&options)?.into_data()
+                let (asked, options): (_, Options) = Asked::read(request)?;
+                let page = self.page(&options.page)?;
+                let proposals = page.options(&options, &caller.asker(&asked))?;
+                proposals.into_data()
             }
             "check" => {
-                let (_, Check { changes }) = Asked::read(request)?;
+                let (asked, Check { changes }) = Asked::read(request)?;
+                let who = caller.asker(&asked);
+                let how = How {
+                    is_on_tick: caller.is_on_tick,
+                    ..How::new(&who)
+                };
                 self.check(changes, how)?.into_data()
             }
             "order" => {
@@ -278,11 +303,12 @@ impl Pages {
 
     /// `None`: it goes on in the background.
     fn apply(&self, asked: &Asked, apply: Apply, id: &str, caller: &Caller) -> Option<Over> {
+        let who = caller.asker(asked);
         let how = How {
-            is_dry: false,
             is_agreed: apply.asked,
             is_waited_for: asked.by.kind != Asks::Agent,
             is_on_tick: caller.is_on_tick,
+            ..How::new(&who)
         };
         let changes = apply.changes;
         let is_file = |change: &Change| self.page(&change.page).is_ok_and(Page::touches_files);
@@ -290,11 +316,14 @@ impl Pages {
             return Some(self.applied(changes, how, caller));
         }
         let (this, by, number) = (self.clone(), caller.clone(), id.to_owned());
-        let how = How {
-            is_on_tick: false,
-            ..how
-        };
+        let (is_agreed, is_waited_for) = (how.is_agreed, how.is_waited_for);
+        let who = who.clone();
         let task = run_async(move || {
+            let how = How {
+                is_agreed,
+                is_waited_for,
+                ..How::new(&who)
+            };
             let over = this.applied(changes, how, &by);
             this.0.requests.end(&by.plugin, &number, over);
         });
@@ -303,7 +332,7 @@ impl Pages {
         Some(over_of(refused.into()))
     }
 
-    fn applied(&self, changes: Vec<Change>, how: How, caller: &Caller) -> Over {
+    fn applied(&self, changes: Vec<Change>, how: How<'_>, caller: &Caller) -> Over {
         let whole = match self.all(changes, how) {
             Ok(whole) => whole,
             Err(Not::No(no)) => return over_of(no),
@@ -314,21 +343,21 @@ impl Pages {
                 return over;
             }
         };
-        self.tell(&whole.done, caller);
-        let is_saved = whole.passes.is_empty() && whole.unsaved.is_empty();
-        let answer = Outcome::done(whole.done, is_saved).into_data();
-        let mut over = Over::new(answer, End::Done);
-        over.passes = whole.passes;
-        if !whole.unsaved.is_empty() {
-            over.end = End::Unsaved;
-            over.text = Some(whole.unsaved.join("; "));
+        self.tell(&whole.done, how.who, caller);
+        let mut over = Over::new(Data::Null, End::Done);
+        (over.passes, over.unsaved) = (whole.passes, whole.unsaved);
+        let is_written = over.passes.is_empty();
+        if is_written {
+            over.settle();
         }
+        let is_saved = is_written && over.end == End::Done;
+        over.answer = Outcome::done(whole.done, is_saved).into_data();
         over
     }
 
     /// Tells what has changed, and who it was.
-    fn tell(&self, done: &[Changed], caller: &Caller) {
-        let by = By::plugin(&caller.plugin);
+    fn tell(&self, done: &[Changed], who: &Asker, caller: &Caller) {
+        let by = who.by();
         for one in done {
             let mut news = News::new(&*one.page);
             news.object.clone_from(&one.object);
@@ -340,13 +369,16 @@ impl Pages {
                 let object = one.object.as_deref().unwrap_or_default();
                 let paths = news.paths.as_deref().unwrap_or_default().join(", ");
                 let (plugin, page) = (&caller.plugin, &one.page);
-                info!("the plugin {plugin} has changed the page {page}: {object:?} {paths}");
+                let person = who.person.name.as_deref().unwrap_or(who.person.kind.word());
+                info!(
+                    "the plugin {plugin} has changed the page {page} for {person}: {object:?} {paths}"
+                );
             }
             self.changed(news);
         }
     }
 
-    fn check(&self, changes: Vec<Change>, how: How) -> Result<Checked, Refused> {
+    fn check(&self, changes: Vec<Change>, how: How<'_>) -> Result<Checked, Refused> {
         let is_file = |change: &Change| self.page(&change.page).is_ok_and(Page::touches_files);
         if how.is_on_tick && changes.iter().any(is_file) {
             let text = "it would have to look into files: ask in the background";
@@ -372,7 +404,7 @@ impl Pages {
     }
 
     /// Does the changes on all their pages, or none.
-    fn all(&self, changes: Vec<Change>, how: How) -> Result<Whole, Not> {
+    fn all(&self, changes: Vec<Change>, how: How<'_>) -> Result<Whole, Not> {
         let most = Limits::new().most().changes;
         let count = changes.len();
         if count > most {
@@ -439,7 +471,7 @@ impl Pages {
     }
 
     /// Whether each part would work. What is wrong and what is asked for is put together.
-    fn looked_at(parts: &[Part<'_>], count: usize, how: How) -> Result<Whole, No> {
+    fn looked_at(parts: &[Part<'_>], count: usize, how: How<'_>) -> Result<Whole, No> {
         let mut all = Collected::new(count);
         let mut asks = Vec::new();
         let mut wrongs = Wrongs::default();

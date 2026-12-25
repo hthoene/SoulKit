@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 
 use soulkit_api::panel::{
     Block, Change, Choice, Column, List, Mark, Noun, Options, PageInfo, PageText, Press, Pressed,
@@ -14,7 +14,7 @@ use soulshale_plugin::calls::Data;
 use super::find::{Ask, Found};
 use super::step::{Ready, Rules, Step, held};
 use super::values::{Extras, FULL, Shared, cut, help, shorten, title};
-use super::{Applied, How, No, Page};
+use super::{Applied, Asker, How, No, Page};
 use crate::soon::{Pass, Passed, Soon};
 
 /// Things of a plugin that come and go, such as warps. The plugin keeps them as it likes; here it
@@ -40,11 +40,38 @@ pub trait Objects: Send + Sync + 'static {
     /// done its work.
     fn saving(&self) -> &Soon;
 
+    /// Whether somebody may look at them at all. Without this it is the panel that decides, which
+    /// asks its people for that in any case.
+    fn may_see(&self, who: &Asker) -> bool {
+        let _ = who;
+        true
+    }
+
+    /// Why an object that was changed is not on the disk although [`saving`](Self::saving) has done
+    /// its work, such as when somebody has edited the file by hand and it is left alone. Asked once
+    /// for each change; the answer is then `unsaved` and not "saved".
+    fn unsaved(&self, name: &str) -> Option<String> {
+        let _ = name;
+        None
+    }
+
     /// The name for people, if that is another one.
     fn title(&self, name: &str, object: &Self::Object) -> Option<String> {
         let _ = (name, object);
         None
     }
+
+    /// More about it for people, such as where it is.
+    fn help(&self, name: &str, object: &Self::Object) -> Option<String> {
+        let _ = (name, object);
+        None
+    }
+}
+
+/// How the page of an object is made while the plugin runs.
+struct Build {
+    state: Box<dyn Fn() -> u64 + Send + Sync>,
+    blocks: Box<dyn Fn() -> Vec<Block> + Send + Sync>,
 }
 
 /// A page with the objects of a plugin: a table of all, and the values of each. What a value may
@@ -69,6 +96,7 @@ pub struct Table<T: Objects> {
     objects: Arc<T>,
     info: PageInfo,
     fields: Vec<Block>,
+    build: Option<Build>,
     columns: Vec<String>,
     searched: Vec<String>,
     filters: Vec<String>,
@@ -90,6 +118,7 @@ impl<T: Objects> Table<T> {
             objects,
             info: PageInfo::objects(id, title),
             fields: fields::<T::Object>(),
+            build: None,
             columns: Vec::new(),
             searched: Vec::new(),
             filters: Vec::new(),
@@ -97,6 +126,26 @@ impl<T: Objects> Table<T> {
             removal: None,
             extras: Extras::default(),
         }
+    }
+
+    /// Makes the page of an object by hand: with sections, with paths that have dots, and with values
+    /// that are only known while the plugin runs, such as those other plugins add. The object is then
+    /// no [`record!`](soulkit_api::record) but a type with a [`Value`](soulkit_api::Value) of its own,
+    /// whose fields are the paths; it reads what the blocks have checked. `state` is a cheap number
+    /// that is another one when `blocks` would answer something else.
+    ///
+    /// What belongs to a value is said in its block, also that it has [`options`](Block::options);
+    /// [`mark`](Self::mark) and [`field`](Self::field) are for a record.
+    pub fn object(
+        mut self,
+        state: impl Fn() -> u64 + Send + Sync + 'static,
+        blocks: impl Fn() -> Vec<Block> + Send + Sync + 'static,
+    ) -> Self {
+        self.build = Some(Build {
+            state: Box::new(state),
+            blocks: Box::new(blocks),
+        });
+        self
     }
 
     /// Changes what the menu says of the page.
@@ -171,6 +220,9 @@ impl<T: Objects> Table<T> {
         self.extras
             .options
             .insert(path.to_owned(), Box::new(propose));
+        if self.build.is_some() {
+            return self;
+        }
         self.field(path, Block::options)
     }
 
@@ -192,18 +244,32 @@ impl<T: Objects> Table<T> {
     }
 
     pub(super) fn page(self, shared: Shared) -> Box<dyn Page> {
-        let fields = self
-            .fields
-            .iter()
-            .filter_map(|block| Some((block.path()?.to_owned(), block.clone())));
-        let fields: BTreeMap<_, _> = fields.collect();
-        let mut columns = self.columns;
+        let state = self.build.as_ref().map_or(0, |build| (build.state)());
+        let blocks = match &self.build {
+            Some(build) => (build.blocks)(),
+            None => self.fields.clone(),
+        };
+        let made = Arc::new(self.made(shared, state, blocks));
+        Box::new(TablePage {
+            made: RwLock::new(made),
+            table: self,
+        })
+    }
+
+    /// The page with these blocks for an object.
+    fn made(&self, shared: Shared, state: u64, object: Vec<Block>) -> Made {
+        let all: Vec<_> = object.iter().flat_map(Block::values).collect();
+        let mut columns = self.columns.clone();
         if columns.is_empty() {
-            let shown = self.fields.iter().filter(|block| !block.is_secret());
+            let shown = all.iter().filter(|block| !block.is_secret());
             columns = shown
                 .filter_map(|block| Some(block.path()?.to_owned()))
                 .collect();
         }
+        let named = all
+            .into_iter()
+            .filter_map(|block| Some((block.path()?.to_owned(), block)));
+        let fields: BTreeMap<_, _> = named.collect();
         let column = |path: &String| {
             let block = fields.get(path)?;
             let title = block.get("title").unwrap_or_else(|| title(path));
@@ -215,28 +281,26 @@ impl<T: Objects> Table<T> {
         };
         let mut table = Block::table("all", columns.iter().filter_map(column));
         if !self.filters.is_empty() {
-            table = table.filters(self.filters);
+            table = table.filters(self.filters.clone());
         }
-        if let Some((noun, empty)) = self.noun {
-            table = table.noun(noun, empty);
+        if let Some((noun, empty)) = &self.noun {
+            table = table.noun(noun.clone(), &**empty);
         }
         let mut blocks = self.extras.blocks.clone();
         blocks.push(table);
         let mut text = PageText::new(blocks);
-        (text.object, text.removal) = (Some(self.fields), self.removal);
+        (text.object, text.removal) = (Some(object), self.removal.clone());
         let rules = Rules {
-            info: self.info,
+            info: self.info.clone(),
             fields,
             shared,
         };
-        Box::new(TablePage {
-            objects: self.objects,
+        Made {
+            state,
             rules: Arc::new(rules),
             text,
             columns,
-            searched: self.searched,
-            extras: self.extras,
-        })
+        }
     }
 }
 
@@ -281,19 +345,56 @@ fn fields<O: Fields>() -> Vec<Block> {
     names.into_iter().filter_map(block).collect()
 }
 
-struct TablePage<T: Objects> {
-    objects: Arc<T>,
+/// What a page says and holds, as long as its values are the same ones.
+struct Made {
+    state: u64,
     rules: Arc<Rules>,
     text: PageText,
     columns: Vec<String>,
-    searched: Vec<String>,
-    extras: Extras,
+}
+
+struct TablePage<T: Objects> {
+    table: Table<T>,
+    made: RwLock<Arc<Made>>,
 }
 
 impl<T: Objects> TablePage<T> {
-    fn stamped(&self, object: T::Object) -> (BTreeMap<String, Stamped>, soulkit_api::Version) {
+    fn made(&self) -> Arc<Made> {
+        let made = Arc::clone(&self.made.read().unwrap_or_else(PoisonError::into_inner));
+        let Some(build) = &self.table.build else {
+            return made;
+        };
+        let state = (build.state)();
+        if state == made.state {
+            return made;
+        }
+        let shared = made.rules.shared.clone();
+        let made = Arc::new(self.table.made(shared, state, (build.blocks)()));
+        *self.made.write().unwrap_or_else(PoisonError::into_inner) = Arc::clone(&made);
+        made
+    }
+
+    fn verify(&self, who: &Asker) -> Result<(), Refused> {
+        let text = "whoever asks may not see this";
+        let refused = || Refused::new(Reason::NotAllowed, text);
+        self.table
+            .objects
+            .may_see(who)
+            .then_some(())
+            .ok_or_else(refused)
+    }
+}
+
+impl Made {
+    /// These values of an object, or all of them.
+    fn stamped<O: Fields>(
+        &self,
+        object: O,
+        paths: Option<&[String]>,
+    ) -> (BTreeMap<String, Stamped>, soulkit_api::Version) {
         let held = held(object);
         let fields = self.rules.fields.iter();
+        let fields = fields.filter(|(path, _)| paths.is_none_or(|paths| paths.contains(path)));
         let values = fields
             .map(|(path, block)| (path.clone(), self.rules.shared.stamp(block, held.get(path))));
         (values.collect(), self.rules.whole(&held))
@@ -302,18 +403,18 @@ impl<T: Objects> TablePage<T> {
 
 impl<T: Objects> Page for TablePage<T> {
     fn info(&self) -> &PageInfo {
-        &self.rules.info
+        &self.table.info
     }
 
     fn text(&self) -> PageText {
-        self.text.clone()
+        self.made().text.clone()
     }
 
     fn has(&self, function: &str) -> bool {
         match function {
             "list" => true,
-            "options" => !self.extras.options.is_empty(),
-            _ => self.extras.has_buttons(),
+            "options" => !self.table.extras.options.is_empty(),
+            _ => self.table.extras.has_buttons(),
         }
     }
 
@@ -321,24 +422,28 @@ impl<T: Objects> Page for TablePage<T> {
         false
     }
 
-    fn read(&self, read: &Read, _: How) -> Result<Values, Refused> {
+    fn read(&self, read: &Read, how: How<'_>) -> Result<Values, Refused> {
+        self.verify(how.who)?;
+        let objects = &self.table.objects;
         let name = read.object.as_deref();
         let name =
             name.ok_or_else(|| Refused::new(Reason::Invalid, "it does not say which object"))?;
-        let object = self.objects.get(name);
+        let object = objects.get(name);
         let object = object.ok_or_else(|| Refused::not_found(&format!("object {name}")))?;
-        let title = self.objects.title(name, &object);
-        let (values, version) = self.stamped(object);
+        let (title, help) = (objects.title(name, &object), objects.help(name, &object));
+        let (values, version) = self.made().stamped(object, None);
         let mut values = cut(values, read.paths.as_deref(), read.after.as_deref())?;
-        (values.version, values.title) = (Some(version), title);
+        (values.version, values.title, values.help) = (Some(version), title, help);
         Ok(values)
     }
 
-    fn list(&self, list: List, most: usize) -> Result<Rows, Refused> {
-        let paths = list.paths.clone().unwrap_or_else(|| self.columns.clone());
+    fn list(&self, list: List, most: usize, who: &Asker) -> Result<Rows, Refused> {
+        self.verify(who)?;
+        let (made, objects) = (self.made(), &self.table.objects);
+        let paths = list.paths.clone().unwrap_or_else(|| made.columns.clone());
         if let Some(path) = paths
             .iter()
-            .find(|path| !self.rules.fields.contains_key(*path))
+            .find(|path| !made.rules.fields.contains_key(*path))
         {
             return Err(Refused::not_found(&format!("value {path}")));
         }
@@ -348,76 +453,84 @@ impl<T: Objects> Page for TablePage<T> {
         let ask = Ask {
             list,
             most,
-            searched: self.searched.clone(),
-            rules: Arc::clone(&self.rules),
+            searched: self.table.searched.clone(),
+            rules: Arc::clone(&made.rules),
         };
         ask.verify()?;
         let Found {
-            objects,
+            objects: found,
             next,
             total,
-        } = self.objects.list(&ask);
+        } = objects.list(&ask);
         // All of them have to fit into one answer.
-        let share = FULL / (objects.len() * paths.len()).max(1);
+        let share = FULL / (found.len() * paths.len()).max(1);
         let row = |(name, object): (String, T::Object)| {
-            let title = self.objects.title(&name, &object);
-            let (mut values, version) = self.stamped(object);
-            values.retain(|path, _| paths.contains(path));
+            let (title, help) = (objects.title(&name, &object), objects.help(&name, &object));
+            let (mut values, version) = made.stamped(object, Some(&paths));
             for value in values.values_mut() {
                 shorten(value, share);
             }
             let mut row = Row::new(name, values);
-            (row.title, row.version) = (title, Some(version));
+            (row.title, row.help, row.version) = (title, help, Some(version));
             row
         };
-        let mut rows = Rows::new(objects.into_iter().map(row).collect());
+        let mut rows = Rows::new(found.into_iter().map(row).collect());
         (rows.next, rows.total) = (next, total);
         Ok(rows)
     }
 
-    fn options(&self, options: &Options) -> Result<Proposals, Refused> {
-        self.extras.propose(options)
+    fn options(&self, options: &Options, who: &Asker) -> Result<Proposals, Refused> {
+        self.verify(who)?;
+        self.table.extras.propose(options)
     }
 
     fn press(&self, press: &Press) -> Result<(Pressed, Vec<Pass>), No> {
-        let pressed = self.extras.press(press)?;
+        let pressed = self.table.extras.press(press)?;
         // Only if the button, or somebody else a moment ago, has asked for it.
         Ok((
             pressed,
-            self.objects.saving().pending().into_iter().collect(),
+            self.table.objects.saving().pending().into_iter().collect(),
         ))
     }
 
-    fn apply(&self, changes: Vec<(usize, Change)>, how: How) -> Result<Applied, No> {
-        let rules = Arc::clone(&self.rules);
-        let mut step = Step::new(changes, rules, how.is_dry, how.is_agreed);
+    fn apply(&self, changes: Vec<(usize, Change)>, how: How<'_>) -> Result<Applied, No> {
+        self.verify(how.who)?;
+        let objects = &self.table.objects;
+        let rules = Arc::clone(&self.made().rules);
+        let mut step = Step::new(changes, Arc::clone(&rules), how);
         let mut ready: Vec<Ready<T::Object>> = Vec::new();
-        self.objects.apply(&mut step)?;
+        objects.apply(&mut step)?;
         if !how.is_dry {
             // The step is over; what it was is needed for the way back.
             ready.append(&mut step.taken());
         }
         let Some(done) = step.end() else {
-            let id = &self.rules.info.id;
+            let id = &self.table.info.id;
             soulshale_plugin::error!("the page {id} has not carried out what it was asked for");
             return Err(Refused::new(Reason::Closed, "the plugin has a mistake here").into());
         };
         if how.is_dry {
             return Ok(Applied::new(done));
         }
-        let pass = self.objects.saving().after();
+        let pass = objects.saving().after();
         if how.is_waited_for {
-            self.objects.saving().hurry();
+            objects.saving().hurry();
         }
-        let (objects, rules) = (Arc::clone(&self.objects), Arc::clone(&self.rules));
+        let names = done.iter().filter_map(|one| one.object.clone());
+        let mut names: Vec<_> = names.collect();
+        names.dedup();
+        let asked = Arc::clone(objects);
+        let unsaved = move || names.iter().find_map(|name| asked.unsaved(name));
+        let (objects, who) = (Arc::clone(objects), how.who.clone());
         let undo = move || {
-            let mut back = Step::back(ready, rules);
+            let mut back = Step::back(ready, rules, &who);
             let is_back = objects.apply(&mut back).is_ok() && back.end().is_some();
             objects.saving().ask();
             is_back
         };
         let mut applied = Applied::new(done);
         applied.undo = Some(Box::new(undo));
+        applied.unsaved.push(Box::new(unsaved));
         if pass.state() != Passed::Done {
             applied.passes.push(pass);
         }

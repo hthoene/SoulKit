@@ -52,11 +52,13 @@ use std::fmt;
 use std::sync::Arc;
 
 use soulkit::config::Section;
-use soulkit_api::Refused;
 use soulkit_api::panel::{
-    Change, Changed, Counts, List, Options, PageInfo, PageText, Press, Pressed, Proposals, Read,
-    Rows, Values,
+    Asks, Change, Changed, Counts, List, Options, PageInfo, PageText, Person, Press, Pressed,
+    Proposals, Read, Rows, Values,
 };
+use soulkit_api::{By, Refused};
+
+use soulshale_plugin::calls::PluginKind;
 
 use crate::soon::Pass;
 
@@ -91,6 +93,36 @@ pub enum No {
 impl From<Refused> for No {
     fn from(refused: Refused) -> Self {
         Self::Refused(refused)
+    }
+}
+
+/// Who asks: a plugin, and whoever it does that for.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct Asker {
+    /// The plugin that calls. The server vouches for it.
+    pub plugin: String,
+    /// What kind of plugin that is.
+    pub kind: PluginKind,
+    /// The person, by the word of that plugin.
+    pub person: Person,
+}
+
+impl Asker {
+    pub(crate) const fn new(plugin: String, kind: PluginKind, person: Person) -> Self {
+        Self {
+            plugin,
+            kind,
+            person,
+        }
+    }
+
+    /// As it is told to whoever asks who has changed something: the player, or else the plugin.
+    pub fn by(&self) -> By {
+        match self.person.player {
+            Some(player) if self.person.kind == Asks::Player => By::player(player),
+            _ => By::plugin(&*self.plugin),
+        }
     }
 }
 
@@ -142,8 +174,9 @@ impl Panel {
     clippy::struct_excessive_bools,
     reason = "they have nothing to do with each other"
 )]
-#[derive(Clone, Copy, Debug, Default)]
-struct How {
+#[derive(Clone, Copy, Debug)]
+struct How<'a> {
+    who: &'a Asker,
     /// Only look whether it would work.
     is_dry: bool,
     /// A person has said yes.
@@ -154,6 +187,20 @@ struct How {
     is_on_tick: bool,
 }
 
+impl<'a> How<'a> {
+    const fn new(who: &'a Asker) -> Self {
+        Self {
+            who,
+            is_dry: false,
+            is_agreed: false,
+            is_waited_for: false,
+            is_on_tick: false,
+        }
+    }
+}
+
+/// Says in the end why something is not on the disk after all.
+type Unsaved = Box<dyn FnOnce() -> Option<String> + Send>;
 type Undo = Box<dyn FnOnce() -> bool + Send>;
 
 /// What a page has done.
@@ -166,8 +213,8 @@ struct Applied {
     undo: Option<Undo>,
     /// What has to be written yet.
     passes: Vec<Pass>,
-    /// Why something will not be written at all.
-    unsaved: Option<String>,
+    /// Asked once all of that is written.
+    unsaved: Vec<Unsaved>,
 }
 
 impl Applied {
@@ -177,7 +224,7 @@ impl Applied {
             counts: Vec::new(),
             undo: None,
             passes: Vec::new(),
-            unsaved: None,
+            unsaved: Vec::new(),
         }
     }
 }
@@ -190,14 +237,14 @@ trait Page: Send + Sync {
     fn has(&self, function: &str) -> bool;
     /// Whether changing it does. Then that never happens on a tick.
     fn touches_files(&self) -> bool;
-    fn read(&self, read: &Read, how: How) -> Result<Values, Refused>;
+    fn read(&self, read: &Read, how: How<'_>) -> Result<Values, Refused>;
     /// At most `most` rows.
-    fn list(&self, list: List, most: usize) -> Result<Rows, Refused>;
-    fn options(&self, options: &Options) -> Result<Proposals, Refused>;
+    fn list(&self, list: List, most: usize, who: &Asker) -> Result<Rows, Refused>;
+    fn options(&self, options: &Options, who: &Asker) -> Result<Proposals, Refused>;
     /// Also answers what has to be written yet.
     fn press(&self, press: &Press) -> Result<(Pressed, Vec<Pass>), No>;
     /// All of the changes or none, each with its place in the request.
-    fn apply(&self, changes: Vec<(usize, Change)>, how: How) -> Result<Applied, No>;
+    fn apply(&self, changes: Vec<(usize, Change)>, how: How<'_>) -> Result<Applied, No>;
 }
 
 /// The pages as `Arc`, for work in the background.

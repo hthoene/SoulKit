@@ -88,7 +88,8 @@ pub enum Kind {
         /// The most entries, if there is a limit.
         most: Option<usize>,
     },
-    /// The UUID of a player.
+    /// The UUID of a player, and if the shape says so also a [group](Shape::or_groups) or a
+    /// [name](Shape::or_names).
     Player,
     /// The id of a world.
     World,
@@ -174,6 +175,8 @@ impl Part {
 }
 
 const KIND: &str = "kind";
+const GROUPS: &str = "groups";
+const NAMES: &str = "names";
 pub(super) const ELSE: &str = "else";
 
 /// What a shape or a block can say: name, form, and whether it is needed.
@@ -216,7 +219,13 @@ pub(super) const KINDS: &[(&str, &[Property])] = &[
         "map",
         &[("of", "a shape", true), ("most", "a whole number", false)],
     ),
-    ("player", &[]),
+    (
+        "player",
+        &[
+            ("groups", "`true` or `false`", false),
+            ("names", "`true` or `false`", false),
+        ],
+    ),
     ("world", &[]),
     ("position", &[]),
     ("area", &[]),
@@ -301,6 +310,18 @@ impl Shape {
     /// The UUID of a player.
     pub fn player() -> Self {
         Self::new("player")
+    }
+
+    /// Of a [`player`](Self::player): or a group of players, written `g:<name>`.
+    #[must_use]
+    pub fn or_groups(self) -> Self {
+        self.with(GROUPS, true)
+    }
+
+    /// Of a [`player`](Self::player): or somebody only known by the name, written `n:<name>`.
+    #[must_use]
+    pub fn or_names(self) -> Self {
+        self.with(NAMES, true)
     }
 
     /// The id of a world.
@@ -570,7 +591,20 @@ impl Shape {
                     of.check(one).map_err(|wrong| wrong.within(&short(name)))
                 })
             }
-            Kind::Player => soulshale_plugin::Uuid::read(value, Unknown::Skipped).map(drop),
+            Kind::Player => {
+                let is_named = |property: &str, sign: &str| {
+                    let name = match value {
+                        Data::Text(text) => text.strip_prefix(sign),
+                        _ => None,
+                    };
+                    let has_name = name.is_some_and(|name| !name.trim().is_empty());
+                    has_name && self.0.get(property) == Some(&Data::Bool(true))
+                };
+                if is_named(GROUPS, "g:") || is_named(NAMES, "n:") {
+                    return Ok(());
+                }
+                soulshale_plugin::Uuid::read(value, Unknown::Skipped).map(drop)
+            }
             Kind::Position => {
                 let place = ["x", "y", "z"].map(|name| (name, value.field(name)));
                 place.into_iter().try_for_each(|(name, one)| {

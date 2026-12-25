@@ -69,6 +69,7 @@ A no is an answer and not an error, because after an error nobody is sure whethe
 | `conflict` | a value is not as the caller has seen it; `at` says which |
 | `exists` | the name is taken |
 | `limit` | there is no room for more |
+| `not-allowed` | whoever asks may not do this |
 | `busy` | not now; the same can be asked for again |
 | `not-saved` | it could not be written to the disk, and so it was not done |
 | `closed`, `off`, `stopping` | the data are damaged; the operator has switched this off; the plugin stops |
@@ -167,6 +168,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `field` | a value | the panel chooses what edits it from the shape. **This is enough for all settings** |
 | `long-text`, `code`, `slider`, `three-way` | a value | the same with a special look |
 | `section` | `blocks`, `folded?` | blocks that belong together |
+| `flags` | `blocks`, `noun?` | many `optional` values most of which are missing: those that are there are shown, the others can be searched and added |
 | `table` | `columns`, `sort?`, `filters?`, `noun?`, `empty?` | the objects of the page, by the function `list` |
 | `button` | `blocks?`: fields asked for first | an action. The title says what happens |
 | `text` | `text` | an explanation |
@@ -190,7 +192,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `list` | `of`: a shape, `most?` | a list |
 | `record` | `fields`: `[{name, shape, title?, help?, unit?, default?, optional?}]` | fields with these names |
 | `map` | `of`: a shape, `most?` | fields with names a person chooses |
-| `player` | | a UUID as text |
+| `player` | `groups?`, `names?` | a UUID as text. With `groups: true` also a group of players, `g:builders`; with `names: true` also somebody only known by the name, `n:Alex` |
 | `world` | | the id of a world, `minecraft:overworld` |
 | `position` | | `{x, y, z, world?, yaw?, pitch?}` |
 | `area` | | an area as text |
@@ -238,7 +240,7 @@ An object has a name for programs, 1 to 256 letters, which may hold any sign. `t
 | `after` | `next` of the answer before |
 | `skip` | pass over so many. **Only for an owner that names the ability `jump-1`** |
 | `search` | only those with this text in a value that is searched |
-| `where` | `[{path, is?, from?, to?}]`: only those where all of it holds. `is` is a list of values, `from` and `to` are for numbers |
+| `where` | `[{path, is?, from?, to?}]`: only those where all of it holds. `is` is a list of values, one of which it is; of a value that is a list one entry is enough, such as a member. `from` and `to` are for numbers |
 | `sort` | `{path, down?}` |
 | `paths` | these values of each; missing: those of the columns |
 
@@ -328,7 +330,7 @@ Whoever lets people change things asks for more, the more power it gives. The ow
 | `careful` | can hurt many, or cannot be taken back |
 | `power` | can give rights, run commands, load or name files, or open the server to others |
 | `private` | tells something about people |
-| `locked` | can only be changed in the file; the owner refuses it |
+| `locked` | cannot be changed here, only in the file or in the game; the owner refuses it |
 | **missing or unknown** | **as `power`** |
 
 `needs-to-see` and `needs-to-change` are lists of words, all of which have to be fulfilled. **Whoever does not know a word does not fulfil it:** what needs it to be seen is not there, what needs it to be changed can only be read. 0.1 has no such word. Everything that makes something stricter will be one.

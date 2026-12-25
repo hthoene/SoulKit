@@ -1,10 +1,11 @@
 //! Settings that belong together: a whole file or a part of it.
 
-use std::fmt::Write as _;
+use std::fmt::{Debug, Formatter, Write as _};
 
 use super::reader::Reader;
 use super::renewed::Renewed;
 use super::rule::Whole;
+use super::shape::{Marks, Shape, Shown};
 use crate::files::Problem;
 use crate::message::Message;
 
@@ -31,6 +32,14 @@ pub trait Section: Clone + Default + Send + Sync + 'static {
 
     /// The settings with their present values, in the order of the file.
     fn parts(&self, path: &str) -> Vec<Part>;
+
+    /// Takes over from the settings in force what counts only after the next start, and says
+    /// whether anything of that differs. [`settings!`](crate::settings) does it for what is marked
+    /// `restart`.
+    fn hold(&mut self, live: &Self) -> bool {
+        let _ = live;
+        false
+    }
 
     /// Reads the text of a file. What it does not name or names wrongly keeps its default.
     fn parse(file: &str, text: &str) -> (Self, Vec<Problem>) {
@@ -78,7 +87,7 @@ pub trait Section: Clone + Default + Send + Sync + 'static {
                 if part.path.is_empty() {
                     out.push('\n');
                 }
-                comment(&mut out, entry.about);
+                entry.comment(&mut out);
                 let _ = writeln!(out, "{} = {}", entry.name, entry.value);
             }
             out.push('\n');
@@ -134,16 +143,33 @@ pub struct Part {
     pub has_free_names: bool,
 }
 
-/// A setting as it stands in the file.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A setting as it stands in the file, and what a program has to know to show it.
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Entry {
     /// Its key in its table.
     pub name: String,
     /// What it does.
     pub about: &'static str,
-    /// Its value as TOML.
+    /// Its value as TOML, for the file. Of a secret one, too: whatever is shown to somebody comes
+    /// from [`shown`](Self::shown).
     pub value: String,
+    /// What it may be.
+    pub shape: Shape,
+    /// What the plugin says about it besides.
+    pub marks: Marks,
+}
+
+impl Debug for Entry {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Entry")
+            .field("name", &self.name)
+            .field("about", &self.about)
+            .field("value", &self.shown())
+            .field("shape", &self.shape)
+            .field("marks", &self.marks)
+            .finish()
+    }
 }
 
 impl Part {
@@ -191,7 +217,49 @@ impl Entry {
 
     /// The same with a key that is taken as it is.
     pub const fn named(name: String, about: &'static str, value: String) -> Self {
-        Self { name, about, value }
+        Self {
+            name,
+            about,
+            value,
+            shape: Shape::Checked,
+            marks: Marks::NONE,
+        }
+    }
+
+    /// Says what the value may be, usually with [`Rule::shape`](super::Rule::shape). Without it
+    /// only reading the file tells.
+    #[must_use]
+    pub fn with_shape(mut self, shape: Shape) -> Self {
+        self.shape = shape;
+        self
+    }
+
+    /// Says more about it, as the marks of [`settings!`](crate::settings) do.
+    #[must_use]
+    pub fn with_marks(mut self, marks: Marks) -> Self {
+        self.marks = marks;
+        self
+    }
+
+    /// The lines above it in the file.
+    pub(super) fn comment(&self, out: &mut String) {
+        comment(out, self.about);
+        comment(out, self.marks.counts.note());
+    }
+
+    /// The value that means "none", as TOML, if there is one.
+    pub fn none(&self) -> Option<&str> {
+        self.marks.none.as_deref().or_else(|| self.shape.none())
+    }
+
+    /// The value as anybody may see it.
+    pub fn shown(&self) -> Shown {
+        if self.marks.is_secret {
+            let is_empty = matches!(&*self.value, "\"\"" | "[]" | "{}");
+            let is_set = !is_empty && self.none() != Some(&self.value);
+            return Shown::Secret { is_set };
+        }
+        Shown::Value(self.value.clone())
     }
 }
 

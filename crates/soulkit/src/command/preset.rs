@@ -259,7 +259,7 @@ impl<A: HasPresets> Section for Presets<A> {
         let entry = |preset: &dyn AnyPreset| {
             let text = self.changed(preset.name()).unwrap_or(preset.shipped());
             let value = preset.rule().write(&text.to_owned());
-            Entry::new(preset.name(), preset.about(), value)
+            Entry::new(preset.name(), preset.about(), value).with_shape(preset.rule().shape())
         };
         let entries = declared::<A>().into_iter().map(entry).collect();
         vec![Part::new(path, Self::ABOUT, entries)]

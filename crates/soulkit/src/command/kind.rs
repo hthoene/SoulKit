@@ -619,7 +619,7 @@ mod presets {
     use std::fmt::Display;
 
     use super::{Choice, Decimal, Whole, Word};
-    use crate::config::{self, Rule, Value};
+    use crate::config::{self, Rule, Shape, Value};
     use crate::message::Message;
 
     impl<T: Copy + PartialOrd + Display + TryFrom<i64>> Rule for Whole<T> {
@@ -633,6 +633,10 @@ mod presets {
         fn write(&self, text: &String) -> String {
             text.clone()
         }
+
+        fn shape(&self) -> Shape {
+            config::Whole(self.0, self.1).shape()
+        }
     }
 
     impl Rule for Decimal {
@@ -645,6 +649,10 @@ mod presets {
 
         fn write(&self, text: &String) -> String {
             text.clone()
+        }
+
+        fn shape(&self) -> Shape {
+            config::Decimal(self.0, self.1).shape()
         }
     }
 
@@ -664,6 +672,11 @@ mod presets {
         fn write(&self, text: &String) -> String {
             config::Text.write(text)
         }
+
+        fn shape(&self) -> Shape {
+            let names = self.0.iter().filter_map(|(names, _)| names.first());
+            Shape::Word(names.copied().collect())
+        }
     }
 
     impl Rule for Word {
@@ -675,6 +688,10 @@ mod presets {
 
         fn write(&self, text: &String) -> String {
             config::Text.write(text)
+        }
+
+        fn shape(&self) -> Shape {
+            config::Text.shape()
         }
     }
 }

@@ -84,7 +84,7 @@ pub fn differences<S: Section>(out: &mut String, usual: &S, now: &S) {
                 hidden += 1;
                 continue;
             }
-            let value = if is_harmless(&entry.value) {
+            let value = if !entry.marks.is_secret && is_harmless(&entry.value) {
                 &*entry.value
             } else {
                 "\"changed\""

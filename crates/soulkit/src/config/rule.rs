@@ -6,6 +6,7 @@ use std::fmt::{Debug, Display, Write as _};
 use toml::de::DeValue;
 
 use super::reader::Reader;
+use super::shape::Shape;
 use crate::message::Message;
 use crate::palette::{Color, NotColor, Style};
 
@@ -40,6 +41,12 @@ pub trait Rule {
 
     /// The value as TOML, on one line.
     fn write(&self, value: &Self::Value) -> String;
+
+    /// What [`read`](Self::read) allows, for programs that show the setting and let somebody change
+    /// it. A rule that does not say so counts as a text only `read` can check.
+    fn shape(&self) -> Shape {
+        Shape::Checked
+    }
 
     /// Reads the setting with this key, if the file has it. Only a rule for a whole table needs
     /// another way than this one.
@@ -102,6 +109,10 @@ impl Rule for Switch {
     fn write(&self, value: &bool) -> String {
         value.to_string()
     }
+
+    fn shape(&self) -> Shape {
+        Shape::Switch
+    }
 }
 
 /// A whole number between two others, both included.
@@ -126,6 +137,19 @@ impl<T: Copy + PartialOrd + Display + TryFrom<i64>> Rule for Whole<T> {
     fn write(&self, value: &T) -> String {
         value.to_string()
     }
+
+    fn shape(&self) -> Shape {
+        match (end(&self.0), end(&self.1)) {
+            (Some(from), Some(to)) => Shape::Whole { from, to },
+            _ => Shape::Checked,
+        }
+    }
+}
+
+/// An end of a range of whole numbers. A file has none beyond those of an `i64`.
+fn end(number: &impl Display) -> Option<i64> {
+    let number: i128 = number.to_string().parse().ok()?;
+    i64::try_from(number.clamp(i64::MIN.into(), i64::MAX.into())).ok()
 }
 
 /// A number between two others, both included.
@@ -149,6 +173,13 @@ impl Rule for Decimal {
     fn write(&self, value: &f64) -> String {
         // Always with a point or an exponent, as TOML wants it.
         format!("{value:?}")
+    }
+
+    fn shape(&self) -> Shape {
+        Shape::Decimal {
+            from: self.0,
+            to: self.1,
+        }
     }
 }
 
@@ -179,6 +210,10 @@ impl<T: Copy + PartialEq> Rule for Choice<T> {
         // A default that is no choice is found by the check of the settings.
         quoted(word.map_or("", |(word, _)| word))
     }
+
+    fn shape(&self) -> Shape {
+        Shape::Word(self.0.iter().map(|&(word, _)| word).collect())
+    }
 }
 
 /// Any text.
@@ -195,6 +230,10 @@ impl Rule for Text {
 
     fn write(&self, value: &String) -> String {
         quoted(value)
+    }
+
+    fn shape(&self) -> Shape {
+        Shape::TEXT
     }
 }
 
@@ -222,6 +261,10 @@ impl Rule for Id {
     fn write(&self, value: &String) -> String {
         quoted(value)
     }
+
+    fn shape(&self) -> Shape {
+        Shape::Id
+    }
 }
 
 /// A colour of the chat for a [`Palette`](crate::palette::Palette): a name of the game,
@@ -239,6 +282,10 @@ impl Rule for ChatColor {
 
     fn write(&self, value: &Option<Color>) -> String {
         quoted(&value.map_or(NO_COLOR.to_owned(), |color| color.to_string()))
+    }
+
+    fn shape(&self) -> Shape {
+        Shape::Color
     }
 }
 
@@ -260,6 +307,10 @@ impl Rule for ChatStyle {
     fn write(&self, value: &Style) -> String {
         let color = value.color.map_or(NO_COLOR.to_owned(), |c| c.to_string());
         quoted(&(color + if value.is_bold { BOLD } else { "" }))
+    }
+
+    fn shape(&self) -> Shape {
+        Shape::Style
     }
 }
 
@@ -293,6 +344,13 @@ impl<R: Rule> Rule for List<R> {
         let values: Vec<_> = value.iter().map(|value| self.0.write(value)).collect();
         format!("[{}]", values.join(", "))
     }
+
+    fn shape(&self) -> Shape {
+        Shape::List {
+            of: Box::new(self.0.shape()),
+            most: self.1,
+        }
+    }
 }
 
 /// Values with names an admin chooses, at most so many, such as a limit for each group. If the
@@ -319,6 +377,13 @@ impl<R: Rule> Rule for Table<R> {
         format!("{{ {} }}", values.join(", "))
     }
 
+    fn shape(&self) -> Shape {
+        Shape::Table {
+            of: Box::new(self.0.shape()),
+            most: self.1,
+        }
+    }
+
     fn take(&self, reader: &mut Reader<'_>, key: &str, into: &mut Self::Value) {
         let Some(keys) = reader.below(key) else {
             // Something else than a table.
@@ -338,7 +403,7 @@ impl<R: Rule> Rule for Table<R> {
     }
 }
 
-pub(super) fn bare_or_quoted(key: &str) -> String {
+pub(crate) fn bare_or_quoted(key: &str) -> String {
     let is_bare = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
     if !key.is_empty() && key.bytes().all(is_bare) {
         key.to_owned()
@@ -366,6 +431,7 @@ fn quoted(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::samples;
 
     /// Reads a value, and shows what is wrong with it.
     fn read<R: Rule>(rule: &R, start: R::Value, text: &str) -> (R::Value, Vec<String>) {
@@ -384,6 +450,61 @@ mod tests {
         let text = format!("a = {}", rule.write(value));
         let (read, problems) = read(rule, start, &text);
         assert_eq!((&read, problems), (value, vec![]), "{text}");
+    }
+
+    fn has_true_shape<R: Rule>(rule: &R, start: &R::Value)
+    where
+        R::Value: Clone,
+    {
+        let samples = samples(&rule.shape());
+        assert!(!samples.is_empty(), "no shape");
+        for (value, is_allowed) in samples {
+            let (_, problems) = read(rule, start.clone(), &format!("a = {value}"));
+            assert_eq!(problems.is_empty(), is_allowed, "{value}: {problems:?}");
+        }
+    }
+
+    #[test]
+    fn shapes_say_what_the_rules_allow() {
+        has_true_shape(&Switch, &false);
+        has_true_shape(&Whole(-5_i8, 5), &0);
+        has_true_shape(&Whole(0, u64::MAX), &0);
+        has_true_shape(&Whole(i64::MIN, i64::MAX), &0);
+        has_true_shape(&Decimal(-0.5, 9.0), &0.0);
+        has_true_shape(&Choice(&[("a", 1), ("b\"", 2)]), &1);
+        has_true_shape(&Text, &String::new());
+        has_true_shape(&Id, &String::new());
+        has_true_shape(&ChatColor, &None);
+        has_true_shape(&ChatStyle, &Style::NONE);
+        has_true_shape(&List(Whole(1_u8, 9), 2), &vec![]);
+        has_true_shape(&List(Text, 0), &vec![]);
+        has_true_shape(&Table(Whole(1_u8, 9), 2), &BTreeMap::new());
+        let largest = Shape::Whole {
+            from: 0,
+            to: i64::MAX,
+        };
+        assert_eq!(Whole(0, u64::MAX).shape(), largest);
+    }
+
+    #[test]
+    fn every_rule_has_a_shape() {
+        let sources = [include_str!("rule.rs"), include_str!("../command/kind.rs")];
+        let mut rules = 0;
+        for source in sources {
+            // From the first column or within a module to the brace that ends it.
+            for (indent, start) in [("", "\nimpl"), ("    ", "\n    impl")] {
+                let code = source.split("\n#[cfg(test)]").next().unwrap();
+                for block in code.split(start).skip(1) {
+                    let block = block.split(&format!("\n{indent}}}")).next().unwrap();
+                    let head = block.lines().next().unwrap();
+                    if head.contains(" Rule for ") {
+                        rules += 1;
+                        assert!(block.contains("fn shape("), "{head}");
+                    }
+                }
+            }
+        }
+        assert_eq!(rules, 14);
     }
 
     #[test]

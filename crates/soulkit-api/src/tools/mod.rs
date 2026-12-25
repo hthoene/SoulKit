@@ -6,8 +6,8 @@
 //!
 //! | | For |
 //! |---|---|
-//! | [`Tools`], [`Tool`], [`Instead`], [`Caller`] | the plugin that offers functions |
-//! | [`Offered`], [`call_later`], [`Answer`], [`By`] | the one that reads and calls them |
+//! | [`Tools`], [`Tool`], [`Instead`], [`Caller`], [`Progress`] | the plugin that offers functions |
+//! | [`Offered`], [`call_later`], [`follow_later`], [`Answer`], [`By`] | the one that reads and calls them |
 //! | [`Schema`], [`json`] | what a function takes and answers, and the way from JSON and back |
 //!
 //! ```no_run
@@ -52,23 +52,26 @@ use crate::api::Api;
 use crate::function::Access;
 use crate::refused::{Fault, Refused};
 use crate::value::{Fields, Unknown, Value, Wrong};
+use order::ORDER;
 
 pub mod json;
 mod offer;
 mod offered;
+mod order;
 mod schema;
 #[cfg(test)]
 mod tests;
 
 pub use offer::Tools;
 pub use offered::{LeftOut, Offered};
+pub use order::{End, Follow, MOST_ORDER, Progress, follow_later};
 pub use schema::Schema;
 
 /// What stands behind the `:` in the name of the interface.
 pub const NAME: &str = "tools";
 
 /// The version of the agreement, which is that of the interface.
-pub const VERSION: (u32, u32) = (1, 0);
+pub const VERSION: (u32, u32) = (1, 1);
 
 /// How many functions a plugin can have.
 pub const MOST_TOOLS: usize = 128;
@@ -141,7 +144,7 @@ crate::record! {
         private: bool = false,
         /// Whether the answer holds text strangers have written, such as chat or signs.
         foreign: bool = false,
-        /// Whether it can take longer than a moment, up to 30 seconds.
+        /// Whether it can take longer than a moment: up to 30 seconds, or as an order.
         long: bool = false,
         /// Whether what it does can be undone.
         undo: bool = false,
@@ -218,7 +221,7 @@ impl Tool {
         self
     }
 
-    /// Can take up to 30 seconds.
+    /// Can take up to 30 seconds, or goes on after that as an [order](Instead::Order).
     #[must_use]
     pub fn long(mut self) -> Self {
         self.long = true;
@@ -261,8 +264,10 @@ impl Tool {
             let what = "names with _ in front belong to the agreement";
             return Err(Wrong::new(what).within(&name).within("input"));
         }
-        if let Some(name) = has(&self.output, &|name| name == "refused" || name == ASK.0) {
-            let what = "a refusal or a question is known by this name";
+        if let Some(name) = has(&self.output, &|name| {
+            ["refused", ASK.0, ORDER].contains(&name)
+        }) {
+            let what = "a refusal, a question or an order is known by this name";
             return Err(Wrong::new(what).within(&name).within("output"));
         }
         Ok(())
@@ -282,8 +287,8 @@ impl Tool {
             );
             return Err(Wrong::new(what).within("name"));
         }
-        if name == crate::extension::DESCRIBE {
-            let what = "the function that describes the others is called so";
+        if [crate::extension::DESCRIBE, ORDER].contains(&name) {
+            let what = "the functions of the agreement itself are called describe and order";
             return Err(Wrong::new(what).within("name"));
         }
         is_text(&self.text, MOST_TEXT).map_err(|w| w.within("text"))?;
@@ -356,6 +361,9 @@ pub enum Instead {
     /// Nothing has happened yet: a person should agree first, and this is what they are asked. The
     /// same request comes again with [`Caller::confirmed`].
     Ask(String),
+    /// It has begun and goes on by itself: an order with this id, at most 64 letters long.
+    /// [`Tools::orders`] says how far it is.
+    Order(String),
     /// It is refused, or has failed.
     Fault(Fault),
 }
@@ -374,6 +382,7 @@ impl Instead {
                 (ASK.0, ASK.1.into()),
                 (TEXT, text.into()),
             ])),
+            Self::Order(id) => Ok(crate::value::schema([(ORDER, id.into())])),
             Self::Fault(Fault::Refused(refused)) => Ok(refused.into_data()),
             Self::Fault(fault) => Err(fault.into()),
         }
@@ -388,6 +397,8 @@ pub enum Answer {
     /// Nothing has happened: a person should agree to this first. Then the same request again, with
     /// [`By::confirmed`].
     Ask(String),
+    /// It has begun and goes on by itself. [`follow_later`] says how far it is, by this id.
+    Order(String),
 }
 
 impl Answer {
@@ -408,10 +419,17 @@ impl Answer {
         };
         Ok(if text(ASK.0) == ASK.1 {
             Self::Ask(text(TEXT).to_owned())
+        } else if is_order(text(ORDER)) {
+            Self::Order(text(ORDER).to_owned())
         } else {
             Self::Done(answer)
         })
     }
+}
+
+/// Whether an order can have this id.
+fn is_order(id: &str) -> bool {
+    !id.is_empty() && id.len() <= MOST_ORDER
 }
 
 /// Calls a function of an interface `<plugin>:tools`, from any thread. `input` is what

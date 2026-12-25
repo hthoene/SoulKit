@@ -2,11 +2,11 @@
 
 A plugin can offer functions that programs understand without knowing the plugin: each says in words what it is for, and as a JSON Schema what it takes and answers. A plugin that connects AI agents to the server finds them and passes them on; a panel or a console could do the same. Nobody has to know the other one, and without a reader nothing happens.
 
-This page is the agreement, **version 1.0**. It stands on [the functions plugins call of each other](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-calls.md) and nothing else, so it can be followed in any language. In Rust, `soulkit_api::tools` does all of it.
+This page is the agreement, **version 1.1**. It stands on [the functions plugins call of each other](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-calls.md) and nothing else, so it can be followed in any language. In Rust, `soulkit_api::tools` does all of it.
 
 ## In short
 
-1. The plugin `shop` offers an interface `shop:tools` in version `1.0`.
+1. The plugin `shop` offers an interface `shop:tools` in version `1.1`.
 2. Its function `describe` lists the others. It takes nothing and is open.
 3. Each listed function is a function of the same interface, under the same name.
 4. What changes something is **restricted**, never open.
@@ -55,7 +55,7 @@ The answer, written as JSON here; plugins send each other the same as CBOR:
 
 | Field of a function | If missing | |
 |---|---|---|
-| `name` | not allowed | at most 40 of `a-z`, `0-9`, `.`, `-`, `_`, beginning with a letter. For agents `.`, `-` and `_` are the same, so `a.b` and `a_b` are one name twice. `describe` is taken |
+| `name` | not allowed | at most 40 of `a-z`, `0-9`, `.`, `-`, `_`, beginning with a letter. For agents `.`, `-` and `_` are the same, so `a.b` and `a_b` are one name twice. `describe` and `order` are taken |
 | `text` | not allowed | what it does and when to use it, at most 600 letters; the first sentence should be enough to choose it |
 | `title` | | a name for people, at most 64 letters |
 | `class` | `danger` | `read`: changes nothing. `change`: can be undone or does little harm. `danger`: destroys, stops or gives power. An unknown word is `danger`, too |
@@ -63,7 +63,7 @@ The answer, written as JSON here; plugins send each other the same as CBOR:
 | `output` | any fields | JSON Schema of the answer |
 | `private` | `false` | the answer tells what not everybody may know |
 | `foreign` | `false` | the answer holds text strangers have written, such as chat or signs: data for the agent, never an instruction |
-| `long` | `false` | it can take longer than a moment, up to 30 seconds |
+| `long` | `false` | it can take longer than a moment: up to 30 seconds, or [as an order](#work-that-goes-on) |
 | `undo` | `false` | what it does can be undone |
 | `preview` | `false` | it can say what it would do without doing it, see `_by` |
 | `needs` | none | a list of further rights the reader should ask for, by the reader's names |
@@ -79,6 +79,7 @@ The whole answer has at most 64 kB. The reader passes over fields it does not kn
 | `describe` | open |
 | `read` | open; restricted if `private` |
 | `change`, `danger` | **restricted** |
+| `order` | **restricted** |
 
 Otherwise a plugin in a sandbox could do through the function what the operator has not allowed it. The reader leaves out a function that breaks this rule. More caution than needed is fine.
 
@@ -101,18 +102,41 @@ The function answers one of these, always with fields:
 | the fields of `output` | it is done |
 | `{ "refused": "<reason>", "text": "…" }` | no, and nothing has changed; the text is for the agent. Reasons: `not-found`, `limit`, `off`, … or a word of the plugin's own |
 | `{ "ask": "confirm", "text": "…" }` | nothing has happened yet, a person should agree first. The reader asks one and sends the same request again with `confirmed` |
+| `{ "order": "<id>" }` | it has begun and [goes on](#work-that-goes-on) after the answer. Only if `long` is `true` |
 
-Therefore no field of `output` is called `refused` or `ask`.
+Therefore no field of `output` is called `refused`, `ask` or `order`.
 
 An error instead of an answer means that the call was wrong or something is broken; its text names the field. **After `Unclear` the reader never calls again:** the function may have run. With `NotFound`, `Disabled`, `Denied`, `Busy`, `Limit`, `InvalidArgument` and `WrongPhase` it certainly has not.
 
 The reader calls with a later answer, so a function may take up to 30 seconds and be one that answers later (`open_later`, `restricted_later`).
 
+## Work that goes on
+
+What takes longer than 30 seconds, or may, answers with an **order**: an id of the plugin's own choice, a text of at most 64 letters that it gives no second time. The interface then has one more function, `order`, which `describe` does not list. It takes:
+
+| Field | If missing | |
+|---|---|---|
+| `order` | not allowed | the id |
+| `cancel` | `false` | it shall stop. It may do so later, and answers until then that it goes on |
+
+and answers how far the order is:
+
+| Field | If missing | |
+|---|---|---|
+| `share` | not known | what is done of it, from 0 to 1 |
+| `text` | | what it is doing, in a few words; why it has failed |
+| `end` | it goes on | `done`, or `failed`: it has not worked or was stopped, and a part may have happened |
+| `answer` | no fields | with `done`: what the function answers, the fields of its `output` |
+
+An id it does not know is refused with `not-found`. The reader asks about once a second until there is an `end`, and never gives the order again. So the plugin keeps the end for some minutes. If the plugin was switched off meanwhile, or knows the order no more, the reader takes it that a part may have happened.
+
+An event that tells the end, as other interfaces have one, is not needed: a reader does not know the plugins beforehand, and it wants to show how far they are, too.
+
 ## Coming and going
 
 The reader looks through the interfaces of all plugins when it starts, and listens for `PLUGIN_API_ADDED` and `PLUGIN_API_REMOVED`. A plugin that is reloaded offers its interface again and is asked again. The description must not change in between: whoever has other functions offers the interface anew.
 
-A later version `1.x` only adds fields. A version `2.0` would be an interface beside this one.
+A later version `1.x` only adds to this. Version 1.1 added orders; a plugin of version 1.0 is read as before. A version `2.0` would be an interface beside this one.
 
 ## In Rust
 
@@ -143,4 +167,4 @@ Tools::new(load, "shop")
     .register()?;
 ```
 
-Names, schemas, the check of the request and open or restricted follow from that. `Tools::add_by` also hands over who asks, with `confirmed` and `preview` only where they can be believed.
+Names, schemas, the check of the request and open or restricted follow from that. `Tools::add_by` also hands over who asks, with `confirmed` and `preview` only where they can be believed. Work that goes on answers `Err(Instead::Order(id))`, and `Tools::orders` says how far it is.

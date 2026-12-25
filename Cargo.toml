@@ -18,7 +18,7 @@ soulkit-server = { path = "crates/soulkit-server" }
 soulkit-protect = { path = "crates/soulkit-protect" }
 soulkit-protect-server = { path = "crates/soulkit-protect-server" }
 # The SDK and the WASM guest name the same Soulshale commit; `scripts/lint.py` checks it.
-soulshale-plugin = { git = "https://github.com/hthoene/soulshale", rev = "944cd353f67852e83bf0144c92ad2a7f650260af" }
+soulshale-plugin = { git = "https://github.com/hthoene/soulshale", rev = "862466e9af71e4cd54367cc2da13be519ddf3a48" }
 soulshale-wasm-guest = { git = "https://github.com/hthoene/soulshale-wasm", rev = "7a619c4b3d5e1bcd84dfccb302ee2f6448a9ad72" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"

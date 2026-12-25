@@ -2,11 +2,11 @@
 
 A plugin can offer functions that programs understand without knowing the plugin: each says in words what it is for, and as a JSON Schema what it takes and answers. A plugin that connects AI agents to the server finds them and passes them on; a panel or a console could do the same. Nobody has to know the other one, and without a reader nothing happens.
 
-This page is the agreement, **version 1.2**. It stands on [the functions plugins call of each other](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-calls.md) and nothing else, so it can be followed in any language. In Rust, `soulkit_api::tools` does all of it.
+This page is the agreement, **version 1.3**. It stands on [the functions plugins call of each other](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-calls.md) and nothing else, so it can be followed in any language. In Rust, `soulkit_api::tools` does all of it.
 
 ## In short
 
-1. The plugin `shop` offers an interface `shop:tools` in version `1.2`.
+1. The plugin `shop` offers an interface `shop:tools` in version `1.3`.
 2. Its function `describe` lists the others. It takes nothing and is open.
 3. Each listed function is a function of the same interface, under the same name.
 4. What changes something is **restricted**, never open.
@@ -52,10 +52,11 @@ The answer, written as JSON here; plugins send each other the same as CBOR:
 |---|---|---|
 | `tools` | needed | the functions, at most 128 |
 | `guide` | | how they work together, at most 4000 letters |
+| `resources`, `prompts`, `events` | | [what stands beside the functions](#beside-the-functions), at most 32 of each |
 
 | Field of a function | If missing | |
 |---|---|---|
-| `name` | not allowed | at most 40 of `a-z`, `0-9`, `.`, `-`, `_`, beginning with a letter. For agents `.`, `-` and `_` are the same, so `a.b` and `a_b` are one name twice. `describe` and `order` are taken |
+| `name` | not allowed | at most 40 of `a-z`, `0-9`, `.`, `-`, `_`, beginning with a letter. For agents `.`, `-` and `_` are the same, so `a.b` and `a_b` are one name twice. `describe`, `order` and `happened` are taken |
 | `text` | not allowed | what it does and when to use it, at most 600 letters; the first sentence should be enough to choose it |
 | `title` | | a name for people, at most 64 letters |
 | `class` | `danger` | `read`: changes nothing. `change`: can be undone or does little harm. `danger`: destroys, stops or gives power. An unknown word is `danger`, too |
@@ -81,7 +82,7 @@ The whole answer has at most 64 kB. The reader passes over fields it does not kn
 | `describe` | open |
 | `read` | open; restricted if `private` |
 | `change`, `danger` | **restricted** |
-| `order` | **restricted** |
+| `order`, `happened` | **restricted** |
 
 Otherwise a plugin in a sandbox could do through the function what the operator has not allowed it. The reader leaves out a function that breaks this rule. More caution than needed is fine.
 
@@ -134,11 +135,48 @@ An id it does not know is refused with `not-found`. The reader asks about once a
 
 An event that tells the end, as other interfaces have one, is not needed: a reader does not know the plugins beforehand, and it wants to show how far they are, too.
 
+## Beside the functions
+
+All three have a `name` formed like that of a function, and a `text` of at most 600 letters; the first two can have a `title`. One with a mistake is left out. **None of them has a right of its own:** each names functions of the same interface, and whoever may not call those does not get it either.
+
+**`resources`**: things to read by an address, which the program of an agent can show to people, such as `soulmcp://shop/prices`.
+
+| Field | If missing | |
+|---|---|---|
+| `function` | not allowed | the function that answers it, of the class `read` |
+| `input` | nothing | what the function is given |
+
+**`prompts`**: ready-made tasks a person picks for their agent.
+
+| Field | If missing | |
+|---|---|---|
+| `says` | not allowed | what the agent is told, at most 4000 letters. `{item}` stands for the blank `item` |
+| `blanks` | none | at most 8, each with `name`, `text` and `needed` (`false`). If one that is not needed stays empty, the lines it stands in are left out |
+| `needs` | none | functions the task cannot do without |
+
+**`events`**: kinds of events an agent can wait for.
+
+| Field | If missing | |
+|---|---|---|
+| `function` | not allowed | the function that would tell the same, of the class `read` |
+| `fields` | any | JSON Schema of the fields of an event |
+| `foreign` | `false` | they hold text strangers have written |
+
+A plugin with events has one more function, `happened`, which `describe` does not list. A reader calls it about once a second while an agent follows one of the kinds, and not at all otherwise. It takes `after`, the number of the last event the reader has, or nothing to begin, and answers:
+
+| Field | If missing | |
+|---|---|---|
+| `events` | none | those behind `after`, the oldest first, each with `number`, `at` (seconds since 1970), `name` (the kind) and `fields`, at most 4096 bytes. None without `after` |
+| `last` | not allowed | what to give as `after` the next time |
+| `missed` | `false` | some behind `after` are gone |
+
+Numbers only go up, also after a restart. The plugin keeps a bounded number of events, and none once nobody has asked for a minute. The reader sees to it that each agent hears only what it may.
+
 ## Coming and going
 
 The reader looks through the interfaces of all plugins when it starts, and listens for `PLUGIN_API_ADDED` and `PLUGIN_API_REMOVED`. A plugin that is reloaded offers its interface again and is asked again. The description must not change in between: whoever has other functions offers the interface anew.
 
-A later version `1.x` only adds to this. Version 1.1 added orders and 1.2 the format `world`; a plugin of an earlier version is read as before. A version `2.0` would be an interface beside this one.
+A later version `1.x` only adds to this. Version 1.1 added orders, 1.2 the format `world`, and 1.3 what stands beside the functions; a plugin of an earlier version is read as before. A version `2.0` would be an interface beside this one.
 
 ## In Rust
 
@@ -169,4 +207,4 @@ Tools::new(load, "shop")
     .register()?;
 ```
 
-Names, schemas, the check of the request and open or restricted follow from that. `Tools::add_by` also hands over who asks, with `confirmed` and `preview` only where they can be believed. Work that goes on answers `Err(Instead::Order(id))`, and `Tools::orders` says how far it is.
+Names, schemas, the check of the request and open or restricted follow from that. `Tools::add_by` also hands over who asks, with `confirmed` and `preview` only where they can be believed. Work that goes on answers `Err(Instead::Order(id))`, and `Tools::orders` says how far it is. `Tools::resource`, `Tools::prompt` and `Tools::events` add what stands beside the functions; `Feed::tell` tells an event, and makes its fields only if somebody follows.

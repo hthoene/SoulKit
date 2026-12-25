@@ -5,6 +5,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 ## Unreleased
 
 - Wind asks for each candle it puts out on its own, with `Action::Explode` as before and the candle in `Case::what`. A policy that does not look at it answers as before. `Catalog::is_candle` tells candles.
+- The effects somebody has are read with the call for them (`soulshale.entities` 1.34) and no longer out of the data of the whole player.
 
 ## 0.6.1 (2026-12-25)
 

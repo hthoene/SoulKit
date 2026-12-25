@@ -3,12 +3,11 @@
 use std::sync::Arc;
 
 use soulkit_protect::effect::{Change, Effects, GameMode, Layer, Note, Stage, Time, Weather, Word};
-use soulkit_server::sdk::abi::entities::effect_flag;
+use soulkit_server::sdk::abi::entities::ActiveEffect;
 use soulkit_server::sdk::abi::events::effect_cause;
 use soulkit_server::sdk::event::PotionEffectEvent;
-use soulkit_server::sdk::nbt::{Compound, Nbt};
 use soulkit_server::sdk::scheduler::{run_async, run_on};
-use soulkit_server::sdk::{Ctx, Key, Owner, PlayerMut, Uuid, debug, error, raw};
+use soulkit_server::sdk::{Ctx, Key, Owner, PlayerMut, Uuid, debug, error};
 use soulkit_server::trouble;
 
 use super::Follows;
@@ -83,26 +82,13 @@ pub(super) fn hear_status<F: Follows>(
     effects.hear_status(&name, change, &OnServer::new(follows, ctx, player))
 }
 
-/// The layers of a status effect as the server saves it, one within the other.
-fn layers(effect: &Compound) -> Vec<Layer> {
-    let mut layers = Vec::new();
-    let mut next = Some(effect);
-    while let Some(layer) = next {
-        let number = |name: &str| layer.get(name).and_then(Nbt::as_i64);
-        let is_on = |name: &str, otherwise: bool| number(name).map_or(otherwise, |on| on != 0);
-        let shows = is_on("show_particles", true);
-        let flag = |is_set: bool, bit: u32| if is_set { bit } else { 0 };
-        layers.push(Layer {
-            // Saved as a signed byte.
-            level: u8::try_from(number("amplifier").unwrap_or(0) & 0xFF).unwrap_or(0),
-            ticks: u32::try_from(number("duration").unwrap_or(0)).ok(),
-            flags: flag(is_on("ambient", false), effect_flag::AMBIENT)
-                | flag(!shows, effect_flag::HIDE_PARTICLES)
-                | flag(!is_on("show_icon", shows), effect_flag::HIDE_ICON),
-        });
-        next = layer.get("hidden_effect").and_then(Nbt::as_compound);
+/// A layer of a status effect as the server tells it.
+fn layer(effect: &ActiveEffect) -> Layer {
+    Layer {
+        level: u8::try_from(effect.amplifier).unwrap_or(u8::MAX),
+        ticks: u32::try_from(effect.duration_ticks).ok(),
+        flags: effect.flags,
     }
-    layers
 }
 
 fn write(player: u128, word: &Word) -> String {
@@ -200,16 +186,19 @@ impl<F: Follows> Stage for OnServer<'_, F> {
         self.tried("flying speed", self.player().set_fly_speed(speed.into()));
     }
 
-    /// Takes some microseconds, because the server writes down the whole player.
     fn status(&self) -> Option<Vec<(Arc<str>, Vec<Layer>)>> {
-        let bytes = raw::entities::nbt_bytes(self.ctx, self.uuid).ok()?;
-        let nbt = Compound::from_bytes(&bytes).ok()?;
-        let all = nbt.get("active_effects").and_then(Nbt::as_list);
-        let all = all.into_iter().flatten().filter_map(|effect| {
-            let effect = effect.as_compound()?;
-            Some((effect.get("id")?.as_str()?.into(), layers(effect)))
-        });
-        Some(all.collect())
+        let mut all: Vec<(Arc<str>, Vec<Layer>)> = Vec::new();
+        for effect in self.ctx.entity(self.uuid).effects().ok()? {
+            // The weaker ones behind an effect follow it.
+            if effect.hidden == 0 {
+                let name = Key::from_raw(effect.effect).name().ok()?;
+                all.push((name.into(), Vec::new()));
+            }
+            if let Some((_, layers)) = all.last_mut() {
+                layers.push(layer(&effect));
+            }
+        }
+        Some(all)
     }
 
     fn set_status(&self, name: &str, layers: &[Layer]) {

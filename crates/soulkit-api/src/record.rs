@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use soulshale_plugin::calls::Data;
 
-use crate::value::{Unknown, Value, Wrong, kind};
+use crate::value::{Unknown, Value, Wrong, kind, schema};
 
 /// Declares a request, an answer or an event: a structure whose fields are known by name.
 ///
@@ -78,6 +78,15 @@ macro_rules! __record {
                 form
             }
 
+            fn schema() -> $crate::sdk::calls::Data {
+                $crate::record::object([$((
+                    $crate::__name!($field),
+                    concat!($($doc, "\n"),*),
+                    <$type as $crate::Value>::field_schema(),
+                    $crate::__field!(default $type $(, $default)?),
+                )),*])
+            }
+
             fn into_data(self) -> $crate::sdk::calls::Data {
                 #[allow(unused_mut, reason = "there are records without fields")]
                 let mut fields = ::std::collections::BTreeMap::new();
@@ -113,6 +122,13 @@ macro_rules! __field {
     (missing $type:ty, $default:expr) => {{
         let default: $type = $default;
         ::std::option::Option::Some($crate::Shown(&$crate::Value::into_data(default)).to_string())
+    }};
+    (default $type:ty) => {
+        <$type as $crate::Value>::missing().map(|_| $crate::sdk::calls::Data::Null)
+    };
+    (default $type:ty, $default:expr) => {{
+        let default: $type = $default;
+        ::std::option::Option::Some($crate::Value::into_data(default))
     }};
     (put $fields:ident, $field:ident, $value:expr, $type:ty) => {
         if let ::std::option::Option::Some(data) = $crate::Value::into_field($value) {
@@ -174,6 +190,61 @@ pub const fn name<const N: usize>(field: &str) -> [u8; N] {
         at += 1;
     }
     name
+}
+
+/// The schema of a record: of each field its name, what it says, its schema, and what holds if it is
+/// missing: `None` if it must not be, `null` if that means nothing.
+#[doc(hidden)]
+pub fn object<const N: usize>(fields: [(&str, &str, Data, Option<Data>); N]) -> Data {
+    let (mut properties, mut required) = (BTreeMap::new(), Vec::new());
+    for (name, about, mut schema, missing) in fields {
+        if let Data::Fields(words) = &mut schema {
+            // What the value itself has to say stands behind it.
+            let about = match words.get("description") {
+                Some(Data::Text(more)) => in_one_line(&format!("{about} {more}")),
+                _ => in_one_line(about),
+            };
+            if !about.is_empty() {
+                words.insert("description".to_owned(), about.into());
+            }
+            if let Some(default) = missing.clone().filter(|default| *default != Data::Null) {
+                words.insert("default".to_owned(), default);
+            }
+        }
+        if missing.is_none() {
+            required.push(Data::from(name));
+        }
+        properties.insert(name.to_owned(), schema);
+    }
+    let mut words = BTreeMap::from([
+        ("type".to_owned(), "object".into()),
+        ("properties".to_owned(), Data::Fields(properties)),
+        ("additionalProperties".to_owned(), false.into()),
+    ]);
+    if !required.is_empty() {
+        words.insert("required".to_owned(), Data::List(required));
+    }
+    Data::Fields(words)
+}
+
+/// The schema of words, each with its meaning.
+#[doc(hidden)]
+pub fn one_of(words: &[(&str, &str)]) -> Data {
+    let meaning = |(word, about): &(&str, &str)| match in_one_line(about) {
+        about if about.is_empty() => (*word).to_owned(),
+        about => format!("{word}: {about}"),
+    };
+    let meanings: Vec<_> = words.iter().map(meaning).collect();
+    let words = words.iter().map(|(word, _)| Data::from(*word)).collect();
+    schema([
+        ("type", "string".into()),
+        ("enum", Data::List(words)),
+        ("description", meanings.join(" ").into()),
+    ])
+}
+
+fn in_one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Takes the fields of a record out of what was sent. [`record!`](crate::record) uses it.
@@ -294,6 +365,10 @@ macro_rules! words {
                 let mut form = $crate::Form::new("a word");
                 form.words = &[$(($word, concat!($($doc, "\n"),*))),*];
                 form
+            }
+
+            fn schema() -> $crate::sdk::calls::Data {
+                $crate::record::one_of(&[$(($word, concat!($($doc, "\n"),*))),*])
             }
 
             fn into_data(self) -> $crate::sdk::calls::Data {

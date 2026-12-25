@@ -14,6 +14,7 @@
 //! | [`Page`] | long lists in parts |
 //! | [`Orders`] | what takes longer than a call |
 //! | [`extension`] | adding something to another plugin |
+//! | [`tools`] | functions for AI agents and other programs, with a description they can read |
 //! | [`Event`] | events, with fields or with lines of `key=value` |
 //! | `testing` | the page that describes an interface, with the feature `testing` |
 //!
@@ -40,6 +41,7 @@ mod shape;
 pub mod testing;
 #[cfg(test)]
 mod tests;
+pub mod tools;
 mod value;
 
 pub use api::Api;

@@ -80,7 +80,10 @@ pub mod run;
 pub mod spec;
 pub mod suggest;
 
-pub use args::{Before, Ignored, Many, Optional, Or, Reader, Required, Setting, Switch};
+pub use args::{
+    Before, Flag, Ignored, LongEither, LongSetting, LongSwitch, Many, Optional, Or, Reader,
+    Required, Setting, Switch,
+};
 pub use caller::{About, Caller, OnlinePlayer, Sender};
 pub use fault::Fault;
 pub use kind::Kind;
@@ -114,7 +117,7 @@ pub trait App: Sized + 'static {
 /// the structure, its description `PARAMS` for [`Command::takes`] and `read`, which fills it.
 ///
 /// The forms are [`Required`], [`Optional`], [`Or`], [`Preset`], [`Many`], [`Switch`], [`Setting`],
-/// [`Ignored`] and [`Before`], which stands in front of the command; what they take is a [`Kind`].
+/// [`LongSwitch`], [`LongSetting`], [`LongEither`], [`Ignored`] and [`Before`], which stands in front of the command; what they take is a [`Kind`].
 ///
 /// ```
 /// use soulkit::arguments;

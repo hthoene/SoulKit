@@ -6,7 +6,7 @@ use std::fmt::{Debug, Formatter, Write as _};
 use std::marker::PhantomData;
 
 use super::App;
-use super::args::{Optional, Param, Role};
+use super::args::{Flag, Optional, Param, Role};
 use super::caller::Caller;
 use super::kind::Whole;
 use super::run::{Outcome, Run};
@@ -114,7 +114,8 @@ pub struct Command<A: App, R: 'static = Run<A>> {
     pub asks_itself: bool,
     /// Who can use it.
     pub sender: SenderKind,
-    /// The beginning of its text keys: `<text>.help`, and `<text>.flag-a` for each flag.
+    /// The beginning of its text keys: `<text>.help`, and `<text>.flag-a` or
+    /// `<text>.flag-word` for each flag.
     pub text: &'static str,
     /// Its arguments, declared with [`arguments!`](crate::arguments).
     pub params: &'static [Param<A>],
@@ -202,7 +203,8 @@ impl<A: App, R> Command<A, R> {
         self
     }
 
-    /// The beginning of its text keys: `<text>.help`, and `<text>.flag-a` for each flag.
+    /// The beginning of its text keys: `<text>.help`, and `<text>.flag-a` or
+    /// `<text>.flag-word` for each flag.
     #[must_use]
     pub const fn text(mut self, text: &'static str) -> Self {
         self.text = text;
@@ -296,8 +298,9 @@ impl<A: App, R> Command<A, R> {
                     write!(usage, " [{name}={text}]")
                 }
                 Role::Many => write!(usage, " [{name}…]"),
-                Role::Switch(letter) => write!(usage, " [-{letter}]"),
-                Role::Setting(letter) => write!(usage, " [-{letter} <{name}>]"),
+                Role::Switch(flag) => write!(usage, " [{flag}]"),
+                Role::Setting(flag) => write!(usage, " [{flag} <{name}>]"),
+                Role::Either(flag) => write!(usage, " [{flag} [{name}]]"),
                 Role::Ignored(_) | Role::Before => Ok(()),
             };
         }
@@ -310,8 +313,8 @@ impl<A: App, R> Command<A, R> {
     }
 
     /// What a flag does.
-    pub fn flag_help(&self, letter: char) -> Message {
-        Message::new(format!("{}.flag-{letter}", self.text))
+    pub fn flag_help(&self, flag: Flag) -> Message {
+        Message::new(format!("{}.flag-{}", self.text, flag.key()))
     }
 
     /// Whether a sender with these permissions sees it in lists. Commands that ask for their
@@ -564,7 +567,10 @@ mod tests {
             (Some(&GROUP), SenderKind::Player)
         );
         assert!(BUILT.is_shown(|_| false));
-        assert_eq!(BUILT.flag_help('t'), Message::new("x.a.flag-t"));
+        assert_eq!(
+            BUILT.flag_help(Flag::letter('t')),
+            Message::new("x.a.flag-t")
+        );
         assert!(BUILT.is_called("//c") && !BUILT.is_called("plain"));
     }
 

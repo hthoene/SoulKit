@@ -3,7 +3,8 @@
 //! They are declared with [`arguments!`](crate::arguments).
 
 use std::borrow::Cow;
-use std::fmt::Debug;
+use std::fmt::{self, Debug, Display};
+use std::ops::Range;
 
 use super::App;
 use super::caller::Caller;
@@ -77,28 +78,76 @@ pub enum Role {
     Default(&'static str),
     /// Any number of pieces from its place on.
     Many,
-    /// Anywhere, as a flag with this letter.
-    Switch(char),
-    /// Anywhere, behind a flag with this letter.
-    Setting(char),
+    /// Anywhere, as this flag.
+    Switch(Flag),
+    /// Anywhere, behind this flag.
+    Setting(Flag),
+    /// Anywhere, as this flag, with a value behind it or without.
+    Either(Flag),
     /// A flag that no longer does anything.
-    Ignored(char),
+    Ignored(Flag),
     /// In front of the command's name, if at all.
     Before,
 }
 
+/// How a flag is typed: `-p`, `--page`, or both. One of them is there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Flag {
+    /// Its word, without the dashes.
+    pub word: Option<&'static str>,
+    /// Its letter.
+    pub letter: Option<char>,
+}
+
+impl Flag {
+    /// A flag with only a letter.
+    pub const fn letter(letter: char) -> Self {
+        Self {
+            word: None,
+            letter: Some(letter),
+        }
+    }
+
+    /// Both ways to type it, the word first.
+    pub fn typed(self) -> impl Iterator<Item = String> {
+        let word = self.word.map(|word| format!("--{word}"));
+        word.into_iter()
+            .chain(self.letter.map(|letter| format!("-{letter}")))
+    }
+
+    /// What the key of its text ends with: the word, or else the letter.
+    pub fn key(self) -> String {
+        let letter = || self.letter.map(String::from).unwrap_or_default();
+        self.word.map_or_else(letter, str::to_owned)
+    }
+}
+
+/// The way to type it that says more.
+impl Display for Flag {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.typed().next().unwrap_or_default())
+    }
+}
+
 impl Role {
-    /// The letter of a flag.
-    pub const fn letter(self) -> Option<char> {
+    /// How a flag is typed.
+    pub const fn flag(self) -> Option<Flag> {
         match self {
-            Self::Switch(letter) | Self::Setting(letter) | Self::Ignored(letter) => Some(letter),
+            Self::Switch(flag) | Self::Setting(flag) | Self::Either(flag) | Self::Ignored(flag) => {
+                Some(flag)
+            }
             _ => None,
         }
     }
 
+    /// Whether a value may stand behind the flag.
+    const fn takes_value(self) -> bool {
+        matches!(self, Self::Setting(_) | Self::Either(_))
+    }
+
     /// Whether it stands behind the command's name in an order.
     pub(super) const fn has_place(self) -> bool {
-        self.letter().is_none() && !matches!(self, Self::Before)
+        self.flag().is_none() && !matches!(self, Self::Before)
     }
 }
 
@@ -133,6 +182,39 @@ pub struct Switch(pub char);
 /// A flag with a value behind it.
 #[derive(Debug)]
 pub struct Setting<K>(pub char, pub K);
+/// A flag with a word, and perhaps a letter as well: `--raw`. In a command that has one, `--` in
+/// front of a word always begins a flag.
+///
+/// ```
+/// use soulkit::arguments;
+/// use soulkit::command::kind::{PAGE, Word};
+/// use soulkit::command::{App, LongEither, LongSetting, LongSwitch};
+///
+/// struct Zoo;
+/// impl App for Zoo {
+///     type Own = ();
+///     type Effect = ();
+/// }
+///
+/// arguments! {
+///     struct Input for Zoo {
+///         raw: bool = LongSwitch("raw", None),
+///         page: Option<usize> = LongSetting("page", Some('p'), PAGE),
+///         // `None` without the flag, `Some(None)` with nothing behind it.
+///         evacuate: Option<Option<String>> = LongEither("evacuate", None, Word),
+///     }
+/// }
+/// assert_eq!(Input::PARAMS.len(), 3);
+/// ```
+#[derive(Debug)]
+pub struct LongSwitch(pub &'static str, pub Option<char>);
+/// The same with a value behind it: `--page <page>`.
+#[derive(Debug)]
+pub struct LongSetting<K>(pub &'static str, pub Option<char>, pub K);
+/// The same with a value that may be left out: `--seed [seed]`. Whatever stands behind it is the
+/// value, unless it is a flag.
+#[derive(Debug)]
+pub struct LongEither<K>(pub &'static str, pub Option<char>, pub K);
 /// A flag of older versions: accepted, without effect.
 #[derive(Debug)]
 pub struct Ignored(pub char);
@@ -286,7 +368,7 @@ impl<A: App, K: Kind<A>> Form<A> for Many<K> {
 
 impl<A: App> Shape<A> for Switch {
     fn role(&self) -> Role {
-        Role::Switch(self.0)
+        Role::Switch(Flag::letter(self.0))
     }
     fn kind(&self) -> Option<&dyn AnyKind<A>> {
         None
@@ -307,7 +389,7 @@ impl<A: App> Form<A> for Switch {
 
 impl<A: App, K: Kind<A>> Shape<A> for Setting<K> {
     fn role(&self) -> Role {
-        Role::Setting(self.0)
+        Role::Setting(Flag::letter(self.0))
     }
     fn kind(&self) -> Option<&dyn AnyKind<A>> {
         Some(&self.1)
@@ -329,9 +411,87 @@ impl<A: App, K: Kind<A>> Form<A> for Setting<K> {
     }
 }
 
+impl<A: App> Shape<A> for LongSwitch {
+    fn role(&self) -> Role {
+        Role::Switch(long(self.0, self.1))
+    }
+    fn kind(&self) -> Option<&dyn AnyKind<A>> {
+        None
+    }
+}
+
+impl<A: App> Form<A> for LongSwitch {
+    type Out = bool;
+
+    fn read(
+        &self,
+        given: &mut dyn Iterator<Item = Token<'_>>,
+        _: &dyn Caller<A>,
+    ) -> Result<bool, Fault> {
+        Ok(given.next().is_some())
+    }
+}
+
+impl<A: App, K: Kind<A>> Shape<A> for LongSetting<K> {
+    fn role(&self) -> Role {
+        Role::Setting(long(self.0, self.1))
+    }
+    fn kind(&self) -> Option<&dyn AnyKind<A>> {
+        Some(&self.2)
+    }
+}
+
+impl<A: App, K: Kind<A>> Form<A> for LongSetting<K> {
+    type Out = Option<K::Value>;
+
+    fn read(
+        &self,
+        given: &mut dyn Iterator<Item = Token<'_>>,
+        caller: &dyn Caller<A>,
+    ) -> Result<Self::Out, Fault> {
+        given
+            .next()
+            .map(|token| parse(&self.2, &token, caller))
+            .transpose()
+    }
+}
+
+impl<A: App, K: Kind<A>> Shape<A> for LongEither<K> {
+    fn role(&self) -> Role {
+        Role::Either(long(self.0, self.1))
+    }
+    fn kind(&self) -> Option<&dyn AnyKind<A>> {
+        Some(&self.2)
+    }
+}
+
+impl<A: App, K: Kind<A>> Form<A> for LongEither<K> {
+    type Out = Option<Option<K::Value>>;
+
+    fn read(
+        &self,
+        given: &mut dyn Iterator<Item = Token<'_>>,
+        caller: &dyn Caller<A>,
+    ) -> Result<Self::Out, Fault> {
+        // The flag itself comes first.
+        if given.next().is_none() {
+            return Ok(None);
+        }
+        let value = given.next().map(|token| parse(&self.2, &token, caller));
+        value.transpose().map(Some)
+    }
+}
+
+const fn long(word: &'static str, letter: Option<char>) -> Flag {
+    Flag {
+        word: Some(word),
+        letter,
+    }
+}
+
 impl<A: App> Shape<A> for Ignored {
     fn role(&self) -> Role {
-        Role::Ignored(self.0)
+        Role::Ignored(Flag::letter(self.0))
     }
     fn kind(&self) -> Option<&dyn AnyKind<A>> {
         None
@@ -353,7 +513,7 @@ pub struct Assigned<'a> {
     given: Vec<(usize, Token<'a>)>,
     /// The first argument with a place of its own that can still get a piece.
     pub(super) next: usize,
-    /// The flag whose value has to come next.
+    /// The flag whose value comes next.
     pub(super) awaiting: Option<usize>,
     /// The argument that takes the rest of the line, and where that starts.
     pub(super) rest: Option<(usize, usize)>,
@@ -369,6 +529,13 @@ impl<'a> Assigned<'a> {
     ) -> impl Iterator<Item = (&'static str, Token<'a>)> {
         let given = self.given.iter();
         given.filter_map(|&(param, token)| Some((params.get(param)?.name, token)))
+    }
+
+    /// Notes a flag. That of a setting counts only with its value.
+    fn give_flag<A: App>(&mut self, params: &[Param<A>], param: usize, token: Token<'a>) {
+        if !matches!(params[param].shape.role(), Role::Setting(_)) {
+            self.given.push((param, token));
+        }
     }
 
     pub(super) fn has(&self, param: usize) -> bool {
@@ -405,12 +572,10 @@ impl<'a, A: App> Reader<'a, A> {
     ) -> Result<Self, Fault> {
         let tokens = split(line, A::BRACKETS);
         let assigned = assign(params, line, &tokens, 0, caller)?;
-        if let Some(letter) = assigned
-            .awaiting
-            .and_then(|flag| params[flag].shape.role().letter())
-        {
+        let awaiting = assigned.awaiting.map(|param| params[param].shape.role());
+        if let Some(Role::Setting(flag)) = awaiting {
             return Err(Fault::end(
-                Message::new("common.flag-value").arg(format!("-{letter}")),
+                Message::new("common.flag-value").arg(flag.to_string()),
             ));
         }
         for (index, param) in params.iter().enumerate() {
@@ -452,7 +617,8 @@ impl<'a, A: App> Reader<'a, A> {
     }
 }
 
-/// A valid line with another value for the argument `name`; `None` if there is no such argument.
+/// A valid line with another value for the argument `name`; `None` if there is no such argument, or
+/// if it is a flag that takes a value or none.
 pub fn with_value<A: App>(
     params: &[Param<A>],
     line: &str,
@@ -460,7 +626,7 @@ pub fn with_value<A: App>(
     caller: &dyn Caller<A>,
 ) -> Option<String> {
     let wanted = params.iter().position(|param| param.name == name)?;
-    if params[wanted].shape.role() == Role::Before {
+    if matches!(params[wanted].shape.role(), Role::Before | Role::Either(_)) {
         return None;
     }
     let tokens = split(line, A::BRACKETS);
@@ -487,7 +653,7 @@ pub fn with_value<A: App>(
 /// What a piece of a line is, seen from the flags.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Class {
-    /// `-a` or `-abc`.
+    /// `-a`, `-abc` or `--word`.
     Flags,
     /// The value of the flag before.
     Value(usize),
@@ -497,48 +663,90 @@ enum Class {
     Plain,
 }
 
-/// Whether a piece is made of flags. `-5` is a number and `-(x)` an expression.
-pub(super) fn is_flags(raw: &str) -> bool {
+/// Whether a piece is made of letters of flags. `-5` is a number and `-(x)` an expression.
+pub(super) fn is_letters(raw: &str) -> bool {
     raw.strip_prefix('-').is_some_and(|letters| {
         !letters.is_empty() && letters.bytes().all(|b| b.is_ascii_alphabetic())
     })
 }
 
-fn flag<A: App>(params: &[Param<A>], letter: char) -> Option<usize> {
-    params
-        .iter()
-        .position(|param| param.shape.role().letter() == Some(letter))
+/// Whether a piece is the word of a flag, for a command that has some.
+pub(super) fn is_word<A: App>(params: &[Param<A>], raw: &str) -> bool {
+    let word = raw.strip_prefix("--");
+    word.is_some_and(|word| word.starts_with(|first: char| first.is_ascii_alphabetic()))
+        && has_words(params)
 }
 
-/// The arguments whose values follow a piece made of flags.
-fn values<'a, A: App>(params: &'a [Param<A>], raw: &'a str) -> impl Iterator<Item = usize> + 'a {
-    raw.chars()
-        .skip(1)
-        .filter_map(|letter| flag(params, letter))
-        .filter(|&param| matches!(params[param].shape.role(), Role::Setting(_)))
+/// Whether a command has flags with words.
+pub(super) fn has_words<A: App>(params: &[Param<A>]) -> bool {
+    let mut flags = params.iter().filter_map(|param| param.shape.role().flag());
+    flags.any(|flag| flag.word.is_some())
 }
 
-fn classify<A: App>(params: &[Param<A>], tokens: &[Token<'_>]) -> Vec<Class> {
+/// The flags a piece is made of, each with its place in it and its argument, if the command has
+/// such a flag. Nothing if it is no such piece.
+fn flags<A: App>(params: &[Param<A>], raw: &str) -> Vec<(Range<usize>, Option<usize>)> {
+    let find = |is_it: &dyn Fn(Flag) -> bool| {
+        let mut params = params.iter();
+        params.position(|param| param.shape.role().flag().is_some_and(is_it))
+    };
+    if is_word(params, raw) {
+        let is_it = |flag: Flag| flag.word == raw.get(2..);
+        return vec![(0..raw.len(), find(&is_it))];
+    }
+    if !is_letters(raw) {
+        return Vec::new();
+    }
+    let letters = raw.char_indices().skip(1);
+    letters
+        .map(|(at, letter)| (at..at + 1, find(&|flag| flag.letter == Some(letter))))
+        .collect()
+}
+
+/// The arguments whose values can follow a piece made of flags, the last one first.
+fn values<A: App>(params: &[Param<A>], raw: &str) -> Vec<usize> {
+    let flags = flags(params, raw).into_iter().rev();
+    flags
+        .filter_map(|(_, param)| param)
+        .filter(|&param| params[param].shape.role().takes_value())
+        .collect()
+}
+
+/// The argument a piece is the value of, if one is awaited. A flag is never the value of one that
+/// does without.
+fn awaited<A: App>(params: &[Param<A>], raw: &str, awaited: &mut Vec<usize>) -> Option<usize> {
+    let is_flag = is_letters(raw) || raw == "--" || is_word(params, raw);
+    while let Some(param) = awaited.pop() {
+        if !is_flag || matches!(params[param].shape.role(), Role::Setting(_)) {
+            return Some(param);
+        }
+    }
+    None
+}
+
+/// What each piece is, and the flag whose value would come next.
+fn classify<A: App>(params: &[Param<A>], tokens: &[Token<'_>]) -> (Vec<Class>, Option<usize>) {
     let mut classes = Vec::with_capacity(tokens.len());
-    let mut awaited: Vec<usize> = Vec::new();
+    let mut waiting: Vec<usize> = Vec::new();
     let mut ended = false;
     for token in tokens {
-        classes.push(if let Some(param) = awaited.pop() {
-            Class::Value(param)
-        } else if ended {
-            Class::Plain
-        } else if token.raw == "--" {
-            ended = true;
-            Class::End
-        } else if is_flags(token.raw) {
-            awaited.extend(values(params, token.raw));
-            awaited.reverse();
-            Class::Flags
-        } else {
-            Class::Plain
-        });
+        classes.push(
+            if let Some(param) = awaited(params, token.raw, &mut waiting) {
+                Class::Value(param)
+            } else if ended {
+                Class::Plain
+            } else if token.raw == "--" {
+                ended = true;
+                Class::End
+            } else if is_letters(token.raw) || is_word(params, token.raw) {
+                waiting = values(params, token.raw);
+                Class::Flags
+            } else {
+                Class::Plain
+            },
+        );
     }
-    classes
+    (classes, waiting.pop())
 }
 
 /// Gives every piece to an argument. `coming` more pieces are expected behind them.
@@ -549,7 +757,7 @@ pub(super) fn assign<'a, A: App>(
     coming: usize,
     caller: &dyn Caller<A>,
 ) -> Result<Assigned<'a>, Fault> {
-    let classes = classify(params, tokens);
+    let (classes, awaiting) = classify(params, tokens);
     let mut left = coming + classes.iter().filter(|&&c| c == Class::Plain).count();
     let mut out = Assigned {
         given: Vec::with_capacity(tokens.len()),
@@ -558,27 +766,26 @@ pub(super) fn assign<'a, A: App>(
         rest: None,
         ended: false,
     };
-    let mut awaited = Vec::new();
     for (index, (token, class)) in tokens.iter().zip(classes).enumerate() {
         match class {
             Class::End => out.ended = true,
             Class::Value(param) => {
                 check_closed(token)?;
-                awaited.retain(|&other| other != param);
                 out.given.push((param, *token));
             }
             Class::Flags => {
-                for (at, letter) in token.raw.char_indices().skip(1) {
-                    let Some(param) = flag(params, letter) else {
-                        let at = token.start + at;
-                        let what = Message::new("common.unknown-flag").arg(format!("-{letter}"));
-                        return Err(Fault::new(at..at + 1, what));
+                for (at, param) in flags(params, token.raw) {
+                    let Some(param) = param else {
+                        let typed = token.raw[at.clone()].trim_start_matches('-');
+                        let dashes = if at.len() == 1 { "-" } else { "--" };
+                        let what =
+                            Message::new("common.unknown-flag").arg(format!("{dashes}{typed}"));
+                        return Err(Fault::new(
+                            token.start + at.start..token.start + at.end,
+                            what,
+                        ));
                     };
-                    if matches!(params[param].shape.role(), Role::Setting(_)) {
-                        awaited.push(param);
-                    } else {
-                        out.given.push((param, *token));
-                    }
+                    out.give_flag(params, param, *token);
                 }
             }
             Class::Plain => {
@@ -600,7 +807,7 @@ pub(super) fn assign<'a, A: App>(
             }
         }
     }
-    out.awaiting = awaited.first().copied();
+    out.awaiting = awaiting;
     Ok(out)
 }
 
@@ -666,15 +873,15 @@ fn take_rest<'a, A: App>(
 ) {
     let Some(first) = tokens.first() else { return };
     let text = &line[first.start..];
-    let flags = if rest == Rest::ButFlags && !out.ended {
+    let end_of_text = if rest == Rest::ButFlags && !out.ended {
         flags_at_the_end(params, text, tokens, param)
     } else {
         tokens.len()
     };
-    let end = tokens[flags - 1].end();
+    let end = tokens[end_of_text - 1].end();
     out.given.push((
         param,
-        if flags == 1 && rest == Rest::ButFlags && first.open.is_none() {
+        if end_of_text == 1 && rest == Rest::ButFlags && first.open.is_none() {
             *first
         } else {
             Token {
@@ -686,20 +893,26 @@ fn take_rest<'a, A: App>(
             }
         },
     ));
-    let mut awaited: Vec<usize> = Vec::new();
-    for token in &tokens[flags..] {
-        if let Some(param) = awaited.pop() {
+    let mut waiting: Vec<usize> = Vec::new();
+    for token in &tokens[end_of_text..] {
+        if let Some(param) = awaited(params, token.raw, &mut waiting) {
             out.given.push((param, *token));
             continue;
         }
-        for param in token.raw.chars().skip(1).filter_map(|l| flag(params, l)) {
-            if !matches!(params[param].shape.role(), Role::Setting(_)) {
-                out.given.push((param, *token));
+        for (_, param) in flags(params, token.raw) {
+            if let Some(param) = param {
+                out.give_flag(params, param, *token);
             }
         }
-        awaited.extend(values(params, token.raw));
-        awaited.reverse();
+        waiting = values(params, token.raw);
     }
+    out.awaiting = waiting.pop();
+}
+
+/// How many values have to follow a piece made of flags.
+fn waiting_settings<A: App>(params: &[Param<A>], raw: &str) -> usize {
+    let is_setting = |param: &&usize| matches!(params[**param].shape.role(), Role::Setting(_));
+    values(params, raw).iter().filter(is_setting).count()
 }
 
 /// From which piece on, but never the first, there are only flags and their values.
@@ -710,21 +923,31 @@ fn flags_at_the_end<A: App>(
     param: usize,
 ) -> usize {
     let kind = params[param].shape.kind();
+    let keeps = |raw: &str, at: &Range<usize>| {
+        let letter = raw[at.clone()].chars().next().filter(|_| at.len() == 1);
+        let kept = letter.and_then(|letter| Some(kind?.keeps_flag(text, letter)));
+        kept.unwrap_or(false)
+    };
     let ours = |raw: &str| {
-        is_flags(raw)
-            && raw.chars().skip(1).all(|letter| {
-                flag(params, letter).is_some()
-                    && !kind.is_some_and(|kind| kind.keeps_flag(text, letter))
-            })
+        let flags = flags(params, raw);
+        let mut all = flags.iter();
+        !flags.is_empty() && all.all(|(at, param)| param.is_some() && !keeps(raw, at))
+    };
+    // How many pieces behind it are its values.
+    let behind = |index: usize| {
+        let mut waiting = values(params, tokens[index].raw);
+        let next = tokens[index + 1..].iter();
+        next.take_while(|token| awaited(params, token.raw, &mut waiting).is_some())
+            .count()
+            .max(waiting_settings(params, tokens[index].raw))
     };
     // From the back: whether everything from a piece on is flags.
     let mut only_flags = vec![false; tokens.len() + 1];
     only_flags[tokens.len()] = true;
     for index in (1..tokens.len()).rev() {
-        let raw = tokens[index].raw;
-        only_flags[index] = ours(raw) && {
-            let behind = index + 1 + values(params, raw).count();
-            only_flags.get(behind).copied().unwrap_or(false)
+        only_flags[index] = ours(tokens[index].raw) && {
+            let next = index + 1 + behind(index);
+            only_flags.get(next).copied().unwrap_or(false)
         };
     }
     only_flags
@@ -790,6 +1013,46 @@ mod tests {
         }
         assert_eq!(set("-- -a"), r#""-a" 1 None false false ()"#);
         assert_eq!(set("-5"), r#""-5" 1 None false false ()"#);
+    }
+
+    fn regen(line: &str) -> String {
+        shown!(line, {
+            world: String = Required(Word),
+            title: Option<String> = Optional(Words),
+            raw: bool = LongSwitch("raw", None),
+            page: Option<usize> = LongSetting("page", Some('p'), PAGE),
+            seed: Option<Option<i32>> = LongEither("seed", Some('s'), Whole(-9, 9)),
+        })
+    }
+
+    #[test]
+    fn flags_with_words_stand_anywhere() {
+        assert_eq!(regen("a"), r#""a" None false None None"#);
+        assert_eq!(regen("--raw a --page 2"), r#""a" None true Some(2) None"#);
+        assert_eq!(regen("-p 2 a --raw"), r#""a" None true Some(2) None"#);
+        assert_eq!(
+            regen("a b c --seed -5 --raw"),
+            r#""a" Some("b c") true None Some(Some(-5))"#
+        );
+        assert_eq!(
+            regen("a b --seed --page 3"),
+            r#""a" Some("b") false Some(3) Some(None)"#
+        );
+        assert_eq!(regen("a b -s"), r#""a" Some("b") false None Some(None)"#);
+        assert_eq!(
+            regen("-sp 3 4 a"),
+            r#""a" None false Some(4) Some(Some(3))"#
+        );
+        assert_eq!(regen("-- --raw"), r#""--raw" None false None None"#);
+    }
+
+    #[test]
+    fn faults_of_flags_with_words_name_their_place() {
+        assert_eq!(regen("a --rw"), "common.unknown-flag |a --rw<");
+        assert_eq!(regen("a --page"), "common.flag-value |a --page<");
+        assert_eq!(regen("--seed x a"), "common.not-whole |--seed x< a");
+        // Without such flags it is a text like others.
+        assert_eq!(set("--raw"), r#""--raw" 1 None false false ()"#);
     }
 
     #[test]

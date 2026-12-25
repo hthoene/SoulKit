@@ -4,6 +4,8 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- Flags can have a word, with a letter or without: `LongSwitch` for `--raw`, `LongSetting` for `--page <page>`, `LongEither` for `--seed [seed]`, whose value may be left out. Suggestions, usage, help and reference show the word. In commands without such flags `--word` stays a text.
+- **Breaking for whoever reads descriptions of commands:** the flags of `Role` are a `Flag` with word and letter instead of a letter, `Role::flag` replaces `Role::letter`, and `Command::flag_help` takes a `Flag`.
 - An event with lines of `key=value` can be told with fields as well, under a second name, so that plugins in Java and other languages hear it: `Event::and_fields` gives the name, `soulkit_server::api::BothForms` tells both, `Kit::asks` does it for what commands ask other plugins. The reference describes the one with fields.
 - `Event` is `Copy`, and `Event::read` reads the lines of one.
 - New shared file `scripts/java.py`: the Open Bukkit Layer and the jar of an example in Java, for trials on real servers. `scripts/interface.py` needs only `JAVA_HOME` for its plugin in Java now.

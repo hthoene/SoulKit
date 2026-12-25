@@ -8,6 +8,9 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - Wind asks for each candle it puts out on its own, with `Action::Explode` as before and the candle in `Case::what`. A policy that does not look at it answers as before. `Catalog::is_candle` tells candles.
 - Whoever may not ride on is not put down beyond the border in a WASM build either: the server sets riders down beside their vehicle at once, without telling the plugin whose call it was.
 - The effects somebody has are read with the call for them (`soulshale.entities` 1.34) and no longer out of the data of the whole player.
+- Behind an optional argument that stands before several required ones, such as `[world] <action> <property>`, suggestions are those of the next one instead of the one after it.
+- Flags can have a word, with a letter or without: `LongSwitch` for `--raw`, `LongSetting` for `--page <page>`, `LongEither` for `--seed [seed]`, whose value may be left out. Suggestions, usage, help and reference show the word. In commands without such flags `--word` stays a text.
+- **Breaking for whoever reads descriptions of commands:** the flags of `Role` are a `Flag` with word and letter instead of a letter, `Role::flag` replaces `Role::letter`, and `Command::flag_help` takes a `Flag`.
 - An event with lines of `key=value` can be told with fields as well, under a second name, so that plugins in Java and other languages hear it: `Event::and_fields` gives the name, `soulkit_server::api::BothForms` tells both, `Kit::asks` does it for what commands ask other plugins. The reference describes the one with fields.
 - `Event` is `Copy`, and `Event::read` reads the lines of one.
 - New shared file `scripts/java.py`: the Open Bukkit Layer and the jar of an example in Java, for trials on real servers. `scripts/interface.py` needs only `JAVA_HOME` for its plugin in Java now.
@@ -17,11 +20,13 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - A question can want a number of three digits that it shows: `Question::numbered`, with `Command::confirm_number` as the command that agrees. `Question::only` with `confirm::Whom` says which senders are asked at all.
 - **Breaking for whoever does without `Kit`:** `Outcome::Confirm` holds the number the sender has typed, `Waiting::take` takes it and answers with what they are told, and `Asked::drawn` gives a question its number before it is shown.
 - `Wake`, handlers that rest while nobody needs them, has moved from `soulkit-protect-server` to `soulkit-server`, for plugins that protect nothing. The old names stay.
+- New module `soulkit::price`: `Price` in items or money, and `Ledger`, which writes payments down before money moves, so that nobody pays twice or for nothing when the server is killed at any moment. `soulkit_server::Till` takes prices from players and gives back what comes to nothing, also after a crash. What it cannot decide is named on the console and kept in `payments-open.log`.
 - `State`, a state that is read without a lock and replaced as a whole, has moved from `soulkit-protect` to `soulkit` with the feature `state`, for plugins that protect nothing. The old names stay.
 - `Kit::also` gives a first word further names an admin has chosen, and `command::spec::name_also` does it without `Kit`.
-
 - New module `soulkit::folders`, with the feature `folders`, for whole folders of any size: `Work` copies, measures and deletes them piece by piece, so that the caller sets the speed, shows progress and can stop at any time; `rename`, `flush_rename` and `write` keep what they have done after a loss of power; `can_rename` tells whether two places lie on the same disk. Links are never followed. Where the disk can share content between files, a copy writes nothing. The feature brings the crate `rustix` along on Linux and macOS.
 - `testing::Tree` keeps folders in memory for tests of such work. It can be cut off at any change, `cut_everywhere` does so at each, and it knows what a killed program or a loss of power leaves behind.
+- New module `soulkit_server::travel`: `Travel` takes a player somewhere, and no tick waits for a chunk. The chunks are requested, a place is looked for in memory, and the player goes on playing until the step. A journey ends once, and `Journey::then` is told how: arrived, too long, replaced by another one, gone and more. `Journey::first` waits for something before it, such as a world that is loaded, and `Journey::last` right before the step, such as for a price.
+- New module `soulkit::place`: the nearest place somebody can arrive at, with room for the body and something to stand on. The blocks come from a trait, so it is tested without a server; `travel::Land` reads those of a world.
 
 ## 0.7.0 (2026-12-25)
 

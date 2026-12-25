@@ -66,6 +66,7 @@ flowchart TD
 |---|---|---|---|
 | `pos` | `BlockPos`, `SectionPos`, `ChunkPos`, `BlockIndex`, `BlockBox` | SoulEdit `core::common::pos` | always |
 | `polygon` | ground plan of a polygon: which blocks of a row lie inside | the edges and rows of SoulEdit's `shape::polygon`, without `BlockSet` | always |
+| `place` | the nearest place somebody can arrive at, over a trait for the blocks | SoulPlots `travel`, now also to the sides and with places that are safe | always |
 | `selection` | what a player has selected, as a text between plugins: read, written, and the request to set it | new, for SoulEdit and SoulGuard | always |
 | `message` | `Message`, `Tone`, `Click`; `Text` for crates that only name a key | SoulEdit `message`, `shared::Text` | always |
 | `palette` | `Color`, `Style`, `Palette`: how each `Tone` looks | the one look of all plugins | always |
@@ -73,6 +74,7 @@ flowchart TD
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
 | `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
 | `folders` | copy, measure and delete whole folders piece by piece, rename them, write a small file, all so that a crash at any moment leaves something that can be told apart; `Disk`, the calls it is made of, for the machine or for tests | new, for plugins that manage worlds | `folders` |
+| `price` | `Price`, items or money; `Ledger`, which writes payments down so that a crash at any moment costs nobody anything (6.1) | SoulPlots `payment`, written anew for any plugin with money | always |
 | `records` | a file with data of the plugin for each player: its states in memory and on disk, unknown fields | SoulEdit `session::store` without history and clipboard, written anew | always |
 | `report` | a file for whoever helps: versions, settings that differ, the last errors; no names, addresses and paths | SoulGuard `admin::report`; the errors are new, for SoulEdit and SoulGuard | `commands` and `config` |
 | `uuid` | UUIDs as texts, with and without hyphens | from `records` and the players of commands | always |
@@ -90,7 +92,9 @@ flowchart TD
 | `texts` | a `Message` as the server takes it, for players and for the console | SoulEdit `common::texts` |
 | `background` | workers with urgent work first; `Soon` for saving | SoulEdit `common::exec::background`; `Soon` is new |
 | `players` | `PlayerData`: the records of players who come, leave or are not in the game | SoulEdit `players`, without what is about editing |
+| `price` | `Till`: players pay with items or money and get back what comes to nothing (6.1) | new, for SoulWorlds and later SoulPlots |
 | `who` | what the server knows about whoever typed a command | SoulEdit `server` |
+| `travel` | `Travel`: a player goes somewhere, and no tick waits for a chunk | SoulPlots `travel` |
 | `trouble` | the last kinds of errors, for `report` | new |
 | `wake` | `Wake`: handlers that rest while nobody needs them, so that the server does not even build their events | `soulkit-protect-server`, which names it still |
 | `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
@@ -353,7 +357,7 @@ The library's own types work for every plugin: `impl<A: App> Kind<A> for Whole<T
 
 `Whole`, `Decimal`, `Choice`, `SWITCH`, `Word`, `Words`, `CommandLine`, `Radii`, `Coordinates`, `Offset`, `OneDirection`, `Directions`, `OneWorld`, `PAGE` as in SoulEdit; new: `OnePlayer`, an online player by name, with suggestions. SoulEdit looks it up by hand in `Call::whose`.
 
-Positions of an argument stay: `Required`, `Optional`, `Or`, `Preset`, `Many`, `Switch`, `Setting`, `Ignored`.
+Positions of an argument stay: `Required`, `Optional`, `Or`, `Preset`, `Many`, `Switch`, `Setting`, `Ignored`. Flags with a word are `LongSwitch`, `LongSetting` and `LongEither`, `--seed [seed]`, whose value may be left out; each can have a letter as well. Only in a command that has one does `--` in front of a word begin a flag.
 
 Since 0.1.11 also: `SomePlayers`, players by name or UUID who need not be in the game, several with commas, `*` for everybody if the command allows it. It gives names only. `PlayerNames::look_up` goes on at once if all of them are in the game, else in a job, where `Caller::find_player` asks the server and Mojang's service. One unknown name stops the whole command.
 
@@ -535,6 +539,38 @@ stateDiagram-v2
 
 *Decision: text between library and plugin.* `Record` reads and writes JSON as text instead of asking for serde's traits, so that no outside crate is part of the interface (1). It costs a second parsing of a small file, in the background, and only if it is not exactly what this version writes.
 
+**`Travel`: going somewhere.** SoulPlots takes players to plots, SoulWorlds to other worlds. Both want the same: nobody waits in a tick for a chunk, and the player goes on playing until the place is ready.
+
+```rust
+let travel = Travel::new();
+travel.load(load)?;                               // follows who leaves and who dies
+travel.go(Journey::new(player, goal)              // from any thread
+    .stand_still(secs(3))                         // the rest is there only if asked for
+    .at_most(secs(20))
+    .slow(move || above_hotbar(player))           // after half a second, then every two
+    .first(move |go| load_world(move || { go.on(); }))
+    .last(move |go| take_price(move |paid| if paid { go.on(); }))
+    .then(move |end| tell(player, end)));         // once, however it ends
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> Still: stand_still
+    [*] --> Waiting
+    Still --> Waiting: time is over
+    Waiting --> Over: first, chunks, place, last
+    Over --> [*]: Arrived, Refused
+    Still --> [*]: Moved
+    Waiting --> [*]: NoWorld, NoPlace, TooLong, Stopped
+```
+
+- **It ends once.** A table holds the latest journey of each player; whoever takes it out there tells `then`. So a second journey, leaving, dying, the time limit and a chunk that comes late cannot get in each other's way. From the moment a player is sent over, only the arrival or its refusal can end it, so a price is never given back to somebody who is about to arrive because time ran out.
+- **`Go`** is handed to `first` and `last`. `on` goes on and answers whether the journey is still there; dropped, it ends it. After `last` the place is looked for again, since a payment may take a while.
+- **Chunks** are held until the player is there, at most nine per journey. If the plugin has no holds left, the chunk is only requested; it stays for a moment then, too.
+- **`place`** in `soulkit` decides where one can be. `Land` gives it the blocks of a world, for a plugin that wants to check a place without a journey as well.
+- **No texts here:** each plugin says in its own words how it ended.
+- **Cost:** none while nobody travels, but for the two handlers. On the way one task looks each tick for the arrival, for some ticks.
+
 **Native and WASM.** One file, `target`, holds every difference:
 
 | | Native | WASM |
@@ -545,6 +581,21 @@ stateDiagram-v2
 | Entry points of the guest | not there | linked by `soulkit-server`; the plugin has no line for it **[T]** |
 
 `by_target(native, wasm)` is a `const fn` for the rare value a plugin itself wants to differ, such as SoulEdit's memory bound of 256 or 32 MiB. The compiler knows the result, so the other branch is not in the build.
+
+### 6.1 Prices
+
+Whoever pays gets what they have paid for, or keeps what they had, also when the server is killed in between. For that, the price and what it is for have to be saved together or be put right at the next start.
+
+| Paid with | For something in the player's own data: where they are, what they carry | For something the plugin keeps itself, such as a plot |
+|---|---|---|
+| Items | `Till::charge`: taken and noted in the player's data in one callback, so that no save comes between. After a crash both are as they were, or the note gives the items back | not offered, no user |
+| Money | `Till::charge`: written into the ledger first. `Paid::done` puts the number of the payment into the player's data, and the entry ends once that is on the disk | `Till::pay` or `begin`; then `done` once the plugin has saved, or `back`. `pending` names after a start what the plugin has to decide |
+
+**After a crash** nobody knows whether the plugin with the money has saved. The ledger has, for each open payment, what the accounts held before it. The payments of an account follow one another, so its balance fits after exactly one of them: all before it have taken place, none after it. What has moved without need goes back, and nobody is charged a second time. If the balance fits nowhere, or in several places with different results, nothing moves; the payment is named on the console and kept in `payments-open.log` for an admin.
+
+- **Where it cannot tell:** another plugin changes the same balance between the payment and the crash. Usually that fits nowhere and goes to the admin; if the sums happen to match, the result can be wrong. Only a number of the payment in the economy contract would rule that out.
+- **Items** count only without anything of their own, such as a name. They are taken from the inventory and the other hand, never from the armour. Who is dead or gone gets them back when they are there again.
+- **Threads:** items at the player's place, money and the file off the tick. The plugin looks every 15 seconds whether open payments are on the disk, and only while there are any.
 
 ---
 
@@ -561,6 +612,7 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 | `Background` | only SoulEdit uses it, but it is the part that hides the difference to WASM |
 | `Before`, names of several words, `SomePlayers`, `confirm`, `Named`, `Current::change` | SoulPlots needs all of them before its first command and is planned with them; the example is the second user |
 | `records`, `PlayerData` | SoulPlots keeps the switches of its players, grants and seen notices in it; the example is the second user, and SoulEdit's sessions can follow |
+| `place`, `Travel` | SoulPlots uses them, SoulWorlds is planned with them |
 | `polygon` | SoulEdit and SoulGuard must agree on every block of an edge, so there must be one version |
 | `folders` | a plugin that manages worlds needs it first. It is hard to get right, and other plugins delete and keep folders of worlds, too |
 | `Radii`, `Offset`, diagonal directions | come along with SoulEdit's argument types; leaving them out would split tested files |
@@ -572,7 +624,7 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 | **Data per player:** deleting what nobody has used for some days, a folder for each player instead of a file | SoulEdit, when its sessions move here | `Records` | SoulPlots needs neither: grants stay |
 | **Reading YAML** of another plugin | the first plugin that takes over settings | the plugin itself, or a feature of its own if a second one needs it | it brings an outside crate along |
 | **Renamed settings** | the first renamed setting | an option of an entry in `settings!` | nothing has been renamed |
-| Lengths of time (`3d12h`), sums of money | the first plugin with them | one `Kind` and one `Rule` each | no user |
+| Lengths of time (`3d12h`), sums of money typed or set | the first plugin with them | one `Kind` and one `Rule` each | no user |
 | Texts on hovering, titles, bars | the second plugin with them | fields of `Message`, functions of `Kit` | no user |
 | Other languages of the library's texts | when somebody translates them | `lang/<locale>.json` of the library | English only is a project rule |
 
@@ -583,7 +635,7 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 | | Reason |
 |---|---|
 | Tasks at a time or in intervals | `scheduler::run_on` and `every` of the SDK do it in one line |
-| Money, permission groups, placeholders, asking whether a place is protected | Soulshale has common contracts for them; a second layer would only hide them. Writing a plugin that protects is another matter (12). |
+| Keeping money, permission groups, placeholders, asking whether a place is protected | Soulshale has common contracts for them; a second layer would only hide them. That a payment survives a crash is not part of the contract, so it is here (6.1). Writing a plugin that protects is another matter (12). |
 | Menus, scoreboards, boss bars, items, packets | the SDK has them |
 | Databases | a plugin that needs one chooses it; storage in files covers our own |
 | Block states, sections, masks, patterns, NBT, schematics | SoulEdit's subject; if SoulPlots needs schematics, SoulEdit's core is the place |

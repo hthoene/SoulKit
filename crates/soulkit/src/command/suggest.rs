@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use super::App;
-use super::args::{Param, Role, assign, is_flags};
+use super::args::{Flag, Param, Role, assign, has_words, is_letters};
 use super::caller::Caller;
 use super::kind::Rest;
 use super::line::{Brackets, Token, split};
@@ -87,6 +87,19 @@ impl<'a> Offers<'a> {
     }
 }
 
+/// How a piece without anything but dashes and letters goes on to a flag: `--page` before its
+/// letter, which only goes on what has letters.
+fn continued(raw: &str, flag: Flag) -> Option<String> {
+    let word = flag.word.map(|word| format!("--{word}"));
+    let word = word.filter(|word| word.starts_with(raw));
+    let start = if raw.is_empty() { "-" } else { raw };
+    let letter = flag.letter.filter(|letter| {
+        let has_word = flag.word.is_some() && !is_letters(raw);
+        !has_word && !raw.starts_with("--") && !raw.contains(*letter)
+    });
+    word.or_else(|| letter.map(|letter| format!("{start}{letter}")))
+}
+
 /// Whether a player has begun with a quote, which is not part of the text yet.
 fn is_begun(token: &Token<'_>) -> bool {
     token.open == Some(token.start) && token.raw.starts_with(['"', '\''])
@@ -168,20 +181,27 @@ fn suggest_behind<A: App>(
     let mut offers = Offers::new(&typed, earlier());
     let mut rest = false;
     let mut flags = Vec::new();
-    if let Some(param) = before.awaiting {
-        if let Some(kind) = kind(param) {
-            kind.suggest(caller, &mut offers);
-        }
-    } else {
-        let dash = current.raw == "-" || is_flags(current.raw);
+    let is_word = current.raw.starts_with("--") && has_words(params);
+    let dash = current.raw == "-" || is_letters(current.raw) || is_word;
+    let must_come = |param: usize| matches!(params[param].shape.role(), Role::Setting(_));
+    let awaiting = before
+        .awaiting
+        .filter(|&param| !dash || before.ended || must_come(param));
+    if let Some(param) = awaiting
+        && let Some(kind) = kind(param)
+    {
+        kind.suggest(caller, &mut offers);
+    }
+    // Behind a flag that does without a value, something else can come as well.
+    if !awaiting.is_some_and(must_come) {
         if !before.ended && (dash || current.raw.is_empty()) {
-            let start = if dash { current.raw } else { "-" };
             for (index, param) in params.iter().enumerate() {
-                if let Role::Switch(letter) | Role::Setting(letter) = param.shape.role()
+                if let Role::Switch(flag) | Role::Setting(flag) | Role::Either(flag) =
+                    param.shape.role()
                     && !before.has(index)
-                    && !current.raw.contains(letter)
+                    && let Some(text) = continued(current.raw, flag)
                 {
-                    flags.push((current.start, format!("{start}{letter}")));
+                    flags.push((current.start, text));
                 }
             }
         }
@@ -340,7 +360,9 @@ fn collect(line: &str, found: Vec<(usize, String)>) -> Suggestions {
 
 #[cfg(test)]
 mod tests {
-    use super::super::args::{Ignored, Optional, Or, Required, Setting, Switch};
+    use super::super::args::{
+        Ignored, LongEither, LongSetting, LongSwitch, Optional, Or, Required, Setting, Switch,
+    };
     use super::super::bare::Bare;
     use super::super::direction::Direction;
     use super::super::kind::{
@@ -402,6 +424,49 @@ mod tests {
         assert_eq!(lines("-c "), ["-c 10,64,-5", "-c ~,~,~"]);
         assert_eq!(lines("-w neth"), ["-w minecraft:the_nether"]);
         assert_eq!(lines("on -- -"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn flags_with_words_are_offered_by_their_word() {
+        arguments! {
+            #[allow(dead_code, reason = "only the description is used")]
+            struct Regen for Bare {
+                on: bool = Required(SWITCH),
+                raw: bool = LongSwitch("raw", None),
+                size: Option<Option<bool>> = LongEither("size", Some('s'), Choice(&[(&["big"], true)])),
+                page: Option<bool> = LongSetting("page", Some('p'), SWITCH),
+                air: bool = Switch('a'),
+            }
+        }
+        let texts = |line| suggest(Regen::PARAMS, line, &Somebody::player("")).texts;
+        let all = ["--raw", "--size", "--page", "-a"];
+        assert_eq!(texts("on "), all);
+        assert_eq!(texts("on -"), all);
+        assert_eq!(texts("on --"), all[..3]);
+        assert_eq!(texts("on --p"), ["--page"]);
+        assert_eq!(texts("on -a"), ["-as", "-ap"]);
+        assert_eq!(texts("--page "), ["on", "off"]);
+        assert_eq!(texts("on --size "), ["big", "--raw", "--page", "-a"]);
+        assert_eq!(texts("on --size b"), ["big"]);
+        assert_eq!(texts("on --size --r"), ["--raw"]);
+        assert_eq!(texts("--size o"), ["on", "off"]);
+    }
+
+    #[test]
+    fn an_optional_argument_keeps_its_text_before_required_ones() {
+        arguments! {
+            #[allow(dead_code, reason = "only the description is used")]
+            struct Change for Bare {
+                size: Option<u8> = Optional(Choice(&[(&["small"], 1)])),
+                action: u8 = Required(Choice(&[(&["set"], 1), (&["reset"], 2)])),
+                on: bool = Required(SWITCH),
+            }
+        }
+        let texts = |line| suggest(Change::PARAMS, line, &Somebody::player("")).texts;
+        assert_eq!(texts(""), ["small", "set", "reset"]);
+        assert_eq!(texts("small "), ["set", "reset"]);
+        assert_eq!(texts("set "), ["on", "off"]);
+        assert_eq!(texts("small set "), ["on", "off"]);
     }
 
     #[test]

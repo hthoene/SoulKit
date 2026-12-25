@@ -4,6 +4,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- **Functions for agents can say which field names a world:** `tools::WorldName` in what a function takes, `Schema::worlds` for the reader, who can check it against the worlds an agent may touch. The agreement `<plugin>:tools` is version 1.2 with this.
 - **Pages for a panel, as a draft:** [docs/panel.md](docs/panel.md) holds the agreement `<plugin>:panel`, version 0.1, by which a plugin in any language shows and changes its settings and contents in a panel. New module `soulkit_api::panel`: descriptions made with builders (`Block`, `Shape`, `PageInfo`), requests and answers, `Reader` for whoever asks, and `testing::Trial`, a panel for tests that finds what does not keep to the agreement. `scripts/interface-lock` lets the interface only grow.
 - `Current::apply` changes settings by their keys, all or none, with a check under the lock that sees them as they are in force and in the file; `try_apply` only says what would happen, and `Current::settings` lists them all.
 - `Reason` has the words `not-understood`, `invalid`, `busy` and `not-saved`, and a `Version` up to 64 letters instead of 32.

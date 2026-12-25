@@ -2,11 +2,11 @@
 
 A plugin can offer functions that programs understand without knowing the plugin: each says in words what it is for, and as a JSON Schema what it takes and answers. A plugin that connects AI agents to the server finds them and passes them on; a panel or a console could do the same. Nobody has to know the other one, and without a reader nothing happens.
 
-This page is the agreement, **version 1.1**. It stands on [the functions plugins call of each other](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-calls.md) and nothing else, so it can be followed in any language. In Rust, `soulkit_api::tools` does all of it.
+This page is the agreement, **version 1.2**. It stands on [the functions plugins call of each other](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-calls.md) and nothing else, so it can be followed in any language. In Rust, `soulkit_api::tools` does all of it.
 
 ## In short
 
-1. The plugin `shop` offers an interface `shop:tools` in version `1.1`.
+1. The plugin `shop` offers an interface `shop:tools` in version `1.2`.
 2. Its function `describe` lists the others. It takes nothing and is open.
 3. Each listed function is a function of the same interface, under the same name.
 4. What changes something is **restricted**, never open.
@@ -72,6 +72,8 @@ The whole answer has at most 64 kB. The reader passes over fields it does not kn
 
 **Schemas.** `input` and `output` are of the type `object`, at most 16 levels deep. Fields have names of `A-Z`, `a-z`, `0-9`, `_`, `.`, `-`, those of `input` without `_` in front. Read are `type`, `properties`, `required`, `additionalProperties`, `items`, `enum`, `minimum`, `maximum`, `minItems`, `maxItems`, `minLength`, `maxLength` and `contentEncoding: base64` for bytes; `title`, `description`, `default`, `examples`, `format` and the like are passed on. Not allowed are `$ref`, `anyOf`, `oneOf`, `allOf`, `not`, `const` and other words that choose between schemas: the programs of some agents cannot read them. A field that is not in `properties` is a mistake unless `additionalProperties` allows it.
 
+**Worlds.** A field at the top of `input` that names a world has `"format": "world"`. A reader that lets an agent into some worlds only looks at these fields before the call, and can put the id of the world in place of its name. It cannot see a world that is named in any other way, so a function says in its answer which world it took if the field was missing.
+
 ## Open or restricted
 
 | | Offered as |
@@ -136,7 +138,7 @@ An event that tells the end, as other interfaces have one, is not needed: a read
 
 The reader looks through the interfaces of all plugins when it starts, and listens for `PLUGIN_API_ADDED` and `PLUGIN_API_REMOVED`. A plugin that is reloaded offers its interface again and is asked again. The description must not change in between: whoever has other functions offers the interface anew.
 
-A later version `1.x` only adds to this. Version 1.1 added orders; a plugin of version 1.0 is read as before. A version `2.0` would be an interface beside this one.
+A later version `1.x` only adds to this. Version 1.1 added orders and 1.2 the format `world`; a plugin of an earlier version is read as before. A version `2.0` would be an interface beside this one.
 
 ## In Rust
 

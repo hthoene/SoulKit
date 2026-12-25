@@ -369,6 +369,8 @@ impl<'a> Trial<'a> {
             let tried = self.edited(place, &fields, path, edit);
             self.note(&format!("{path} edited by hand"), tried);
         }
+        // Somebody has changed them by now.
+        let values = self.read(place, &fields)?;
         if !info.allows(&Verb::Change) {
             let first = values.values.iter().find(|(_, one)| one.value.is_some());
             if let Some((path, now)) = first {

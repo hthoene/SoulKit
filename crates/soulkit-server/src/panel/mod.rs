@@ -46,6 +46,7 @@
 //!         Ok(Self { pages })
 //!     }
 //! }
+//! // In a crate of its own: soulkit_server::sdk::export_plugin!(concurrent ZooPlugin);
 //! ```
 
 use std::fmt;

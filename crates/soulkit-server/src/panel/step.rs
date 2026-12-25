@@ -185,7 +185,8 @@ impl<O: Fields + Clone> Step<O> {
         &self.ready
     }
 
-    /// Refuses the whole step because of a value of this object.
+    /// Refuses the whole step because of a value of this object, or with an empty path because of
+    /// the whole of it.
     pub fn refuse(&self, object: &Ready<O>, path: &str, text: impl Into<String>) -> Refused {
         Self::no(Reason::Invalid, object, path, text.into())
     }
@@ -196,7 +197,10 @@ impl<O: Fields + Clone> Step<O> {
     }
 
     fn no(reason: Reason, object: &Ready<O>, path: &str, text: String) -> Refused {
-        let at = At::new(object.change).path(path).text(&*text);
+        let mut at = At::new(object.change).text(&*text);
+        if !path.is_empty() {
+            at = at.path(path);
+        }
         Refused::new(reason, text).at_places(vec![at])
     }
 

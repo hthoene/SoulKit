@@ -45,6 +45,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rustls::crypto::{CryptoProvider, ring};
+use rustls::{ClientConfig, RootCertStore};
 use ureq::config::Config;
 use ureq::http::{HeaderMap, Response, header};
 use ureq::tls::{Certificate, PemItem, RootCerts, TlsConfig, parse_pem};
@@ -144,6 +145,25 @@ fn in_file(path: &Path) -> io::Result<Vec<Certificate<'static>>> {
         _ => None,
     });
     Ok(all.collect())
+}
+
+/// How a connection that is no transfer of a file proves who is at its other end, such as a WebSocket:
+/// with the authorities the system trusts, and those of a PEM file. Reads files.
+///
+/// It looks at no address, so what it is used for must not come from a player.
+pub fn trusting(certificates: Option<&Path>) -> io::Result<ClientConfig> {
+    let mut all = of_the_system();
+    if let Some(file) = certificates {
+        all.extend(in_file(file)?);
+    }
+    let mut roots = RootCertStore::empty();
+    // One the system has and rustls cannot read is missing, as in every other program.
+    roots.add_parsable_certificates(all.iter().map(|one| one.der().to_vec().into()));
+    let config = ClientConfig::builder_with_provider(Arc::new(provider()));
+    let config = config
+        .with_safe_default_protocol_versions()
+        .map_err(io::Error::other)?;
+    Ok(config.with_root_certificates(roots).with_no_client_auth())
 }
 
 /// Talks to servers in the web. It waits for them, so it needs a thread of its own. It holds nothing

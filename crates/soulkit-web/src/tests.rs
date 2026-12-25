@@ -500,3 +500,11 @@ fn a_file_is_sent_with_its_headers_and_the_answer_comes_back() {
     assert!(matches!(send("/moved"), Err(WebError::Status(307))));
     assert!(matches!(send("/no"), Err(WebError::Status(500))));
 }
+
+#[test]
+fn a_connection_of_another_kind_trusts_only_whom_it_should() {
+    let authority = Authority::new("other-kind");
+    assert!(trusting(None).is_ok());
+    assert!(trusting(Some(&authority.file)).is_ok());
+    assert!(trusting(Some(&authority.file.with_extension("gone"))).is_err());
+}

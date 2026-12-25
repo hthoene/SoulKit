@@ -18,10 +18,12 @@ use soulkit::command::{
 use soulkit::files::Problem;
 use soulkit::message::{Message, Tone};
 use soulkit::pos::BlockPos;
+use soulkit_api::Value;
 use soulshale_plugin::{
     Ctx, Error, Load, Mode, Owner, Result, Uuid, data_dir, error, raw, scheduler,
 };
 
+use crate::api::BothForms;
 use crate::register::{Names, Runs, Source};
 use crate::texts::Texts;
 use crate::who::{self, Who};
@@ -63,6 +65,9 @@ type Own<A> = Box<dyn Fn(Sender) -> <A as App>::Own + Send + Sync>;
 type Perform<A> =
     Box<dyn Fn(<A as App>::Effect, &Ask<'_, A>) -> Result<Vec<Message>> + Send + Sync>;
 
+/// Asks other plugins with an event of this plugin; what comes back is whether one refuses.
+type Asks = Box<dyn Fn(Option<&Ctx<'_>>, &str) -> Result<bool> + Send + Sync>;
+
 /// A plugin's commands, texts and data tied together. See the example of the [crate].
 pub struct Kit<A: App> {
     shared: Arc<Shared<A>>,
@@ -79,6 +84,8 @@ struct Shared<A: App> {
     commands: Commands<A>,
     /// Commands that go on after somebody has agreed.
     waiting: Mutex<Waiting<A>>,
+    /// The event commands ask with that has a second form, and its name.
+    asks: OnceLock<(&'static str, Asks)>,
     started: Instant,
 }
 
@@ -120,6 +127,7 @@ impl<A: App> Kit<A> {
                 perform: Box::new(perform),
                 commands,
                 waiting: Mutex::default(),
+                asks: OnceLock::new(),
                 started: Instant::now(),
             }),
             familiar: Familiar::With,
@@ -133,6 +141,16 @@ impl<A: App> Kit<A> {
     #[must_use]
     pub fn named(self, name: &str) -> Self {
         self.shared.texts.use_name(name);
+        self
+    }
+
+    /// What commands ask other plugins with this event goes out in both forms. One event for each
+    /// plugin; the first counts.
+    #[must_use]
+    pub fn asks<E: Value + 'static>(self, event: BothForms<E>) -> Self {
+        let asks: Asks = Box::new(move |ctx, lines| event.ask(ctx, lines));
+        // The first counts.
+        let _ = self.shared.asks.set((event.name(), asks));
         self
     }
 
@@ -445,10 +463,14 @@ impl<A: App> Caller<A> for Ask<'_, A> {
     fn is_refused(&self, event: &str, data: &[u8]) -> bool {
         let of = event.split_once(':').map(|(id, _)| id);
         let is_own = of == Some(self.shared.id);
-        let refused = raw::events::kind_of(event).and_then(|kind| match self.ctx() {
-            Some(ctx) => fire(ctx, (kind, is_own), data),
-            None => fire_from_afar((kind, is_own), data.to_vec()),
-        });
+        let both = self.shared.asks.get().filter(|(name, _)| *name == event);
+        let refused = match (both, str::from_utf8(data)) {
+            (Some((_, ask)), Ok(lines)) => ask(self.ctx(), lines),
+            _ => raw::events::kind_of(event).and_then(|kind| match self.ctx() {
+                Some(ctx) => fire(ctx, (kind, is_own), data),
+                None => fire_from_afar((kind, is_own), data.to_vec()),
+            }),
+        };
         refused.unwrap_or_else(|error| {
             trouble::note("asking other plugins", &error);
             error!("other plugins are not asked about {event}: {error}");

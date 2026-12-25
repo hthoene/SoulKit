@@ -1021,6 +1021,7 @@ Fields as `Data` of the SDK, CBOR on the way. All plugins use the same forms:
 - **Numbers of block states** hold for one run of the server, for all its plugins. Whoever stores something stores names.
 - **Large lists** come in pages: `after` (the last name) and `count`. A page ends at 512 KiB at the latest, and `next` says where to go on. Nothing depends on the server's bound of 1 MiB.
 - **Events that exist keep their lines `key=value`.** They are documented and in use; new keys are allowed. New events have fields. The crates read both, so an author sees no difference.
+- **An event with lines has a second name with fields,** `soulguard:cross` and `soulguard:cross-fields`, because the library for Java reads fields only and never calls the listener of an event with lines. The plugin writes the lines alone; `BothForms` makes the fields of them with the reader of the crate, so the two cannot differ. Each name costs nothing while nobody listens to it. A plugin listens to one of the two. An event that can be cancelled is told with lines first; if one of those listeners cancels it, it is decided, and the fields are not told.
 - **Events are published with `events.publish`,** and the crates listen to genuine ones only. Those with lines go the same way (`LineEvent` in `soulkit-server`), and a listener looks at the plugin the server names as their source. `souledit:select` is the exception: it is a request that others fire.
 
 *Alternatives:* **a table of C functions** (`provide_service`) reaches only native plugins, needs `unsafe` on both sides and dangles when the plugin is reloaded; with whole sections it would save about 1 ns per block (13.11). **JSON or lines of text** would need a parser of our own for what the SDK does already, and has no bytes. **"Run this command for me"** exists already as a server call, but its answers are sentences for people.
@@ -1186,7 +1187,7 @@ flowchart TD
 | | Holds |
 |---|---|
 | **`soulkit-api`** | `record!`, `words!`, `Function`, `Api`, `Offer`, `Refused`, `Page`, `Shape`, `Section`, `Event` for both forms, `Orders` of the caller, `extension` |
-| **`soulkit-server::api`** | our side: `Gate` and `offer` (settings, log), `Orders` (the list of orders), `Tell` (their ends as events), `LineEvent` (events with lines, and whether somebody hears them), `Extensions` (who adds something) |
+| **`soulkit-server::api`** | our side: `Gate` and `offer` (settings, log), `Orders` (the list of orders), `Tell` (their ends as events), `LineEvent` (events with lines, and whether somebody hears them), `BothForms` (the same with fields as well), `Extensions` (who adds something) |
 | **`soulkit::config`** | `api_settings!`, the section `[api]`; `config::Api` for a plugin without settings of its own there |
 | **`<plugin>-api`** (in the repository of each plugin) | the requests and answers of this plugin as types, one method for each function, its events, its placeholders and contract questions; no logic |
 
@@ -1242,7 +1243,7 @@ Edit::paste(house, world, pos).player(player).start(ctx, move |ctx, end| {
 
 ### 13.13 Java and the compatibility jars
 
-A Java plugin calls the same functions; `docs/api.md` describes fields and forms. `examples/tour/java` is one that calls, orders, hears events and adds something.
+A Java plugin calls the same functions; `docs/api.md` describes fields and forms. `examples/tour/java` is one that calls, orders, hears events and adds something. Events with lines it hears under their second name (13.5). `scripts/java.py` fetches the layer and compiles such an example, in every repository.
 
 The jars that make plugins for the originals run (a project of its own, the last one) need nothing more:
 

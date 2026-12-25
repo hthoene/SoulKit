@@ -11,7 +11,7 @@ use arc_swap::{ArcSwap, Guard};
 /// `T` until the end, whatever changes meanwhile.
 ///
 /// ```
-/// use soulkit_protect::State;
+/// use soulkit::state::State;
 ///
 /// let state = State::new(vec![1]);
 /// let before = state.get();

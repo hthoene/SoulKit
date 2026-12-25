@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use soulkit::command::confirm::{Asked, Waiting};
 use soulkit::command::players::{KnownPlayer, NoPlayer};
 use soulkit::command::run::{self, Outcome};
-use soulkit::command::spec::{Familiar, Slashes, all, roots};
+use soulkit::command::spec::{Familiar, Slashes, all, name_also, roots};
 use soulkit::command::suggest::{Suggestions, suggest_in};
 use soulkit::command::{
     About, App, Caller, Command, Commands, Group, OnlinePlayer, Sender, caller::View,
@@ -75,6 +75,7 @@ pub struct Kit<A: App> {
     shared: Arc<Shared<A>>,
     familiar: Familiar,
     slashes: Slashes,
+    also: Vec<(&'static str, Vec<String>)>,
     names: OnceLock<Arc<Names<A>>>,
 }
 
@@ -134,6 +135,7 @@ impl<A: App> Kit<A> {
             }),
             familiar: Familiar::With,
             slashes: Slashes::AsNamed,
+            also: Vec::new(),
             names: OnceLock::new(),
         }
     }
@@ -170,11 +172,23 @@ impl<A: App> Kit<A> {
         self
     }
 
+    /// Further names an admin has chosen for a first word, without the slash: with `warp` and
+    /// `["go"]` it also answers to `/go`. A name the plugin has already, or another plugin, stays
+    /// with it.
+    #[must_use]
+    pub fn also(mut self, name: &'static str, others: Vec<String>) -> Self {
+        self.also.push((name, others));
+        self
+    }
+
     /// Registers texts, permissions, commands and suggestions. Belongs into `load`.
     pub fn load<P: Send + 'static, M: Mode<P>>(&self, load: &mut Load<P, M>) -> Result<()> {
         self.shared.texts.register_own()?;
         self.log(&self.shared.read_texts());
-        let roots = roots(all(self.shared.commands), self.familiar, self.slashes);
+        let mut roots = roots(all(self.shared.commands), self.familiar, self.slashes);
+        for (name, others) in &self.also {
+            name_also(&mut roots, name, others);
+        }
         let names = self.names.get_or_init(|| Arc::new(Names::new(roots)));
         let runner = Runner(Arc::clone(&self.shared));
         names.register(load, &Arc::new(runner))

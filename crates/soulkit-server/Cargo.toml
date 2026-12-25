@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 serde_json.workspace = true
+sha2.workspace = true
 soulkit = { workspace = true, features = ["commands", "config"] }
 soulkit-api.workspace = true
 soulshale-plugin.workspace = true

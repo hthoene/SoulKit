@@ -109,7 +109,7 @@ flowchart TD
 
 **Features.** `commands` and `config` are on by default. `foreign` (settings of other plugins, brings the YAML parser along), `folders` (brings `rustix` along) and `state` (brings `arc-swap` along) are off, and so is `testing`, which belongs into `dev-dependencies`. They exist to spare a small crate the TOML parser and compile time. At run time they make no difference: whatever a plugin does not call is not in its library. More features only for parts that bring an outside crate along.
 
-**Outside crates:** `toml` (parser only) and `serde_json`, both already in SoulEdit; `saphyr-parser` with the feature `foreign`; `rustix` with the feature `folders`, on Linux and macOS alone, for files that share their content on the disk, which the standard library does not offer and which would take unsafe code of our own; `arc-swap` with the feature `state`. Their types never appear in a public signature, so that a new version of them is not a change for plugins. The SDK is the exception, on purpose (8.2).
+**Outside crates:** `toml` (parser only) and `serde_json`, both already in SoulEdit; `saphyr-parser` with the feature `foreign`; `rustix` with the feature `folders`, on Linux and macOS alone, for files that share their content on the disk, which the standard library does not offer and which would take unsafe code of our own; `arc-swap` with the feature `state`; `sha2` in `soulkit-server`, for versions of values (13.17), the same as in SoulMCP: a checksum written by us would be slower, because it cannot use the processor's instructions without unsafe code. Their types never appear in a public signature, so that a new version of them is not a change for plugins. The SDK is the exception, on purpose (8.2).
 
 **Decision: two crates for a plugin's own work.** One crate would tie every test to the SDK and let logic slip into places only a running server can test. One crate per topic (commands, settings, messages …) would mean more manifests and versions, and nothing gained: features and the linker already leave out what is unused, and the topics share `Message`.
 
@@ -1100,12 +1100,13 @@ flowchart TD
     m -- "yes" --> a["answer"]
 ```
 
-A refusal is `{ "refused": "<word>", "text": "<one English sentence for a log>" }`, with more fields where they help. A change is made as a whole or not at all, so a refusal always means: nothing has changed.
+A refusal is `{ "refused": "<word>", "text": "<one English sentence for a log>" }`, with more fields where they help. If it is about one value of the request, `field` names it, and `index` the change it stands in. A change is made as a whole or not at all, so a refusal always means: nothing has changed.
 
 | Word | Means |
 |---|---|
 | `not-found` | no such region, plot, edit, clipboard; `what` names it |
 | `exists` | the name is taken |
+| `conflict` | values are not as the caller has seen them; `conflicts` names each one (13.17) |
 | `not-loaded` | the world is not loaded |
 | `unreadable` | a pattern, mask or value cannot be read; `at` is the place in the text |
 | `limit` | a limit of the settings; `limit` is its value |
@@ -1358,3 +1359,26 @@ Files: `crates/soulkit-api/`, `crates/soulkit-server/src/api/`, `crates/soulkit/
 | Assumption | Confirmed by |
 |---|---|
 | A section each way costs an edit little in WASM too: 8 KiB more take 1 µs natively and 2 µs between two WASM plugins, but its fields were only measured natively (8 µs) | SE5 |
+
+### 13.17 Versions, and whether a change is saved
+
+Two callers who change the same thing must not overwrite each other unnoticed, and whoever changes something wants to know when it is on the disk. SoulGuard has it since its interface 1.2; every other plugin takes the same form.
+
+| Where | Field | Says |
+|---|---|---|
+| request that reads | `versions: true` | the answer has versions as well. Without it nothing is computed |
+| each thing in an answer | `versions` | fields with the name of a value, `flags.pvp`, and its version |
+| each change of a request | `expects` | the same form: the versions the caller has seen. Only for the values it names; a value nobody names is not compared |
+| request that changes | `versions: true` | the answer has `regions` (or what the things are called): `name` and `versions` of what was changed, as it is afterwards |
+| refusal `conflict` | `conflicts` | for each value `index`, `field`, `value`, `version`, `by`; and `left-out`, how many did not fit |
+| function `<things>.saved` | things with `versions`, as the change has answered them | for each one `saved`, `waiting`, `failed` or `different`; `all` and `text` for the whole file |
+| event `<plugin>:saved` | `saved`, `text` | the file was written, or could not be |
+
+- **A version is made of the content:** the first 12 bytes of the SHA-256 of the value's CBOR, as 24 hexadecimal digits. A counter would need room for each value, would start anew with each reload and would not see edits of the file by hand. The price: whoever changes a value and back again is not noticed, which does no harm. Callers only compare versions; a plugin with real counters may send those, up to 32 letters.
+- **What is not there has the version `none`.** So "I have seen that there is no such flag" can be said as well, and a thing that is gone answers a conflict and not `not-found`.
+- **A group of values has a version, too,** such as `flags` for all flags together. Whoever removes a thing names the groups, and is refused if somebody has added a flag they have not seen.
+- **Compared under the lock of the change,** with the state before the call, all of them before anything changes. Nothing can slip in between.
+- **Who it was** is remembered from the first call on that asks for versions (`Changers`, at most 2,048 changes). Nobody needs to know earlier ones: a conflict is always about something after the version was read. So a server on which nobody asks for versions pays nothing. After a reload `by` can be missing.
+- **Whether it is saved is a question with versions, not a number of the change.** A number would mean nothing after a reload or a crash, or would have to be written to the disk itself, which is just what may be full. The content answers in each case: what the file has is saved, whoever has written it. After a crash the answer is `different`, and the caller knows that the change is lost.
+- **The event only says when it is worth asking.** It is told by the thread that has written the file, a moment later on the global owner, only while somebody listens, and for a file that cannot be written once and not with each attempt. It names no changes: one file has those of many callers. A plugin that is about to stop writes and tells it in `disable`.
+- **Nothing waits for the disk:** the change answers at once as before, and the function compares states in memory.

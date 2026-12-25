@@ -40,6 +40,12 @@ fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_
         Some(Ok(kind)) => protects.kept().catalog().blast(kind.raw()),
         _ => Blast::Other,
     };
+    let is_harmless = event.flags() & (explode_flag::BREAK_BLOCKS | explode_flag::FIRE) == 0
+        && event.source_state() == block_state::NONE;
+    let blast = match blast {
+        Blast::Other if is_harmless => Blast::Gust,
+        blast => blast,
+    };
     let center = worlds::block(event.center());
     if !refuse::is_asked(
         protects,

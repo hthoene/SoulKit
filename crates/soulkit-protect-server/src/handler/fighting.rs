@@ -3,6 +3,7 @@
 use std::fmt::Debug;
 use std::time::Instant;
 
+use soulkit::pos::BlockBox;
 use soulkit_protect::catalog::{Harm, is_harmful_effect, is_harmful_potion};
 use soulkit_protect::{Action, Case, Subject, What};
 use soulkit_server::sdk::abi::events::{
@@ -101,6 +102,7 @@ fn damage<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntityDamageEven
         attacker,
         direct,
         is_blast,
+        is_push: false,
     };
     let is_asked = is_by_hand && is_asked(protects, attacker, victim);
     if !is_asked && is_refused(protects, ctx, hit) {
@@ -124,11 +126,27 @@ fn push<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ActionEvent<'_>) {
         return;
     }
     let attacker = if is_blast { event.holder() } else { direct };
-    if let Some(hit) = hit(ctx, event.entity(), attacker, direct)
-        && is_refused(protects, ctx, Hit { is_blast, ..hit })
-    {
+    let Some(hit) = hit(ctx, event.entity(), attacker, direct) else {
+        return;
+    };
+    let hit = Hit {
+        is_blast,
+        is_push: true,
+        ..hit
+    };
+    if (is_blast || is_smash_asked(protects, ctx, hit)) && is_refused(protects, ctx, hit) {
         event.cancel();
     }
+}
+
+/// Whether something has a say in whom the smash of a mace pushes.
+fn is_smash_asked<P: Protects>(protects: &P, ctx: &Ctx<'_>, hit: Hit) -> bool {
+    let at = ctx.entity(hit.victim).location();
+    at.is_ok_and(|at| {
+        let at = worlds::block(at.pos);
+        let within = BlockBox::new(at, at);
+        refuse::is_asked(protects, hit.world, Action::PushWithMace, within)
+    })
 }
 
 /// Lightning makes another being of one: a witch of a villager.
@@ -172,6 +190,7 @@ fn ignite<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut CombustEvent<'_>
         attacker: Uuid::NIL,
         direct: event.combuster(),
         is_blast: false,
+        is_push: false,
     };
     if is_refused(protects, ctx, hit) {
         event.cancel();
@@ -204,6 +223,7 @@ fn hit(ctx: &Ctx<'_>, victim: Uuid, attacker: Uuid, direct: Uuid) -> Option<Hit>
         attacker,
         direct,
         is_blast: false,
+        is_push: false,
     })
 }
 

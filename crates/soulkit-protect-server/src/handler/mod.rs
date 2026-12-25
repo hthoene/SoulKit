@@ -307,12 +307,15 @@ const EXPLODE: &[Action] = &[
     Action::Explode(Blast::Dragon),
     Action::Explode(Blast::Breeze),
     Action::Explode(Blast::WindCharge),
+    Action::Explode(Blast::Gust),
     Action::Explode(Blast::Crystal),
     Action::Explode(Blast::Other),
 ];
 
 const HURT: &[Action] = &[
     Action::HurtPlayer,
+    Action::BlowUpPlayer,
+    Action::PushWithMace,
     Action::HurtPlayerFrom,
     Action::HurtAnimal,
     Action::HurtTamed,
@@ -336,8 +339,20 @@ const HURT: &[Action] = &[
     Action::HurtByBlast(Blast::Dragon),
     Action::HurtByBlast(Blast::Breeze),
     Action::HurtByBlast(Blast::WindCharge),
+    Action::HurtByBlast(Blast::Gust),
     Action::HurtByBlast(Blast::Crystal),
     Action::HurtByBlast(Blast::Other),
+    Action::PushByBlast(Blast::Creeper),
+    Action::PushByBlast(Blast::Tnt),
+    Action::PushByBlast(Blast::Fireball),
+    Action::PushByBlast(Blast::WitherSkull),
+    Action::PushByBlast(Blast::Wither),
+    Action::PushByBlast(Blast::Dragon),
+    Action::PushByBlast(Blast::Breeze),
+    Action::PushByBlast(Blast::WindCharge),
+    Action::PushByBlast(Blast::Gust),
+    Action::PushByBlast(Blast::Crystal),
+    Action::PushByBlast(Blast::Other),
 ];
 
 const CHANGE: &[Action] = &[

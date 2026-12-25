@@ -143,6 +143,8 @@ impl Squares {
             | Action::PlaceVehicle
             | Action::PushVehicle
             | Action::HurtPlayer
+            | Action::BlowUpPlayer
+            | Action::PushWithMace
             | Action::HurtAnimal
             | Action::HurtTamed
             | Action::HurtVillager
@@ -212,6 +214,7 @@ impl Squares {
             Action::PushBlock
             | Action::Explode(_)
             | Action::HurtByBlast(_)
+            | Action::PushByBlast(_)
             | Action::RollVehicle => reaches(case.from.unwrap_or(place)),
         }
     }

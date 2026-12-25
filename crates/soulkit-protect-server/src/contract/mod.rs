@@ -276,7 +276,8 @@ fn case(asked: Asked, player: Option<u128>, is_online: impl Fn(u128) -> bool) ->
             };
             Case::new(action, What::Being(being))
         }
-        Asked::Enter => return None,
+        // Of what later versions of the server ask about nothing is known, so nothing is said.
+        _ => return None,
     })
 }
 

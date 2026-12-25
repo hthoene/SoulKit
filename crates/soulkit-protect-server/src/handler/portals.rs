@@ -46,7 +46,7 @@ fn blocks(event: &PortalCreateEvent<'_>) -> Vec<BlockPos> {
 
 fn make<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PortalCreateEvent<'_>) {
     let traveller = event.entity();
-    if traveller.is_nil() {
+    if traveller.is_nil() || event.kind() != portal_kind::NETHER {
         return;
     }
     let (world, places) = (event.world(), blocks(event));
@@ -56,7 +56,7 @@ fn make<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PortalCreateEvent<
 }
 
 fn light<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PortalCreateEvent<'_>) {
-    if !event.entity().is_nil() {
+    if !event.entity().is_nil() || event.kind() != portal_kind::NETHER {
         return;
     }
     let (world, places) = (event.world(), blocks(event));

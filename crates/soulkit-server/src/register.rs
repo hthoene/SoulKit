@@ -121,6 +121,8 @@ impl Source {
                 (sender, Some((world, at)))
             }
             Raw::Entity(uuid) => (Sender::Entity(uuid.to_u128()), place),
+            // A sender this version does not know: an entity that is not there, never the console.
+            _ => (Sender::Entity(0), place),
         };
         Self { sender, place }
     }

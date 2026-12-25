@@ -4,6 +4,8 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- Built with the SDK of a commit after Soulshale 0.1.0-beta.39 (`soulshale.events` 1.78), which needs a server of the same state. The WASM build waits for a WebAssembly layer for it.
+- `soulkit-protect-server` leaves the exit portal of the End alone, which comes with the event of nether portals now.
 - New module `soulkit::report` for a file an admin can hand to whoever helps: versions, plugins and the settings that differ from the defaults, without names, addresses and paths. `soulkit_server::who::about_server` knows the server for it.
 - `soulkit_server::trouble` keeps the last kinds of errors for such a report. The library notes its own there, and `trouble::note` those of a plugin.
 - `files::time_name` makes a time part of the name of a file: `20260131-235959`.

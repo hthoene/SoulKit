@@ -420,7 +420,7 @@ settings! {
 This gives the structure with typed fields, its defaults, the reading with key and line of each mistake, and the text of the shipped file with the comments. Keys are the field names with hyphens, or with `#[underscores]` exactly the field names. **[T]** for structure, defaults, reading, nesting and text.
 
 - **`Rule`** says what a value may be: `Switch`, `Whole`, `Decimal`, `Choice`, `Text`, `Id`, `List(rule, most)`, `Table(rule, most)` for entries with free names such as limit groups. A plugin adds its own by implementing `Rule` with `read` and `write`.
-- `config-version` is added by the library. A version newer than the plugin knows is a mistake like any other.
+- `config-version` is added by the library. With tables behind `renewed` a file without one gets it at the start; it counts as older if it names a setting that is gone. A version newer than the plugin knows is a mistake like any other.
 - `Section::parts()` lists the tables with key, comment and present value of each setting, for a reference in the documentation and for tests.
 - **Sections with free names:** `worlds: Named<World> => world_defaults` reads `[worlds.<name>]` for any name. What a section does not say is as in `world_defaults`, wherever that stands in the file; `Named::over(base)` takes the base from elsewhere, such as another file. `Named` remembers which settings a section says itself: only those are written, so a changed default still reaches all others. `pin` writes down what must not follow the defaults, `says` answers which ones a section has itself. `config::mistake` names the line of a key for mistakes that show only when several settings are asked.
 - If a file has a `Table`, its entries replace the default ones, also when it is empty.

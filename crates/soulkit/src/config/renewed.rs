@@ -1,9 +1,11 @@
 //! Tables that have changed as a whole in a later version, such as the colours: former defaults
 //! give way to the present ones once, and what an admin has set stays.
 
+use std::collections::BTreeMap;
+
 use toml::de::DeTable;
 
-use super::missing::{exchange, values};
+use super::missing::{exchange, numbered, replaced, values};
 use super::section::{Section, VERSION_KEY, below};
 
 /// A table whose defaults or names have changed with [`Section::VERSION`].
@@ -26,11 +28,16 @@ pub(super) enum Renewal {
     None,
     /// The new text, and what an admin had set for something that is gone, as lines of the file.
     Done { text: String, lost: Vec<String> },
-    /// It cannot be told whether these are only former defaults: their keys.
-    Unsure(Vec<String>),
+    /// The tables stay. The text, with its version if it had none, and the keys of what may be
+    /// nothing but former defaults.
+    Kept { text: String, former: Vec<String> },
 }
 
 /// Renews the tables of a file that an earlier version has written.
+///
+/// A file without a version gets the present one. An earlier version has written it if it names a
+/// setting that is gone. Otherwise its values are those of today or an admin's own, unless no
+/// setting is gone at all: then nobody can tell.
 pub(super) fn renew<S: Section>(text: &str) -> Renewal {
     let Some(old) = values(text).filter(|_| !S::RENEWED.is_empty()) else {
         return Renewal::None;
@@ -39,33 +46,61 @@ pub(super) fn renew<S: Section>(text: &str) -> Renewal {
     if matches!(version, Some(Err(_))) || matches!(version, Some(Ok(v)) if v >= S::VERSION) {
         return Renewal::None;
     }
+    let shipped = S::default().parts("");
+    let present: BTreeMap<String, &str> = shipped
+        .iter()
+        .flat_map(|part| part.entries.iter().map(|e| (part.key(e), e.value.as_str())))
+        .collect();
+    let is_present =
+        |key: &str, value: &str| present.get(key).is_some_and(|now| is_same(value, now));
     let is_default = |table: &str, former: &Former| {
         let value = old.get(&below(table, former.0));
         value.is_some_and(|value| is_same(value, former.1))
     };
-    let unsure = || {
+    let kept = |text: String, may_be_former: bool| {
         let tables = S::RENEWED.iter().flat_map(|renewed| {
             let former = renewed.former.iter();
             let former = former.filter(|former| is_default(renewed.table, former));
-            former.map(|former| below(renewed.table, former.0))
+            former.map(|former| (below(renewed.table, former.0), former.1))
         });
-        let keys: Vec<_> = tables.collect();
-        if keys.is_empty() {
-            Renewal::None
-        } else {
-            Renewal::Unsure(keys)
-        }
+        // What has not changed is no former default.
+        let former = tables.filter(|(key, value)| may_be_former && !is_present(key, value));
+        let former = former.map(|(key, _)| key).collect();
+        Renewal::Kept { text, former }
     };
-    if version.is_none() {
-        return unsure();
-    }
-    let shipped = S::default().parts("");
     let mut new = text.to_owned();
+    if version.is_none() {
+        let Some(text) = numbered(text, S::VERSION) else {
+            return Renewal::None;
+        };
+        new = text;
+        let keys = S::RENEWED.iter().flat_map(|renewed| {
+            let names = renewed.former.iter();
+            names.map(|former| below(renewed.table, former.0))
+        });
+        let gone: Vec<_> = keys.filter(|key| !present.contains_key(key)).collect();
+        if !gone.iter().any(|key| old.contains_key(key)) {
+            return kept(new, gone.is_empty());
+        }
+    }
+    let unchanged = new.clone();
     let mut lost = Vec::new();
     for renewed in S::RENEWED {
-        // What an admin has set, by the names of today. A setting that has kept its name goes
-        // before one that has got it.
+        // What an admin has set, by the names of today. First what only the present version has.
+        let within = format!("{}.", renewed.table);
+        let others = old.iter().filter(|(key, _)| {
+            let name = key.strip_prefix(&within);
+            name.is_some_and(|name| renewed.former.iter().all(|former| former.0 != name))
+        });
         let mut own: Vec<(String, String)> = Vec::new();
+        for (key, value) in others {
+            if !present.contains_key(key) {
+                lost.push(format!("{key} = {value}"));
+            } else if !is_present(key, value) {
+                own.push((key.clone(), value.clone()));
+            }
+        }
+        // Then what has kept its name, before what has got another.
         let mut former: Vec<_> = renewed.former.iter().collect();
         former.sort_by_key(|(before, _, now)| before != now);
         for former in former {
@@ -81,34 +116,15 @@ pub(super) fn renew<S: Section>(text: &str) -> Renewal {
                 own.push((now, value.clone()));
             }
         }
-        // What it has besides stays, too.
-        let within = format!("{}.", renewed.table);
-        let others = old.iter().filter(|(key, _)| {
-            let name = key.strip_prefix(&within);
-            name.is_some_and(|name| renewed.former.iter().all(|former| former.0 != name))
-        });
-        let is_shipped = |key: &str| {
-            let mut entries = shipped
-                .iter()
-                .flat_map(|part| part.entries.iter().map(|e| part.key(e)));
-            entries.any(|shipped| shipped == key)
-        };
-        for (key, value) in others {
-            if is_shipped(key) {
-                own.push((key.clone(), value.clone()));
-            } else {
-                lost.push(format!("{key} = {value}"));
-            }
-        }
         match exchange(&new, &shipped, renewed.table, &own) {
             Some(text) => new = text,
-            None => return unsure(),
+            None => return kept(unchanged, true),
         }
     }
     let version = [(VERSION_KEY.to_owned(), S::VERSION.to_string())];
-    match super::missing::replaced(&new, &version) {
+    match replaced(&new, &version) {
         Some(text) => Renewal::Done { text, lost },
-        None => unsure(),
+        None => kept(unchanged, true),
     }
 }
 
@@ -217,19 +233,76 @@ meat = 5
     }
 
     #[test]
-    fn an_unusual_file_is_left_alone() {
-        let unsure =
-            |keys: &[&str]| Renewal::Unsure(keys.iter().map(|&key| key.to_owned()).collect());
+    fn a_file_without_a_version_is_told_by_its_names() {
+        let kept = |text: String| {
+            let former = Vec::new();
+            Renewal::Kept { text, former }
+        };
+        let version = "# The format of this file. Do not change it.\nconfig-version = 2\n";
+        // The section is new, or the plugin has added it at an earlier start.
+        let first = format!("most = 4\n\n{version}");
+        assert_eq!(renew::<Zoo>("most = 4\n"), kept(first.clone()));
+        let present = "\n[colors]\ntext = \"gray\"\nname = \"#e6b04a\"\nvalue = \"white\"\n";
+        let text = format!("most = 4\n{present}");
+        assert_eq!(renew::<Zoo>(&text), kept(first.clone() + present));
+        // An admin's own, also where a former default was the same.
+        let own = present.replace("#e6b04a", "gold").replace("white", "aqua");
+        let text = format!("most = 4\n{own}");
+        assert_eq!(renew::<Zoo>(&text), kept(first + &own));
+
+        // Former names, also beside those that a later version has added.
         let unnumbered = OLD.replace("config-version = 1\n", "");
-        let keys = ["colors.result", "colors.name", "colors.place"];
-        assert_eq!(renew::<Zoo>(&unnumbered), unsure(&keys));
+        let added = unnumbered.replace("[colors]\n", "[colors]\ntext = \"gray\"\n");
+        for (old, color) in [
+            (unnumbered, "gray"),
+            (added.clone(), "gray"),
+            (added.replace("light_purple", "red"), "red"),
+        ] {
+            let Renewal::Done { text, lost } = renew::<Zoo>(&old) else {
+                panic!("not renewed: {old}");
+            };
+            let (zoo, problems) = Zoo::parse("", &text.replace("[lions]\nmeat = 5\n", ""));
+            let colors =
+                [&zoo.colors.text, &zoo.colors.name, &zoo.colors.value].map(String::as_str);
+            assert_eq!((zoo.most, colors), (5, [color, "#e6b04a", "aqua"]));
+            assert_eq!((problems, lost), (vec![], vec![]));
+            assert!(text.contains(version));
+            assert_eq!(renew::<Zoo>(&text), Renewal::None);
+        }
+    }
+
+    settings! {
+        /// A shop.
+        struct Shop {
+            colors: Colors,
+        }
+        renewed 2 {
+            "colors" => &[("name", "\"gold\"", "name"), ("value", "\"white\"", "value")],
+        }
+    }
+
+    #[test]
+    fn an_unusual_file_is_left_alone() {
+        let kept = |text: &str, keys: &[&str]| {
+            let former = keys.iter().map(|&key| key.to_owned()).collect();
+            let text = text.to_owned();
+            Renewal::Kept { text, former }
+        };
         let dotted = "config-version = 1\ncolors.name = \"gold\"\n";
-        assert_eq!(renew::<Zoo>(dotted), unsure(&["colors.name"]));
-        assert_eq!(renew::<Zoo>("most = 4\n"), Renewal::None);
+        assert_eq!(renew::<Zoo>(dotted), kept(dotted, &["colors.name"]));
         assert_eq!(renew::<Zoo>("config-version = [\n"), Renewal::None);
         assert_eq!(renew::<Zoo>("config-version = 3\n"), Renewal::None);
+        // Without a name that is gone nobody can tell: the value stays, and an admin learns of it
+        // once. What is a default today, too, is not named.
+        let text = "[colors]\nname = \"gold\"\nvalue = \"white\"\n";
+        let Renewal::Kept { text: new, former } = renew::<Shop>(text) else {
+            panic!("not kept");
+        };
+        assert_eq!(former, ["colors.name"]);
+        assert!(new.ends_with(text) && new.contains("config-version = 2"));
+        assert_eq!(renew::<Shop>(&new), Renewal::None);
         // What is gone is no mistake there.
-        let (_, problems) = Zoo::parse("", &unnumbered.replace("[lions]\nmeat = 5\n", ""));
+        let (_, problems) = Zoo::parse("", &OLD.replace("[lions]\nmeat = 5\n", ""));
         assert!(problems.iter().all(crate::files::Problem::is_notice));
         assert_eq!(problems.len(), 2);
     }

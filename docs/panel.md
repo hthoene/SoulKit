@@ -617,4 +617,59 @@ PluginApis.of(this)
 
 ## In Rust
 
-`soulkit_api::panel` has the types of both sides, `Reader` for whoever asks, and the check of a description. `soulkit_api::panel::testing::Trial`, with the feature `testing`, is a panel for tests: it tries old versions, the same request twice, a wrong value among right ones, unknown fields, a full disk, a stop and an edit by hand, and names what does not keep to this page.
+With `soulkit-server` a plugin writes none of the above. **A page with settings** is one line, since [`settings!`](architecture.md) says names, ranges, explanations and marks already:
+
+```rust
+let pages = Panel::new("warps")
+    .settings(Settings::new("settings", "Settings", &state.settings))
+    .table(warps)
+    .pages();
+pages.offer(load, &gate)?; // in `load`; the gate is the section `[api]`
+```
+
+A setting gets its mark there: `most_warps: u32 = 100 => Whole(1, 10_000); mark(normal) unit "warps"`. Without one it counts as `power`. `.then(…)` runs after each change what the plugin does after a reload, and `.words(…)` gives the texts for rules of its own.
+
+**A table of contents** needs three things: a `record!` with the values of one object, the trait `Objects`, and what a panel cannot know from the types:
+
+```rust
+impl Objects for State {
+    type Object = Warp;
+
+    fn list(&self, ask: &Ask) -> Found<Warp> {
+        ask.find(self.warps().iter().map(|(name, warp)| (name.clone(), warp.clone())))
+    }
+
+    fn get(&self, name: &str) -> Option<Warp> {
+        self.warps().get(name).cloned()
+    }
+
+    fn apply(&self, step: &mut Step<Warp>) -> Result<(), No> {
+        let mut warps = self.warps(); // the lock
+        step.compare(|name| warps.get(name).cloned())?;
+        // Rules of its own: step.wanted(), step.refuse(…), or No::Ask("Really?".to_owned()).
+        for warp in step.take() {
+            match warp.after {
+                Some(after) => warps.insert(warp.name, after),
+                None => warps.remove(&warp.name),
+            };
+        }
+        Ok(())
+    }
+
+    fn saving(&self) -> &Soon {
+        &self.saving
+    }
+}
+
+let warps = Table::new("warps", "Warps", state)
+    .noun(Noun::new("warp", "warps"), "No warps yet.")
+    .mark(&Mark::Normal, ["world", "x", "y", "z"])
+    .can_make(Mark::Normal)
+    .can_remove("Nobody can travel there any more.");
+```
+
+Search, order, filters, pages, versions, conflicts, repeated requests, several pages in one request, "saved" and the event come with it. After a command has changed something, `pages.changed(News::new("warps"))` tells whoever listens. [`examples/warps`](../examples/warps/src/panel.rs) is a whole one.
+
+**In a test** `Trial::new(&pages).settled(|| state.saving.finish()).run()` plays a panel, with the feature `testing` of `soulkit-api`: old versions, the same request twice, a wrong value among right ones, unknown fields, a full disk, a stop and an edit by hand. It names what does not keep to this page, and takes a plugin in any language that answers a function.
+
+Without `soulkit-server`, `soulkit_api::panel` has the types of both sides, `Reader` for whoever asks, and the check of a description.

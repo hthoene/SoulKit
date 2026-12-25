@@ -90,7 +90,10 @@ macro_rules! __record {
             fn into_data(self) -> $crate::sdk::calls::Data {
                 #[allow(unused_mut, reason = "there are records without fields")]
                 let mut fields = ::std::collections::BTreeMap::new();
-                $($crate::__field!(put fields, $field, self.$field, $type $(, $default)?);)*
+                #[allow(clippy::float_cmp, reason = "any other number than the default is sent")]
+                {
+                    $($crate::__field!(put fields, $field, self.$field, $type $(, $default)?);)*
+                }
                 $crate::sdk::calls::Data::Fields(fields)
             }
 

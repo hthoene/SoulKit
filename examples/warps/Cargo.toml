@@ -21,6 +21,7 @@ warps-api = { path = "../warps-api" }
 
 [dev-dependencies]
 soulkit = { workspace = true, features = ["testing"] }
+soulkit-api = { workspace = true, features = ["testing"] }
 
 [lints]
 workspace = true

@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use soulkit_api::{Fault, Reason, Refused, Taken};
+use soulkit_api::{By, Fault, Reason, Refused, Taken};
 use soulkit_server::api::{Entered, Extensions, Gate, News, Orders, offer};
 use soulkit_server::sdk::{Concurrent, Ctx, Load, Owner, Result, Uuid, info, scheduler, warn};
 use soulkit_server::worlds;
@@ -55,6 +55,11 @@ impl Interface {
             })
             .register()?;
         Ok(this)
+    }
+
+    /// Which plugins may use this one.
+    pub const fn gate(&self) -> &Gate {
+        &self.gate
     }
 
     /// Tells the ends of all orders. In `disable`, when no task runs any more.
@@ -145,7 +150,7 @@ fn set(state: &State, ctx: &Ctx<'_>, by: &str, warp: &api::Warp) -> Result<(), R
         kind: warp.kind.clone(),
     };
     state.places().insert(warp.name.clone(), place);
-    state.saving.ask();
+    state.changed(&warp.name, By::plugin(by));
     Ok(())
 }
 

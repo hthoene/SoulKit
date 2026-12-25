@@ -91,6 +91,7 @@ flowchart TD
 | `register` | names, permissions and suggestions at the server; usable without `Kit` | SoulEdit `input` |
 | `texts` | a `Message` as the server takes it, for players and for the console | SoulEdit `common::texts` |
 | `background` | workers with urgent work first; `Soon` for saving | SoulEdit `common::exec::background`; `Soon` is new |
+| `panel` | settings and objects of a plugin as pages for a panel (13.18) | new |
 | `players` | `PlayerData`: the records of players who come, leave or are not in the game | SoulEdit `players`, without what is about editing |
 | `price` | `Till`: players pay with items or money and get back what comes to nothing (6.1) | new, for SoulWorlds and later SoulPlots |
 | `who` | what the server knows about whoever typed a command | SoulEdit `server` |
@@ -523,6 +524,8 @@ saving.ask();       // after each change, from any thread; cheap
 saving.finish();    // in `disable`: does what is still open, and waits for it
 ```
 
+`Soon::after` answers whether what was asked for is done by now, so that nobody says "saved" too early; `Soon::hurry` puts it first when somebody waits.
+
 The work runs in the background, once `quiet` has passed without a new request, at the latest after `most`. If it fails, the console says once that the file cannot be written, and it runs again after `most`. Between requests there is no task.
 
 **`PlayerData`: data for each player.** The plugin says what it keeps by implementing `Record`, two lines with serde; the library does the rest.
@@ -696,7 +699,7 @@ Versions follow SemVer. Below 1.0 a breaking change raises the middle number, ev
 | **a text key** under `common.` removed or with other arguments, because admins change texts by key | other wording of a text |
 | a line, a setting or a file that was accepted before and is now refused or means something else | a clearer message, a mistake found earlier in a line that was wrong anyway |
 | a newer minimum version of Rust | a new version of an outside crate, since none is visible |
-| a new required method of a trait plugins implement (`App`, `Kind`, `Rule`, `Runs`, `Ground`, `Spot`, `Protects`, `Follows`, `Answers`) | a new method with a default |
+| a new required method of a trait plugins implement (`App`, `Kind`, `Rule`, `Runs`, `Ground`, `Spot`, `Protects`, `Follows`, `Answers`, `Objects`) | a new method with a default |
 | a new `Action` of `soulkit-protect`, or a new kind in one: no plugin compiles until it says what it means there (12.3) | a new `Topic` for actions that are there already |
 
 `Caller` is implemented by the library and its test sender. Whoever implements it as well accepts new methods in any version; its documentation says so. The fields of `Command` are readable, but only the builder is covered by this promise.
@@ -1408,6 +1411,17 @@ A plugin can show and change its settings and contents in a panel, or let a prog
 | `soulkit_api::panel` | the types of both sides. `Block` and `Shape` are made with builders and keep whatever else was sent; `Reader` asks; `verify` and `verify_page` check a description; `Reader::verify` and `Shape::check_kept` a change; `Owner` is a plugin without a server |
 | `soulkit_api::panel::testing` | `Trial`, a panel for tests, against any `Owner` or any function that answers |
 | `crates/soulkit-api/recorded/panel` | the interface as a list, and messages of each version, also of a plugin in Java |
+| `soulkit_server::panel` | `Panel` ties the pages together, `Settings` makes one of a `Current`, `Table` one of a trait `Objects`; `Pages` offers them and is an `Owner` |
+
+**What the server side does with a change:**
+
+- **All or nothing over several pages:** first every page only looks, so that all mistakes and questions come at once. Then settings are written, since a disk can fail, then objects change in memory. If one still fails, those before it are taken back; if that is not possible because somebody else was there meanwhile, the answer says that nobody knows.
+- **Versions are compared under the lock** that also keeps the change: that of the file for settings, that of the plugin for objects, in `Step::compare`. Whoever forgets it hands out no change. The version of a setting covers the value in force and that of the file, so an edit by hand is not lost either.
+- **A secret's version has a key** drawn at each start; a checksum alone would let anybody guess. It is in no answer, not in `before`, and requests are never written into the log, only which values they changed.
+- **"Saved" is a fact:** `Soon::after` gives a `Pass` that is done when a work that began after the change has succeeded. `order` asks it; nobody has to be told. `Soon::hurry` saves at once when a person waits.
+- **No tick waits for a disk:** functions run in the background. Called on a tick, a change of settings answers `order` and is done beside it, `check` answers `busy`, and `read` comes from memory.
+- **The last 1,024 requests** are remembered, at most 1 MiB, by the plugin that made them. After a restart reading tells.
+- **Nothing runs without a reader:** no task, no event nobody hears, no note of who changed what before somebody has asked for versions.
 
 **It has to grow without a break,** since plugins of other authors stand on it, also in languages SoulKit does not reach. So the rules stand in the messages, not in our types, and each has a test:
 

@@ -8,6 +8,7 @@
 //! | [`texts`] | messages as the server takes them, and the texts an admin has changed |
 //! | [`background`] | a stream of jobs off the tick, urgent ones first |
 //! | [`api`] | functions for other plugins, their orders, and what they add |
+//! | [`panel`] | settings and objects as pages, for a panel in the browser and for programs |
 //! | [`soon`] | saving once for many changes |
 //! | [`players`] | data for each player, in memory and as files |
 //! | [`price`] | players pay with items or money, and get back what comes to nothing |
@@ -61,6 +62,7 @@ pub mod background;
 pub mod drops;
 mod fillers;
 pub mod kit;
+pub mod panel;
 pub mod players;
 pub mod price;
 pub mod register;

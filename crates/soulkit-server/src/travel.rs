@@ -151,6 +151,7 @@ pub enum End {
 type Then = Box<dyn FnOnce(End) + Send>;
 type Asked = Box<dyn FnOnce(Go) + Send>;
 type Slow = Box<dyn Fn() + Send>;
+type Over = Box<dyn FnOnce(&Location) -> Result<()> + Send>;
 
 /// One player on the way somewhere.
 #[must_use = "it begins with `Travel::go`"]
@@ -159,9 +160,11 @@ pub struct Journey {
     to: Goal,
     still: Duration,
     at_most: Duration,
+    facing: Option<f32>,
     slow: Option<Slow>,
     first: Option<Asked>,
     last: Option<Asked>,
+    over: Option<Over>,
     then: Option<Then>,
 }
 
@@ -173,9 +176,11 @@ impl Journey {
             to,
             still: Duration::ZERO,
             at_most: PATIENCE,
+            facing: None,
             slow: None,
             first: None,
             last: None,
+            over: None,
             then: None,
         }
     }
@@ -189,6 +194,13 @@ impl Journey {
     /// Gives up after so long; standing still does not count.
     pub const fn at_most(mut self, time: Duration) -> Self {
         self.at_most = time;
+        self
+    }
+
+    /// They look straight ahead in this direction once they are there, in degrees, whatever the
+    /// place says.
+    pub const fn facing(mut self, yaw: f32) -> Self {
+        self.facing = Some(yaw);
         self
     }
 
@@ -210,6 +222,14 @@ impl Journey {
     /// may, and for a price. The place is looked for once more afterwards.
     pub fn last(mut self, last: impl FnOnce(Go) + Send + 'static) -> Self {
         self.last = Some(Box::new(last));
+        self
+    }
+
+    /// Sends them to the place itself, instead of [`Player::move_to`]: such as together with what
+    /// they ride. Runs on the owner of the world they go to, and must not wait. The journey then
+    /// waits for the arrival as always; an error ends it as [`End::Failed`].
+    pub fn over(mut self, over: impl FnOnce(&Location) -> Result<()> + Send + 'static) -> Self {
+        self.over = Some(Box::new(over));
         self
     }
 
@@ -345,11 +365,13 @@ impl Ways {
             player,
             to: journey.to,
             at_most: journey.at_most,
+            facing: journey.facing,
             ways: Arc::downgrade(self),
             open: Mutex::new(Some(Open {
                 slow: journey.slow,
                 first: journey.first,
                 last: journey.last,
+                over: journey.over,
                 then: journey.then,
                 chunks: Vec::new(),
                 missing: 0,
@@ -375,6 +397,7 @@ struct Way {
     player: u128,
     to: Goal,
     at_most: Duration,
+    facing: Option<f32>,
     /// Not kept alive from here: a plugin that is switched off drops them, and nothing is told.
     ways: Weak<Ways>,
     /// `None` once it is over.
@@ -386,6 +409,7 @@ struct Open {
     slow: Option<Slow>,
     first: Option<Asked>,
     last: Option<Asked>,
+    over: Option<Over>,
     then: Option<Then>,
     /// They stay loaded until the player is there.
     chunks: Vec<ChunkHold>,
@@ -641,9 +665,12 @@ impl Way {
         let Some(last) = self.with_open(|open| open.last.take()) else {
             return;
         };
-        let Some(place) = place(ctx, &to, self.to.search) else {
+        let Some(mut place) = place(ctx, &to, self.to.search) else {
             return self.end(End::NoPlace);
         };
+        if let Some(yaw) = self.facing {
+            (place.yaw, place.pitch) = (yaw, 0.0);
+        }
         match last {
             Some(last) => last(Go {
                 way: Some(self),
@@ -657,7 +684,12 @@ impl Way {
         if !self.is_now(Step::Over) {
             return;
         }
-        if let Err(error) = Player::new(self.uuid()).move_to(&to) {
+        let over = self.with_open(|open| open.over.take()).flatten();
+        let sent = match over {
+            Some(over) => over(&to),
+            None => Player::new(self.uuid()).move_to(&to),
+        };
+        if let Err(error) = sent {
             return self.end(End::Failed(error));
         }
         self.end_after(WAY, Step::Over, End::Refused);

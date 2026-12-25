@@ -4,6 +4,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- Journeys take fewer ticks: one to the spawn of a loaded world whose chunks are there is over in two instead of five, if whoever is asked last goes on at once.
 - `Travel::stop` ends the journey of a player from outside, such as when the world they go to is about to be unloaded. It lets go of the chunks, which would keep the world loaded.
 - Built with the SDK 2.1.0 of a commit after Soulshale 0.1.0-beta.39, which needs a server of the same state.
 - Wind asks for each candle it puts out on its own, with `Action::Explode` as before and the candle in `Case::what`. A policy that does not look at it answers as before. `Catalog::is_candle` tells candles.

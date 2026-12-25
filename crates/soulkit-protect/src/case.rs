@@ -52,7 +52,7 @@ impl Case {
 /// What something is done to or with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum What {
-    /// Nothing in particular, such as all blocks around an explosion.
+    /// Nothing in particular, such as all blocks around an explosion but candles in wind.
     Nothing,
     /// A block: the one broken, the one to be placed, the fluid of a bucket.
     Block(BlockState),

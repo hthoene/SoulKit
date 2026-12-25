@@ -168,6 +168,13 @@ impl Catalog {
         class.clicked(Held::Nothing, || false) == Some(Action::OpenContainer)
     }
 
+    /// Whether it is a candle, also one on a cake.
+    pub fn is_candle(&self, block: BlockState) -> bool {
+        let clicked = |held| self.class(block).clicked(held, || false);
+        clicked(Held::Nothing) == Some(Action::PutOutCandle)
+            || clicked(Held::Lighter) == Some(Action::LightCandle)
+    }
+
     /// Whether it is still water or lava.
     pub fn is_fluid(&self, block: BlockState) -> bool {
         block == self.water || block == self.lava
@@ -443,12 +450,14 @@ mod tests {
     /// A server with a few of everything. The names stand in for the real tags.
     struct Few(Vec<&'static str>);
 
-    const TAGS: [(&str, &[&str]); 9] = [
+    const TAGS: [(&str, &[&str]); 11] = [
         ("air", &["air"]),
         ("doors", &["oak_door", "copper_door"]),
         ("beds", &["red_bed"]),
         ("pressure_plates", &["stone_pressure_plate"]),
         ("campfires", &["campfire"]),
+        ("candles", &["candle"]),
+        ("candle_cakes", &["candle_cake"]),
         ("cauldrons", &["cauldron"]),
         ("turns_into_farmland", &["dirt"]),
         ("dirt", &["dirt"]),
@@ -614,6 +623,19 @@ mod tests {
         assert_eq!(catalog.fluid(Held::Other), BlockState(4));
         let fluids = [3, 4, 5, 6].map(|state| catalog.is_fluid(BlockState(state)));
         assert_eq!(fluids, [false, true, true, false]);
+    }
+
+    #[test]
+    fn candles_are_known() {
+        let states = [
+            "candle[candles=1,lit=true]",
+            "candle_cake[lit=true]",
+            "campfire[lit=false]",
+            "cake[bites=0]",
+        ];
+        let catalog = Catalog::new(&Few(states.into())).0;
+        let seen = [0, 1, 2, 3].map(|state| catalog.is_candle(BlockState(state)));
+        assert_eq!(seen, [true, true, false, false]);
     }
 
     #[test]

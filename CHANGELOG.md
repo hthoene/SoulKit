@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## Unreleased
+
+- Wind asks for each candle it puts out on its own, with `Action::Explode` as before and the candle in `Case::what`. A policy that does not look at it answers as before. `Catalog::is_candle` tells candles.
+
 ## 0.6.1 (2026-12-25)
 
 - `scripts/release.sh` links crates that call CoreFoundation, such as `chrono` with `clock`, for macOS too, without Apple's SDK. A plugin that needs more of a framework names the calls there.

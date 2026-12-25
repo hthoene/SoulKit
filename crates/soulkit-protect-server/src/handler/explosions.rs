@@ -6,10 +6,11 @@
 //!
 //! The ender dragon breaks what it flies through with the same event, but nothing explodes then.
 
+use std::cell::LazyCell;
 use std::fmt::Debug;
 
 use soulkit::pos::{BlockBox, BlockPos};
-use soulkit_protect::{Action, Blast, Case, Subject, What};
+use soulkit_protect::{Action, Blast, BlockState, Case, Subject, What};
 use soulkit_server::sdk::abi::events::ignite_cause;
 use soulkit_server::sdk::abi::{block_state, worlds::explode_flag};
 use soulkit_server::sdk::event::{
@@ -96,6 +97,15 @@ fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_
         // In water it breaks nothing, but it can still be refused.
         places.push(center);
     }
+    let states = LazyCell::new(|| {
+        let state = |&at: &BlockPos| state_at(ctx, world, at).unwrap_or_default();
+        places.iter().map(state).collect::<Vec<_>>()
+    });
+    let candles = if matches!(blast, Blast::Breeze | Blast::WindCharge | Blast::Gust) {
+        candles(protects, &states)
+    } else {
+        Vec::new()
+    };
     let destroy = event.destroy();
     let mut goes = places.len();
     let mut stay = |index: usize| {
@@ -104,9 +114,14 @@ fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_
             goes = goes.saturating_sub(1);
         }
     };
-    let mut refused = refuse::each(protects, world, &mut case, &places, || subject, &mut stay);
+    let mut refused = if candles.is_empty() {
+        refuse::each(protects, world, &mut case, &places, || subject, &mut stay)
+    } else {
+        let wind = (candles.as_slice(), places.as_slice(), states.as_slice());
+        blow(protects, world, &mut case, wind, subject, &mut stay)
+    };
     if refused.is_none() {
-        let (owners, halves) = other_halves(protects, ctx, world, &places);
+        let (owners, halves) = other_halves(protects, &places, &states);
         let stay = |index: usize| stay(owners[index]);
         if !halves.is_empty() {
             refused = refuse::each(protects, world, &mut case, &halves, || subject, stay);
@@ -152,18 +167,50 @@ fn is_near(center: BlockPos, fire: BlockPos) -> bool {
     BlockBox::new(center, center).grown(16).contains(fire)
 }
 
+/// Asks for what wind moves, and then for each candle it puts out, which stands in the case.
+fn blow<P: Protects>(
+    protects: &P,
+    world: WorldHandle,
+    case: &mut Case,
+    (candles, places, states): (&[usize], &[BlockPos], &[BlockState]),
+    subject: Subject,
+    stay: &mut impl FnMut(usize),
+) -> Option<P::Why> {
+    let others = (0..places.len()).filter(|index| !candles.contains(index));
+    let (owners, others): (Vec<_>, Vec<_>) = others.map(|index| (index, places[index])).unzip();
+    let who = || subject;
+    let stay_other = |index: usize| stay(owners[index]);
+    let mut refused = refuse::each(protects, world, case, &others, who, stay_other);
+    for &index in candles {
+        if refused.is_some() {
+            break;
+        }
+        case.what = What::Block(states[index]);
+        let at = &places[index..=index];
+        refused = refuse::each(protects, world, case, at, who, |_| stay(index));
+    }
+    case.what = What::Nothing;
+    refused
+}
+
+/// Which of the blocks are candles. Wind puts them out, everything else it moves.
+fn candles<P: Protects>(protects: &P, states: &[BlockState]) -> Vec<usize> {
+    let catalog = protects.kept().catalog();
+    let states = states.iter().enumerate();
+    let candles = states.filter(|&(_, &state)| catalog.is_candle(state));
+    candles.map(|(index, _)| index).collect()
+}
+
 /// Where the other halves of doors, beds and tall plants are, which go when one half does, with the
 /// index of the block each belongs to. The other half of a double chest stays.
 fn other_halves<P: Protects>(
     protects: &P,
-    ctx: &Ctx<'_>,
-    world: WorldHandle,
     blocks: &[BlockPos],
+    states: &[BlockState],
 ) -> (Vec<usize>, Vec<BlockPos>) {
     let catalog = protects.kept().catalog();
     let mut found = (Vec::new(), Vec::new());
-    for (index, &at) in blocks.iter().enumerate() {
-        let state = state_at(ctx, world, at).unwrap_or_default();
+    for (index, (&at, &state)) in blocks.iter().zip(states).enumerate() {
         if let [_, other] = catalog.halves(state, at).as_slice()
             && !catalog.is_container(state)
         {

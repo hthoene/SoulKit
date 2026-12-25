@@ -204,7 +204,9 @@ pub enum Action {
     DryFarmland,
     /// Farmland becomes wetter or drier.
     MoistenFarmland,
-    /// An explosion destroys blocks. `from` is its centre, where it can be refused as a whole.
+    /// An explosion destroys blocks, wind moves them. `from` is its centre, where it can be refused
+    /// as a whole. A candle that wind puts out is asked on its own, with
+    /// [`What::Block`](crate::What::Block).
     Explode(Blast),
     /// An explosion hurts a being. `from` is its centre. Hurting this being is asked as well.
     HurtByBlast(Blast),

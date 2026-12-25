@@ -155,6 +155,14 @@ impl Marks {
         mark: None,
         counts: Counts::Now,
     };
+
+    /// Only `mark(…)`, for a [`Section`](super::Section) that is written by hand.
+    pub const fn of(mark: Mark) -> Self {
+        Self {
+            mark: Some(mark),
+            ..Self::NONE
+        }
+    }
 }
 
 /// A value as anybody may see it.

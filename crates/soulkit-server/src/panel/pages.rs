@@ -22,7 +22,7 @@ use crate::soon::Pass;
 use crate::trouble;
 
 /// The pages of a plugin: what is [offered](Self::offer) to others. Without a server it answers as
-/// well, so a test can [try it](soulkit_api::panel::testing::Trial). Clones share everything.
+/// well, so a test can try it with `soulkit_api::panel::testing::Trial`. Clones share everything.
 #[derive(Clone)]
 pub struct Pages(Arc<Inner>);
 

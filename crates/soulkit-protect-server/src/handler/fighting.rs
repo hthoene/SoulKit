@@ -139,14 +139,18 @@ fn push<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ActionEvent<'_>) {
     }
 }
 
-/// Whether something has a say in whom the smash of a mace pushes.
+/// Whether something has a say in whom the smash of a mace pushes, where they are or where whoever
+/// smashes is.
 fn is_smash_asked<P: Protects>(protects: &P, ctx: &Ctx<'_>, hit: Hit) -> bool {
-    let at = ctx.entity(hit.victim).location();
-    at.is_ok_and(|at| {
-        let at = worlds::block(at.pos);
-        let within = BlockBox::new(at, at);
-        refuse::is_asked(protects, hit.world, Action::PushWithMace, within)
-    })
+    let place = |being| {
+        let at = ctx.entity(being).location();
+        at.map(|at| worlds::block(at.pos))
+    };
+    let Ok(victim) = place(hit.victim) else {
+        return false;
+    };
+    let within = BlockBox::new(victim, place(hit.attacker).unwrap_or(victim));
+    refuse::is_asked(protects, hit.world, Action::PushWithMace, within)
 }
 
 /// Lightning makes another being of one: a witch of a villager.

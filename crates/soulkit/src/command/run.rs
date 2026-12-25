@@ -263,7 +263,7 @@ pub fn run_in<A: App>(
         }
     };
     let marked = fault.mark(&group.typed(), line);
-    vec![fault.what.tone(Tone::Error), marked].into()
+    vec![fault.why(line), marked].into()
 }
 
 /// What somebody has typed for a command, and what has been agreed to since.
@@ -445,9 +445,9 @@ fn faulty<A: App, R>(
         None => help::usage(command),
     };
     vec![
-        fault.what.clone().tone(Tone::Error),
+        fault.why(line),
         fault.mark(typed, line),
-        Message::new("common.usage").arg(usage).tone(Tone::Error),
+        Message::new("common.usage").arg(usage),
     ]
 }
 
@@ -534,7 +534,7 @@ mod tests {
         assert_eq!(typed("/feed 4", &anna).lines, ["too much"]);
         let console = Somebody::console("");
         assert_eq!(typed("/feed 1 -w world_nether", &console).lines.len(), 1);
-        assert!(typed("/feed 1", &console).lines[0].starts_with("Name a world"));
+        assert!(typed("/feed 1", &console).lines[0].starts_with("Only players are in a world"));
     }
 
     #[test]

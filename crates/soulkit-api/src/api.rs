@@ -64,6 +64,11 @@ impl Api {
         self.version
     }
 
+    /// The functions by names that are known only when the server runs.
+    pub(crate) const fn functions(&self) -> &PluginApi {
+        &self.functions
+    }
+
     /// Whether the plugin runs and is new enough. Goes through the interfaces of all plugins, so
     /// not for each block or tick: a call says the same with [`Fault::Missing`].
     pub fn is_there(&self) -> bool {

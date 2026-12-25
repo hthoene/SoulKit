@@ -127,6 +127,16 @@ impl<T: Value> Value for Page<T> {
         form
     }
 
+    fn schema() -> Data {
+        let mut schema = Part::schema();
+        if let Data::Fields(words) = &mut schema
+            && let Some(Data::Fields(fields)) = words.get_mut("properties")
+        {
+            fields.insert("entries".to_owned(), Vec::<T>::schema());
+        }
+        schema
+    }
+
     fn into_data(self) -> Data {
         let entries = self.entries.into_iter().map(T::into_data).collect();
         let next = self.next;

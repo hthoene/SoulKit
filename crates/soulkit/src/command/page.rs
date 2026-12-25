@@ -33,28 +33,28 @@ pub fn page_turned<T>(
     if page == 0 || page > pages {
         return Err(Fault::end(Message::new("common.last-page").arg(pages)));
     }
-    let mut out = vec![title.heading()];
+    let title = title.heading();
+    let title = if pages > 1 {
+        let number = Message::new("common.page-of").arg(page).arg(pages);
+        Message::dotted([title, number])
+    } else {
+        title
+    };
+    let mut out = vec![title];
     out.extend(items.iter().skip(start).take(LINES).map(line));
+    let to = |key: &'static str, to: usize| {
+        let explained = Message::new("common.show-page").arg(to);
+        let turn = Message::new(key)
+            .tone(Tone::Accent)
+            .click(Click::Run(turn(to)));
+        turn.hover(explained)
+    };
+    let before = (page > 1).then(|| to("common.previous-page", page - 1));
+    let next = (page < pages).then(|| to("common.next-page", page + 1));
     if pages > 1 {
-        let arrow = |arrow: &str, to: usize| {
-            let arrow = Message::text(arrow);
-            if (1..=pages).contains(&to) {
-                let click = Click::Run(turn(to));
-                let explained = Message::new("common.show-page").arg(to);
-                arrow.tone(Tone::Accent).click(click).hover(explained)
-            } else {
-                arrow.tone(Tone::Quiet)
-            }
-        };
-        out.push(
-            Message::new("common.page")
-                .arg(arrow("«", page - 1))
-                .arg(Message::from(page).tone(Tone::Value))
-                .arg(Message::from(pages).tone(Tone::Value))
-                .arg(arrow("»", page + 1))
-                .tone(Tone::Label)
-                .heading(),
-        );
+        let arrow = |arrow: &str| Message::text(arrow).tone(Tone::Line);
+        let turns = Message::dotted(before.into_iter().chain(next));
+        out.push(Message::join([arrow("‹ "), turns, arrow(" ›")]));
     }
     Ok(out)
 }
@@ -68,7 +68,7 @@ mod tests {
         let lines = page("title".into(), &items, number, "/x", |&i| i.into())?;
         Ok(lines
             .iter()
-            .map(|line| line.render(&|_| Some("%s%s/%s%s".to_owned())))
+            .map(|line| line.render(&|key| crate::texts::own(key).map(str::to_owned)))
             .collect())
     }
 
@@ -92,7 +92,11 @@ mod tests {
     fn pages_hold_eight_lines_and_end() {
         let second = shown(17, Some(2)).unwrap();
         assert_eq!((second[1].as_str(), second[8].as_str()), ("9", "16"));
-        assert_eq!(second[9], "«2/3»");
+        assert_eq!(second[0], "title · page 2 of 3");
+        assert_eq!(second[9], "‹ previous page · next page ›");
+        let ends = [None, Some(3)].map(|page| shown(17, page).unwrap().pop());
+        let ends = ends.each_ref().map(Option::as_deref);
+        assert_eq!(ends, [Some("‹ next page ›"), Some("‹ previous page ›")]);
         assert_eq!(shown(17, Some(3)).unwrap().len(), 3);
         assert!(shown(17, Some(4)).is_err());
         assert!(shown(17, Some(usize::MAX)).is_err());

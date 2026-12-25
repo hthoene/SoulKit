@@ -8,6 +8,7 @@ use soulshale_plugin::{Concurrent, Ctx, Load, Mode, Owner, Result as SdkResult, 
 
 use crate::function::{Access, Function};
 use crate::refused::{Fault, Refused};
+use crate::tools::Instead;
 use crate::value::{Unknown, Value};
 
 /// How the server calls the plugin: both kinds there are. Only a [`Concurrent`] plugin can be asked
@@ -37,7 +38,7 @@ pub struct Called<'a> {
     /// The id of the plugin that calls.
     pub by: &'a str,
     /// The function.
-    pub function: &'static str,
+    pub function: &'a str,
     /// Who may call it.
     pub access: Access,
     /// The request.
@@ -141,17 +142,30 @@ impl<'l, P: Send + 'static, M: Threading<P>> Offer<'l, P, M> {
         function: &Function<Q, A>,
         run: impl Fn(M::This<'_>, &Ctx<'_>, &Call<'_>, Q) -> Result<A, Fault> + Send + Sync + 'static,
     ) -> Self {
+        self.named(
+            function.name(),
+            function.access(),
+            move |this, ctx, call| typed(call.data(), |request| run(this, ctx, call, request)),
+        )
+    }
+
+    /// Adds a function that reads the request itself.
+    pub(crate) fn named(
+        self,
+        name: &str,
+        access: Access,
+        run: impl Fn(M::This<'_>, &Ctx<'_>, &Call<'_>) -> Result<Data, Instead> + Send + Sync + 'static,
+    ) -> Self {
         let Self { offer, watch } = self;
-        let (name, access) = (function.name(), function.access());
-        let watching = Arc::clone(&watch);
+        let (watching, function) = (Arc::clone(&watch), name.to_owned());
         let run = move |this: M::This<'_>, ctx: &Ctx<'_>, call: &Call<'_>| {
             let called = Called {
                 by: call.caller(),
-                function: name,
+                function: &function,
                 access,
                 request: call.data(),
             };
-            answer(&*watching, &called, |request| run(this, ctx, call, request))
+            answer(&*watching, &called, || run(this, ctx, call))
         };
         let offer = match access {
             Access::Open => M::nested(offer.open(name, run)),
@@ -168,21 +182,27 @@ impl<'l, P: Send + 'static, M: Threading<P>> Offer<'l, P, M> {
 }
 
 /// Reads a request, runs the function and writes what it answers.
-fn answer<Q: Value, A: Value>(
+fn typed<Q: Value, A: Value>(
+    request: &Data,
+    run: impl FnOnce(Q) -> Result<A, Fault>,
+) -> Result<Data, Instead> {
+    let request = Q::read(request, Unknown::Refused)?;
+    Ok(run(request)?.into_data())
+}
+
+/// Runs a function between both sides of the watch, and writes what it says instead of an answer.
+pub(crate) fn answer(
     watch: &dyn Watch,
     called: &Called<'_>,
-    run: impl FnOnce(Q) -> Result<A, Fault>,
+    run: impl FnOnce() -> Result<Data, Instead>,
 ) -> SdkResult<Data> {
-    let answered = watch.before(called).map_err(Fault::from).and_then(|()| {
-        let request = Q::read(called.request, Unknown::Refused)?;
-        let answer = run(request)?;
-        watch.after(called);
-        Ok(answer)
-    });
-    match answered {
-        Ok(answer) => Ok(answer.into_data()),
-        Err(Fault::Refused(refused)) => Ok(refused.into_data()),
-        Err(fault) => Err(fault.into()),
+    let before = watch.before(called).map_err(Instead::from);
+    match before.and_then(|()| run()) {
+        Ok(answer) => {
+            watch.after(called);
+            Ok(answer)
+        }
+        Err(instead) => instead.into_data(),
     }
 }
 
@@ -233,11 +253,12 @@ mod tests {
                 access: Access::Change,
                 request: &request,
             };
-            let answered = answer(&door, &called, |feed: Feed| match feed.animal.as_str() {
+            let feed = |feed: Feed| match feed.animal.as_str() {
                 "lion" => Ok(9),
                 "gate" => Err(soulshale_plugin::Error::msg("it is stuck").into()),
                 name => Err(Refused::not_found(name).with("near", 3).into()),
-            });
+            };
+            let answered = answer(&door, &called, || typed(&request, feed));
             let wire = |data: Data| Data::decode(&data.encode().unwrap()).unwrap();
             api::answer(answered.map(wire))
         };

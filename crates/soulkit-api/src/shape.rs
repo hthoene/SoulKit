@@ -8,7 +8,7 @@ use soulkit::selection::{Area, Selection};
 use soulshale_plugin::BlockPos;
 use soulshale_plugin::calls::Data;
 
-use crate::value::{Form, Unknown, Value, Wrong, text};
+use crate::value::{Form, Unknown, Value, Wrong, schema, text};
 
 /// Blocks of a world. Calls, events and placeholders all write it the same way:
 ///
@@ -113,6 +113,13 @@ impl Value for Shape {
         Form::new(
             "an area as text: `cuboid <world> x,y,z x,y,z` or `poly2d <world> min-y max-y x,z x,z x,z …`",
         )
+    }
+
+    fn schema() -> Data {
+        schema([
+            ("type", "string".into()),
+            ("description", Self::form().text.into()),
+        ])
     }
 
     fn into_data(self) -> Data {

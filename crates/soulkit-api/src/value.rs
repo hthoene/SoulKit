@@ -24,6 +24,12 @@ pub trait Value: Sized {
     /// The form in words, for the page that describes an interface.
     fn form() -> Form;
 
+    /// The form as a JSON Schema, for programs that read it, such as those behind
+    /// [`tools`](crate::tools). Without one of its own a value counts as anything.
+    fn schema() -> Data {
+        schema([("description", Self::form().text.into())])
+    }
+
     /// The value as it is sent.
     fn into_data(self) -> Data;
 
@@ -43,6 +49,12 @@ pub trait Value: Sized {
     #[doc(hidden)]
     fn null() -> Option<Self> {
         None
+    }
+
+    /// The schema of a field that holds the value.
+    #[doc(hidden)]
+    fn field_schema() -> Data {
+        Self::schema()
     }
 
     /// The value as a field; `None` leaves the field out.
@@ -95,7 +107,7 @@ impl Wrong {
         &self.field
     }
 
-    fn other(wanted: &str, data: &Data) -> Self {
+    pub(crate) fn other(wanted: &str, data: &Data) -> Self {
         Self::new(format!("it is {}, not {wanted}", kind(data)))
     }
 }
@@ -223,6 +235,16 @@ impl Display for Shown<'_> {
     }
 }
 
+/// The keywords of a schema.
+pub(crate) fn schema<const N: usize>(words: [(&str, Data); N]) -> Data {
+    Data::Fields(words.map(|(name, value)| (name.to_owned(), value)).into())
+}
+
+/// The schema of values of a type JSON has a name for.
+fn typed(name: &str) -> Data {
+    schema([("type", name.into())])
+}
+
 /// The id of a world as fields hold it, `minecraft:overworld`.
 pub fn world_id(world: WorldHandle) -> SdkResult<String> {
     World(world).dimension()
@@ -236,6 +258,20 @@ macro_rules! whole {
         impl Value for $type {
             fn form() -> Form {
                 Form::new("a whole number")
+            }
+
+            fn schema() -> Data {
+                // Bounds beyond those of a number in JavaScript would only confuse.
+                let bound = |value: i128| i32::try_from(value).ok().map(Data::from);
+                let bounds = [
+                    ("minimum", bound(Self::MIN.into())),
+                    ("maximum", bound(Self::MAX.into())),
+                ];
+                let mut words = std::collections::BTreeMap::from([("type".to_owned(), "integer".into())]);
+                for (name, bound) in bounds {
+                    words.extend(bound.map(|bound| (name.to_owned(), bound)));
+                }
+                Data::Fields(words)
             }
 
             fn into_data(self) -> Data {
@@ -274,6 +310,10 @@ impl Value for bool {
         Form::new("`true` or `false`")
     }
 
+    fn schema() -> Data {
+        typed("boolean")
+    }
+
     fn into_data(self) -> Data {
         Data::Bool(self)
     }
@@ -295,6 +335,10 @@ impl Value for f64 {
         Form::new("a number")
     }
 
+    fn schema() -> Data {
+        typed("number")
+    }
+
     fn into_data(self) -> Data {
         Data::Float(self)
     }
@@ -312,6 +356,10 @@ impl Value for f64 {
 impl Value for String {
     fn form() -> Form {
         Form::new("a text")
+    }
+
+    fn schema() -> Data {
+        typed("string")
     }
 
     fn into_data(self) -> Data {
@@ -340,6 +388,14 @@ impl Value for Bytes {
         Form::new("bytes")
     }
 
+    fn schema() -> Data {
+        // What `tools::json` makes of bytes.
+        schema([
+            ("type", "string".into()),
+            ("contentEncoding", "base64".into()),
+        ])
+    }
+
     fn into_data(self) -> Data {
         Data::Bytes(self.0)
     }
@@ -358,6 +414,10 @@ impl Value for Bytes {
 impl Value for Uuid {
     fn form() -> Form {
         Form::new("a UUID as text")
+    }
+
+    fn schema() -> Data {
+        schema([("type", "string".into()), ("format", "uuid".into())])
     }
 
     fn into_data(self) -> Data {
@@ -380,6 +440,16 @@ impl Value for Uuid {
 impl Value for BlockPos {
     fn form() -> Form {
         Form::new("a block as `[x, y, z]`")
+    }
+
+    fn schema() -> Data {
+        schema([
+            ("type", "array".into()),
+            ("items", typed("integer")),
+            ("minItems", 3.into()),
+            ("maxItems", 3.into()),
+            ("description", "A block as [x, y, z].".into()),
+        ])
     }
 
     fn into_data(self) -> Data {
@@ -410,6 +480,10 @@ impl<T: Value> Value for Vec<T> {
         T::form().many("a list, each", "[]")
     }
 
+    fn schema() -> Data {
+        schema([("type", "array".into()), ("items", T::schema())])
+    }
+
     fn into_data(self) -> Data {
         Data::List(self.into_iter().map(T::into_data).collect())
     }
@@ -430,6 +504,13 @@ impl<T: Value> Value for Vec<T> {
 impl<T: Value> Value for BTreeMap<String, T> {
     fn form() -> Form {
         T::form().many("fields with names of any kind, each", ".<name>")
+    }
+
+    fn schema() -> Data {
+        schema([
+            ("type", "object".into()),
+            ("additionalProperties", T::schema()),
+        ])
     }
 
     fn into_data(self) -> Data {
@@ -454,11 +535,33 @@ impl<T: Value> Value for BTreeMap<String, T> {
     }
 }
 
+/// A schema that lets `null` through as well.
+fn or_null(mut schema: Data) -> Data {
+    if let Data::Fields(words) = &mut schema {
+        if let Some(Data::Text(name)) = words.get("type") {
+            let both = Data::List(vec![name.clone().into(), "null".into()]);
+            words.insert("type".to_owned(), both);
+        }
+        if let Some(Data::List(all)) = words.get_mut("enum") {
+            all.push(Data::Null);
+        }
+    }
+    schema
+}
+
 /// Missing or `null`. In an `Option<Option<T>>` `null` is `Some(None)`, for changes where a missing
 /// field leaves a value alone and `null` removes it.
 impl<T: Value> Value for Option<T> {
     fn form() -> Form {
         T::form()
+    }
+
+    fn schema() -> Data {
+        or_null(T::schema())
+    }
+
+    fn field_schema() -> Data {
+        T::schema()
     }
 
     fn into_data(self) -> Data {
@@ -495,6 +598,10 @@ impl Value for () {
         Form::new("no fields")
     }
 
+    fn schema() -> Data {
+        crate::record::object([])
+    }
+
     fn into_data(self) -> Data {
         Data::Fields(BTreeMap::new())
     }
@@ -512,6 +619,10 @@ impl Value for () {
 impl Value for Data {
     fn form() -> Form {
         Form::new("anything")
+    }
+
+    fn schema() -> Data {
+        schema([])
     }
 
     fn into_data(self) -> Data {

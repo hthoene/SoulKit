@@ -171,7 +171,7 @@ mod tests {
         let nothing = typed("/warp").lines;
         assert_eq!(
             nothing[0],
-            "You have no favourite warp. Name one: /warp home"
+            "You have no favourite warp. Type /warp <warp> with its name."
         );
         assert_eq!(
             typed("/editwarp home favourite Anna,Cleo").lines,

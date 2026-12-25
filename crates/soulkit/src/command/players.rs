@@ -286,7 +286,7 @@ mod tests {
         assert_eq!(
             typed("/invite abcdef0100000000000000000000000f"),
             [format!(
-                "false {}:unknown (abcdef01)",
+                "false {}:unknown, abcdef01",
                 (0xabcd_ef01_u128 << 96) + 15
             )]
         );

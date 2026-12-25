@@ -58,7 +58,7 @@ impl Problem {
             Some(line) => format!("{}:{line}", self.file),
             None => self.file.clone(),
         };
-        let mut parts = vec![Message::text(place).tone(Tone::Accent), Message::text(": ")];
+        let mut parts = vec![Message::text(place).tone(Tone::Value), Message::text(": ")];
         if !self.key.is_empty() {
             parts.push(Message::text(format!("{}: ", self.key)));
         }

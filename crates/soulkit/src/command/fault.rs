@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use crate::message::{Message, Tone};
+use crate::message::{Content, Message, Tone};
 
 /// Characters shown before the faulty place.
 const CONTEXT: usize = 40;
@@ -30,6 +30,23 @@ impl Fault {
     /// Something that is missing at the end.
     pub fn end(what: Message) -> Self {
         Self::new(usize::MAX..usize::MAX, what)
+    }
+
+    /// What is wrong, as a mistake: where it names what was typed at the faulty place, that is
+    /// marked. `line` is the text the fault counts in.
+    pub fn why(&self, line: &str) -> Message {
+        let mut why = self.what.clone().tone(Tone::Error);
+        let typed = line.get(self.at.clone()).filter(|typed| !typed.is_empty());
+        if let (Content::Key(_, args), Some(typed)) = (&mut why.content, typed) {
+            let is_typed = |arg: &&mut Message| {
+                arg.tone == Tone::Plain
+                    && matches!(&arg.content, Content::Text(text) if text == typed)
+            };
+            args.iter_mut()
+                .filter(is_typed)
+                .for_each(|arg| arg.tone = Tone::Marked);
+        }
+        why
     }
 
     /// The typed line with the faulty place marked. `command` is what stands before `line`.
@@ -80,6 +97,15 @@ mod tests {
     fn the_faulty_place_is_marked() {
         assert_eq!(marked(6..9, "stone abc d"), "//set stone abc← d");
         assert_eq!(marked(usize::MAX..usize::MAX, "stone"), "//set stone←");
+    }
+
+    #[test]
+    fn what_was_typed_is_marked_in_the_reason() {
+        let what = Message::new("no-block").arg("stoen").arg("stone");
+        let why = Fault::new(6..11, what).why("dirt, stoen");
+        let marked = Message::text("stoen").tone(Tone::Marked);
+        let expected = Message::new("no-block").arg(marked).arg("stone");
+        assert_eq!(why, expected.tone(Tone::Error));
     }
 
     #[test]

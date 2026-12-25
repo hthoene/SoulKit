@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "alloc-counter"
-version = "0.6.1"
+version = "0.7.0"
 
 [[package]]
 name = "alloca"
@@ -462,7 +462,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "soulkit"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "saphyr-parser",
  "serde_json",
@@ -472,9 +472,10 @@ dependencies = [
 
 [[package]]
 name = "soulkit-api"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "criterion",
+ "serde_json",
  "soulkit",
  "soulkit-api",
  "soulshale-plugin",
@@ -482,7 +483,7 @@ dependencies = [
 
 [[package]]
 name = "soulkit-protect"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "arc-swap",
  "criterion",
@@ -492,7 +493,7 @@ dependencies = [
 
 [[package]]
 name = "soulkit-protect-server"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "soulkit",
  "soulkit-protect",
@@ -501,7 +502,7 @@ dependencies = [
 
 [[package]]
 name = "soulkit-server"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "serde_json",
  "soulkit",
@@ -641,7 +642,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tour"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "soulkit",
  "soulkit-api",
@@ -673,7 +674,7 @@ dependencies = [
 
 [[package]]
 name = "warps"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -685,7 +686,7 @@ dependencies = [
 
 [[package]]
 name = "warps-api"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "soulkit",
  "soulkit-api",

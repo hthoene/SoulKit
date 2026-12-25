@@ -540,7 +540,14 @@ impl Shape {
             }
             Kind::Decimal { from, to } => {
                 let number = f64::read(value, Unknown::Skipped)?;
-                within((from..=to).contains(&number), &from, &to)
+                within((from..=to).contains(&number), &from, &to)?;
+                let Some(digits) = self.count_of("decimals") else {
+                    return Ok(());
+                };
+                // As it is written: 0.29 is not quite 29 hundredths.
+                let text = number.to_string();
+                let count = text.split_once('.').map_or(0, |(_, digits)| digits.len());
+                fits(count, Some(digits), "digits behind the point")
             }
             Kind::Text { least, most } => {
                 let count = text("a text")?.chars().count();

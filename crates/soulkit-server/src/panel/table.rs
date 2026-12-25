@@ -33,7 +33,8 @@ pub trait Objects: Send + Sync + 'static {
     /// The one with this name.
     fn get(&self, name: &str) -> Option<Self::Object>;
 
-    /// Changes them, all or nothing; see [`Step`] for how.
+    /// Changes them, all or nothing; see [`Step`] for how. Of several pages in one request each is
+    /// first asked whether it would work, and sees nothing of what the others change.
     fn apply(&self, step: &mut Step<Self::Object>) -> Result<(), No>;
 
     /// What writes them. It is asked after each change, and the answer says "saved" once it has

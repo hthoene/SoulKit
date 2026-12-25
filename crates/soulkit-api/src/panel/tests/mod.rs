@@ -568,6 +568,15 @@ fn a_shape_comes_from_the_type() {
 }
 
 #[test]
+fn digits_behind_the_point_are_counted_as_they_are_written() {
+    let price = Shape::decimal(0.0, 9.0).with("decimals", 2);
+    for (value, fits) in [(5.0, true), (0.29, true), (1.1, true), (1.234, false)] {
+        assert_eq!(price.check(&Data::Float(value)).is_ok(), fits, "{value}");
+    }
+    assert!(price.check(&Data::Int(5)).is_ok());
+}
+
+#[test]
 fn a_condition_nobody_knows_hides_nothing() {
     let now = |path: &str| (path == "a").then(|| data!(1));
     let later = When::read(&data!({ "moon": "full" }), Unknown::Skipped).unwrap();

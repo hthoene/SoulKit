@@ -75,6 +75,19 @@ A no is an answer and not an error, because after an error nobody is sure whethe
 | `closed`, `off`, `stopping` | the data are damaged; the operator has switched this off; the plugin stops |
 | any other | the plugin's own; the text has to do |
 
+Which word for which case:
+
+| Case | Word | `at` |
+|---|---|---|
+| a path in `set`, `make`, `where`, `sort` or `paths` that is not there | `not-found` or `invalid` | the change and the path, if it is in a change |
+| a value is missing in `make` that has to be there | `invalid` | the change and the path |
+| `unset` of a value that is not `optional` | `invalid` | the change and the path |
+| a name no object can have | `invalid` | the change, without a path |
+| something about the whole object, such as a category that is not empty | `invalid`, or a word of its own | the change, without a path |
+| the same value twice in one request | none, if it fits: the second one names the version the first one has made, which nobody knows beforehand, so a panel puts them together | |
+
+A value that is wrong and was changed meanwhile is a `conflict`: whoever has seen something old has to look again in any case.
+
 `at` is a list of places in the request:
 
 | Field | |
@@ -186,7 +199,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 |---|---|---|
 | `yes-no` | | `true` or `false` |
 | `whole` | `from?`, `to?` | a whole number, both ends included |
-| `decimal` | `from?`, `to?`, `decimals?` | a number |
+| `decimal` | `from?`, `to?`, `decimals?` | a number with at most so many digits behind the point |
 | `text` | `least?`, `most?` | a text with so many characters |
 | `word` | `words`: `[{value, title?, help?}]` | one of these |
 | `list` | `of`: a shape, `most?` | a list |
@@ -246,6 +259,8 @@ An object has a name for programs, 1 to 256 letters, which may hold any sign. `t
 
 A condition the owner cannot fulfil is refused, never passed over: a longer list than was asked for would be taken for the right one.
 
+Something that has an order gets a number for it, such as `place`, and the owner lists by that as long as `sort` is missing. 0.1 cannot say more about an order, such as that rows may be dragged.
+
 ## Changing something
 
 ```json
@@ -267,7 +282,7 @@ A condition the owner cannot fulfil is refused, never passed over: a longer list
 
 1. It looks whether it knows the `id`, and gives the same answer as before if it does.
 2. It refuses what it does not understand.
-3. It takes its lock and compares every version. The changes are looked at one after the other, each on top of those before it.
+3. It takes its lock and compares every version. The changes of a page are looked at one after the other, each on top of those before it. An owner may look at each page by itself: then a change that is only possible after one on another page, such as an item in a new category, is refused, and the panel sends the two one after the other.
 4. It checks every value.
 5. It changes everything at once, or nothing.
 6. It answers, writes to the disk, and tells the event.
@@ -398,17 +413,21 @@ A whole settings page without any helper; it passes the tests of the kit below. 
 ```java
 package shop;
 
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 import org.openbukkit.apis.Data;
 
 /** The settings of a shop as the interface shop:panel, docs/panel.md of SoulKit. */
@@ -430,28 +449,35 @@ final class ShopPanel {
     private final Path file;
     private Map<String, Object> values =
             new TreeMap<>(Map.of("open", true, "most-items", 64L, "greeting", "Welcome!"));
-    /** How often each value was changed: its version. */
-    private Map<String, Long> versions = new HashMap<>(Map.of("open", 1L, "most-items", 1L, "greeting", 1L));
-    /** What the last requests were answered, so that none is carried out twice. */
-    private final Map<String, Data> answers = new LinkedHashMap<>() {
+    /** What the last requests were answered, by plugin and id, so that none is carried out twice. */
+    private final Map<List<String>, Data> answers = new LinkedHashMap<>() {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Data> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<List<String>, Data> eldest) {
             return size() > 256;
         }
     };
 
-    ShopPanel(Path file) {
+    ShopPanel(Path file) throws IOException {
         this.file = file;
+        if (Files.exists(file)) {
+            Properties all = new Properties();
+            try (InputStream in = Files.newInputStream(file)) {
+                all.load(in);
+            }
+            values.put("open", !"false".equals(all.getProperty("open")));
+            values.put("most-items", Long.valueOf(all.getProperty("most-items", "64")));
+            values.put("greeting", all.getProperty("greeting", "Welcome!"));
+        }
     }
 
-    synchronized Data answer(String function, Data request) {
+    synchronized Data answer(String caller, String function, Data request) {
         try {
             return switch (function) {
                 case "describe" -> describe();
                 case "page" -> page(request);
                 case "read" -> read(request);
-                case "apply" -> apply(request);
-                case "order" -> order(request);
+                case "apply" -> apply(caller, request);
+                case "order" -> order(caller, request);
                 default -> throw new Refusal("not-found", "There is no function " + function);
             };
         } catch (Refusal no) {
@@ -492,17 +518,21 @@ final class ShopPanel {
     }
 
     private Data value(String path) {
-        return new Data().with("value", values.get(path)).with("version", versions.get(path).toString());
+        return new Data().with("value", values.get(path)).with("version", version(values.get(path)));
     }
 
-    private Data apply(Data request) throws Refusal {
+    /** Made of the value, so it is the same after a restart, and another one after an edit by hand. */
+    private static String version(Object value) {
+        return UUID.nameUUIDFromBytes(value.toString().getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    private Data apply(String caller, Data request) throws Refusal {
         only(request, "", "id", "changes", "asked");
-        String id = request.text("id");
+        List<String> id = List.of(caller, request.text("id"));
         if (answers.containsKey(id)) {
             return answers.get(id);
         }
         Map<String, Object> newValues = new TreeMap<>(values);
-        Map<String, Long> newVersions = new HashMap<>(versions);
         List<Data> before = new ArrayList<>();
         List<?> changes = request.list("changes");
         for (int i = 0; i < changes.size(); i++) {
@@ -515,9 +545,9 @@ final class ShopPanel {
                 String path = known(set.getKey());
                 Data wanted = (Data) set.getValue();
                 only(wanted, "changes[" + i + "].set." + path + ".", "value", "version");
-                Long now = newVersions.get(path);
-                if (!now.toString().equals(wanted.text("version"))) {
-                    Data more = new Data().with("value", newValues.get(path)).with("version", now.toString());
+                String now = version(newValues.get(path));
+                if (!now.equals(wanted.text("version"))) {
+                    Data more = new Data().with("value", newValues.get(path)).with("version", now);
                     throw new Refusal("conflict", "Somebody else has changed it").at(i, path, more);
                 }
                 Object value = wanted.get("value");
@@ -526,14 +556,12 @@ final class ShopPanel {
                     throw new Refusal("invalid", "A value is wrong").at(i, path, new Data().with("text", wrong));
                 }
                 old.with(path, newValues.put(path, value));
-                newVersions.put(path, now + 1);
             }
             before.add(old);
         }
         // First on the disk, then in force: so "saved" is always true.
         save(newValues);
         values = newValues;
-        versions = newVersions;
         List<Data> done = new ArrayList<>();
         for (Data old : before) {
             Data now = new Data();
@@ -545,9 +573,9 @@ final class ShopPanel {
         return answer;
     }
 
-    private Data order(Data request) throws Refusal {
+    private Data order(String caller, Data request) throws Refusal {
         only(request, "", "id", "cancel");
-        Data answer = answers.get(request.text("id"));
+        Data answer = answers.get(List.of(caller, request.text("id")));
         if (answer == null) {
             throw new Refusal("not-found", "There is no such request");
         }
@@ -564,11 +592,15 @@ final class ShopPanel {
     }
 
     private void save(Map<String, Object> all) throws Refusal {
-        List<String> lines = new ArrayList<>();
-        all.forEach((path, value) -> lines.add(path + "=" + value));
+        Properties lines = new Properties();
+        all.forEach((path, value) -> lines.setProperty(path, value.toString()));
         Path part = file.resolveSibling(file.getFileName() + ".part");
         try {
-            Files.write(part, lines);
+            try (FileOutputStream out = new FileOutputStream(part.toFile())) {
+                lines.store(out, null);
+                // On the disk, also after a loss of power.
+                out.getFD().sync();
+            }
             Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException problem) {
             throw new Refusal("not-saved", "The settings cannot be written: " + problem.getMessage());
@@ -607,15 +639,54 @@ And in `onEnable`:
 ShopPanel panel = new ShopPanel(getDataFolder().toPath().resolve("shop.properties"));
 PluginApis.of(this)
         .offer("shop:panel", 0, 1)
-        .openAsync("describe", call -> panel.answer("describe", call.request()))
-        .restrictedAsync("page", call -> panel.answer("page", call.request()))
-        .restrictedAsync("read", call -> panel.answer("read", call.request()))
-        .restrictedAsync("apply", call -> panel.answer("apply", call.request()))
-        .restrictedAsync("order", call -> panel.answer("order", call.request()))
+        .openAsync("describe", call -> panel.answer(call.caller(), "describe", call.request()))
+        .restrictedAsync("page", call -> panel.answer(call.caller(), "page", call.request()))
+        .restrictedAsync("read", call -> panel.answer(call.caller(), "read", call.request()))
+        .restrictedAsync("apply", call -> panel.answer(call.caller(), "apply", call.request()))
+        .restrictedAsync("order", call -> panel.answer(call.caller(), "order", call.request()))
         .register();
 ```
 
-`restrictedAsync` runs beside the tick, so a slow disk holds up nobody. A plugin that changes its values elsewhere as well raises the version there, too, and may tell the event with `PluginApis.publish`.
+- **`restrictedAsync` runs beside the tick,** so a slow disk holds up nobody. `PluginApis.publish`, which tells the event, belongs on the main thread: `getServer().getScheduler().runTask(…)`.
+- **A number arrives as `Long` or `Double`,** whatever the shape is: a price of 5 as `Long`, one of 5.5 as `Double`. Read it as `Number` and take `doubleValue()`.
+- **The name before `:panel` is the id of the plugin,** which the layer makes of the name in `plugin.yml`: in small letters.
+- **An edit of the file by hand** counts here after a restart, and a change before that writes over it. A plugin that has a command to reload reads the file before a change, or refuses while the file is another one than it has written.
+
+### A page with things that come and go
+
+It takes three more things. `describe` says it: `{"id": "items", "title": "Items", "kind": "objects", "verbs": ["change", "make", "remove"], "mark": "careful"}`. `page` answers the table, and under `object` the fields of one of them:
+
+```json
+{
+  "blocks": [{ "kind": "table", "id": "all", "noun": { "one": "item", "many": "items" }, "empty": "Nothing for sale yet.", "columns": [
+    { "path": "price", "title": "Price", "shape": { "kind": "decimal", "from": 0.01, "to": 1000000, "decimals": 2 }, "sort": true }
+  ] }],
+  "object": [
+    { "kind": "field", "id": "price", "path": "price", "title": "Price", "shape": { "kind": "decimal", "from": 0.01, "to": 1000000, "decimals": 2 }, "mark": "normal" }
+  ],
+  "removal": "Nobody can buy it any more."
+}
+```
+
+And there is the function `list`, whose answer stands [above](#objects). `read` gets `object` as well and answers `version` for the whole. A new one, a change and a removal in one request, and its answer:
+
+```json
+{ "id": "a1", "asked": true, "changes": [
+  { "page": "items", "object": "coal", "make": { "price": 5 } },
+  { "page": "items", "object": "iron", "set": { "price": { "value": 9.5, "version": "7c1e" } } },
+  { "page": "items", "object": "mud", "remove": "03fa" }
+] }
+```
+
+```json
+{ "saved": true, "done": [
+  { "page": "items", "object": "coal", "values": { "price": { "value": 5, "version": "e4da" } }, "before": {}, "version": "91b0" },
+  { "page": "items", "object": "iron", "values": { "price": { "value": 9.5, "version": "9f12" } }, "before": { "price": 8 }, "version": "5d3c" },
+  { "page": "items", "object": "mud", "values": {}, "before": {}, "version": "none" }
+] }
+```
+
+`make` has no versions: if there is one with this name already, it is refused with `exists`.
 
 ## In Rust
 
@@ -671,6 +742,13 @@ let warps = Table::new("warps", "Warps", state)
 ```
 
 Search, order, filters, pages, versions, conflicts, repeated requests, several pages in one request, "saved" and the event come with it. After a command has changed something, `pages.changed(News::new("warps"))` tells whoever listens. [`examples/warps`](../examples/warps/src/panel.rs) is a whole one.
+
+- **`apply` sees its own page only.** With several pages in a request it is first asked for each of them whether that would work, with nothing carried out, and then for each to do it.
+- **Paths, titles and shapes come from the record** and stay as they are while the plugin runs. A text with [`options`](#proposals) is meant for a value that names something else, such as a category. `Table::object` makes the page by hand instead: with sections, and with values that come and go, such as flags of other plugins.
+- **A page for tens of thousands** answers `list` with `ask.find_by(…)`, which reads only the values the request is about.
+- **Who asks** is in `step.who()`, for a plugin whose own rules say who may do what; `step.forbid(…)` refuses it. `may_see` closes the whole page to somebody.
+- **A refusal of the whole object** is `step.refuse(object, "", "it is not empty")`.
+- **A file edited by hand** is the plugin's own business with contents: it has to look before it writes over it. `Objects::unsaved` tells whoever changed something that it did not get into the file.
 
 **In a test** `Trial::new(&pages).settled(|| state.saving.finish()).run()` plays a panel, with the feature `testing` of `soulkit-api`: old versions, the same request twice, a wrong value among right ones, unknown fields, a full disk, a stop and an edit by hand. It names what does not keep to this page, and takes a plugin in any language that answers a function.
 

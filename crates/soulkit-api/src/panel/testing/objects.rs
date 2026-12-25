@@ -155,6 +155,14 @@ impl Objects<'_, '_> {
             if let Some(Sequence { path, within }) = table.get("order") {
                 let paths: Vec<_> = within.iter().chain([&path]).map(|path| &**path).collect();
                 let list = List::new(&*self.info.id);
+                let rows = self.list(list.clone())?.rows;
+                let missing =
+                    |path: &&&str| !rows.iter().all(|row| row.values.contains_key(**path));
+                if let Some(path) = paths.iter().find(missing) {
+                    return Err(format!(
+                        "list without `paths`: {path} is missing, by which objects are moved"
+                    ));
+                }
                 self.follows(list, &paths, within.is_none())
                     .map_err(|why| {
                         format!("list without a wish, by the order of the table: {why}")

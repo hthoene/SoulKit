@@ -306,6 +306,14 @@ impl<T: Objects> Table<T> {
         if let Some((noun, empty)) = &self.noun {
             table = table.noun(noun.clone(), &**empty);
         }
+        // Who moves objects needs these of each row, also if they are no columns.
+        let order = self.order.iter();
+        let order = order.flat_map(|order| order.within.iter().chain([&order.path]));
+        for path in order.filter(|path| fields.contains_key(*path)) {
+            if !columns.contains(path) {
+                columns.push(path.clone());
+            }
+        }
         let mut blocks = self.extras.blocks.clone();
         blocks.push(table);
         let mut text = PageText::new(blocks);

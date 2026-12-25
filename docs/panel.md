@@ -259,7 +259,7 @@ An object has a name for programs, 1 to 256 letters, which may hold any sign. `t
 | `search` | only those with this text in a value that is searched |
 | `where` | `[{path, is?, from?, to?}]`: only those where all of it holds. `is` is a list of values, one of which it is; of a value that is a list one entry is enough, such as a member. `from` and `to` are for numbers |
 | `sort` | `[{path, down?}]`: by the first one, what is equal there by the next one, and so on |
-| `paths` | these values of each; missing: those of the columns |
+| `paths` | these values of each; missing: those of the columns, and those [`order`](#an-order-people-give) names |
 
 A condition the owner cannot fulfil is refused, never passed over: a longer list than was asked for would be taken for the right one.
 

@@ -871,6 +871,7 @@ fn each_page_sees_the_changes_before_it() {
     .can_remove("It is gone.");
     let things = Table::new("things", "Things", Arc::new(Things(stock.clone(), soon())))
         .mark(&Mark::Normal, ["shelf", "place"])
+        .columns(["shelf"])
         .order("place", Some("shelf"))
         .can_make(Mark::Normal)
         .can_remove("It is gone.");
@@ -881,6 +882,12 @@ fn each_page_sees_the_changes_before_it() {
         .pages();
     let send = |function: &str, request: Data| Ok(pages.answer(function, &request));
     let reader = Reader::new(send, Asked::by(Person::new(Asks::Console)));
+    // The number they are moved by is no column, and in the rows all the same.
+    let rows = reader
+        .list(soulkit_api::panel::List::new("things"))
+        .unwrap()
+        .rows;
+    assert!(rows.iter().all(|row| row.values.contains_key("place")));
     let names = |sort: Vec<soulkit_api::panel::Sort>| -> Vec<String> {
         let mut list = soulkit_api::panel::List::new("things");
         list.sort = sort;

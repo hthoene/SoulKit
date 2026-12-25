@@ -2,7 +2,11 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## Unreleased
+## 0.6.1 (2026-12-25)
+
+- `scripts/release.sh` links crates that call CoreFoundation, such as `chrono` with `clock`, for macOS too, without Apple's SDK. A plugin that needs more of a framework names the calls there.
+
+## 0.6.0 (2026-12-25)
 
 - Built with the SDK of a commit after Soulshale 0.1.0-beta.39 (`soulshale.events` 1.80), which needs a server of the same state, and with the WebAssembly guest for the same commit: the WASM build needs a layer after 0.1.4.
 - **Breaking:** new `Action::CarryItem` for copper golems at containers and `Action::JumpEgg` for a dragon egg that jumps. Every policy has to answer them; permitting them always is what happened before. `Held::Cushion` is gone: a cushion is asked for with `ENTITY_PLACE`, as `Action::PlaceThing`.
@@ -19,7 +23,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - `soulkit_server::trouble` keeps the last kinds of errors for such a report. The library notes its own there, and `trouble::note` those of a plugin.
 - `files::time_name` makes a time part of the name of a file: `20260131-235959`.
 - `soulkit_server::api::LineEvent` tells events with lines of `key=value` in the plugin's own name, at once or a moment later, and says whether somebody hears them.
-- `Event::listen` of `soulkit-api` hears events with lines only from the plugin whose id their name begins with. Before, any plugin could fire them.
+- **Breaking:** `Event::listen` of `soulkit-api` hears events with lines only from the plugin whose id their name begins with. Before, any plugin could fire them.
 - What a command asks other plugins with an event of its own plugin (`is_refused`) is published in the plugin's name, too.
 - `worlds::find` with the id of a world takes 0.1 µs instead of 7: it no longer asks the server for everything about the world it has found. Functions for other plugins look up a world in each call.
 - A group can have one command without a name, which gets each line that begins with no name of the others: for names that only the running server knows, such as those other plugins add. `Runs::suggest_in` has to be there for its suggestions.

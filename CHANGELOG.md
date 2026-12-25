@@ -11,6 +11,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - Backticks in a language file mark what can be typed: gold, and a click puts a command into the chat field. ` · ` in one has the colour of separators. `Message::typed`, `dotted` and `listed` do the same in code. The command that agrees to a question goes into the chat field instead of running at once.
 - `color_settings!` and `message_settings!` declare the settings of the look, the same in every plugin; `config::Colors` is ready to use.
 - `renewed` behind `settings!` exchanges a table whose defaults or names have changed in the file of an earlier version, once. What an admin has set stays, and the file as it was is kept beside it.
+- The scripts take a plugin without `package/wasm-plugin.toml`: one that needs what the sandbox does not offer, and so is built natively only.
 - New module `soulkit_api::tools`: a plugin offers functions to AI agents and other programs, each with a text, a class (read, change, danger) and a JSON Schema that comes from `record!`. What changes something is always restricted. [docs/tools.md](docs/tools.md) holds the agreement `<plugin>:tools`, which works without SoulKit and in any language.
 - `Value::schema` gives the JSON Schema of a value. Types with their own `impl Value` count as anything until they have one.
 - `Called::function` is no longer `'static`.

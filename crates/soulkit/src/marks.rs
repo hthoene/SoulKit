@@ -104,8 +104,16 @@ fn end_of_sentence(pattern: &str) -> Option<usize> {
         })
 }
 
+/// Whether there are arguments between backticks. Taken out of the pattern, they would no longer
+/// count as the ones they are.
+pub fn has_typed_arguments(pattern: &str) -> bool {
+    let has_some = |typed: &str| typed.replace("%%", "").contains('%');
+    pattern.contains('`')
+        && pieces(pattern).any(|piece| matches!(piece, Piece::Typed(typed) if has_some(typed)))
+}
+
 /// The pattern with a number for each argument.
-fn numbered(pattern: &str) -> String {
+pub fn numbered(pattern: &str) -> String {
     let mut out = String::with_capacity(pattern.len());
     // `fill` turns two signs into one.
     let pattern = pattern.replace("%%", "%%%%");

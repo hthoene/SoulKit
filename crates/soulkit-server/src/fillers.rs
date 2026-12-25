@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::sync::{Arc, PoisonError, RwLock};
 
-use soulkit::marks::{Piece, pieces, reason};
+use soulkit::marks::{Piece, has_typed_arguments, numbered, pieces, reason};
 use soulkit::texts::Overrides;
 use soulshale_plugin::{Uuid, services};
 
@@ -186,6 +186,8 @@ fn take(
 fn without(pattern: &str, is_free: bool, fillers: &mut Vec<Filler>) -> Option<String> {
     let mut all = fillers.clone();
     let mut out = String::with_capacity(pattern.len());
+    let counted = has_typed_arguments(pattern).then(|| numbered(pattern));
+    let pieces = pieces(counted.as_deref().unwrap_or(pattern));
     let mut put = |filler: Filler, out: &mut String| {
         let known = all.iter().position(|one| *one == filler);
         let at = known.unwrap_or_else(|| {
@@ -195,7 +197,7 @@ fn without(pattern: &str, is_free: bool, fillers: &mut Vec<Filler>) -> Option<St
         // A text takes whatever is written.
         let _ = write!(out, "%{}$s", FIRST + at + 1);
     };
-    for piece in pieces(pattern) {
+    for piece in pieces {
         let mut rest = match piece {
             Piece::Typed(typed) => {
                 put(Filler::Typed(typed.to_owned()), &mut out);
@@ -300,6 +302,18 @@ mod tests {
     }
 
     #[test]
+    fn arguments_beside_and_in_what_can_be_typed_keep_their_order() {
+        let mut fillers = Vec::new();
+        let text = "%s of %s are missing. `/zoo find %s` brings %s back at 5 %%.";
+        let found = without(text, false, &mut fillers).unwrap();
+        assert_eq!(
+            found,
+            "%1$s of %2$s are missing. %33$s brings %4$s back at 5 %%."
+        );
+        assert_eq!(fillers, [Filler::Typed("/zoo find %3$s".to_owned())]);
+    }
+
+    #[test]
     fn a_text_has_the_same_arguments_in_all_languages() {
         let texts = BTreeMap::from([
             ("de", ("Nur `/zoo %s`. {a_b}", true)),
@@ -310,7 +324,7 @@ mod tests {
         assert_eq!(taken.english, "No %35$s. Type %33$s.");
         assert!(taken.is_split);
         let typed = |text: &str| Filler::Typed(text.to_owned());
-        let fillers = [typed("/zoo %s"), placeholder("a_b"), typed("all")];
+        let fillers = [typed("/zoo %1$s"), placeholder("a_b"), typed("all")];
         assert_eq!(taken.fillers, fillers);
         let of = |locale: &str, key: &str| patterns[locale].get(key).map(String::as_str);
         assert_eq!(of("de", "zoo.fed"), Some("Nur %33$s. %34$s"));

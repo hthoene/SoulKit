@@ -10,6 +10,9 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - New module `soulkit::map_color`: what the numbers look like that blocks have on maps.
 - A `config.toml` without `config-version` gets it at the start if the plugin has tables behind `renewed`. Colours the plugin has added itself are no longer called defaults of an earlier version. Such a file counts as older only if it names a setting that is gone, and its former defaults are then exchanged once, as in a file with a version. What an admin has set stays.
 - **Breaking for whoever calls functions for agents:** `tools::Answer` has a third case, `Order`: the work goes on after the answer. `Tools::orders` and `Instead::Order` offer such work, `tools::follow_later` asks how far it is or stops it. The agreement `<plugin>:tools` is version 1.1 with this; functions and their answers can no longer have the name `order`.
+- A question can want a number of three digits that it shows: `Question::numbered`, with `Command::confirm_number` as the command that agrees. `Question::only` with `confirm::Whom` says which senders are asked at all.
+- **Breaking for whoever does without `Kit`:** `Outcome::Confirm` holds the number the sender has typed, `Waiting::take` takes it and answers with what they are told, and `Asked::drawn` gives a question its number before it is shown.
+- `Wake`, handlers that rest while nobody needs them, has moved from `soulkit-protect-server` to `soulkit-server`, for plugins that protect nothing. The old names stay.
 
 ## 0.7.0 (2026-12-25)
 

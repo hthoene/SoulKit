@@ -6,8 +6,9 @@ use std::fmt::{Debug, Formatter, Write as _};
 use std::marker::PhantomData;
 
 use super::App;
-use super::args::{Param, Role};
+use super::args::{Optional, Param, Role};
 use super::caller::Caller;
+use super::kind::Whole;
 use super::run::{Outcome, Run};
 use crate::message::Message;
 
@@ -89,6 +90,9 @@ impl<A: App> Debug for Group<A> {
     }
 }
 
+/// The number of a question.
+const NUMBER: Optional<Whole<u16>> = Optional(Whole(100, 999));
+
 /// A command of the plugin `A`; `R` is what it runs.
 ///
 /// Its fields are there to be read; [`Command::new`] and what follows it make one, so that a
@@ -153,8 +157,22 @@ impl<A: App> Command<A> {
     /// The command that agrees to a question another command has asked, see
     /// [`confirm`](super::confirm). A plugin has one, or one in each group.
     pub const fn confirm(names: &'static [&'static str], permission: &'static str) -> Self {
-        let mut confirm = Self::with(names, permission, |_, _| Ok(Outcome::Confirm));
+        let mut confirm = Self::with(names, permission, |_, _| Ok(Outcome::Confirm(None)));
         confirm.confirms = true;
+        confirm
+    }
+
+    /// The same for a plugin with questions that are [numbered](super::confirm::Question::numbered):
+    /// `/zoo confirm [number]`. It agrees to those without a number as well.
+    pub const fn confirm_number(names: &'static [&'static str], permission: &'static str) -> Self {
+        let mut confirm = Self::with(names, permission, |given, _| {
+            Ok(Outcome::Confirm(given.next(&NUMBER)?))
+        });
+        confirm.confirms = true;
+        confirm.params = &[Param {
+            name: "number",
+            shape: &NUMBER,
+        }];
         confirm
     }
 }

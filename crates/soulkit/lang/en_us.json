@@ -31,6 +31,7 @@
   "common.confirm.gone": "Whoever asked has left, so nothing happens.",
   "common.confirm.how": "Type %s within %s seconds to agree.",
   "common.confirm.nothing": "There is nothing to confirm.",
+  "common.confirm.number": "Answer with the number of the question. It is still open.",
   "common.flag-value": "The flag %s needs a value behind it.",
   "common.foreign.too-many": "These are too many entries.",
   "common.foreign.unknown": "There is no such setting here.",

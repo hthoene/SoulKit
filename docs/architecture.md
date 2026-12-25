@@ -90,6 +90,7 @@ flowchart TD
 | `players` | `PlayerData`: the records of players who come, leave or are not in the game | SoulEdit `players`, without what is about editing |
 | `who` | what the server knows about whoever typed a command | SoulEdit `server` |
 | `trouble` | the last kinds of errors, for `report` | new |
+| `wake` | `Wake`: handlers that rest while nobody needs them, so that the server does not even build their events | `soulkit-protect-server`, which names it still |
 | `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
 | `worlds` | loaded worlds by id or usual name; positions between SDK and library | SoulEdit `server` |
 | `api` | functions for other plugins with the settings `[api]`, their orders, what they add (section 13) | new |
@@ -374,6 +375,8 @@ A group typed without a command shows its list by itself, or runs the command th
 
 - A body calls `call.confirm(Question::new(text, stamp))?`. The stamp is whatever the answer depends on: for a plot its id, version and price. It is kept byte for byte, not as a sum, so two of them are never the same by chance.
 - `Question::by(player)` asks another player instead of the sender.
+- `Question::numbered(true)` wants a number of three digits that the question shows, for what cannot be undone. The plugin takes `Command::confirm_number` for it; a click on the question fills the number in. With another number the question stays open.
+- `Question::only(Whom)` says who is asked at all: everybody, players, all but command blocks, all but the console, nobody. For the others the command goes on at once. Another player is always asked.
 - The plugin's `Command::confirm(names, permission)` agrees. Then the body **runs again from its beginning, as the one who typed it**: permission, money and limits are checked once more. If it arrives with another stamp, the answer does not count. A body may ask several questions in a row, also in a job (`Call::agreement`).
 - `Kit` keeps at most one open question for each who is asked, for the seconds the question names. An own question replaces the open one. A question from somebody else never does: whoever is about to agree would otherwise agree to something they have not read. If the one who asked has left, nothing happens.
 - Without a question nothing is stored and no task runs.
@@ -796,7 +799,7 @@ flowchart LR
 | `kept` | what is kept for the plugin between events: players and catalog; reads the catalog at the start and after a reload of data packs |
 | `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `growth` (trees and bone meal, block by block), `sponges`, `explosions`, `fighting` with `hurting`, `beings` (appearing, mobs, shots, vehicles, portals), `items`. `Topic::actions`: which actions each handler asks for |
 | `handler::probe` | the questions the handlers would ask if a player did something, built by the same functions; for a command that explains |
-| `wake` | which handlers rest |
+| `wake` | which handlers rest; the module of `soulkit-server` |
 | `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
 | `players` | who is online and where, the last step |
 | `movement` | the trait `Follows`: who reaches another block and how, setting back; the effects on the server, the event between two plugins, the notes on disk |

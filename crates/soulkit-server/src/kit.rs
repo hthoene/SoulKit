@@ -1,7 +1,9 @@
 //! A plugin's commands, texts and data tied together.
 
 use std::cell::OnceCell;
+use std::collections::hash_map::RandomState;
 use std::fmt;
+use std::hash::BuildHasher as _;
 use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
@@ -233,7 +235,7 @@ impl<A: App> Shared<A> {
                 })?;
             }
             Outcome::Ask(asked) => self.ask(*asked, ask),
-            Outcome::Confirm => self.confirm(ask)?,
+            Outcome::Confirm(number) => self.confirm(number, ask)?,
             // There is no other in this version.
             _ => {}
         }
@@ -261,6 +263,8 @@ impl<A: App> Shared<A> {
 
     /// Keeps a command until its question is answered, and asks it.
     fn ask(&self, asked: Asked<A>, ask: &Ask<'_, A>) {
+        // Its keys are random and others each time.
+        let asked = asked.drawn(RandomState::new().hash_one(self.now()));
         let (me, lines, told) = (ask.who.sender(), asked.lines(self.commands), asked.told());
         let by = asked.question().asked().cloned();
         let by = by.filter(|by| me != Sender::Player(by.id));
@@ -285,20 +289,22 @@ impl<A: App> Shared<A> {
     }
 
     /// Runs the command the sender has agreed to, as the one who typed it.
-    fn confirm(self: &Arc<Self>, ask: &Ask<'_, A>) -> Result<()> {
-        let taken = self.waiting().take(ask.who.sender(), self.now());
-        let refuse =
-            |key: &'static str| ask.later().send(vec![Message::new(key).tone(Tone::Error)]);
-        let Some((asker, asked)) = taken else {
-            refuse("common.confirm.nothing");
-            return Ok(());
+    fn confirm(self: &Arc<Self>, number: Option<u16>, ask: &Ask<'_, A>) -> Result<()> {
+        let taken = self.waiting().take(ask.who.sender(), number, self.now());
+        let refuse = |why: Message| ask.later().send(vec![why.tone(Tone::Error)]);
+        let (asker, asked) = match taken {
+            Ok(taken) => taken,
+            Err(why) => {
+                refuse(why);
+                return Ok(());
+            }
         };
         if asker == ask.who.sender() {
             return self.carry_out(asked.agreed(ask), ask);
         }
         let owner = match asker {
             Sender::Player(id) if !who::online().iter().any(|player| player.id == id) => {
-                refuse("common.confirm.gone");
+                refuse(Message::new("common.confirm.gone"));
                 return Ok(());
             }
             Sender::Player(id) => Owner::of_entity(Uuid::from_u128(id)),

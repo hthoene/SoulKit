@@ -13,8 +13,8 @@ Shared building blocks for native [Soulshale](https://soulshale.org) plugins, wr
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.6.2" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.6.2" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.7.0" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.7.0" }
 ```
 
 `src/lib.rs`:

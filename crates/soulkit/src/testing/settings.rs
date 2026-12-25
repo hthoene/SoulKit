@@ -82,7 +82,7 @@ pub(crate) fn samples(shape: &Shape) -> Vec<(String, bool)> {
             }
             values
         }
-        Shape::Word(words) => {
+        Shape::Word { words } => {
             let other = words.concat() + "?";
             let words = words.iter().map(|word| (text(word), true));
             words

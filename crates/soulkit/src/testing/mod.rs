@@ -1,5 +1,5 @@
 //! What the tests of a plugin need again and again: a sender, texts in English, an empty folder,
-//! repeatable random numbers, checks over all commands and settings, and a page that describes them.
+//! folders in memory that can be cut off, repeatable random numbers, checks over all commands and settings, and a page that describes them.
 //!
 //! It belongs into the `dev-dependencies`, with the feature `testing`. Everything here panics when
 //! something is wrong, as tests do.
@@ -12,6 +12,8 @@ mod commands;
 mod reference;
 #[cfg(feature = "config")]
 mod settings;
+#[cfg(feature = "folders")]
+mod tree;
 
 use std::path::PathBuf;
 
@@ -26,6 +28,8 @@ pub use commands::{
 pub use reference::{Reference, code};
 #[cfg(feature = "config")]
 pub use settings::check_settings;
+#[cfg(feature = "folders")]
+pub use tree::{Loss, Tree};
 
 /// A small generator of random numbers (`SplitMix64`): the same seed gives the same numbers.
 ///

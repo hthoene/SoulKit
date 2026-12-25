@@ -779,7 +779,7 @@ impl Objects for Shelves {
         }
         for gone in step.wanted().iter().filter(|one| one.after.is_none()) {
             if things.values().any(|thing| thing.shelf == gone.name) {
-                return Err(step.refuse(gone, "", "it is not empty").into());
+                return Err(step.refuse_whole(gone, "it is not empty").into());
             }
         }
         for one in step.take() {

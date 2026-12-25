@@ -78,6 +78,7 @@ flowchart TD
 | `uuid` | UUIDs as texts, with and without hyphens | from `records` and the players of commands | always |
 | `command` | description, arguments, argument types, reading, suggestions, running, help, pages, directions, sender | SoulEdit `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction`, `caller`, and the parts of `run` and `general::help` that know nothing of editing | `commands` |
 | `config` | settings from TOML with key and line of each mistake; `settings!`; the settings in force | SoulEdit `config`, the general half of `settings` and `state` | `config` |
+| `state` | `State`: what counts right now, read without a lock and replaced as a whole; `Follow`: what has to happen around a change | `soulkit-protect`, which names it still | `state` |
 | `foreign` | YAML of other plugins, read as a stream; their settings laid over ours | SoulGuard `store::yaml`, `import::options` | `foreign` |
 | `testing` | a sender, a folder, folders in memory that can be cut off, random numbers, checks over all commands, settings and texts, the reference of a plugin as Markdown | SoulEdit `common::testing`, the general half of `testing` | `testing` |
 
@@ -102,9 +103,9 @@ flowchart TD
 
 `alloc-counter` stands apart: an allocator that counts, which only tests and benchmarks use. It needs `unsafe`, so it is no part of `soulkit::testing`.
 
-**Features.** `commands` and `config` are on by default. `foreign` (settings of other plugins, brings the YAML parser along) and `folders` (brings `rustix` along) are off, and so is `testing`, which belongs into `dev-dependencies`. They exist to spare a small crate the TOML parser and compile time. At run time they make no difference: whatever a plugin does not call is not in its library. More features only for parts that bring an outside crate along.
+**Features.** `commands` and `config` are on by default. `foreign` (settings of other plugins, brings the YAML parser along), `folders` (brings `rustix` along) and `state` (brings `arc-swap` along) are off, and so is `testing`, which belongs into `dev-dependencies`. They exist to spare a small crate the TOML parser and compile time. At run time they make no difference: whatever a plugin does not call is not in its library. More features only for parts that bring an outside crate along.
 
-**Outside crates:** `toml` (parser only) and `serde_json`, both already in SoulEdit; `saphyr-parser` with the feature `foreign`; `rustix` with the feature `folders`, on Linux and macOS alone, for files that share their content on the disk, which the standard library does not offer and which would take unsafe code of our own; `arc-swap` in `soulkit-protect` alone. Their types never appear in a public signature, so that a new version of them is not a change for plugins. The SDK is the exception, on purpose (8.2).
+**Outside crates:** `toml` (parser only) and `serde_json`, both already in SoulEdit; `saphyr-parser` with the feature `foreign`; `rustix` with the feature `folders`, on Linux and macOS alone, for files that share their content on the disk, which the standard library does not offer and which would take unsafe code of our own; `arc-swap` with the feature `state`. Their types never appear in a public signature, so that a new version of them is not a change for plugins. The SDK is the exception, on purpose (8.2).
 
 **Decision: two crates for a plugin's own work.** One crate would tie every test to the SDK and let logic slip into places only a running server can test. One crate per topic (commands, settings, messages …) would mean more manifests and versions, and nothing gained: features and the linker already leave out what is unused, and the topics share `Message`.
 
@@ -483,7 +484,7 @@ impl<A: App> Kit<A> {
 `act(…)` makes the outcome of a command from a call into the server; without it the compiler cannot tell the type of the closure.
 
 - **Any plugin type, both kinds of threading.** `load` needs neither the plugin's type nor its state, because `Kit` holds what it needs itself **[T]**. A plugin with `threading = "serialized"` works like a `concurrent` one.
-- **Options of `Kit`:** without the names that can be switched off (`familiar`), and answering to one and two slashes alike, as editors do.
+- **Options of `Kit`:** without the names that can be switched off (`familiar`), with further ones an admin has chosen (`also`), and answering to one and two slashes alike, as editors do.
 - **`Ask`** is `Caller` on the server and gives an effect the context of the callback; an `Act` gets it as `Here`, which does not know the plugin's type. After `Outcome::Later` there is no context, since the effect then runs in the background. `later()` of both gives a `Reply`, for answers that come after the call.
 - **Without `Kit`:** `register::Names` registers the names of the commands and keeps those the server gave the plugin; whoever runs its commands itself implements `register::Runs` for it. `Who` answers what `Caller` asks about the sender, `Texts` sends and logs.
 - **A text key that changes** is named in `Texts::rename`, so that what admins have changed under the old key goes on counting.
@@ -792,7 +793,6 @@ flowchart LR
 | `catalog` | which action using a block is, what an item in the hand makes of it, which class a being belongs to |
 | `ground` | `Ground` and `Spot`: how a plugin answers |
 | `ask` | the way from an action and its places to the answer, in the order of 12.1; which places a piston, a door, a bed or a double chest has |
-| `state` | `State`: a state that is read without a lock and swapped as a whole |
 | `effect` | game mode, flight, speeds, status effects, time, weather, healing and feeding: what is wanted, what was there before, handing over between two plugins |
 | `testing` | `Squares`, small second rules; the table of situations that runs with any rules |
 

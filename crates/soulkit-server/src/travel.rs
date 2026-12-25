@@ -59,6 +59,8 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::atomic::AtomicU8;
+use std::sync::atomic::Ordering::{AcqRel, Acquire};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
@@ -257,6 +259,30 @@ pub struct Go {
     way: Option<Arc<Way>>,
     /// Where they go, once that has been found.
     to: Option<Target>,
+    /// Whether whoever is asked has not answered yet.
+    turn: Arc<Turn>,
+}
+
+/// Whether [`Go::on`] is called before the question returns. Then no other tick has to come.
+#[derive(Debug, Default)]
+struct Turn(AtomicU8);
+
+impl Turn {
+    const ASKING: u8 = 0;
+    const AT_ONCE: u8 = 1;
+    const LATER: u8 = 2;
+
+    /// Notes that they go on. Answers whether whoever has asked still sees to it.
+    fn go_on(&self) -> bool {
+        let (asking, now) = (Self::ASKING, Self::AT_ONCE);
+        let noted = self.0.compare_exchange(asking, now, AcqRel, Acquire);
+        noted.is_ok()
+    }
+
+    /// The question has returned. Answers whether they go on already.
+    fn is_over(&self) -> bool {
+        self.0.swap(Self::LATER, AcqRel) == Self::AT_ONCE
+    }
 }
 
 impl Go {
@@ -268,6 +294,9 @@ impl Go {
         };
         if !way.is_open() {
             return false;
+        }
+        if self.turn.go_on() {
+            return true;
         }
         match self.to {
             None => way.request(),
@@ -567,12 +596,17 @@ impl Way {
         if let Some(slow) = slow {
             self.remind(slow, SLOW[0]);
         }
-        match first {
-            Some(first) => first(Go {
-                way: Some(self),
-                to: None,
-            }),
-            None => self.request(),
+        let Some(first) = first else {
+            return self.request();
+        };
+        let turn = Arc::new(Turn::default());
+        first(Go {
+            way: Some(Arc::clone(&self)),
+            to: None,
+            turn: Arc::clone(&turn),
+        });
+        if turn.is_over() {
+            self.request();
         }
     }
 
@@ -599,11 +633,18 @@ impl Way {
                     .world(world.0)
                     .spawn_point()
                 {
-                    Ok(at) => me.load(Target {
-                        world,
-                        at,
-                        has_height: true,
-                    }),
+                    Ok(at) => {
+                        let to = Target {
+                            world,
+                            at,
+                            has_height: true,
+                        };
+                        if me.is_there(ctx, &to) {
+                            me.look(ctx, to);
+                        } else {
+                            me.load(to);
+                        }
+                    }
                     Err(error) => me.end(End::Failed(error)),
                 });
             }
@@ -627,6 +668,28 @@ impl Way {
                 },
                 has_height: y.is_some(),
             }),
+        }
+    }
+
+    /// Whether all chunks around a place are loaded.
+    fn is_there(&self, ctx: &Ctx<'_>, to: &Target) -> bool {
+        let world = ctx.world(to.world.0);
+        let chunks = chunks(worlds::block(to.at.pos), self.to.search.reach());
+        let mut chunks = chunks.into_iter();
+        chunks.all(|chunk| matches!(world.is_chunk_loaded(chunk.x, chunk.z), Ok(true)))
+    }
+
+    /// Keeps loaded chunks while somebody is asked.
+    fn hold(&self, to: &Target) {
+        if self.with_open(|open| open.chunks.is_empty()) != Some(true) {
+            return;
+        }
+        for chunk in chunks(worlds::block(to.at.pos), self.to.search.reach()) {
+            // Without a hold it stays for a moment as well, which is enough nearly always.
+            let held = to.world.hold_chunk(chunk.x, chunk.z, true, |_| Ok(()));
+            // Dropped outside the lock if it is over.
+            let mut held = held.ok();
+            self.with_open(|open| open.chunks.extend(held.take()));
         }
     }
 
@@ -681,10 +744,20 @@ impl Way {
             (place.yaw, place.pitch) = (yaw, 0.0);
         }
         match last {
-            Some(last) => last(Go {
-                way: Some(self),
-                to: Some(to),
-            }),
+            Some(last) => {
+                let turn = Arc::new(Turn::default());
+                last(Go {
+                    way: Some(Arc::clone(&self)),
+                    to: Some(to),
+                    turn: Arc::clone(&turn),
+                });
+                if turn.is_over() {
+                    // Whoever was asked may have changed the place, so this looks once more.
+                    self.look(ctx, to);
+                } else {
+                    self.hold(&to);
+                }
+            }
             None => self.go_over(place),
         }
     }
@@ -944,6 +1017,29 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_at_once_needs_no_other_tick() {
+        let ways = Arc::new(Ways::default());
+        let ask = |way: &Arc<Way>| {
+            let turn = Arc::new(Turn::default());
+            let go = Go {
+                way: Some(Arc::clone(way)),
+                to: None,
+                turn: Arc::clone(&turn),
+            };
+            (go, turn)
+        };
+        let (way, ends) = begin(&ways, Duration::ZERO);
+        let (go, turn) = ask(&way);
+        assert!(go.on() && turn.is_over() && way.is_open());
+        let (go, turn) = ask(&way);
+        drop(go);
+        assert!(!turn.is_over());
+        assert_eq!(all(&ends), ["Stopped"]);
+        let (go, turn) = ask(&way);
+        assert!(!go.on() && !turn.is_over());
+    }
+
+    #[test]
     fn whoever_was_sent_over_is_not_too_late() {
         let travel = Travel::new();
         let (way, ends) = begin(&travel.0, Duration::from_secs(1));
@@ -966,6 +1062,7 @@ mod tests {
         let go = |way: &Arc<Way>| Go {
             way: Some(Arc::clone(way)),
             to: None,
+            turn: Arc::default(),
         };
         let late = go(&way);
         drop(go(&way));

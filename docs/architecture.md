@@ -1199,8 +1199,8 @@ flowchart TD
 | | Now | Reason |
 |---|---|---|
 | Settings `[api]` | in `soulkit`, not in `soulkit-server` | the settings of the plugins live in crates that know no server |
-| Records | have no `==` | positions and UUIDs of the SDK have none (13.14) |
-| `extend` | the author names the id of their own plugin | the SDK does not say it (13.14) |
+| Records | have no `==` | positions and UUIDs of the SDK had none before 2.1.0 (13.14) |
+| `extend` | the author names the id of their own plugin | the SDK did not say it before 2.1.0 (13.14) |
 | Nested or not | follows from the kind of function: `Function::open` and `restricted` read and may be nested, `change` may not | one decision less for each function |
 | Ends of orders | are told in a task of their own, never within the call that gave the order | the server does not tell a plugin what its own call has caused; an end within the call would never arrive |
 | `Tell` | can be used without `Orders` | SoulEdit has a queue with a list of its own |
@@ -1260,11 +1260,11 @@ None stops the work.
 | **2** SDK on crates.io | `soulshale-plugin` 1.0.1, `soulshale-keys` an empty placeholder, the WASM guest missing | SDK 2, ABI, keys and guest with each release |
 | **3** One right for a whole plugin | **there** in the layer after 0.1.4: `plugins.call.soulguard:read` allows only the API of this name. Nothing of ours is divided into several yet | none |
 | **4** Costs between two WASM plugins | "not measured" | measure them |
-| **5** Comparing values | `Uuid`, `BlockPos` and `WorldHandle` have neither `==` nor a hash | derive them |
-| **6** Names known only at run time | `PluginApi` takes only `&'static str`, so the name of each plugin that adds something is leaked once | an owned name |
-| **7** The plugin's own id | not to be had as text | a function for it |
+| **5** Comparing values | **there** since SDK 2.1.0: `Uuid`, `BlockPos` and `WorldHandle` have `==` and a hash | none |
+| **6** Names known only at run time | **there** since SDK 2.1.0: `PluginApi::named`. `Extensions` still leaks the name of each plugin that adds something once | none |
+| **7** The plugin's own id | **there** since SDK 2.1.0: `plugin_id` (`soulshale.lifecycle` 1.2), not yet in the WASM layer. `extend` still takes the id | none |
 | **8** Calls in `enable` | **there** for WASM plugins as well since the layer after 0.1.4 (`soulshale.hosting` 1.6) | none |
-| **9** Events with raw data | the SDK has safe calls to publish and to hear genuine ones only for fields. For lines we use the raw function and look at the source ourselves, which the server does before it calls anybody | both also for bytes |
+| **9** Events with raw data | **there** since SDK 2.1.0: `Ctx::publish_raw` and `On::genuine`. `LineEvent` still uses the raw function, with the number of the event it already has | none |
 
 ### 13.15 Order of the work
 

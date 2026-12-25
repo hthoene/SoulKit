@@ -21,6 +21,14 @@ pub fn usual_name(world: World) -> Option<String> {
     Some(name(world)?.usual(&all()))
 }
 
+/// The identity of a loaded world: a UUID that lies in its folder and moves with it. A new world
+/// under the name of an old one has another. `None` if the world is gone or has none.
+pub fn identity(world: World) -> Option<u128> {
+    let mut uid = 0;
+    world.info(|info| uid = info.uid.to_u128()).ok()?;
+    (uid != 0).then_some(uid)
+}
+
 /// The loaded world with this id, such as `minecraft:overworld`, or with this usual name, such as
 /// `world_nether`: see [`WorldName::find`].
 pub fn find(name: &str) -> Option<World> {

@@ -1,6 +1,7 @@
 //! Everything that hurts somebody or something. What it means is decided in `hurting`.
 
 use std::fmt::Debug;
+use std::time::Instant;
 
 use soulkit_protect::catalog::{Harm, is_harmful_effect, is_harmful_potion};
 use soulkit_protect::{Action, Case, Subject, What};
@@ -9,8 +10,9 @@ use soulkit_server::sdk::abi::events::{
 };
 use soulkit_server::sdk::event::{
     ActionEvent, AreaEffectCloudApply, CombustEvent, EntityCombust, EntityDamage,
-    EntityDamageEvent, EntityTransform, Event as _, FishEvent, GameplayAction, PlayerFish,
-    PotionSplash, PotionSplashEvent, TransformEvent, VehicleDamage, VehicleDamageEvent,
+    EntityDamageEvent, EntityTransform, Event as _, FishEvent, GameplayAction, InteractEntityEvent,
+    PlayerAttackEntity, PlayerFish, PotionSplash, PotionSplashEvent, TransformEvent, VehicleDamage,
+    VehicleDamageEvent,
 };
 use soulkit_server::sdk::nbt::{Compound, Nbt};
 use soulkit_server::sdk::{Ctx, Result, Uuid, Vec3, WorldHandle, raw};
@@ -18,6 +20,7 @@ use soulkit_server::worlds;
 
 use super::hurting::{Hit, is_refused};
 use super::{Handlers, Topic};
+use crate::recent::Stab;
 use crate::{Holds, Protects, Refusal, behind, refuse};
 
 pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
@@ -26,6 +29,7 @@ where
     T: Copy + Debug + From<Topic>,
     L: Holds<P>,
 {
+    handlers.add::<PlayerAttackEntity>(Topic::Hurt, stab)?;
     handlers.add::<EntityDamage>(Topic::Hurt, damage)?;
     handlers.add::<EntityCombust>(Topic::Hurt, ignite)?;
     handlers.add::<VehicleDamage>(Topic::Hurt, damage_vehicle)?;
@@ -41,6 +45,39 @@ where
         _ => {}
     })?;
     handlers.add::<EntityTransform>(Topic::Hurt, strike)
+}
+
+/// Whether a player attacks with a spear, or another item that jabs or charges like one. Its hits
+/// push and unseat also whom they do not hurt, so refusing the damage is not enough: cancel this
+/// event, [`PlayerAttackEntity`]. It comes for each target.
+pub fn is_stab(event: &InteractEntityEvent<'_>) -> bool {
+    let item = event.item();
+    let has = |component| raw::items::component(item.handle(), component).is_ok();
+    !item.is_empty() && (has("minecraft:piercing_weapon") || has("minecraft:kinetic_weapon"))
+}
+
+/// All other attacks are asked about with their damage. What reacts to a stab by itself, such as a
+/// frame, has events that say more.
+fn stab<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut InteractEntityEvent<'_>) {
+    if !event.will_attack() || !is_stab(event) {
+        return;
+    }
+    let (player, victim) = (event.player(), event.entity());
+    let Some(hit) = hit(ctx, victim, player, player) else {
+        return;
+    };
+    if is_refused(protects, ctx, hit) {
+        event.cancel();
+    } else {
+        let stab = Stab::new(player.to_u128(), victim.to_u128(), Instant::now());
+        protects.kept().stabs.push(stab);
+    }
+}
+
+/// Whether [`stab`] has asked already about this damage.
+fn is_asked<P: Protects>(protects: &P, attacker: Uuid, victim: Uuid) -> bool {
+    let stabs = &protects.kept().stabs;
+    stabs.has(attacker.to_u128(), victim.to_u128(), Instant::now())
 }
 
 fn damage<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntityDamageEvent<'_>) {
@@ -65,7 +102,8 @@ fn damage<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntityDamageEven
         direct,
         is_blast,
     };
-    if is_refused(protects, ctx, hit) {
+    let is_asked = is_by_hand && is_asked(protects, attacker, victim);
+    if !is_asked && is_refused(protects, ctx, hit) {
         event.cancel();
     } else if harm == Harm::Crystal && !(attacker.is_nil() && direct.is_nil()) {
         let who = shooter(protects, ctx, world, attacker, direct);
@@ -145,6 +183,9 @@ fn ignite<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut CombustEvent<'_>
 fn damage_vehicle<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut VehicleDamageEvent<'_>) {
     let is_blast = protects.kept().catalog().is_blast(event.damage_type());
     let attacker = event.attacker();
+    if !is_blast && is_asked(protects, attacker, event.vehicle()) {
+        return;
+    }
     let direct = if is_blast { Uuid::NIL } else { attacker };
     if let Some(hit) = hit(ctx, event.vehicle(), attacker, direct)
         && is_refused(protects, ctx, Hit { is_blast, ..hit })

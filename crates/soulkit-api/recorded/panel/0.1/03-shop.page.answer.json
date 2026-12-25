@@ -1,0 +1,69 @@
+{
+  "blocks": [
+    {
+      "id": "open",
+      "kind": "field",
+      "mark": "normal",
+      "path": "open",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Open"
+    },
+    {
+      "default": 10,
+      "id": "price",
+      "kind": "field",
+      "mark": "normal",
+      "path": "price",
+      "shape": {
+        "from": 1,
+        "kind": "whole",
+        "to": 100
+      },
+      "title": "Price",
+      "when": {
+        "field": "open",
+        "is": [
+          true
+        ]
+      }
+    },
+    {
+      "id": "id",
+      "kind": "field",
+      "mark": "locked",
+      "path": "id",
+      "shape": {
+        "kind": "text",
+        "least": 1
+      },
+      "title": "Id"
+    },
+    {
+      "blocks": [
+        {
+          "id": "door.password",
+          "kind": "field",
+          "path": "door.password",
+          "secret": true,
+          "shape": {
+            "kind": "text",
+            "least": 8,
+            "most": 64
+          },
+          "title": "Password"
+        }
+      ],
+      "id": "door",
+      "kind": "section",
+      "title": "Door"
+    },
+    {
+      "id": "ring",
+      "kind": "button",
+      "mark": "normal",
+      "title": "Ring the bell"
+    }
+  ]
+}

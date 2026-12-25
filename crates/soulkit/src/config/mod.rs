@@ -66,10 +66,10 @@
 //!
 //! let parts = Zoo::default().parts("");
 //! let [animals, memory, password] = &parts[0].entries[..] else { panic!() };
-//! assert_eq!(animals.shape, Shape::Whole { from: -1, to: i64::MAX });
+//! assert_eq!(animals.shape, Shape::whole(-1, i64::MAX));
 //! assert_eq!((animals.none(), animals.marks.mark), (Some("-1"), Some(Mark::Normal)));
 //! assert_eq!((memory.marks.unit, memory.marks.counts), (Some("MB"), Counts::Restart));
-//! assert_eq!(password.shown(), Shown::Secret { is_set: true });
+//! assert!(matches!(password.shown(), Shown::Secret { is_set: true, .. }));
 //! ```
 //!
 //! [`Marks`] has all of them. A `restart` setting keeps its value in [`Current`] until the next
@@ -127,6 +127,7 @@
 //! ```
 
 mod api;
+mod apply;
 mod current;
 mod look;
 mod missing;
@@ -139,6 +140,7 @@ mod shape;
 
 pub use crate::files::Problem;
 pub use api::{Api, ApiSettings};
+pub use apply::{Applied, NotApplied, Setting};
 pub use current::{Current, Difference, change, load, load_part, reloaded};
 pub use look::Colors;
 #[doc(hidden)]

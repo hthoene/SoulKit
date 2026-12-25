@@ -157,6 +157,7 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 | [Chat design](docs/chat-design.md) | One look for all messages |
 | [README design](docs/readme-design.md) | One look for the front pages of our repositories |
 | [Functions for agents](docs/tools.md) | The agreement by which a plugin offers functions to AI agents, in any language |
+| [Pages for a panel](docs/panel.md) | The agreement by which a plugin shows and changes its settings and contents in a panel, in any language. A draft |
 | [Changelog](CHANGELOG.md) | What each version has brought |
 
 These pages describe `main`. Functions for agents whose work goes on after the answer come after 0.7.0.

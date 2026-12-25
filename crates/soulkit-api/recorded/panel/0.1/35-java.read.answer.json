@@ -1,0 +1,16 @@
+{
+  "values": {
+    "greeting": {
+      "value": "Welcome!",
+      "version": "1"
+    },
+    "most-items": {
+      "value": 64,
+      "version": "1"
+    },
+    "open": {
+      "value": true,
+      "version": "1"
+    }
+  }
+}

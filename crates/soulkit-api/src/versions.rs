@@ -22,7 +22,7 @@ use crate::refused::{Reason, Refused};
 use crate::value::{Form, Unknown, Value, Wrong};
 
 /// How many letters a version has at most.
-const MOST_LETTERS: usize = 32;
+const MOST_LETTERS: usize = 64;
 
 /// Which one of its contents a value has. Two are compared; only the plugin that has made one knows
 /// more about it.
@@ -316,8 +316,8 @@ mod tests {
         let read = |text: &str| Version::read(&data!(text), Unknown::Refused);
         assert_eq!(read("none"), Ok(Version::none()));
         assert_eq!(Version::of_sum([0x0f; 12]).as_str(), "0f".repeat(12));
-        assert!(read(&"x".repeat(32)).is_ok());
-        assert!(read(&"x".repeat(33)).is_err() && read("").is_err());
+        assert!(read(&"x".repeat(64)).is_ok());
+        assert!(read(&"x".repeat(65)).is_err() && read("").is_err());
     }
 
     #[test]

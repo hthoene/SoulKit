@@ -4,6 +4,10 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- **Pages for a panel, as a draft:** [docs/panel.md](docs/panel.md) holds the agreement `<plugin>:panel`, version 0.1, by which a plugin in any language shows and changes its settings and contents in a panel. New module `soulkit_api::panel`: descriptions made with builders (`Block`, `Shape`, `PageInfo`), requests and answers, `Reader` for whoever asks, and `testing::Trial`, a panel for tests that finds what does not keep to the agreement. `scripts/interface-lock` lets the interface only grow.
+- `Current::apply` changes settings by their keys, all or none, with a check under the lock that sees them as they are in force and in the file; `try_apply` only says what would happen, and `Current::settings` lists them all.
+- `Reason` has the words `not-understood`, `invalid`, `busy` and `not-saved`, and a `Version` up to 64 letters instead of 32.
+- `config::Shape` and `Marks` are made with functions, `Shape::whole(1, 9)` and `Marks::of(…).unit(…)`, and read with `..`, so that later versions can say more in them.
 - **Settings describe themselves,** so that a program can make a page from them. `Rule::shape` says what a rule allows (`Shape`: range, words, length, list, table and more), and every `Entry` of `Section::parts` has it. A plugin's own rule without `shape` counts as a text that only its `read` can check; one that wraps another rule passes on that one's shape.
 - Behind a rule in `settings!` can stand marks: `=> Whole(-1, 9); restart unit "MB" none(-1) title "Most memory" mark(careful)`, and `reload` and `secret`. The file says above a setting when it counts, and the generated reference shows that, unit and "none". Without marks nothing changes. The settings every plugin shares, `[api]`, `[colors]`, `[messages]` and the defaults of commands, have theirs.
 - `Current` keeps the value of a setting marked `restart` as it was at the start: `get` has what is in force, `stored` what the file has, `waiting` what differs, and `reload` names it in a notice. `Current::compare` also finds what somebody has written into the file since it was last read.

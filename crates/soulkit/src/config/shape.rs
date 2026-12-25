@@ -1,6 +1,7 @@
 //! What a program can know about a setting without its rule: what is allowed, what it gives power
 //! over, when it counts. A page for settings can be made from that.
 
+use std::borrow::Cow;
 use std::fmt::{Debug, Formatter};
 
 /// What a [`Rule`](super::Rule) allows. A value outside of it is refused by
@@ -10,15 +11,18 @@ use std::fmt::{Debug, Formatter};
 /// use soulkit::config::{List, Rule, Shape, Whole};
 ///
 /// let shape = List(Whole(1_u8, 9), 3).shape();
-/// let of = Box::new(Shape::Whole { from: 1, to: 9 });
-/// assert_eq!(shape, Shape::List { of, most: 3 });
+/// assert_eq!(shape, Shape::list(Shape::whole(1, 9), 3));
 /// ```
+///
+/// A later version can have more kinds, and say more about one. So they are made with the functions
+/// here, and read with `..` behind the fields.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum Shape {
     /// `true` or `false`.
     Switch,
     /// A whole number, both ends included.
+    #[non_exhaustive]
     Whole {
         /// The lowest.
         from: i64,
@@ -26,6 +30,7 @@ pub enum Shape {
         to: i64,
     },
     /// A number, both ends included.
+    #[non_exhaustive]
     Decimal {
         /// The lowest.
         from: f64,
@@ -33,6 +38,7 @@ pub enum Shape {
         to: f64,
     },
     /// Any text of this length, counted in characters.
+    #[non_exhaustive]
     Text {
         /// The fewest characters.
         least: usize,
@@ -40,7 +46,11 @@ pub enum Shape {
         most: Option<usize>,
     },
     /// One of these words.
-    Word(Vec<&'static str>),
+    #[non_exhaustive]
+    Word {
+        /// All of them.
+        words: Vec<Cow<'static, str>>,
+    },
     /// The id of something in the game.
     Id,
     /// A colour of the chat: a name of the game, `#rrggbb`, or `none`.
@@ -48,6 +58,7 @@ pub enum Shape {
     /// The same with ` bold` behind it or not.
     Style,
     /// A list.
+    #[non_exhaustive]
     List {
         /// What each value may be.
         of: Box<Shape>,
@@ -55,6 +66,7 @@ pub enum Shape {
         most: usize,
     },
     /// Values with names an admin chooses.
+    #[non_exhaustive]
     Table {
         /// What each value may be.
         of: Box<Shape>,
@@ -75,6 +87,40 @@ impl Shape {
         least: 0,
         most: None,
     };
+
+    /// A whole number between two others, both included.
+    pub const fn whole(from: i64, to: i64) -> Self {
+        Self::Whole { from, to }
+    }
+
+    /// A number between two others, both included.
+    pub const fn decimal(from: f64, to: f64) -> Self {
+        Self::Decimal { from, to }
+    }
+
+    /// A text with so many characters.
+    pub const fn text(least: usize, most: Option<usize>) -> Self {
+        Self::Text { least, most }
+    }
+
+    /// One of these words.
+    pub fn words<W: Into<Cow<'static, str>>>(words: impl IntoIterator<Item = W>) -> Self {
+        Self::Word {
+            words: words.into_iter().map(Into::into).collect(),
+        }
+    }
+
+    /// A list with at most so many values.
+    pub fn list(of: Self, most: usize) -> Self {
+        let of = Box::new(of);
+        Self::List { of, most }
+    }
+
+    /// At most so many values with names an admin chooses.
+    pub fn table(of: Self, most: usize) -> Self {
+        let of = Box::new(of);
+        Self::Table { of, most }
+    }
 
     /// The value, as TOML, that means "none" for everything of this shape. What a single setting
     /// has for that stands in [`Marks::none`].
@@ -163,6 +209,41 @@ impl Marks {
             ..Self::NONE
         }
     }
+
+    /// The same with a name for people.
+    #[must_use]
+    pub const fn title(mut self, title: &'static str) -> Self {
+        self.title = Some(title);
+        self
+    }
+
+    /// The same with what a number counts.
+    #[must_use]
+    pub const fn unit(mut self, unit: &'static str) -> Self {
+        self.unit = Some(unit);
+        self
+    }
+
+    /// The same with the value that means "none", as TOML.
+    #[must_use]
+    pub fn none(mut self, none: impl Into<String>) -> Self {
+        self.none = Some(none.into());
+        self
+    }
+
+    /// The same for a password or the like.
+    #[must_use]
+    pub const fn secret(mut self) -> Self {
+        self.is_secret = true;
+        self
+    }
+
+    /// The same with when a new value counts.
+    #[must_use]
+    pub const fn counts(mut self, counts: Counts) -> Self {
+        self.counts = counts;
+        self
+    }
 }
 
 /// A value as anybody may see it.
@@ -172,6 +253,7 @@ pub enum Shown {
     /// As TOML.
     Value(String),
     /// That of a secret setting: only whether there is one.
+    #[non_exhaustive]
     Secret {
         /// Whether it is something else than empty or "none".
         is_set: bool,

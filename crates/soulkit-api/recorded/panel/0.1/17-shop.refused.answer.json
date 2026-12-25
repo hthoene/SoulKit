@@ -1,0 +1,12 @@
+{
+  "at": [
+    {
+      "change": 0,
+      "path": "price",
+      "value": 11,
+      "version": "5"
+    }
+  ],
+  "refused": "conflict",
+  "text": "it is another one by now"
+}

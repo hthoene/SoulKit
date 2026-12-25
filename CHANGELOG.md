@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## Unreleased
+
+- The scripts take a plugin without `package/wasm-plugin.toml`: one that needs what the sandbox does not offer, and so is built natively only.
+
 ## 0.6.2 (2026-12-25)
 
 - `scripts/release.sh` links for macOS again when a crate needs `libc`, which asks for iconv. With 0.6.1 such a plugin found CoreFoundation, but no longer iconv.

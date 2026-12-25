@@ -46,6 +46,36 @@
 //! [`Current`] holds the settings in force and reads the file again. Settings that come with a later
 //! version of the plugin are added to the file an admin has; see [`load`]. [`change`] writes other values into it.
 //!
+//! Behind a rule, after a semicolon, a setting can say more about itself, for pages and programs
+//! that show settings, and for the reference of a plugin:
+//!
+//! ```
+//! use soulkit::config::{Counts, Mark, Section, Shape, Shown, Text, Whole};
+//!
+//! soulkit::settings! {
+//!     /// Settings of the zoo.
+//!     struct Zoo {
+//!         /// Animals at once.
+//!         animals: i64 = 10 => Whole(-1, i64::MAX); title "Most animals" none(-1) mark(normal),
+//!         /// Memory for their names.
+//!         memory: u32 = 64 => Whole(1, 1024); unit "MB" restart mark(careful),
+//!         /// The password of the back door.
+//!         password: String = "meow".to_owned() => Text; secret mark(power),
+//!     }
+//! }
+//!
+//! let parts = Zoo::default().parts("");
+//! let [animals, memory, password] = &parts[0].entries[..] else { panic!() };
+//! assert_eq!(animals.shape, Shape::Whole { from: -1, to: i64::MAX });
+//! assert_eq!((animals.none(), animals.marks.mark), (Some("-1"), Some(Mark::Normal)));
+//! assert_eq!((memory.marks.unit, memory.marks.counts), (Some("MB"), Counts::Restart));
+//! assert_eq!(password.shown(), Shown::Secret { is_set: true });
+//! ```
+//!
+//! [`Marks`] has all of them. A `restart` setting keeps its value in [`Current`] until the next
+//! start, whatever the file says. A `secret` one stands only in the file: it is in no message, no
+//! comparison and no reference.
+//!
 //! What a later version no longer has stands behind the structure with the reason, a setting or a
 //! whole section. A file that still has it is right, and a notice says that the line does nothing:
 //!
@@ -105,25 +135,35 @@ mod reader;
 mod renewed;
 mod rule;
 mod section;
+mod shape;
 
 pub use crate::files::Problem;
 pub use api::{Api, ApiSettings};
-pub use current::{Current, change, load, load_part, reloaded};
+pub use current::{Current, Difference, change, load, load_part, reloaded};
 pub use look::Colors;
 #[doc(hidden)]
 pub use look::look;
 pub use named::Named;
 pub use reader::{Reader, mistake};
 pub use renewed::{Former, Renewed};
+#[cfg(feature = "testing")]
+pub(crate) use rule::bare_or_quoted;
 pub use rule::{
     ChatColor, ChatStyle, Choice, Decimal, Id, List, Rule, Switch, Table, Text, Value, Whole,
 };
 pub use section::{Entry, Part, Section};
+#[doc(hidden)]
+pub use shape::Hidden;
+pub use shape::{Counts, Mark, Marks, Shape, Shown};
 
 /// Declares settings: a structure whose fields are settings, `name: Type = default => Rule`, or
 /// sections, `name: Type` with a type that was declared the same way. `name: Named<Type> => other`
 /// are sections with names an admin chooses; what they do not say is as in the section `other`,
 /// see [`Named`](crate::config::Named).
+///
+/// Behind a rule can stand marks, `=> Rule; restart unit "seconds"`: `title "…"`, `unit "…"`,
+/// `none(value)`, `restart`, `reload`, `secret` and `mark(normal)`, `careful`, `power`, `private`
+/// or `locked`. See [`Marks`](crate::config::Marks).
 ///
 /// The key of a setting is the name of the field with hyphens, or with `#[underscores]` between
 /// the comment and the structure exactly the name of the field: for files whose names admins know
@@ -154,13 +194,14 @@ macro_rules! settings {
 macro_rules! __settings {
     ($key:ident; $(#[doc = $about:literal])* $vis:vis struct $name:ident {
         $($(#[doc = $doc:literal])*
-            $field:ident: $type:ty $(= $default:expr => $rule:expr)? $(=> $base:ident)?),*
+            $field:ident: $type:ty $(= $default:expr => $rule:expr
+                $(; $($mark:ident $(($($arg:tt)*))? $($text:literal)?)+)?)? $(=> $base:ident)?),*
         $(,)?
     } { $($gone:literal => $why:literal),* $(,)? }
         $($version:literal { $($table:literal => $former:expr),* $(,)? })?
     ) => {
         $(#[doc = $about])*
-        #[derive(Clone, Debug, PartialEq)]
+        #[derive(Clone, PartialEq)]
         #[allow(
             missing_docs,
             clippy::doc_markdown,
@@ -169,6 +210,18 @@ macro_rules! __settings {
                       are independent"
         )]
         $vis struct $name { $($(#[doc = $doc])* $vis $field: $type),* }
+
+        impl ::std::fmt::Debug for $name {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+                f.debug_struct(::std::stringify!($name))
+                    $(.field(
+                        $crate::config::field_name(::std::stringify!($field)),
+                        $crate::__setting!(debug self, $field
+                            $($(, { $($mark $(($($arg)*))? $($text)?)+ })?)?),
+                    ))*
+                    .finish()
+            }
+        }
 
         impl ::std::default::Default for $name {
             fn default() -> Self {
@@ -188,16 +241,31 @@ macro_rules! __settings {
 
             fn read(&mut self, reader: &mut $crate::config::Reader<'_>, path: &str) {
                 $(reader.gone(&$crate::config::key_as_written(path, $gone), $why);)*
-                $($crate::__setting!(read $key self, reader, path, $field $(, $rule)? $(; $base)?);)*
+                $($crate::__setting!(read $key self, reader, path, $field
+                    $(, $rule $(; { $($mark $(($($arg)*))? $($text)?)+ })?)? $(; $base)?);)*
                 // Behind the sections they fall back on, wherever those stand.
                 $($crate::__setting!(over $key self, reader, path, $field $(, $rule)? $(; $base)?);)*
+            }
+
+            #[allow(
+                unused_mut,
+                unused_variables,
+                clippy::float_cmp,
+                reason = "most settings count at once, and any other number is another setting"
+            )]
+            fn hold(&mut self, live: &Self) -> bool {
+                let mut is_held = false;
+                $($crate::__setting!(hold self, live, is_held, $field
+                    $(, $rule $(; { $($mark $(($($arg)*))? $($text)?)+ })?)? $(; $base)?);)*
+                is_held
             }
 
             fn parts(&self, path: &str) -> ::std::vec::Vec<$crate::config::Part> {
                 #[allow(unused_mut, reason = "sections alone have no entries")]
                 let mut entries = ::std::vec::Vec::new();
                 $($crate::__setting!(
-                    entry $key self, entries, $field, concat!($($doc, "\n"),*) $(, $rule)? $(; $base)?
+                    entry $key self, entries, $field, concat!($($doc, "\n"),*)
+                    $(, $rule $(; { $($mark $(($($arg)*))? $($text)?)+ })?)? $(; $base)?
                 );)*
                 #[allow(unused_mut, reason = "without sections there is one part")]
                 let mut parts = ::std::vec![$crate::config::Part::new(path, Self::ABOUT, entries)];
@@ -228,6 +296,19 @@ macro_rules! __setting {
             &$rule,
         )
     };
+    (read $key:ident $self:ident, $reader:ident, $path:ident, $field:ident, $rule:expr;
+        { $($marks:tt)+ }
+    ) => {
+        if $crate::__has_mark!(secret: $($marks)+) {
+            $reader.read_secret(
+                &$crate::config::$key($path, stringify!($field)),
+                &mut $self.$field,
+                &$rule,
+            );
+        } else {
+            $crate::__setting!(read $key $self, $reader, $path, $field, $rule);
+        }
+    };
     (read $key:ident $self:ident, $reader:ident, $path:ident, $field:ident) => {
         $crate::config::Section::read(
             &mut $self.$field,
@@ -237,6 +318,28 @@ macro_rules! __setting {
     };
     (read $key:ident $self:ident, $reader:ident, $path:ident, $field:ident; $base:ident) => {};
     (over $key:ident $self:ident, $reader:ident, $path:ident, $field:ident $(, $rule:expr)?) => {};
+    (debug $self:ident, $field:ident) => {
+        &$self.$field
+    };
+    (debug $self:ident, $field:ident, { $($marks:tt)+ }) => {
+        if $crate::__has_mark!(secret: $($marks)+) {
+            &$crate::config::Hidden as &dyn ::std::fmt::Debug
+        } else {
+            &$self.$field
+        }
+    };
+    (hold $self:ident, $live:ident, $is_held:ident, $field:ident, $rule:expr) => {};
+    (hold $self:ident, $live:ident, $is_held:ident, $field:ident, $rule:expr;
+        { $($marks:tt)+ }
+    ) => {
+        if $crate::__has_mark!(restart: $($marks)+) && $self.$field != $live.$field {
+            ::std::clone::Clone::clone_from(&mut $self.$field, &$live.$field);
+            $is_held = true;
+        }
+    };
+    (hold $self:ident, $live:ident, $is_held:ident, $field:ident $(; $base:ident)?) => {
+        $is_held |= $crate::config::Section::hold(&mut $self.$field, &$live.$field);
+    };
     (over $key:ident $self:ident, $reader:ident, $path:ident, $field:ident; $base:ident) => {
         $crate::config::Named::fall_back_on(&mut $self.$field, &$self.$base);
         $crate::config::Section::read(
@@ -245,13 +348,23 @@ macro_rules! __setting {
             &$crate::config::$key($path, stringify!($field)),
         )
     };
-    (entry $key:ident $self:ident, $entries:ident, $field:ident, $about:expr, $rule:expr) => {
-        $entries.push($crate::config::Entry::named(
+    (entry $key:ident $self:ident, $entries:ident, $field:ident, $about:expr, $rule:expr
+        $(; { $($marks:tt)+ })?
+    ) => {{
+        let rule = &$rule;
+        let entry = $crate::config::Entry::named(
             $crate::config::$key("", stringify!($field)),
             $about,
-            $crate::config::Rule::write(&$rule, &$self.$field),
-        ))
-    };
+            $crate::config::Rule::write(rule, &$self.$field),
+        )
+        .with_shape($crate::config::Rule::shape(rule));
+        $(
+            let mut marks = $crate::config::Marks::NONE;
+            $crate::__marks!(marks, rule; $($marks)+);
+            let entry = entry.with_marks(marks);
+        )?
+        $entries.push(entry);
+    }};
     (entry $key:ident $self:ident, $entries:ident, $field:ident, $about:expr $(; $base:ident)?) => {};
     (part $key:ident $self:ident, $parts:ident, $path:ident, $field:ident, $about:expr, $rule:expr) => {};
     (part $key:ident $self:ident, $parts:ident, $path:ident, $field:ident, $about:expr; $base:ident) => {
@@ -269,6 +382,12 @@ macro_rules! __setting {
     };
 }
 
+/// The name of a field, also of one like `r#type`.
+#[doc(hidden)]
+pub fn field_name(field: &'static str) -> &'static str {
+    field.strip_prefix("r#").unwrap_or(field)
+}
+
 /// The key of a field below a section; the path of the whole file is empty.
 #[doc(hidden)]
 pub fn key(path: &str, field: &str) -> String {
@@ -278,6 +397,5 @@ pub fn key(path: &str, field: &str) -> String {
 /// The same for a field whose name is the key as it is.
 #[doc(hidden)]
 pub fn key_as_written(path: &str, field: &str) -> String {
-    let name = field.strip_prefix("r#").unwrap_or(field);
-    section::below(path, name)
+    section::below(path, field.strip_prefix("r#").unwrap_or(field))
 }

@@ -228,7 +228,7 @@ impl Layout<'_> {
 /// A setting with its comment, as in the shipped file.
 fn written(entry: &Entry, prefix: &str) -> String {
     let mut out = String::new();
-    comment(&mut out, entry.about);
+    entry.comment(&mut out);
     let _ = writeln!(out, "{prefix}{} = {}", entry.name, entry.value);
     out
 }

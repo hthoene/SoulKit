@@ -28,6 +28,8 @@ pub use commands::{
 pub use reference::{Reference, code};
 #[cfg(feature = "config")]
 pub use settings::check_settings;
+#[cfg(all(test, feature = "config"))]
+pub(crate) use settings::samples;
 #[cfg(feature = "folders")]
 pub use tree::{Loss, Tree};
 

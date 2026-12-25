@@ -4,6 +4,11 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- **Settings describe themselves,** so that a program can make a page from them. `Rule::shape` says what a rule allows (`Shape`: range, words, length, list, table and more), and every `Entry` of `Section::parts` has it. A plugin's own rule without `shape` counts as a text that only its `read` can check; one that wraps another rule passes on that one's shape.
+- Behind a rule in `settings!` can stand marks: `=> Whole(-1, 9); restart unit "MB" none(-1) title "Most memory" mark(careful)`, and `reload` and `secret`. The file says above a setting when it counts, and the generated reference shows that, unit and "none". Without marks nothing changes.
+- `Current` keeps the value of a setting marked `restart` as it was at the start: `get` has what is in force, `stored` what the file has, `waiting` what differs, and `reload` names it in a notice. `Current::compare` also finds what somebody has written into the file since it was last read.
+- A setting marked `secret` stands only in the file. Mistakes in it are told without its rule's words, and `Entry::shown`, comparison, report, reference and `{:?}` of settings and entries say at most whether there is one. For the file `Entry::value` has it as before.
+- `check_settings` also tries the edges of every shape, so it finds an own rule whose `shape` and `read` differ.
 - Journeys take fewer ticks: one to the spawn of a loaded world whose chunks are there is over in two instead of five, if whoever is asked last goes on at once.
 - `Travel::stop` ends the journey of a player from outside, such as when the world they go to is about to be unloaded. It lets go of the chunks, which would keep the world loaded.
 - **Changes through an interface no longer overwrite each other unnoticed:** new module `soulkit_api::versions`. `Version` is made of the content of a value (`soulkit_server::api::version`), a change can say which ones its caller has seen, and `Conflicts` makes the refusal `conflict`, which names each value, what it is now, its version and who has changed it. `Refused::conflicts` reads it. `soulkit_server::api::Changers` remembers who has changed what, from the moment somebody asks for versions.

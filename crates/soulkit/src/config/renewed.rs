@@ -57,6 +57,19 @@ pub(super) fn renew<S: Section>(text: &str) -> Renewal {
         let value = old.get(&below(table, former.0));
         value.is_some_and(|value| is_same(value, former.1))
     };
+    // Somebody reads what is lost in the log. Beside a secret setting a former one can have been
+    // secret as well, so only names are told.
+    let line = |table: &str, key: &str, value: &str| {
+        let own = shipped.iter().filter(|part| part.path == table);
+        let has_secret = own
+            .flat_map(|part| &part.entries)
+            .any(|e| e.marks.is_secret);
+        if has_secret {
+            key.to_owned()
+        } else {
+            format!("{key} = {value}")
+        }
+    };
     let kept = |text: String, may_be_former: bool| {
         let tables = S::RENEWED.iter().flat_map(|renewed| {
             let former = renewed.former.iter();
@@ -95,7 +108,7 @@ pub(super) fn renew<S: Section>(text: &str) -> Renewal {
         let mut own: Vec<(String, String)> = Vec::new();
         for (key, value) in others {
             if !present.contains_key(key) {
-                lost.push(format!("{key} = {value}"));
+                lost.push(line(renewed.table, key, value));
             } else if !is_present(key, value) {
                 own.push((key.clone(), value.clone()));
             }
@@ -111,7 +124,7 @@ pub(super) fn renew<S: Section>(text: &str) -> Renewal {
             };
             let now = below(renewed.table, now);
             if former.2.is_empty() || own.iter().any(|(key, _)| *key == now) {
-                lost.push(format!("{key} = {value}"));
+                lost.push(line(renewed.table, &key, value));
             } else {
                 own.push((now, value.clone()));
             }

@@ -463,7 +463,7 @@ pub fn reloaded(settings: &[Problem], texts: &[Problem]) -> Vec<Message> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{List, Named, Rule, Text, Whole};
+    use super::super::{Decimal, List, Named, Rule, Text, Whole};
     use super::*;
     use crate::settings;
     use crate::testing::{check_settings, folder};
@@ -643,6 +643,8 @@ mod tests {
         struct Pool {
             /// Its depth.
             depth: u8 = 2 => Whole(1, 9); restart,
+            /// Its share of salt.
+            salt: f64 = 0.5 => Decimal(0.0, 1.0); restart,
             /// Its warmth.
             warmth: u8 = 20 => Whole(0, 40),
         }

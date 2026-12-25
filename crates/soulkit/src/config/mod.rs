@@ -146,6 +146,7 @@ pub use look::look;
 pub use named::Named;
 pub use reader::{Reader, mistake};
 pub use renewed::{Former, Renewed};
+#[cfg(feature = "testing")]
 pub(crate) use rule::bare_or_quoted;
 pub use rule::{
     ChatColor, ChatStyle, Choice, Decimal, Id, List, Rule, Switch, Table, Text, Value, Whole,
@@ -246,7 +247,12 @@ macro_rules! __settings {
                 $($crate::__setting!(over $key self, reader, path, $field $(, $rule)? $(; $base)?);)*
             }
 
-            #[allow(unused_mut, unused_variables, reason = "most settings count at once")]
+            #[allow(
+                unused_mut,
+                unused_variables,
+                clippy::float_cmp,
+                reason = "most settings count at once, and any other number is another setting"
+            )]
             fn hold(&mut self, live: &Self) -> bool {
                 let mut is_held = false;
                 $($crate::__setting!(hold self, live, is_held, $field

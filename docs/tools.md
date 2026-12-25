@@ -2,11 +2,11 @@
 
 A plugin can offer functions that programs understand without knowing the plugin: each says in words what it is for, and as a JSON Schema what it takes and answers. A plugin that connects AI agents to the server finds them and passes them on; a panel or a console could do the same. Nobody has to know the other one, and without a reader nothing happens.
 
-This page is the agreement, **version 1.3**. It stands on [the functions plugins call of each other](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-calls.md) and nothing else, so it can be followed in any language. In Rust, `soulkit_api::tools` does all of it.
+This page is the agreement, **version 1.4**. It stands on [the functions plugins call of each other](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-calls.md) and nothing else, so it can be followed in any language. In Rust, `soulkit_api::tools` does all of it.
 
 ## In short
 
-1. The plugin `shop` offers an interface `shop:tools` in version `1.3`.
+1. The plugin `shop` offers an interface `shop:tools` in version `1.4`.
 2. Its function `describe` lists the others. It takes nothing and is open.
 3. Each listed function is a function of the same interface, under the same name.
 4. What changes something is **restricted**, never open.
@@ -67,6 +67,7 @@ The answer, written as JSON here; plugins send each other the same as CBOR:
 | `long` | `false` | it can take longer than a moment: up to 30 seconds, or [as an order](#work-that-goes-on) |
 | `undo` | `false` | what it does can be undone |
 | `preview` | `false` | it can say what it would do without doing it, see `_by` |
+| `heeds` | none | what it [keeps to if a call is bound](#bounds): a list of `player`, `area`, `blocks` |
 | `needs` | none | a list of further rights the reader should ask for, by the reader's names |
 
 The whole answer has at most 64 kB. The reader passes over fields it does not know, so that a later version can say more. A function with a mistake is left out, and the others stay.
@@ -95,6 +96,9 @@ The reader checks the request against `input` first. It adds a field **`_by`**, 
 | `agent` | | the name of the agent |
 | `confirmed` | `false` | a person has agreed to exactly this request |
 | `preview` | `false` | only say what would happen. Sent only to functions with `preview: true` |
+| `player` | | the UUID of the player for whom the agent asks, see [bounds](#bounds) |
+| `area` | the whole server | nothing outside of it may change: `world` (its id), `from` and `to`, two corners `{ x, y, z }` that belong to it |
+| `blocks` | any number | no more blocks may change |
 
 A function that does not need it ignores `_by`, but must not refuse it. **Any plugin can write this field.** The server vouches only for the id of the plugin that calls. So a function that relies on `confirmed` looks at who calls, and believes a plugin in a sandbox only if the function is restricted.
 
@@ -108,6 +112,16 @@ The function answers one of these, always with fields:
 | `{ "order": "<id>" }` | it has begun and [goes on](#work-that-goes-on) after the answer. Only if `long` is `true` |
 
 Therefore no field of `output` is called `refused`, `ask` or `order`.
+
+### Bounds
+
+`player`, `area` and `blocks` bind a call, and a function would pass over what it does not know. So **the reader sends them only to a function that lists them in `heeds`, and refuses the call by itself otherwise.** A function that gets one it does not heed refuses with `not-heeded`.
+
+- **`player`**: that player is in the game and has allowed the agent to act for them. The function does what they could do themself and never more: their limits, their land, their rights to its commands, their undo. A right of an operator that passes protection does not count. The reader vouches for the player, so the function believes the field where it believes `confirmed`, and stops what still runs when the player leaves. A reader lets the agent name the player in the field `for`, so no field of `input` has this name if `heeds` has `player`.
+- **`area`**: what lies outside stays as it is, and the answer says so.
+- **`blocks`**: a call that would change more is refused or stops there. An order says in `blocks` how many have changed.
+
+A function that only reads can heed `area` and `blocks` without doing anything.
 
 An error instead of an answer means that the call was wrong or something is broken; its text names the field. **After `Unclear` the reader never calls again:** the function may have run. With `NotFound`, `Disabled`, `Denied`, `Busy`, `Limit`, `InvalidArgument` and `WrongPhase` it certainly has not.
 
@@ -130,6 +144,7 @@ and answers how far the order is:
 | `text` | | what it is doing, in a few words; why it has failed |
 | `end` | it goes on | `done`, or `failed`: it has not worked or was stopped, and a part may have happened |
 | `answer` | no fields | with `done`: what the function answers, the fields of its `output` |
+| `blocks` | not known | how many blocks have changed until now, from a function that heeds `blocks` |
 
 An id it does not know is refused with `not-found`. The reader asks about once a second until there is an `end`, and never gives the order again. So the plugin keeps the end for some minutes. If the plugin was switched off meanwhile, or knows the order no more, the reader takes it that a part may have happened.
 
@@ -176,7 +191,7 @@ Numbers only go up, also after a restart. The plugin keeps a bounded number of e
 
 The reader looks through the interfaces of all plugins when it starts, and listens for `PLUGIN_API_ADDED` and `PLUGIN_API_REMOVED`. A plugin that is reloaded offers its interface again and is asked again. The description must not change in between: whoever has other functions offers the interface anew.
 
-A later version `1.x` only adds to this. Version 1.1 added orders, 1.2 the format `world`, and 1.3 what stands beside the functions; a plugin of an earlier version is read as before. A version `2.0` would be an interface beside this one.
+A later version `1.x` only adds to this. Version 1.1 added orders, 1.2 the format `world`, 1.3 what stands beside the functions, and 1.4 the bounds; a plugin of an earlier version is read as before. A version `2.0` would be an interface beside this one.
 
 ## In Rust
 
@@ -207,4 +222,4 @@ Tools::new(load, "shop")
     .register()?;
 ```
 
-Names, schemas, the check of the request and open or restricted follow from that. `Tools::add_by` also hands over who asks, with `confirmed` and `preview` only where they can be believed. Work that goes on answers `Err(Instead::Order(id))`, and `Tools::orders` says how far it is. `Tools::resource`, `Tools::prompt` and `Tools::events` add what stands beside the functions; `Feed::tell` tells an event, and makes its fields only if somebody follows.
+Names, schemas, the check of the request and open or restricted follow from that. `Tools::add_by` also hands over who asks, with `confirmed`, `preview` and `player` only where they can be believed; `Tool::heeds` says which bounds it keeps to. Work that goes on answers `Err(Instead::Order(id))`, and `Tools::orders` says how far it is. `Tools::resource`, `Tools::prompt` and `Tools::events` add what stands beside the functions; `Feed::tell` tells an event, and makes its fields only if somebody follows.

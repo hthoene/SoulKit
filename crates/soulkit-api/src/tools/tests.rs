@@ -349,13 +349,19 @@ fn whatever_changes_something_is_restricted() {
 #[test]
 fn who_asks_is_believed_only_if_the_server_vouches_for_it() {
     let by = By {
-        agent: Some("builder".to_owned()),
         confirmed: true,
         preview: true,
+        ..By::agent(Some("builder".to_owned()))
     };
     let request = signed(ware().into_data(), by.clone()).unwrap();
-    let read = |request: &Data, is_trusted, has_preview| {
-        let read = offer::read::<Ware>(request, is_trusted, has_preview);
+    let read = |request: &Data, is_trusted, preview| {
+        let (access, heeds) = (Access::Change, Vec::new());
+        let knows = offer::Knows {
+            access,
+            preview,
+            heeds,
+        };
+        let read = offer::read::<Ware>(request, is_trusted, &knows);
         read.map(|(by, ware)| {
             assert_eq!(ware.item, "minecraft:diamond");
             (by.agent, by.confirmed, by.preview)
@@ -375,6 +381,77 @@ fn who_asks_is_believed_only_if_the_server_vouches_for_it() {
         Ok((None, false, false))
     );
     assert!(signed(data!(5), by).is_err());
+}
+
+#[test]
+fn what_binds_a_call_is_kept_or_refused_but_never_passed_over() {
+    let area = Area {
+        world: "minecraft:overworld".to_owned(),
+        from: BlockPos { x: 0, y: 60, z: 0 },
+        to: BlockPos {
+            x: 15,
+            y: 90,
+            z: 15,
+        },
+    };
+    let free = || By::agent(Some("builder".to_owned()));
+    let bound = By {
+        player: Some(Uuid::from_u128(7)),
+        area: Some(area),
+        blocks: Some(500),
+        ..free()
+    };
+    let read = |by: &By, is_trusted, heeds: &[Bound]| {
+        let knows = offer::Knows {
+            access: Access::Change,
+            preview: false,
+            heeds: heeds.to_vec(),
+        };
+        let request = signed(ware().into_data(), by.clone()).unwrap();
+        match offer::read::<Ware>(&request, is_trusted, &knows) {
+            Ok((by, _)) => Ok(by.into_data()),
+            Err(Instead::Fault(Fault::Refused(no))) => Err(no.reason),
+            Err(other) => panic!("{other:?}"),
+        }
+    };
+    let all = [Bound::Player, Bound::Area, Bound::Blocks];
+    assert_eq!(read(&bound, true, &all), Ok(bound.clone().into_data()));
+    assert_eq!(read(&free(), true, &[]), Ok(free().into_data()));
+    for left_out in 0..all.len() {
+        let mut heeds = all.to_vec();
+        heeds.remove(left_out);
+        let no = Err(Reason::from("not-heeded"));
+        assert_eq!(read(&bound, true, &heeds), no);
+        assert_eq!(read(&bound, false, &heeds), no);
+    }
+    // Nobody can name a player for whom the server does not vouch, but everybody can be careful.
+    let anybody = By {
+        agent: None,
+        player: None,
+        ..bound.clone()
+    };
+    assert_eq!(read(&bound, false, &all), Ok(anybody.into_data()));
+}
+
+#[test]
+fn a_function_for_players_leaves_a_name_to_the_reader() {
+    crate::record! {
+        /// A field that readers add.
+        struct Taken {
+            /// For whom.
+            r#for: Option<String>,
+        }
+    }
+    let tool = |bound| {
+        let mut tool = Tool::change("sell", "Sells.").heeds([bound]);
+        tool.input = Schema::of::<Taken>();
+        tool
+    };
+    assert!(tool(Bound::Player).verify().is_err());
+    assert_eq!(tool(Bound::Area).verify(), Ok(()));
+    // A bound of a later version is no mistake.
+    let later = tool("money".into()).into_data();
+    assert_eq!(offered(vec![later]).tools.len(), 1);
 }
 
 #[test]

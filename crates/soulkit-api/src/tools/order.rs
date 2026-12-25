@@ -47,6 +47,9 @@ crate::record! {
         end: Option<End>,
         /// The answer of the function, if it is done.
         answer: Option<Data>,
+        /// How many blocks have changed until now, from a function that heeds
+        /// [`Caller::blocks`](super::Caller::blocks). Missing at the end: perhaps all it may.
+        blocks: Option<u64>,
     }
 }
 
@@ -58,7 +61,15 @@ impl Progress {
             text: None,
             end: None,
             answer: None,
+            blocks: None,
         }
+    }
+
+    /// Says how many blocks have changed until now.
+    #[must_use]
+    pub const fn changed(mut self, blocks: u64) -> Self {
+        self.blocks = Some(blocks);
+        self
     }
 
     /// Says what it is doing.

@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## Unreleased
+## 0.7.0 (2026-12-25)
 
 - **One look for the messages of all plugins,** described in [docs/chat-design.md](docs/chat-design.md). `Texts::send` puts the name in front of the first line and indents the others. The palette has the design's colours, pages end with `‹ previous page · next page ›`, and the answer to a mistake marks the faulty word. `Kit::named` or `Texts::use_name` gives the name; without them the plugin's id stands there.
 - **Breaking:** `Tone::Neutral`, `Label` and `Done` are gone, take `Plain`. So are `Place` and `Saved` (an argument is a value by itself, or take `Value`) and `Alert` (take `Error`). `Tone::Line` colours what separates parts; there are no more lines beside headings.

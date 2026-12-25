@@ -175,10 +175,10 @@ fn explained<A: App, R>(command: &'static Command<A, R>, usage: Message) -> Vec<
         let kind = param.shape.kind().map(AnyKind::explain);
         let line = match (param.shape.role(), kind) {
             (Role::Ignored(_), _) => continue,
-            (Role::Switch(letter) | Role::Setting(letter), kind) => {
-                let flag = Message::typed(format!("-{letter}"));
-                let help = command.flag_help(letter);
-                Message::dotted([flag, help].into_iter().chain(kind))
+            (Role::Switch(flag) | Role::Setting(flag) | Role::Either(flag), kind) => {
+                let typed = Message::listed(flag.typed().map(Message::typed));
+                let help = command.flag_help(flag);
+                Message::dotted([typed, help].into_iter().chain(kind))
             }
             (_, Some(kind)) => Message::dotted([Message::text(param.name).tone(Tone::Value), kind]),
             (_, None) => continue,

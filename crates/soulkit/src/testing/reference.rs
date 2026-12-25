@@ -120,10 +120,11 @@ impl<'a> Reference<'a> {
         for param in command.params {
             let kind = param.shape.kind().map(|kind| self.prose(&kind.explain()));
             let line = match (param.shape.role(), kind) {
-                (Role::Switch(letter) | Role::Setting(letter), kind) => {
-                    let help = self.prose(&command.flag_help(letter));
+                (Role::Switch(flag) | Role::Setting(flag) | Role::Either(flag), kind) => {
+                    let help = self.prose(&command.flag_help(flag));
                     let kind = kind.map_or(String::new(), |kind| format!(" ({kind})"));
-                    format!("- {} – {help}{kind}", code(&format!("-{letter}")))
+                    let typed: Vec<_> = flag.typed().map(|typed| code(&typed)).collect();
+                    format!("- {} – {help}{kind}", typed.join(", "))
                 }
                 (Role::Ignored(_), _) | (_, None) => continue,
                 (_, Some(kind)) => {

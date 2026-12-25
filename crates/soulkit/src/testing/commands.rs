@@ -8,7 +8,7 @@ use std::sync::{Mutex, PoisonError};
 
 use super::Rng;
 use crate::command::App;
-use crate::command::args::{Reader, Role};
+use crate::command::args::{Flag, Reader, Role};
 use crate::command::caller::{About, Caller, OnlinePlayer, Sender, View, WorldName};
 use crate::command::confirm::Asked;
 use crate::command::players::{KnownPlayer, NoPlayer};
@@ -437,7 +437,7 @@ fn first<'r, 'l, A: App>(roots: &'r Roots<A>, line: &'l str) -> Option<(&'r Root
 }
 
 /// Checks the descriptions of all commands: names are unique and single words, in a group also
-/// several, permissions are well formed, letters of flags are unique, defaults fit `who`, settings
+/// several, permissions are well formed, flags are unique, defaults fit `who`, settings
 /// they come from have a name and a comment of their own; and all texts: those the
 /// commands and the Rust files below `source` ask for exist, and no other does.
 ///
@@ -460,7 +460,7 @@ pub fn check_commands<A: App, R>(
         let is_word = |word: &str| !word.is_empty() && word.chars().all(valid);
         assert!(node.split('.').all(is_word), "{typed}: permission {node:?}");
         english.text(&command.help());
-        let mut letters = BTreeSet::new();
+        let mut flags = BTreeSet::new();
         for param in command.params {
             let role = param.shape.role();
             if let Some(kind) = param.shape.kind() {
@@ -469,8 +469,8 @@ pub fn check_commands<A: App, R>(
                     assert!(kind.fits(text, who), "{typed}: default {text:?}");
                 }
             }
-            if let Role::Switch(letter) | Role::Setting(letter) = role {
-                english.text(&command.flag_help(letter));
+            if let Role::Switch(flag) | Role::Setting(flag) | Role::Either(flag) = role {
+                english.text(&command.flag_help(flag));
             }
             if role == Role::Before {
                 assert!(
@@ -478,8 +478,9 @@ pub fn check_commands<A: App, R>(
                     "{typed}: in front of it is no group"
                 );
             }
-            if let Some(letter) = role.letter() {
-                assert!(letters.insert(letter), "{typed}: -{letter} exists twice");
+            for flag in role.flag().into_iter().flat_map(Flag::typed) {
+                assert!(!flags.contains(&flag), "{typed}: {flag} exists twice");
+                flags.insert(flag);
             }
         }
     }
@@ -558,8 +559,8 @@ fn check_texts<A: App, R>(commands: Commands<A, R>, english: &English, source: &
         used.insert(format!("{}.help", command.text));
         let roles = command.params.iter().map(|param| param.shape.role());
         used.extend(roles.filter_map(|role| match role {
-            Role::Switch(letter) | Role::Setting(letter) => {
-                Some(format!("{}.flag-{letter}", command.text))
+            Role::Switch(flag) | Role::Setting(flag) | Role::Either(flag) => {
+                Some(format!("{}.flag-{}", command.text, flag.key()))
             }
             _ => None,
         }));

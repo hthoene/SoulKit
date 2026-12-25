@@ -355,7 +355,7 @@ The library's own types work for every plugin: `impl<A: App> Kind<A> for Whole<T
 
 `Whole`, `Decimal`, `Choice`, `SWITCH`, `Word`, `Words`, `CommandLine`, `Radii`, `Coordinates`, `Offset`, `OneDirection`, `Directions`, `OneWorld`, `PAGE` as in SoulEdit; new: `OnePlayer`, an online player by name, with suggestions. SoulEdit looks it up by hand in `Call::whose`.
 
-Positions of an argument stay: `Required`, `Optional`, `Or`, `Preset`, `Many`, `Switch`, `Setting`, `Ignored`.
+Positions of an argument stay: `Required`, `Optional`, `Or`, `Preset`, `Many`, `Switch`, `Setting`, `Ignored`. Flags with a word are `LongSwitch`, `LongSetting` and `LongEither`, `--seed [seed]`, whose value may be left out; each can have a letter as well. Only in a command that has one does `--` in front of a word begin a flag.
 
 Since 0.1.11 also: `SomePlayers`, players by name or UUID who need not be in the game, several with commas, `*` for everybody if the command allows it. It gives names only. `PlayerNames::look_up` goes on at once if all of them are in the game, else in a job, where `Caller::find_player` asks the server and Mojang's service. One unknown name stops the whole command.
 

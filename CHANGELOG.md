@@ -5,6 +5,12 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 ## Unreleased
 
 - Built with the SDK of a commit after Soulshale 0.1.0-beta.39 (`soulshale.events` 1.78), which needs a server of the same state. The WASM build waits for a WebAssembly layer for it.
+- **Breaking:** new `Action::CarryItem` for copper golems at containers and `Action::JumpEgg` for a dragon egg that jumps. Every policy has to answer them; permitting them always is what happened before. `Held::Cushion` is gone: a cushion is asked for with `ENTITY_PLACE`, as `Action::PlaceThing`.
+- `soulkit-protect-server` asks for riders of every mount and for all players on it: `VEHICLE_STEER` before a step that is steered, `PLAYERS_CARRIED` after one of a minecart or a drifting boat, which is undone. Whoever is refused gets off, unless there are more than three blocks of air below. `movement::Topic::Steer` rests as long as nobody asks about steps, and `VEHICLE_MOVE` has no handler any more.
+- The push of explosions and maces is asked like the harm they do, also where they do none, and so is lightning from a trident that transforms a being.
+- TNT, projectiles and lightning say themselves who is behind them, also through chains of TNT and inside sulfur cubes. A creeper belongs to who lit it, except where it hurts players.
+- A dispenser asks for what the component `dispense_behavior` of its item does. Fire and wind charges, which start in the middle of the block in front of a dispenser, count as coming from it.
+- Melons and pumpkins name their stem as the source of `Action::GrowCrop`, and an own fire in a cauldron names who burnt.
 - `soulkit-protect-server` leaves the exit portal of the End alone, which comes with the event of nether portals now.
 - New module `soulkit::report` for a file an admin can hand to whoever helps: versions, plugins and the settings that differ from the defaults, without names, addresses and paths. `soulkit_server::who::about_server` knows the server for it.
 - `soulkit_server::trouble` keeps the last kinds of errors for such a report. The library notes its own there, and `trouble::note` those of a plugin.

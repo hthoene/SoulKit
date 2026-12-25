@@ -136,6 +136,8 @@ pub enum Action {
     MoveItem,
     /// A hopper takes up an item that lies around.
     TakeItem,
+    /// A copper golem puts something into a container or takes it out.
+    CarryItem,
     /// A sponge soaks up water; asked for each block of it.
     SoakUp,
     /// A falling block becomes a block again.
@@ -146,6 +148,8 @@ pub enum Action {
     FlowWater,
     /// Lava flows somewhere.
     FlowLava,
+    /// A dragon egg jumps somewhere, because somebody has touched it.
+    JumpEgg,
     /// Lava becomes stone, cobblestone, obsidian or basalt.
     HardenLava,
     /// Concrete powder hardens in water.

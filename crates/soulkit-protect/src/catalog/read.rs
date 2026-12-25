@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use soulkit::pos::BlockPos;
 
 use super::blocks::{self, Class, Halves, property};
-use super::dispensed::{self, Dispensed};
+use super::dispensed::{self, Dispensed, Step};
 use super::machines::Machines;
 use super::nature;
 use super::{Harm, Held, Kind, Life, Machine, beings, harm, held};
@@ -178,7 +178,7 @@ impl Catalog {
     /// item. It is asked only where it matters.
     ///
     /// Items that bring something new into the world, such as blocks and boats, have events of
-    /// their own. Spawn eggs and cushions have none.
+    /// their own. Spawn eggs have one only when the being is there.
     pub fn clicked(
         &self,
         block: BlockState,
@@ -229,7 +229,7 @@ impl Catalog {
         self.nature(block)?.vanishes
     }
 
-    /// What it is when this fluid flows somewhere; `None` if it is none.
+    /// What it is when this block flows or jumps somewhere; `None` if it does not.
     #[inline]
     pub fn flows(&self, block: BlockState) -> Option<Action> {
         self.nature(block)?.flows
@@ -250,11 +250,34 @@ impl Catalog {
     /// What a dispenser does with an item, given by its number, at a block; `None` if the item is
     /// dropped or shot.
     pub fn dispensed(&self, item: u32, block: BlockState) -> Option<Action> {
-        match *self.dispensed.get(&item)? {
+        self.does(*self.dispensed.get(&item)?, block)
+    }
+
+    /// The same for an item that says itself what a dispenser does with it: all steps in
+    /// `behavior`, the component `minecraft:dispense_behavior` or an entry of the registry of this
+    /// name, written out.
+    pub fn dispensed_by(
+        &self,
+        behavior: &str,
+        item: u32,
+        block: BlockState,
+    ) -> impl Iterator<Item = Action> {
+        dispensed::steps(behavior).filter_map(move |step| match step {
+            // What was shot is asked where it hits, unless it bursts.
+            Step::Shoots => self
+                .dispensed(item, block)
+                .filter(|&action| action == Action::BurstWind),
+            Step::Is(dispensed) => self.does(dispensed, block),
+        })
+    }
+
+    fn does(&self, dispensed: Dispensed, block: BlockState) -> Option<Action> {
+        match dispensed {
             Dispensed::Does(action) => Some(action),
             Dispensed::Uses(held, action) => self
                 .clicked(block, held, || false)
                 .filter(|&click| click == action),
+            Dispensed::Changes(action) => (!self.is_passable(block)).then_some(action),
         }
     }
 
@@ -537,12 +560,6 @@ mod tests {
                 Some(A::SpawnBeing),
                 Some(A::SpawnBeing),
             ),
-            (
-                "chest",
-                Held::Cushion,
-                Some(A::OpenContainer),
-                Some(A::PlaceThing),
-            ),
             ("lectern[has_book=true]", Held::Book, Some(A::Operate), None),
             (
                 "lectern[has_book=false]",
@@ -635,6 +652,23 @@ mod tests {
         let does = |item, state| catalog.dispensed(item, BlockState(state));
         assert_eq!([does(0, 0), does(1, 0)], [None, Some(A::SpawnBeing)]);
         assert_eq!([does(5, 0), does(5, 1)], [None, Some(A::UseAnchor)]);
+    }
+
+    #[test]
+    fn an_item_can_say_what_a_dispenser_does_with_it() {
+        let catalog = Catalog::new(&Few(vec!["stone", "air"])).0;
+        let does = |behavior, state| -> Vec<_> {
+            let all = catalog.dispensed_by(behavior, 0, BlockState(state));
+            all.collect()
+        };
+        let component = r#"[{type:"minecraft:place_block"},{type: "drop_item"}]"#;
+        assert_eq!(does(component, 1), [A::Place]);
+        let entry = r#"[ { "type": "minecraft:ignite" }, { "type": "minecraft:transform_block",
+            "transformer": [ { "type": "minecraft:uniform" } ] } ]"#;
+        assert_eq!(does(entry, 0), [A::Light, A::Rework]);
+        assert_eq!(does(entry, 1), [A::Light]);
+        assert_eq!(does(r#""minecraft:place_boat""#, 1), []);
+        assert_eq!(does(r#"[{type:"shoot_projectile"}]"#, 0), []);
     }
 
     #[test]

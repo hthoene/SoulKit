@@ -7,7 +7,7 @@ use soulkit_server::trouble;
 
 use super::notes::Notes;
 use super::stage::OnServer;
-use super::{Cause, Follows, Place, Step, Way};
+use super::{Cause, Follows, Place, Step, Way, riding};
 use crate::players::Online;
 use crate::protects::Protects;
 
@@ -27,7 +27,7 @@ pub(super) fn settle<F: Follows>(follows: &F, ctx: &Ctx<'_>, player: u128, mut s
         return;
     };
     let to = step.to;
-    // Where they were seen last counts: in between they can have ridden a living being.
+    // Where they were seen last counts: in between nobody may have followed them.
     step.from = online.walk.reach(Some(to)).or(step.from);
     let is_same = step.way != Way::Respawn
         && step.from.is_some_and(|from| {
@@ -92,7 +92,7 @@ pub(super) fn settle_soon<F: Follows>(follows: &F, player: u128, way: Way) -> Re
     let follows = follows.clone();
     run_on(Owner::of_entity(Uuid::from_u128(player)), 0, move |ctx| {
         // Whoever has left meanwhile is nowhere.
-        if let Ok(at) = ctx.entity(Uuid::from_u128(player)).location() {
+        if let Ok(at) = riding::location(ctx, Uuid::from_u128(player)) {
             let step = Step {
                 from: None,
                 to: Place::of(&at),
@@ -161,7 +161,7 @@ pub(super) fn look_at_soon<F: Follows>(follows: &F, player: u128) -> Result<()> 
         let Some(online) = follows.kept().players.get(player) else {
             return Ok(());
         };
-        let Ok(at) = ctx.entity(Uuid::from_u128(player)).location() else {
+        let Ok(at) = riding::location(ctx, Uuid::from_u128(player)) else {
             return Ok(());
         };
         let at = Place::of(&at);

@@ -160,11 +160,13 @@ impl Squares {
             | Action::LightPortal
             | Action::MoveItem
             | Action::TakeItem
+            | Action::CarryItem
             | Action::SoakUp
             | Action::Land
             | Action::BurstWind
             | Action::FlowWater
             | Action::FlowLava
+            | Action::JumpEgg
             | Action::GrowTree => match case.subject {
                 Subject::Player(player) if self.owners.get(&square) == Some(&player) => Ok(()),
                 Subject::Place(block) => reaches(block),

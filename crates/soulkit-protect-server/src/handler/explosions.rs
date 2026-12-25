@@ -10,9 +10,10 @@ use std::fmt::Debug;
 
 use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::{Action, Blast, Case, Subject, What};
-use soulkit_server::sdk::abi::{block_state, events::ignite_cause, worlds::explode_flag};
+use soulkit_server::sdk::abi::events::{gameplay_action, ignite_cause};
+use soulkit_server::sdk::abi::{block_state, worlds::explode_flag};
 use soulkit_server::sdk::event::{
-    BlockIgnite, EntityExplode, Event as _, ExplodeEvent, IgniteEvent,
+    BlockIgnite, EntityExplode, Event as _, ExplodeEvent, GameplayAction, IgniteEvent,
 };
 use soulkit_server::sdk::{Ctx, Key, Result, WorldHandle};
 use soulkit_server::worlds;
@@ -29,7 +30,15 @@ where
     L: Holds<P>,
 {
     handlers.add::<EntityExplode>(Topic::Explosion, explode)?;
-    handlers.add::<BlockIgnite>(Topic::Explosion, lights)
+    handlers.add::<BlockIgnite>(Topic::Explosion, lights)?;
+    handlers.add::<GameplayAction>(Topic::Explosion, |protects, _, event| {
+        let player = event.other().to_u128();
+        if event.action() == gameplay_action::CREEPER_IGNITE
+            && protects.kept().players.is_online(player)
+        {
+            protects.kept().lit.push((event.entity().to_u128(), player));
+        }
+    })
 }
 
 fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_>) {
@@ -57,9 +66,12 @@ fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_
                 Subject::Place(block(event.source_pos()))
             };
         }
-        // It has been lit inside a being, and nobody says by whom.
+        // It can have been lit inside a being that is nobody's own, by nobody known.
         let is_inside = |kind: Key| protects.kept().catalog().harm(kind.raw()).is_alive();
-        if blast == Blast::Tnt && kind.is_some_and(|kind| kind.is_ok_and(is_inside)) {
+        if blast == Blast::Tnt
+            && kind.is_some_and(|kind| kind.is_ok_and(is_inside))
+            && !matches!(ctx.entity(source).owner(), Ok(Some(_)))
+        {
             return Subject::Unknown;
         }
         let crystals = &protects.kept().crystals;

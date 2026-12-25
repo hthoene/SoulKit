@@ -1,4 +1,4 @@
-//! Items that go from one container to another: hoppers, droppers, crafters.
+//! Items that go from one container to another: hoppers, droppers, crafters, copper golems.
 
 use soulkit::pos::BlockBox;
 use soulkit_protect::catalog::Held;
@@ -21,12 +21,16 @@ where
     L: Holds<P>,
 {
     handlers.add::<InventoryMoveItem>(Topic::MoveItem, moves)?;
+    handlers.add::<InventoryMoveItem>(Topic::CarryItem, carries)?;
     handlers.add::<InventoryPickupItem>(Topic::TakeItem, takes_up)?;
     handlers.add::<CrafterCraft>(Topic::MoveItem, crafts)
 }
 
 /// Asked is whoever moves the item at the container it reaches into.
 fn moves<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ItemMoveEvent<'_>) {
+    if !event.entity().is_nil() {
+        return;
+    }
     let world = event.world();
     let (from, to) = (worlds::block(event.from()), worlds::block(event.to()));
     let is_asked = |at| {
@@ -48,6 +52,33 @@ fn moves<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ItemMoveEvent<'_>
     case.from = machine;
     let who = || machine.map_or(Subject::Unknown, Subject::Place);
     let places = protects.kept().catalog().halves(state, container);
+    refuse::all(protects, ctx, event, world, case, places.as_slice(), who);
+}
+
+/// A copper golem belongs to where it was made: there somebody has let it loose.
+fn carries<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ItemMoveEvent<'_>) {
+    let golem = event.entity();
+    if golem.is_nil() {
+        return;
+    }
+    let world = event.world();
+    let (chest, golems) = if event.pushed() {
+        (event.to(), event.from())
+    } else {
+        (event.from(), event.to())
+    };
+    let chest = worlds::block(chest);
+    let around = BlockBox::new(chest, chest).grown(1);
+    if !refuse::is_asked(protects, world, Action::CarryItem, around) {
+        return;
+    }
+    let state = state_at(ctx, world, chest).unwrap_or_default();
+    let who = || {
+        let origin = ctx.entity(golem).origin().ok().flatten();
+        Subject::Place(worlds::block(origin.unwrap_or(golems)))
+    };
+    let case = Case::new(Action::CarryItem, What::Block(state));
+    let places = protects.kept().catalog().halves(state, chest);
     refuse::all(protects, ctx, event, world, case, places.as_slice(), who);
 }
 

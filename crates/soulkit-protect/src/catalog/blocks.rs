@@ -323,10 +323,8 @@ impl Class {
         if itself.is_some() && !sneaks() {
             return itself;
         }
-        match held {
-            Held::SpawnEgg => return Some(Action::SpawnBeing),
-            Held::Cushion => return Some(Action::PlaceThing),
-            _ => {}
+        if held == Held::SpawnEgg {
+            return Some(Action::SpawnBeing);
         }
         (self.0 & tool(held) != 0).then_some(Action::Rework)
     }

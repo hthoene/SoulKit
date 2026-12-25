@@ -11,7 +11,7 @@ pub(super) struct Row {
     pub appears: Option<Action>,
     /// What it is when it becomes something else.
     pub vanishes: Option<Action>,
-    /// What it is when it flows somewhere.
+    /// What it is when it flows somewhere, or jumps there.
     pub flows: Option<Action>,
     /// Whether something falls through it.
     pub is_passable: bool,
@@ -58,6 +58,11 @@ pub(super) const ROWS: &[Row] = &[
         blocks: &["lava"],
         flows: Some(Action::FlowLava),
         is_passable: true,
+        ..NOTHING
+    },
+    Row {
+        blocks: &["dragon_egg"],
+        flows: Some(Action::JumpEgg),
         ..NOTHING
     },
     grows(

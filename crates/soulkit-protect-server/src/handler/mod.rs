@@ -83,17 +83,19 @@ pub enum Topic {
     Thing,
     /// Pistons moving and breaking blocks.
     Piston,
-    /// Items going from one container to another.
+    /// Items going from one container to another, but not by copper golems.
     MoveItem,
     /// Hoppers taking up items that lie around.
     TakeItem,
+    /// Copper golems carrying items from one container to another.
+    CarryItem,
     /// Sponges soaking up water.
     SoakUp,
     /// Dispensers doing something with what is in front of them.
     Dispense,
     /// Falling blocks that land.
     Land,
-    /// Fluids flowing.
+    /// Fluids flowing, and dragon eggs jumping.
     Flow,
     /// Fires that begin.
     Ignite,
@@ -197,6 +199,7 @@ impl Topic {
             Self::Piston => &[Action::PushBlock],
             Self::MoveItem => &[Action::MoveItem],
             Self::TakeItem => &[Action::TakeItem],
+            Self::CarryItem => &[Action::CarryItem],
             Self::SoakUp => &[Action::SoakUp],
             Self::Dispense => &[
                 Action::Place,
@@ -212,7 +215,7 @@ impl Topic {
                 Action::UseBeing,
             ],
             Self::Land => &[Action::Land],
-            Self::Flow => &[Action::FlowWater, Action::FlowLava],
+            Self::Flow => &[Action::FlowWater, Action::FlowLava, Action::JumpEgg],
             Self::Ignite => &[
                 Action::Light,
                 Action::LightByLava,
@@ -290,7 +293,6 @@ const USE: &[Action] = &[
     Action::LightOre,
     Action::Trample,
     Action::SpawnBeing,
-    Action::PlaceThing,
 ];
 
 /// The damage of an explosion needs to know about the explosion, but not the other way round:

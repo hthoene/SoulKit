@@ -4,14 +4,16 @@ use std::fmt::Debug;
 
 use soulkit_protect::catalog::{Harm, is_harmful_effect, is_harmful_potion};
 use soulkit_protect::{Action, Case, Subject, What};
-use soulkit_server::sdk::abi::events::{combust_cause, fish_state, gameplay_action, hanging_cause};
+use soulkit_server::sdk::abi::events::{
+    combust_cause, fish_state, gameplay_action, hanging_cause, knockback_cause, transform_reason,
+};
 use soulkit_server::sdk::event::{
     ActionEvent, AreaEffectCloudApply, CombustEvent, EntityCombust, EntityDamage,
-    EntityDamageEvent, Event as _, FishEvent, GameplayAction, PlayerFish, PotionSplash,
-    PotionSplashEvent, VehicleDamage, VehicleDamageEvent,
+    EntityDamageEvent, EntityTransform, Event as _, FishEvent, GameplayAction, PlayerFish,
+    PotionSplash, PotionSplashEvent, TransformEvent, VehicleDamage, VehicleDamageEvent,
 };
 use soulkit_server::sdk::nbt::{Compound, Nbt};
-use soulkit_server::sdk::{Ctx, Result, Uuid, WorldHandle, raw};
+use soulkit_server::sdk::{Ctx, Result, Uuid, Vec3, WorldHandle, raw};
 use soulkit_server::worlds;
 
 use super::hurting::{Hit, is_refused};
@@ -35,8 +37,10 @@ where
     handlers.add::<GameplayAction>(Topic::Hurt, |protects, ctx, event| match event.action() {
         gameplay_action::HANGING_BREAK => break_hanging(protects, ctx, event),
         gameplay_action::LINGERING_SPLASH => linger(protects, ctx, event),
+        gameplay_action::KNOCKBACK => push(protects, ctx, event),
         _ => {}
-    })
+    })?;
+    handlers.add::<EntityTransform>(Topic::Hurt, strike)
 }
 
 fn damage<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntityDamageEvent<'_>) {
@@ -46,10 +50,10 @@ fn damage<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntityDamageEven
     let harm = catalog.harm(event.kind());
     let is_blast = catalog.is_blast(event.damage_type());
     drop(catalog);
-    // What a player does to a frame with their hands has events that say more.
+    // What a player does to a frame or cushion with their hands has events that say more.
     let is_by_hand =
         attacker.to_u128() == direct.to_u128() && kept.players.is_online(attacker.to_u128());
-    if is_by_hand && matches!(harm, Harm::Frame | Harm::Painting) {
+    if is_by_hand && matches!(harm, Harm::Frame | Harm::Painting | Harm::Cushion) {
         return;
     }
     let (world, victim) = (event.world(), event.entity());
@@ -66,6 +70,39 @@ fn damage<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntityDamageEven
     } else if harm == Harm::Crystal && !(attacker.is_nil() && direct.is_nil()) {
         let who = shooter(protects, ctx, world, attacker, direct);
         kept.crystals.push((victim.to_u128(), who));
+    }
+}
+
+/// Explosions and maces push also those they do not hurt. All other pushes follow damage.
+fn push<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ActionEvent<'_>) {
+    let is_blast = match event.cause() {
+        knockback_cause::EXPLOSION => true,
+        knockback_cause::PUSH => false,
+        _ => return,
+    };
+    let direct = event.other();
+    let Vec3 { x, y, z } = event.to().pos;
+    if x.abs() + y.abs() + z.abs() <= 0.0 {
+        return;
+    }
+    let attacker = if is_blast { event.holder() } else { direct };
+    if let Some(hit) = hit(ctx, event.entity(), attacker, direct)
+        && is_refused(protects, ctx, Hit { is_blast, ..hit })
+    {
+        event.cancel();
+    }
+}
+
+/// Lightning makes another being of one: a witch of a villager.
+fn strike<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut TransformEvent<'_>) {
+    let thrower = event.thrower();
+    if event.reason() != transform_reason::LIGHTNING || thrower.is_nil() {
+        return;
+    }
+    if let Some(hit) = hit(ctx, event.entity(), thrower, event.lightning())
+        && is_refused(protects, ctx, hit)
+    {
+        event.cancel();
     }
 }
 
@@ -220,12 +257,13 @@ fn is_harmful(ctx: &Ctx<'_>, potion: Uuid) -> bool {
 
 /// A frame or painting destroyed by something other than a player's hand.
 fn break_hanging<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ActionEvent<'_>) {
-    let cause = event.cause();
-    if !matches!(cause, hanging_cause::ENTITY | hanging_cause::EXPLOSION) {
+    let (cause, by) = (event.cause(), event.other());
+    // For lightning the cause is none, but there is the bolt.
+    let is_struck = cause == hanging_cause::DEFAULT && !by.is_nil();
+    if !matches!(cause, hanging_cause::ENTITY | hanging_cause::EXPLOSION) && !is_struck {
         return;
     }
     let is_blast = cause == hanging_cause::EXPLOSION;
-    let by = event.other();
     if !is_blast && protects.kept().players.is_online(by.to_u128()) {
         return;
     }

@@ -41,28 +41,28 @@ macro_rules! color_settings {
             $vis struct $name {
                 /// Texts.
                 text: $crate::palette::Style = $crate::config::look($crate::message::Tone::Plain)
-                    => $crate::config::ChatStyle,
+                    => $crate::config::ChatStyle; mark(normal),
                 /// Hints, and the way out behind a refusal.
                 hint: $crate::palette::Style = $crate::config::look($crate::message::Tone::Quiet)
-                    => $crate::config::ChatStyle,
+                    => $crate::config::ChatStyle; mark(normal),
                 /// Values in texts: numbers, names, places.
                 value: $crate::palette::Style = $crate::config::look($crate::message::Tone::Value)
-                    => $crate::config::ChatStyle,
+                    => $crate::config::ChatStyle; mark(normal),
                 /// Titles of lists.
                 heading: $crate::palette::Style = $crate::config::look($crate::message::Tone::Heading)
-                    => $crate::config::ChatStyle,
+                    => $crate::config::ChatStyle; mark(normal),
                 /// The name in front of messages, and entries of lists that can be clicked.
                 name: $crate::palette::Style = $crate::config::look($crate::message::Tone::Accent)
-                    => $crate::config::ChatStyle,
+                    => $crate::config::ChatStyle; mark(normal),
                 /// Commands and words to type or click.
                 command: $crate::palette::Style = $crate::config::look($crate::message::Tone::Command)
-                    => $crate::config::ChatStyle,
+                    => $crate::config::ChatStyle; mark(normal),
                 /// What separates parts: the sign behind the name, dots, arrows beside pages.
                 separator: $crate::palette::Style = $crate::config::look($crate::message::Tone::Line)
-                    => $crate::config::ChatStyle,
+                    => $crate::config::ChatStyle; mark(normal),
                 /// Refusals and mistakes. The faulty word is underlined as well.
                 error: $crate::palette::Style = $crate::config::look($crate::message::Tone::Error)
-                    => $crate::config::ChatStyle,
+                    => $crate::config::ChatStyle; mark(normal),
                 $($more)*
             }
         }
@@ -119,7 +119,7 @@ macro_rules! message_settings {
                 /// a whole beginning with colours of its own, such as "<gold>Name</gold> <gray>:". "":
                 /// none.
                 prefix: ::std::string::String = ::std::borrow::ToOwned::to_owned($plugin)
-                    => $crate::config::Text,
+                    => $crate::config::Text; mark(normal),
                 $($more)*
             }
         }

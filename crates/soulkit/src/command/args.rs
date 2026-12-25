@@ -758,6 +758,7 @@ pub(super) fn assign<'a, A: App>(
     caller: &dyn Caller<A>,
 ) -> Result<Assigned<'a>, Fault> {
     let (classes, awaiting) = classify(params, tokens);
+    let is_whole = coming == 0;
     let mut left = coming + classes.iter().filter(|&&c| c == Class::Plain).count();
     let mut out = Assigned {
         given: Vec::with_capacity(tokens.len()),
@@ -789,7 +790,8 @@ pub(super) fn assign<'a, A: App>(
                 }
             }
             Class::Plain => {
-                let Some(param) = pick(params, out.next, &token.text(), left, caller) else {
+                let Some(param) = pick(params, out.next, &token.text(), (left, is_whole), caller)
+                else {
                     let what = Message::new("common.surplus");
                     return Err(Fault::new(token.start..token.end(), what));
                 };
@@ -819,12 +821,14 @@ fn check_closed(token: &Token<'_>) -> Result<(), Fault> {
 }
 
 /// The argument from `next` on that a piece belongs to. Optional ones are left out when all
-/// pieces are needed for the required ones, and when only a later one takes the text.
+/// pieces are needed for the required ones, and when only a later one takes the text. While a line
+/// is still being typed nobody knows how many pieces will come, so there an optional one keeps a
+/// text that the required one behind it does not take.
 fn pick<A: App>(
     params: &[Param<A>],
     next: usize,
     text: &str,
-    left: usize,
+    (left, is_whole): (usize, bool),
     caller: &dyn Caller<A>,
 ) -> Option<usize> {
     let placed = |from: usize| {
@@ -849,7 +853,9 @@ fn pick<A: App>(
                 .filter(|(_, later)| later.shape.role() == Role::Required)
                 .count();
             if left <= needed {
-                return false;
+                let mut later = placed(index + 1).map(|(_, later)| later);
+                let required = later.find(|later| later.shape.role() == Role::Required);
+                return !is_whole && fits(param) && !required.is_some_and(fits);
             }
             fits(param) || {
                 let mut required = false;

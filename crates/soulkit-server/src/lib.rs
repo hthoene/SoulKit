@@ -10,6 +10,7 @@
 //! | [`api`] | functions for other plugins, their orders, and what they add |
 //! | [`soon`] | saving once for many changes |
 //! | [`players`] | data for each player, in memory and as files |
+//! | [`travel`] | taking players somewhere without a tick that waits for a chunk |
 //! | [`trouble`] | what went wrong last, for a report |
 //! | [`wake`] | handlers that rest while nobody needs them |
 //! | [`who`] | what the server knows about whoever typed a command |
@@ -65,6 +66,7 @@ mod repeats;
 pub mod soon;
 pub mod target;
 pub mod texts;
+pub mod travel;
 pub mod trouble;
 pub mod wake;
 pub mod who;
@@ -82,5 +84,6 @@ pub use soon::{Soon, Wait};
 pub use soulshale_plugin as sdk;
 pub use target::by_target;
 pub use texts::Texts;
+pub use travel::Travel;
 pub use wake::Wake;
 pub use who::Who;

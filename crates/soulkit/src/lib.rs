@@ -7,6 +7,7 @@
 //! | Module | For |
 //! |---|---|
 //! | [`pos`] | positions of blocks, sections and chunks, boxes of blocks |
+//! | [`place`] | where somebody can arrive: room, something to stand on, nothing that hurts |
 //! | [`polygon`] | which columns of blocks lie inside a polygon |
 //! | [`selection`] | what a player has selected, as a text between plugins |
 //! | `command` | describing, reading, running and explaining commands, with the feature `commands` |
@@ -38,6 +39,7 @@ pub mod map_color;
 pub mod marks;
 pub mod message;
 pub mod palette;
+pub mod place;
 pub mod polygon;
 pub mod pos;
 pub mod records;

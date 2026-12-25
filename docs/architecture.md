@@ -66,6 +66,7 @@ flowchart TD
 |---|---|---|---|
 | `pos` | `BlockPos`, `SectionPos`, `ChunkPos`, `BlockIndex`, `BlockBox` | SoulEdit `core::common::pos` | always |
 | `polygon` | ground plan of a polygon: which blocks of a row lie inside | the edges and rows of SoulEdit's `shape::polygon`, without `BlockSet` | always |
+| `place` | the nearest place somebody can arrive at, over a trait for the blocks | SoulPlots `travel`, now also to the sides and with places that are safe | always |
 | `selection` | what a player has selected, as a text between plugins: read, written, and the request to set it | new, for SoulEdit and SoulGuard | always |
 | `message` | `Message`, `Tone`, `Click`; `Text` for crates that only name a key | SoulEdit `message`, `shared::Text` | always |
 | `palette` | `Color`, `Style`, `Palette`: how each `Tone` looks | the one look of all plugins | always |
@@ -90,6 +91,7 @@ flowchart TD
 | `background` | workers with urgent work first; `Soon` for saving | SoulEdit `common::exec::background`; `Soon` is new |
 | `players` | `PlayerData`: the records of players who come, leave or are not in the game | SoulEdit `players`, without what is about editing |
 | `who` | what the server knows about whoever typed a command | SoulEdit `server` |
+| `travel` | `Travel`: a player goes somewhere, and no tick waits for a chunk | SoulPlots `travel` |
 | `trouble` | the last kinds of errors, for `report` | new |
 | `wake` | `Wake`: handlers that rest while nobody needs them, so that the server does not even build their events | `soulkit-protect-server`, which names it still |
 | `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
@@ -534,6 +536,38 @@ stateDiagram-v2
 
 *Decision: text between library and plugin.* `Record` reads and writes JSON as text instead of asking for serde's traits, so that no outside crate is part of the interface (1). It costs a second parsing of a small file, in the background, and only if it is not exactly what this version writes.
 
+**`Travel`: going somewhere.** SoulPlots takes players to plots, SoulWorlds to other worlds. Both want the same: nobody waits in a tick for a chunk, and the player goes on playing until the place is ready.
+
+```rust
+let travel = Travel::new();
+travel.load(load)?;                               // follows who leaves and who dies
+travel.go(Journey::new(player, goal)              // from any thread
+    .stand_still(secs(3))                         // the rest is there only if asked for
+    .at_most(secs(20))
+    .slow(move || above_hotbar(player))           // after half a second, then every two
+    .first(move |go| load_world(move || { go.on(); }))
+    .last(move |go| take_price(move |paid| if paid { go.on(); }))
+    .then(move |end| tell(player, end)));         // once, however it ends
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> Still: stand_still
+    [*] --> Waiting
+    Still --> Waiting: time is over
+    Waiting --> Over: first, chunks, place, last
+    Over --> [*]: Arrived, Refused
+    Still --> [*]: Moved
+    Waiting --> [*]: NoWorld, NoPlace, TooLong, Stopped
+```
+
+- **It ends once.** A table holds the latest journey of each player; whoever takes it out there tells `then`. So a second journey, leaving, dying, the time limit and a chunk that comes late cannot get in each other's way. From the moment a player is sent over, only the arrival or its refusal can end it, so a price is never given back to somebody who is about to arrive because time ran out.
+- **`Go`** is handed to `first` and `last`. `on` goes on and answers whether the journey is still there; dropped, it ends it. After `last` the place is looked for again, since a payment may take a while.
+- **Chunks** are held until the player is there, at most nine per journey. If the plugin has no holds left, the chunk is only requested; it stays for a moment then, too.
+- **`place`** in `soulkit` decides where one can be. `Land` gives it the blocks of a world, for a plugin that wants to check a place without a journey as well.
+- **No texts here:** each plugin says in its own words how it ended.
+- **Cost:** none while nobody travels, but for the two handlers. On the way one task looks each tick for the arrival, for some ticks.
+
 **Native and WASM.** One file, `target`, holds every difference:
 
 | | Native | WASM |
@@ -560,6 +594,7 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 | `Background` | only SoulEdit uses it, but it is the part that hides the difference to WASM |
 | `Before`, names of several words, `SomePlayers`, `confirm`, `Named`, `Current::change` | SoulPlots needs all of them before its first command and is planned with them; the example is the second user |
 | `records`, `PlayerData` | SoulPlots keeps the switches of its players, grants and seen notices in it; the example is the second user, and SoulEdit's sessions can follow |
+| `place`, `Travel` | SoulPlots uses them, SoulWorlds is planned with them |
 | `polygon` | SoulEdit and SoulGuard must agree on every block of an edge, so there must be one version |
 | `folders` | a plugin that manages worlds needs it first. It is hard to get right, and other plugins delete and keep folders of worlds, too |
 | `Radii`, `Offset`, diagonal directions | come along with SoulEdit's argument types; leaving them out would split tested files |

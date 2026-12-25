@@ -13,9 +13,10 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - A question can want a number of three digits that it shows: `Question::numbered`, with `Command::confirm_number` as the command that agrees. `Question::only` with `confirm::Whom` says which senders are asked at all.
 - **Breaking for whoever does without `Kit`:** `Outcome::Confirm` holds the number the sender has typed, `Waiting::take` takes it and answers with what they are told, and `Asked::drawn` gives a question its number before it is shown.
 - `Wake`, handlers that rest while nobody needs them, has moved from `soulkit-protect-server` to `soulkit-server`, for plugins that protect nothing. The old names stay.
-
 - New module `soulkit::folders`, with the feature `folders`, for whole folders of any size: `Work` copies, measures and deletes them piece by piece, so that the caller sets the speed, shows progress and can stop at any time; `rename`, `flush_rename` and `write` keep what they have done after a loss of power; `can_rename` tells whether two places lie on the same disk. Links are never followed. Where the disk can share content between files, a copy writes nothing. The feature brings the crate `rustix` along on Linux and macOS.
 - `testing::Tree` keeps folders in memory for tests of such work. It can be cut off at any change, `cut_everywhere` does so at each, and it knows what a killed program or a loss of power leaves behind.
+- New module `soulkit_server::travel`: `Travel` takes a player somewhere, and no tick waits for a chunk. The chunks are requested, a place is looked for in memory, and the player goes on playing until the step. A journey ends once, and `Journey::then` is told how: arrived, too long, replaced by another one, gone and more. `Journey::first` waits for something before it, such as a world that is loaded, and `Journey::last` right before the step, such as for a price.
+- New module `soulkit::place`: the nearest place somebody can arrive at, with room for the body and something to stand on. The blocks come from a trait, so it is tested without a server; `travel::Land` reads those of a world.
 
 ## 0.7.0 (2026-12-25)
 

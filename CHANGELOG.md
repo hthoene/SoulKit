@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.6.1 (2026-12-25)
+
+- `scripts/release.sh` links crates that call CoreFoundation, such as `chrono` with `clock`, for macOS too, without Apple's SDK. A plugin that needs more of a framework names the calls there.
+
 ## 0.6.0 (2026-12-25)
 
 - New module `soulkit::report` for a file an admin can hand to whoever helps: versions, plugins and the settings that differ from the defaults, without names, addresses and paths. `soulkit_server::who::about_server` knows the server for it.

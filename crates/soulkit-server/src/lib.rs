@@ -10,6 +10,7 @@
 //! | [`api`] | functions for other plugins, their orders, and what they add |
 //! | [`soon`] | saving once for many changes |
 //! | [`players`] | data for each player, in memory and as files |
+//! | [`price`] | players pay with items or money, and get back what comes to nothing |
 //! | [`travel`] | taking players somewhere without a tick that waits for a chunk |
 //! | [`trouble`] | what went wrong last, for a report |
 //! | [`wake`] | handlers that rest while nobody needs them |
@@ -61,6 +62,7 @@ pub mod drops;
 mod fillers;
 pub mod kit;
 pub mod players;
+pub mod price;
 pub mod register;
 mod repeats;
 pub mod soon;
@@ -80,6 +82,7 @@ struct Readme;
 pub use background::Background;
 pub use kit::{Act, Ask, Here, Kit, Reply, act};
 pub use players::PlayerData;
+pub use price::{Paid, Till};
 pub use soon::{Soon, Wait};
 pub use soulshale_plugin as sdk;
 pub use target::by_target;

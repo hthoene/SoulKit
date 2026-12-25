@@ -18,6 +18,7 @@
 //! | [`texts`] | the library's own texts and those an admin has changed |
 //! | [`files`] | files that survive a crash |
 //! | `folders` | copying, measuring, renaming and deleting whole folders, with the feature `folders` |
+//! | [`price`] | what something costs, in items or money, and payments that survive a crash |
 //! | [`records`] | a small file with data of the plugin for each player |
 //! | `report` | a file for whoever helps with a problem, without names, with the features `commands` and `config` |
 //! | `state` | a state that is read without a lock and replaced as a whole, with the feature `state` |
@@ -43,6 +44,7 @@ pub mod palette;
 pub mod place;
 pub mod polygon;
 pub mod pos;
+pub mod price;
 pub mod records;
 #[cfg(all(feature = "commands", feature = "config"))]
 pub mod report;

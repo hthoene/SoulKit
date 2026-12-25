@@ -2,11 +2,12 @@
 //! to its owner. Asks the server, so only where the answer matters.
 
 use soulkit::pos::BlockPos;
-use soulkit_protect::Subject;
 use soulkit_protect::catalog::{Harm, Kind, Machine};
 use soulkit_protect::cause::{Behind, first};
+use soulkit_protect::{Blast, Subject};
+use soulkit_server::sdk::abi::entities::prop;
 use soulkit_server::sdk::nbt::Compound;
-use soulkit_server::sdk::{Ctx, EntityMut, Uuid, Vec3, WorldHandle, raw};
+use soulkit_server::sdk::{Ctx, EntityMut, Uuid, Value, Vec3, WorldHandle, raw};
 use soulkit_server::worlds;
 
 use crate::Protects;
@@ -48,8 +49,8 @@ fn behind<P: Protects>(protects: &P, ctx: &Ctx<'_>, world: WorldHandle, id: u128
     if let Some(owner) = owner(protects, ctx, &being) {
         return owner;
     }
-    if let Some((_, player)) = protects.kept().lit.find(|(creeper, _)| *creeper == id) {
-        return Behind::Player(player);
+    if let Some(player) = igniter(protects, &being) {
+        return Behind::Player(player.to_u128());
     }
     let is_alive = is_alive(protects, &being);
     if is_alive
@@ -137,6 +138,18 @@ const SIDES: [[i32; 3]; 6] = [
 fn is_alive<P: Protects>(protects: &P, being: &EntityMut<'_>) -> bool {
     let harm = |kind: soulkit_server::sdk::Key| protects.kept().catalog().harm(kind.raw());
     being.kind().map(harm).is_ok_and(Harm::is_alive)
+}
+
+/// The player who lit a creeper, whether still online or not.
+fn igniter<P: Protects>(protects: &P, being: &EntityMut<'_>) -> Option<Uuid> {
+    let kind = being.kind().ok()?.raw();
+    if protects.kept().catalog().blast(kind) != Blast::Creeper {
+        return None;
+    }
+    match being.get(prop::CREEPER_IGNITER) {
+        Ok(Value::Uuid(player)) if !player.is_nil() => Some(player),
+        _ => None,
+    }
 }
 
 /// Whoever the game says a being belongs to, or who has shot, thrown, called or lit it.

@@ -10,10 +10,10 @@ use std::fmt::Debug;
 
 use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::{Action, Blast, Case, Subject, What};
-use soulkit_server::sdk::abi::events::{gameplay_action, ignite_cause};
+use soulkit_server::sdk::abi::events::ignite_cause;
 use soulkit_server::sdk::abi::{block_state, worlds::explode_flag};
 use soulkit_server::sdk::event::{
-    BlockIgnite, EntityExplode, Event as _, ExplodeEvent, GameplayAction, IgniteEvent,
+    BlockIgnite, EntityExplode, Event as _, ExplodeEvent, IgniteEvent,
 };
 use soulkit_server::sdk::{Ctx, Key, Result, WorldHandle};
 use soulkit_server::worlds;
@@ -30,15 +30,7 @@ where
     L: Holds<P>,
 {
     handlers.add::<EntityExplode>(Topic::Explosion, explode)?;
-    handlers.add::<BlockIgnite>(Topic::Explosion, lights)?;
-    handlers.add::<GameplayAction>(Topic::Explosion, |protects, _, event| {
-        let player = event.other().to_u128();
-        if event.action() == gameplay_action::CREEPER_IGNITE
-            && protects.kept().players.is_online(player)
-        {
-            protects.kept().lit.push((event.entity().to_u128(), player));
-        }
-    })
+    handlers.add::<BlockIgnite>(Topic::Explosion, lights)
 }
 
 fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_>) {

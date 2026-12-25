@@ -23,9 +23,6 @@ pub struct Kept<P: Protects> {
     pub(crate) blasts: Recent<Past, 64>,
     /// The end crystals hit last, with whoever is behind it. They explode only afterwards.
     pub(crate) crystals: Recent<(u128, Subject), 16>,
-    /// The creepers lit last, with the player who did it. They explode only afterwards, and the
-    /// server does not say then who it was.
-    pub(crate) lit: Recent<(u128, u128), 32>,
 }
 
 impl<P: Protects> Default for Kept<P> {
@@ -35,7 +32,6 @@ impl<P: Protects> Default for Kept<P> {
             catalog: Arc::new(State::new(Catalog::default())),
             blasts: Recent::default(),
             crystals: Recent::default(),
-            lit: Recent::default(),
         }
     }
 }
@@ -53,7 +49,6 @@ impl<P: Protects> Kept<P> {
             catalog: Arc::clone(&self.catalog),
             blasts: Recent::default(),
             crystals: Recent::default(),
-            lit: Recent::default(),
         }
     }
 

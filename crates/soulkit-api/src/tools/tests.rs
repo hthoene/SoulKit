@@ -380,9 +380,28 @@ fn an_answer_is_done_a_question_or_a_no() {
     assert_eq!(sent(Instead::Ask(ask.clone())), Ok(Answer::Ask(ask)));
     let no = Refused::not_found("shop");
     assert_eq!(sent(no.clone().into()), Err(Fault::Refused(no)));
+    let order = || "7".to_owned();
+    assert_eq!(sent(Instead::Order(order())), Ok(Answer::Order(order())));
     let done = data!({ "ask": 5, "text": "x" });
     assert_eq!(Answer::read(Ok(done.clone())), Ok(Answer::Done(done)));
     assert!(Answer::read(Ok(data!(5))).unwrap_err().is_unclear());
     let gone = Error::from(ErrorCode::Disabled);
     assert!(matches!(Answer::read(Err(gone)), Err(Fault::Missing(_))));
+}
+
+#[test]
+fn an_order_says_how_far_it_is_and_how_it_has_ended() {
+    let read = |data: Data| order::read(Ok(data)).map(Progress::into_data);
+    let runs = Progress::at(Some(0.5)).doing("filling the shelves");
+    let runs = runs.into_data();
+    assert_eq!(read(runs.clone()), Ok(runs));
+    let done = order::read(Ok(Progress::done(ware()).into_data())).unwrap();
+    assert_eq!(done.end, Some(End::Done));
+    assert_eq!(done.answer, Some(ware().into_data()));
+    let gone = Refused::not_found("order");
+    assert_eq!(read(gone.clone().into_data()), Err(Fault::Refused(gone)));
+    // A later version may say more.
+    let more = data!({ "end": "failed", "text": "no room", "speed": 5 });
+    let failed = Progress::failed("no room").into_data();
+    assert_eq!(read(more), Ok(failed));
 }

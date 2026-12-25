@@ -9,6 +9,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - New shared file `scripts/java.py`: the Open Bukkit Layer and the jar of an example in Java, for trials on real servers. `scripts/interface.py` needs only `JAVA_HOME` for its plugin in Java now.
 - New module `soulkit::map_color`: what the numbers look like that blocks have on maps.
 - A `config.toml` without `config-version` gets it at the start if the plugin has tables behind `renewed`. Colours the plugin has added itself are no longer called defaults of an earlier version. Such a file counts as older only if it names a setting that is gone, and its former defaults are then exchanged once, as in a file with a version. What an admin has set stays.
+- **Breaking for whoever calls functions for agents:** `tools::Answer` has a third case, `Order`: the work goes on after the answer. `Tools::orders` and `Instead::Order` offer such work, `tools::follow_later` asks how far it is or stops it. The agreement `<plugin>:tools` is version 1.1 with this; functions and their answers can no longer have the name `order`.
 
 ## 0.7.0 (2026-12-25)
 

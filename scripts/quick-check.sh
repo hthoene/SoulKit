@@ -20,7 +20,8 @@ documentation() {
 
 pids=()
 {
-    step "clippy for WASM" wasm clippy --workspace -- -D warnings &&
+    # The sandbox has no network, and soulkit-web is not for it.
+    step "clippy for WASM" wasm clippy --workspace --exclude soulkit-web -- -D warnings &&
         step "soulkit without its features" \
             wasm clippy --package soulkit --package soulkit-protect --no-default-features -- -D warnings
 } & pids+=($!)

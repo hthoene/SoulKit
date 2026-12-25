@@ -1,0 +1,24 @@
+[package]
+name = "soulkit-web"
+description = "Fetches files from the web and sends them there, without reaching what only the server can reach."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rustls.workspace = true
+ureq.workspace = true
+
+# On macOS this needs Apple's own SDK, so a file of the system takes its place there.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+rustls-native-certs.workspace = true
+
+[dev-dependencies]
+rcgen.workspace = true
+soulkit = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

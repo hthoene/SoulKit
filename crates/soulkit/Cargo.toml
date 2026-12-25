@@ -16,6 +16,8 @@ commands = []
 config = ["dep:toml"]
 # Settings of other plugins in YAML.
 foreign = ["config", "dep:saphyr-parser"]
+# Work on whole folders: copy, measure, rename, delete.
+folders = ["dep:rustix"]
 # Senders, folders, random numbers and checks for the tests of a plugin.
 testing = []
 
@@ -24,9 +26,13 @@ serde_json.workspace = true
 saphyr-parser = { workspace = true, optional = true }
 toml = { workspace = true, optional = true }
 
+# Files that share their content on the disk, which the standard library does not offer.
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+rustix = { workspace = true, optional = true }
+
 [dev-dependencies]
 # The examples in the documentation use it as well.
-soulkit = { path = ".", features = ["foreign", "testing"] }
+soulkit = { path = ".", features = ["folders", "foreign", "testing"] }
 
 [lints]
 workspace = true

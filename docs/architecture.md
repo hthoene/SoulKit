@@ -72,13 +72,14 @@ flowchart TD
 | `marks` | what a pattern of a language file says about its look | new | always |
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
 | `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
+| `folders` | copy, measure and delete whole folders piece by piece, rename them, write a small file, all so that a crash at any moment leaves something that can be told apart; `Disk`, the calls it is made of, for the machine or for tests | new, for plugins that manage worlds | `folders` |
 | `records` | a file with data of the plugin for each player: its states in memory and on disk, unknown fields | SoulEdit `session::store` without history and clipboard, written anew | always |
 | `report` | a file for whoever helps: versions, settings that differ, the last errors; no names, addresses and paths | SoulGuard `admin::report`; the errors are new, for SoulEdit and SoulGuard | `commands` and `config` |
 | `uuid` | UUIDs as texts, with and without hyphens | from `records` and the players of commands | always |
 | `command` | description, arguments, argument types, reading, suggestions, running, help, pages, directions, sender | SoulEdit `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction`, `caller`, and the parts of `run` and `general::help` that know nothing of editing | `commands` |
 | `config` | settings from TOML with key and line of each mistake; `settings!`; the settings in force | SoulEdit `config`, the general half of `settings` and `state` | `config` |
 | `foreign` | YAML of other plugins, read as a stream; their settings laid over ours | SoulGuard `store::yaml`, `import::options` | `foreign` |
-| `testing` | a sender, a folder, random numbers, checks over all commands, settings and texts, the reference of a plugin as Markdown | SoulEdit `common::testing`, the general half of `testing` | `testing` |
+| `testing` | a sender, a folder, folders in memory that can be cut off, random numbers, checks over all commands, settings and texts, the reference of a plugin as Markdown | SoulEdit `common::testing`, the general half of `testing` | `testing` |
 
 | `soulkit-server` | Holds | Comes from |
 |---|---|---|
@@ -100,9 +101,9 @@ flowchart TD
 
 `alloc-counter` stands apart: an allocator that counts, which only tests and benchmarks use. It needs `unsafe`, so it is no part of `soulkit::testing`.
 
-**Features.** `commands` and `config` are on by default. `foreign` (settings of other plugins, brings the YAML parser along) is off, and so is `testing`, which belongs into `dev-dependencies`. They exist to spare a small crate the TOML parser and compile time. At run time they make no difference: whatever a plugin does not call is not in its library. More features only for parts that bring an outside crate along.
+**Features.** `commands` and `config` are on by default. `foreign` (settings of other plugins, brings the YAML parser along) and `folders` (brings `rustix` along) are off, and so is `testing`, which belongs into `dev-dependencies`. They exist to spare a small crate the TOML parser and compile time. At run time they make no difference: whatever a plugin does not call is not in its library. More features only for parts that bring an outside crate along.
 
-**Outside crates:** `toml` (parser only) and `serde_json`, both already in SoulEdit; `saphyr-parser` with the feature `foreign`; `arc-swap` in `soulkit-protect` alone. Their types never appear in a public signature, so that a new version of them is not a change for plugins. The SDK is the exception, on purpose (8.2).
+**Outside crates:** `toml` (parser only) and `serde_json`, both already in SoulEdit; `saphyr-parser` with the feature `foreign`; `rustix` with the feature `folders`, on Linux and macOS alone, for files that share their content on the disk, which the standard library does not offer and which would take unsafe code of our own; `arc-swap` in `soulkit-protect` alone. Their types never appear in a public signature, so that a new version of them is not a change for plugins. The SDK is the exception, on purpose (8.2).
 
 **Decision: two crates for a plugin's own work.** One crate would tie every test to the SDK and let logic slip into places only a running server can test. One crate per topic (commands, settings, messages …) would mean more manifests and versions, and nothing gained: features and the linker already leave out what is unused, and the topics share `Message`.
 
@@ -557,6 +558,7 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 | `Before`, names of several words, `SomePlayers`, `confirm`, `Named`, `Current::change` | SoulPlots needs all of them before its first command and is planned with them; the example is the second user |
 | `records`, `PlayerData` | SoulPlots keeps the switches of its players, grants and seen notices in it; the example is the second user, and SoulEdit's sessions can follow |
 | `polygon` | SoulEdit and SoulGuard must agree on every block of an edge, so there must be one version |
+| `folders` | a plugin that manages worlds needs it first. It is hard to get right, and other plugins delete and keep folders of worlds, too |
 | `Radii`, `Offset`, diagonal directions | come along with SoulEdit's argument types; leaving them out would split tested files |
 
 ### 7.2 Later
@@ -672,6 +674,7 @@ SoulEdit's tests of these files move along. The library also gives plugins what 
 | `check_random_lines` | no command panics on random lines |
 | `check_settings` | every entry has a comment; the shipped file, read again, gives the defaults |
 | `Reference` | writes a page about all commands, permissions, settings and other lists of a plugin and fails when the file in the repository differs |
+| `Tree` | folders in memory as a `Disk`: work on them is cut off at every change, as by a killed program or a loss of power, and the test looks at what is left |
 | `Rng`, `folder` | repeatable random numbers, an empty folder |
 
 Each is one line in a plugin's test.

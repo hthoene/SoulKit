@@ -29,6 +29,14 @@ Gold is `e2ac3f`, as in Soulshale's README. In a private repository badges canno
 - One simple sign for what the plugin does, recognisable at 32 pixels and different from the others. Gaps are cut out and not painted, so that it fits light and dark pages.
 - Nothing that recalls the logo of the original, and no graphics of Minecraft.
 
+## Plugin list on soulshale.org
+
+As soon as the repository of a plugin is public:
+
+- GitHub: a description in one line and the topic `soulshale-plugin`; without the topic the list does not find it. A library does not get the topic.
+- `soulshale-plugin.toml` in the main folder: name, description, category, where to report problems, image. [All fields](https://soulshale.org/plugin-info).
+- `docs/assets/icon.png`: the logo, 400 pixels wide, in the middle of a tile of 512 × 512 in `#1e1e1e`. The list takes no SVG.
+
 ## Text
 
 - Short sentences and simple words. Tables instead of long lists. Details belong into `docs/`.

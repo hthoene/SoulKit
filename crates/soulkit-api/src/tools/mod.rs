@@ -7,7 +7,8 @@
 //! | | For |
 //! |---|---|
 //! | [`Tools`], [`Tool`], [`Instead`], [`Caller`], [`Progress`] | the plugin that offers functions |
-//! | [`Offered`], [`call_later`], [`follow_later`], [`Answer`], [`By`] | the one that reads and calls them |
+//! | [`Resource`], [`Prompt`], [`Kind`], [`Feed`] | what it can offer beside them: things to read, ready-made tasks, events |
+//! | [`Offered`], [`call_later`], [`follow_later`], [`news_later`], [`Answer`], [`By`] | the one that reads and calls them |
 //! | [`Schema`], [`json`] | what a function takes and answers, and the way from JSON and back |
 //!
 //! ```no_run
@@ -52,9 +53,11 @@ use crate::api::Api;
 use crate::function::Access;
 use crate::refused::{Fault, Refused};
 use crate::value::{Fields, Unknown, Value, Wrong};
+use more::HAPPENED;
 use order::ORDER;
 
 pub mod json;
+mod more;
 mod offer;
 mod offered;
 mod order;
@@ -62,6 +65,10 @@ mod schema;
 #[cfg(test)]
 mod tests;
 
+pub use more::{
+    Blank, Feed, Happened, Kind, MOST_BLANKS, MOST_EVENT, MOST_MORE, MOST_PROMPT, News, Prompt,
+    Resource, news_later,
+};
 pub use offer::Tools;
 pub use offered::{LeftOut, Offered};
 pub use order::{End, Follow, MOST_ORDER, Progress, follow_later};
@@ -71,7 +78,7 @@ pub use schema::{Schema, WorldName};
 pub const NAME: &str = "tools";
 
 /// The version of the agreement, which is that of the interface.
-pub const VERSION: (u32, u32) = (1, 2);
+pub const VERSION: (u32, u32) = (1, 3);
 
 /// How many functions a plugin can have.
 pub const MOST_TOOLS: usize = 128;
@@ -274,21 +281,10 @@ impl Tool {
     }
 
     fn verify_texts(&self) -> Result<(), Wrong> {
-        let is_letter =
-            |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-' | '_');
-        let name = self.name.as_str();
-        let is_name = name.starts_with(|c: char| c.is_ascii_lowercase())
-            && name.len() <= MOST_NAME
-            && name.chars().all(is_letter);
-        if !is_name {
-            let what = format!(
-                "it has at most {MOST_NAME} lower-case letters, digits, dots, - and _, and begins \
-                 with a letter"
-            );
-            return Err(Wrong::new(what).within("name"));
-        }
-        if [crate::extension::DESCRIBE, ORDER].contains(&name) {
-            let what = "the functions of the agreement itself are called describe and order";
+        is_name(&self.name).map_err(|w| w.within("name"))?;
+        if [crate::extension::DESCRIBE, ORDER, HAPPENED].contains(&self.name.as_str()) {
+            let what =
+                "the functions of the agreement itself are called describe, order and happened";
             return Err(Wrong::new(what).within("name"));
         }
         is_text(&self.text, MOST_TEXT).map_err(|w| w.within("text"))?;
@@ -298,10 +294,29 @@ impl Tool {
         })
     }
 
-    /// The name as agents see it, for whom `.`, `-` and `_` are the same.
     fn plain_name(&self) -> String {
-        self.name.replace(['.', '-'], "_")
+        plain_name(&self.name)
     }
+}
+
+/// Whether functions and what stands beside them can be called like this.
+fn is_name(name: &str) -> Result<(), Wrong> {
+    let is_letter =
+        |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-' | '_');
+    let is_name = name.starts_with(|c: char| c.is_ascii_lowercase())
+        && name.len() <= MOST_NAME
+        && name.chars().all(is_letter);
+    is_name.then_some(()).ok_or_else(|| {
+        Wrong::new(format!(
+            "it has at most {MOST_NAME} lower-case letters, digits, dots, - and _, and begins with a \
+             letter"
+        ))
+    })
+}
+
+/// A name as agents see it, for whom `.`, `-` and `_` are the same.
+fn plain_name(name: &str) -> String {
+    name.replace(['.', '-'], "_")
 }
 
 /// Whether there is a text, and not too much of it.
@@ -324,6 +339,12 @@ crate::record! {
         tools: Vec<Tool>,
         /// How they work together, at most 4000 letters.
         guide: Option<String>,
+        /// What can be read by an address, at most 32.
+        resources: Vec<Resource> = Vec::new(),
+        /// Ready-made tasks, at most 32.
+        prompts: Vec<Prompt> = Vec::new(),
+        /// The kinds of events, at most 32.
+        events: Vec<Kind> = Vec::new(),
     }
 }
 

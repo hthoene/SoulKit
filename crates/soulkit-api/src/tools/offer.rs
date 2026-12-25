@@ -6,9 +6,11 @@ use std::fmt;
 use soulshale_plugin::calls::{ApiHandle, Call, Data, PluginKind};
 use soulshale_plugin::{Ctx, Load, Mode, Result as SdkResult, Serialized};
 
+use super::more::{Follows, HAPPENED, More, reads};
 use super::{
-    By, Caller, Description, Follow, Instead, MOST_BYTES, MOST_GUIDE, MOST_TOOLS, NAME, ORDER,
-    Progress, Tool, VERSION, is_text, unsigned,
+    By, Caller, Description, Feed, Follow, Instead, Kind, MOST_BYTES, MOST_GUIDE, MOST_MORE,
+    MOST_TOOLS, NAME, ORDER, Progress, Prompt, Resource, Tool, VERSION, is_text, plain_name,
+    unsigned,
 };
 use crate::extension::{DESCRIBE, name};
 use crate::function::Access;
@@ -42,6 +44,9 @@ impl<'l, P: Send + 'static, M: Threading<P>> Tools<'l, P, M> {
             description: Description {
                 tools: Vec::new(),
                 guide: None,
+                resources: Vec::new(),
+                prompts: Vec::new(),
+                events: Vec::new(),
             },
             wrong: None,
         }
@@ -121,6 +126,31 @@ impl<'l, P: Send + 'static, M: Threading<P>> Tools<'l, P, M> {
         self
     }
 
+    /// Adds something to read by an address, which one of the functions answers.
+    pub fn resource(mut self, resource: Resource) -> Self {
+        self.description.resources.push(resource);
+        self
+    }
+
+    /// Adds a ready-made task.
+    pub fn prompt(mut self, prompt: Prompt) -> Self {
+        self.description.prompts.push(prompt);
+        self
+    }
+
+    /// Lets agents wait for events of these kinds, which the plugin tells the feed. Whoever asks for
+    /// them is a reader that lets each agent hear only what it may.
+    pub fn events(mut self, kinds: impl IntoIterator<Item = Kind>, feed: &Feed) -> Self {
+        let feed = feed.clone();
+        let news = move |_: M::This<'_>, _: &Ctx<'_>, call: &Call<'_>| {
+            let follows = Follows::read(call.data(), Unknown::Skipped)?;
+            Ok(feed.news(follows.after).into_data())
+        };
+        self.offer = self.offer.named(HAPPENED, Access::Restricted, news);
+        self.description.events.extend(kinds);
+        self
+    }
+
     /// Offers the functions, until the plugin stops or withdraws them. A mistake in a description
     /// is an error here, so that its author sees it first.
     pub fn register(self) -> SdkResult<ApiHandle> {
@@ -178,7 +208,13 @@ pub(super) fn read<I: Value>(
 
 /// What is wrong with a description of ours.
 pub(super) fn verify(description: &Description) -> Result<(), Wrong> {
-    let Description { tools, guide } = description;
+    let Description {
+        tools,
+        guide,
+        resources,
+        prompts,
+        events,
+    } = description;
     let mut names = BTreeSet::new();
     for tool in tools {
         let checked = tool.verify().and_then(|()| {
@@ -187,6 +223,9 @@ pub(super) fn verify(description: &Description) -> Result<(), Wrong> {
         });
         checked.map_err(|wrong| wrong.within(&tool.name))?;
     }
+    verify_more(resources, tools)?;
+    verify_more(prompts, tools)?;
+    verify_more(events, tools)?;
     if let Some(guide) = guide {
         is_text(guide, MOST_GUIDE).map_err(|wrong| wrong.within("guide"))?;
     }
@@ -199,8 +238,27 @@ pub(super) fn verify(description: &Description) -> Result<(), Wrong> {
     is_small(description.size())
 }
 
+fn verify_more<T: More>(all: &[T], tools: &[Tool]) -> Result<(), Wrong> {
+    let mut names = BTreeSet::new();
+    for one in all {
+        let checked = one.verify(&reads(tools)).and_then(|()| {
+            let is_new = names.insert(plain_name(one.name()));
+            is_new.then_some(()).ok_or_else(twice)
+        });
+        checked.map_err(|wrong| wrong.within(one.name()).within(T::LIST))?;
+    }
+    if all.len() > MOST_MORE {
+        return Err(too_many().within(T::LIST));
+    }
+    Ok(())
+}
+
+pub(super) fn too_many() -> Wrong {
+    Wrong::new(format!("a plugin has at most {MOST_MORE}"))
+}
+
 pub(super) fn twice() -> Wrong {
-    Wrong::new("another function has this name; for agents `.`, `-` and `_` are the same")
+    Wrong::new("another one has this name; for agents `.`, `-` and `_` are the same")
 }
 
 pub(super) fn is_small(bytes: usize) -> Result<(), Wrong> {

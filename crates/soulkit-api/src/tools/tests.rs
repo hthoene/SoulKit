@@ -58,6 +58,16 @@ fn price() -> Tool {
     Tool::read("price", "What an item costs.").of::<Ware, ()>()
 }
 
+fn described(tools: Vec<Tool>) -> Description {
+    Description {
+        tools,
+        guide: None,
+        resources: Vec::new(),
+        prompts: Vec::new(),
+        events: Vec::new(),
+    }
+}
+
 /// What a plugin answers to `describe`, read by another one.
 fn offered(tools: Vec<Data>) -> Offered {
     Offered::read(&data!({ "tools": tools }), Unknown::Skipped).unwrap()
@@ -268,7 +278,7 @@ fn one_mistake_costs_one_function() {
         assert!(left_out.why.starts_with(why), "{}", left_out.why);
     }
     // For the author the same is an error.
-    let ours = |tools| offer::verify(&Description { tools, guide: None });
+    let ours = |tools| offer::verify(&described(tools));
     let wrong = ours(vec![price(), Tool::read("no name", "x")]).unwrap_err();
     assert!(
         wrong.to_string().starts_with("the field no name.name: "),
@@ -295,13 +305,7 @@ fn names_twice_and_too_much_are_left_out() {
     };
     let read = offered(many(130).into_iter().map(Tool::into_data).collect());
     assert_eq!((read.tools.len(), read.left_out.len()), (128, 2));
-    assert!(
-        offer::verify(&Description {
-            tools: many(129),
-            guide: None
-        })
-        .is_err()
-    );
+    assert!(offer::verify(&described(many(129))).is_err());
 
     let huge = data!({ "tools": Data::List(Vec::new()), "guide": "x".repeat(MOST_BYTES) });
     let wrong = Offered::read(&huge, Unknown::Skipped).unwrap_err();
@@ -404,4 +408,58 @@ fn an_order_says_how_far_it_is_and_how_it_has_ended() {
     let more = data!({ "end": "failed", "text": "no room", "speed": 5 });
     let failed = Progress::failed("no room").into_data();
     assert_eq!(read(more), Ok(failed));
+}
+
+#[test]
+fn what_stands_beside_the_functions_leans_on_them() {
+    let ours = Description {
+        resources: vec![Resource::new("diamond", "Its price.", "price").with(ware())],
+        prompts: vec![Prompt::new("sell", "Sells it.", "Sell {item}.").needs("sell")],
+        events: vec![Kind::new("sold", "Something was sold.", "price").of::<Ware>()],
+        ..described(vec![price(), Tool::change("sell", "Sells.")])
+    };
+    assert_eq!(offer::verify(&ours), Ok(()));
+    let read = |data: Data| Offered::read(&data, Unknown::Skipped).unwrap();
+    let count = |read: &Offered| (read.resources.len(), read.prompts.len(), read.events.len());
+    let sent = ours.clone().into_data();
+    assert_eq!(count(&read(sent.clone())), (1, 1, 1));
+    // An older plugin knows nothing of all this.
+    let older = read(described(vec![price()]).into_data());
+    assert_eq!((count(&older), older.left_out.len()), ((0, 0, 0), 0));
+
+    // Whoever may not have the function shall not have it in another way.
+    let mut gone = read(sent.clone());
+    gone.keep(|name| (name != "price").then_some(false));
+    assert_eq!((count(&gone), gone.left_out.len()), ((0, 1, 0), 3));
+    // Events that everybody could read, or nobody.
+    for is_open in [Some(true), None] {
+        let mut wrong = read(sent.clone());
+        let access = |name: &str| {
+            if name == "happened" {
+                is_open
+            } else {
+                Some(false)
+            }
+        };
+        wrong.keep(access);
+        assert_eq!((count(&wrong), wrong.left_out.len()), ((1, 1, 0), 1));
+    }
+    let wrong = [
+        Description {
+            resources: vec![Resource::new("a", "It changes something.", "sell")],
+            ..ours.clone()
+        },
+        Description {
+            events: vec![Kind::new("a", "Nobody tells it.", "steal")],
+            ..ours.clone()
+        },
+        Description {
+            prompts: vec![Prompt::new("a", "b", "c").blank("x", "d").blank("x", "d")],
+            ..ours
+        },
+    ];
+    for wrong in wrong {
+        assert!(offer::verify(&wrong).is_err(), "{wrong:?}");
+        assert_eq!(read(wrong.into_data()).left_out.len(), 1);
+    }
 }

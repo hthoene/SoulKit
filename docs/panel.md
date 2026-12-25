@@ -938,7 +938,7 @@ Search, order, filters, versions, conflicts, repeated requests, several pages in
 - **Every rule of a shape is checked** before `apply` sees the values, also in what the plugin sets with `field(…)`, such as `Shape::decimal(0.01, 1e6).decimals(2)`.
 - **A page for tens of thousands** answers `list` with `ask.find_by(…)`, which reads only the values the request is about.
 - **Who asks** is in `step.who()`, for a plugin whose own rules say who may do what; `step.forbid(…)` refuses it. `may_see` closes the whole page to somebody.
-- **A refusal of the whole object** is `step.refuse(object, "", "it is not empty")`.
+- **A refusal of the whole object** is `step.refuse_whole(object, "it is not empty")`.
 - **Contents in a file of their own:** settings stand in `config.toml`, objects in a file of the plugin. A `record!` needs no serde for that: `into_data` and `read` with `soulkit_api::tools::json` make JSON of it and back.
 - **A file edited by hand** is not written over if the plugin reads and writes it with `soulkit::files::Kept`. Then a change is in force, `order` says why it is not on the disk, and the command that reads the files again takes over the edit. `Objects::unsaved` is for a plugin that does more about it.
 - **The plugin should be a concurrent one:** `impl ConcurrentPlugin for Shop`, `load: &mut Load<Self, Concurrent>` and `export_plugin!(concurrent Shop)`. Without the word in the last one the compiler only says that `Shop` is no `Plugin`.

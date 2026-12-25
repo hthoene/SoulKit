@@ -242,10 +242,15 @@ impl<O: Fields + Clone + Send + Sync + 'static> Step<O> {
         &self.ready
     }
 
-    /// Refuses the whole step because of a value of this object, or with an empty path because of
-    /// the whole of it.
+    /// Refuses the whole step because of a value of this object.
     pub fn refuse(&self, object: &Ready<O>, path: &str, text: impl Into<String>) -> Refused {
         Self::no(Reason::Invalid, object, path, text.into())
+    }
+
+    /// Refuses the whole step because of this object as a whole, such as its name, or because it
+    /// cannot go.
+    pub fn refuse_whole(&self, object: &Ready<O>, text: impl Into<String>) -> Refused {
+        Self::no(Reason::Invalid, object, "", text.into())
     }
 
     /// Refuses the whole step because [whoever wants it](Self::who) may not change this value.

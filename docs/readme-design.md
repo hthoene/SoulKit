@@ -6,6 +6,7 @@ One look for the front pages of our repositories, after the README of [Soulshale
 
 1. **Head**, centred: logo (112 wide), name, one bold line, one sentence, two rows of badges, links to the sections.
 2. **Notice:** how far the plugin is, as `> [!WARNING]`. Its wording is decided for each plugin and is not changed along the way.
+   Below it, as a quotation of its own: "**Built with AI.** …", with the wording of the other READMEs.
 3. **What it does:** two sentences, one example with a command and the answer, then five to seven points, the strongest first. What is missing or surprises goes into the table "Good to know".
 4. **Install**, **First steps**, and **Speed** if there are measurements.
 5. **Documentation** as a table, **More for your server** with our other public plugins, **Help**, a few lines for developers, **Licence**.

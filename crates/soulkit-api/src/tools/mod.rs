@@ -65,13 +65,13 @@ mod tests;
 pub use offer::Tools;
 pub use offered::{LeftOut, Offered};
 pub use order::{End, Follow, MOST_ORDER, Progress, follow_later};
-pub use schema::Schema;
+pub use schema::{Schema, WorldName};
 
 /// What stands behind the `:` in the name of the interface.
 pub const NAME: &str = "tools";
 
 /// The version of the agreement, which is that of the interface.
-pub const VERSION: (u32, u32) = (1, 1);
+pub const VERSION: (u32, u32) = (1, 2);
 
 /// How many functions a plugin can have.
 pub const MOST_TOOLS: usize = 128;

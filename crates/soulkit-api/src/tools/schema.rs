@@ -41,6 +41,54 @@ const TYPES: &[(&str, &str)] = &[
     ("null", "nothing"),
 ];
 
+/// The format of a field that names a world.
+pub(super) const WORLD: &str = "world";
+
+/// The name or id of a world in what a function takes. Whoever limits agents to some worlds knows such
+/// fields by their [format](Schema::worlds) and looks at them before the call. So no field should
+/// name a world in any other way, and one that may be missing should say in the answer which world it
+/// was.
+///
+/// ```
+/// use soulkit_api::{record, tools::{Schema, WorldName}};
+///
+/// record! {
+///     /// What to light up.
+///     pub struct Light {
+///         /// Where.
+///         world: WorldName,
+///         /// How bright.
+///         level: u8,
+///     }
+/// }
+///
+/// assert_eq!(Schema::of::<Light>().worlds().collect::<Vec<_>>(), ["world"]);
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorldName(pub String);
+
+impl Value for WorldName {
+    fn form() -> Form {
+        Form::new("the name or id of a world")
+    }
+
+    fn schema() -> Data {
+        schema([("type", "string".into()), ("format", WORLD.into())])
+    }
+
+    fn into_data(self) -> Data {
+        self.0.into_data()
+    }
+
+    fn read(data: &Data, unknown: Unknown) -> Result<Self, Wrong> {
+        String::read(data, unknown).map(Self)
+    }
+
+    fn size(&self) -> usize {
+        self.0.size()
+    }
+}
+
 /// A JSON Schema of fields: the part of it that programs for agents have in common.
 ///
 /// ```
@@ -98,6 +146,13 @@ impl Schema {
         properties(&self.0)
             .into_iter()
             .flat_map(|all| all.keys().map(String::as_str))
+    }
+
+    /// The fields at the top that name a world, as a [`WorldName`] does.
+    pub fn worlds(&self) -> impl Iterator<Item = &str> {
+        let all = properties(&self.0).into_iter().flatten();
+        let named = all.filter(|(_, field)| field.field("format") == Some(&Data::from(WORLD)));
+        named.map(|(name, _)| name.as_str())
     }
 
     /// Whether [`check`](Self::check) and the programs of all agents understand it: fields at the

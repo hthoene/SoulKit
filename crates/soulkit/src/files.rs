@@ -287,7 +287,7 @@ pub(crate) fn flush(folder: &Path) -> io::Result<()> {
 /// flushed takes them along.
 #[cfg(windows)]
 #[allow(clippy::unnecessary_wraps, reason = "the other systems can fail")]
-const fn flush(_folder: &Path) -> io::Result<()> {
+pub(crate) const fn flush(_folder: &Path) -> io::Result<()> {
     Ok(())
 }
 

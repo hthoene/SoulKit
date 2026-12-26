@@ -240,6 +240,7 @@ mod tests {
         );
         check_settings::<Settings>();
     }
+
     /// The guide must not show code that does not compile, or texts nobody sees.
     #[test]
     fn the_code_of_the_guide_is_here() {
@@ -265,5 +266,24 @@ mod tests {
             }
         }
         assert!(found >= 10, "{found} blocks");
+    }
+
+    /// A build tool of another release makes packages the released server may refuse.
+    #[test]
+    fn the_guide_installs_the_build_tool_this_soulkit_is_built_for() {
+        let read = |file: &str| std::fs::read_to_string(format!("{FOLDER}/../../{file}")).unwrap();
+        let lock = read("Cargo.lock");
+        let (_, guest) = lock
+            .split_once("name = \"soulshale-wasm-guest\"\nversion = \"")
+            .unwrap();
+        let (version, _) = guest.split_once('"').unwrap();
+        let install = format!("soulshale-wasm --tag v{version} soulshale-wasm-pack");
+        for file in [
+            "docs/guide.md",
+            "examples/start/README.md",
+            "examples/start/.github/workflows/build.yml",
+        ] {
+            assert!(read(file).contains(&install), "{file} needs `{install}`");
+        }
     }
 }

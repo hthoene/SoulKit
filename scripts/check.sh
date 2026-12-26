@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The full check: everything of scripts/quick-check.sh for the whole workspace, both packages of the
-# plugin, and known security holes. Exits non-zero on failure.
+# plugin, the types for Windows, and known security holes. Exits non-zero on failure.
 set -uo pipefail
 . "$(dirname "$0")/env.sh"
+. scripts/windows.sh
 # The packages are ready much sooner than those of a release, from the same code.
 export PROFILE=checks
 
@@ -16,5 +17,6 @@ pids=()
 CHECK_ALL=1 scripts/quick-check.sh & pids+=($!)
 advisories & pids+=($!)
 scripts/package.sh & pids+=($!)
+step "types for Windows" check_windows & pids+=($!)
 all "${pids[@]}" || exit 1
 step "contents of the packages" python3 scripts/bundle.py verify

@@ -628,6 +628,10 @@ impl Objects for Lands {
         who.person.kind != Asks::Agent
     }
 
+    fn may_read(&self, who: &Asker, name: &str) -> bool {
+        name != "west" || who.person.name.as_deref() != Some("Ben")
+    }
+
     fn unsaved(&self, _: &str) -> Option<String> {
         let text = "somebody has edited the file".to_owned();
         self.is_kept.load(Ordering::SeqCst).then_some(text)
@@ -712,6 +716,12 @@ fn a_page_made_by_hand_has_values_that_come_later() {
     let player = Reader::new(send, Asked::by(Person::player(max, "Max")));
     let refused = refusal(player.apply(set("2", "Re")));
     assert_eq!(refused.reason, Reason::NotAllowed);
+    let ben = Reader::new(send, Asked::by(Person::player(max, "Ben")));
+    assert!(ben.read_all("lands", Some("east")).is_ok());
+    let hidden = refusal(ben.read_all("lands", Some("west")));
+    assert_eq!(hidden.reason, Reason::NotFound);
+    let hidden = refusal(ben.apply(set("ben", "Re")));
+    assert_eq!(hidden.reason, Reason::NotFound);
     let agent = Reader::new(send, Asked::by(Person::new(Asks::Agent)));
     let refused = refusal(agent.read_all("lands", Some("west")));
     assert_eq!(refused.reason, Reason::NotAllowed);

@@ -953,7 +953,7 @@ Search, order, filters, versions, conflicts, repeated requests, several pages in
 - **Every rule of a shape is checked** before `apply` sees the values, also in what the plugin sets with `field(…)`, such as `Shape::decimal(0.01, 1e6).decimals(2)`.
 - **A page for tens of thousands** answers `list` with `ask.find_by(…)`, which reads only the values the request is about. `ask.find_with(…)` searches in a way of the plugin's own.
 - **Settings over others,** such as those of a world over those of the server, are a table as well: `OwnValues` makes its objects from what each file says itself (`soulkit::config::Own`), its blocks from the rules of the settings, and `Objects::beside` says what comes from above.
-- **Who asks** is in `step.who()`, for a plugin whose own rules say who may do what; `step.forbid(…)` refuses it. `may_see` closes the whole page to somebody.
+- **Who asks** is in `step.who()`, for a plugin whose own rules say who may do what; `step.forbid(…)` refuses it. `may_see` closes the whole page to somebody, `may_read` single objects.
 - **Buttons of an object** stand among the blocks of `Table::object`, also in a section, and `.does("clear", |press, who| …)` carries one out, never on a tick. Before something is lost it answers `No::Ask` with a sentence that names what, as long as `press.asked` is not set.
 - **Work that goes on** answers `Did::Begun`. The plugin keeps it under `press.id` together with what it changes, so that a crash forgets neither or both, and `Panel::works` says how far it is and how it has ended. The same request again finds it there and never begins twice.
 - **A refusal of the whole object** is `step.refuse_whole(object, "it is not empty")`.

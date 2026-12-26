@@ -70,6 +70,13 @@ pub trait Objects: Send + Sync + 'static {
         true
     }
 
+    /// Whether somebody may look at this one, on a page they [may see](Self::may_see).
+    /// [`list`](Self::list) leaves those out by itself that [`Ask::who`] may not read.
+    fn may_read(&self, who: &Asker, name: &str) -> bool {
+        let _ = (who, name);
+        true
+    }
+
     /// Why an object that was changed is not on the disk although [`saving`](Self::saving) has done
     /// its work, such as when somebody has edited the file by hand and it is left alone. Asked once
     /// for each change; the answer is then `unsaved` and not "saved".
@@ -494,7 +501,8 @@ impl<T: Objects> TablePage<T> {
         let name = press.object.as_deref();
         let name =
             name.ok_or_else(|| Refused::new(Reason::Invalid, "it does not say which object"))?;
-        if self.table.objects.get(name).is_none() {
+        let objects = &self.table.objects;
+        if objects.get(name).is_none() || !objects.may_read(how.who, name) {
             return Err(Refused::not_found(&format!("object {name}")).into());
         }
         typed(&button, press)?;
@@ -580,7 +588,9 @@ impl<T: Objects> Page for TablePage<T> {
         let name = read.object.as_deref();
         let name =
             name.ok_or_else(|| Refused::new(Reason::Invalid, "it does not say which object"))?;
-        let object = objects.get(name);
+        let object = objects
+            .get(name)
+            .filter(|_| objects.may_read(how.who, name));
         let object = object.ok_or_else(|| Refused::not_found(&format!("object {name}")))?;
         let (title, help) = (objects.title(name, &object), objects.help(name, &object));
         let (values, version) = self.made().stamped(object, &objects.beside(name), None);
@@ -605,6 +615,7 @@ impl<T: Objects> Page for TablePage<T> {
         let ask = Ask {
             list,
             most,
+            who: who.clone(),
             searched: self.table.searched.clone(),
             order: self.table.order.clone(),
             rules: Arc::clone(&made.rules),
@@ -665,6 +676,13 @@ impl<T: Objects> Page for TablePage<T> {
                 let name = objects.name_new(typed, values);
                 change.object = name.or_else(|| change.object.take());
             }
+        }
+        let mut hidden = changes.iter().filter_map(|(_, change)| {
+            let name = change.object.as_deref()?;
+            (!objects.may_read(how.who, name)).then_some(name)
+        });
+        if let Some(name) = hidden.next() {
+            return Err(Refused::not_found(&format!("object {name}")).into());
         }
         let made = self.made();
         let rules = Arc::clone(&made.rules);

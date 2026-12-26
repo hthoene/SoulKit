@@ -449,9 +449,68 @@ fn a_function_for_players_leaves_a_name_to_the_reader() {
     };
     assert!(tool(Bound::Player).verify().is_err());
     assert_eq!(tool(Bound::Area).verify(), Ok(()));
-    // A bound of a later version is no mistake.
-    let later = tool("money".into()).into_data();
-    assert_eq!(offered(vec![later]).tools.len(), 1);
+}
+
+#[test]
+fn a_function_that_heeds_a_bound_of_a_later_version_is_kept() {
+    let heeds = [Bound::Area, "money".into()];
+    let tool = Tool::change("sell", "Sells.").heeds(heeds.clone());
+    let read = offered(vec![tool.into_data()]);
+    assert_eq!(read.left_out, []);
+    // The reader sees which bounds it can send.
+    assert_eq!(read.tools[0].heeds, heeds);
+}
+
+#[test]
+fn bounds_of_a_later_version_are_refused_and_other_fields_ignored() {
+    let read = |by: Data, access| {
+        let mut request = ware().into_data();
+        if let Data::Fields(fields) = &mut request {
+            fields.insert(BY.to_owned(), by);
+        }
+        let knows = offer::Knows {
+            access,
+            preview: false,
+            heeds: vec![Bound::Player, Bound::Area, Bound::Blocks],
+        };
+        let read = offer::read::<Ware>(&request, true, &knows);
+        read.map(|(by, _)| (by.agent, by.blocks))
+    };
+    for access in [Access::Open, Access::Restricted, Access::Change] {
+        let known = Ok((Some("builder".to_owned()), Some(5)));
+        let more = data!({
+            "agent": "builder",
+            "blocks": 5,
+            "bounds": data!({}),
+            "money": 7,
+            "model": data!({ "area": 1 }),
+        });
+        assert_eq!(read(more, access), known);
+        // Those of this version stand beside `bounds`, so one in there would be passed over.
+        for word in ["money", "area"] {
+            for bound in [Data::from(7), Data::Null] {
+                let bounds = Data::Fields([(word.to_owned(), bound)].into());
+                let Err(Instead::Fault(Fault::Refused(no))) =
+                    read(data!({ "bounds": bounds }), access)
+                else {
+                    panic!("{word} is passed over");
+                };
+                assert_eq!(no.reason, Reason::from("not-heeded"));
+                assert!(no.text.contains(word), "{}", no.text);
+            }
+        }
+        for wrong in [Data::from(5), Data::Null, data!(["money"])] {
+            let Err(Instead::Fault(Fault::Failed(wrong))) =
+                read(data!({ "bounds": wrong }), access)
+            else {
+                panic!("bounds that are none");
+            };
+            assert!(
+                wrong.to_string().contains("the field _by.bounds: "),
+                "{wrong}"
+            );
+        }
+    }
 }
 
 #[test]

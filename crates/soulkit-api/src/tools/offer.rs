@@ -9,8 +9,8 @@ use soulshale_plugin::{Ctx, Load, Mode, Result as SdkResult, Serialized};
 use super::more::{Follows, HAPPENED, More, reads};
 use super::{
     Bound, By, Caller, Description, Feed, Follow, Instead, Kind, MOST_BYTES, MOST_GUIDE, MOST_MORE,
-    MOST_TOOLS, NAME, ORDER, Progress, Prompt, Resource, Tool, VERSION, is_text, plain_name,
-    unsigned,
+    MOST_TOOLS, NAME, ORDER, Progress, Prompt, Resource, Tool, Unsigned, VERSION, is_text,
+    plain_name, unsigned,
 };
 use crate::extension::{DESCRIBE, name};
 use crate::function::Access;
@@ -192,7 +192,7 @@ impl Knows {
     }
 
     /// Refuses what the function would pass over.
-    fn check(&self, by: &By) -> Result<(), Refused> {
+    fn check(&self, by: &By, later: Option<&str>) -> Result<(), Refused> {
         if by.preview && !self.preview {
             let text = "this function cannot say beforehand what it would do";
             return Err(Refused::new("no-preview".into(), text));
@@ -204,11 +204,9 @@ impl Knows {
         ];
         let mut unknown = bounds.into_iter();
         let unknown = unknown.find(|(bound, is_set)| *is_set && !self.heeds.contains(bound));
-        unknown.map_or(Ok(()), |(bound, _)| {
-            let text = format!(
-                "this function cannot keep to the {} of a call",
-                bound.word()
-            );
+        let unknown = unknown.as_ref().map(|(bound, _)| bound.word()).or(later);
+        unknown.map_or(Ok(()), |word| {
+            let text = format!("this function cannot keep to the {word} of a call");
             Err(Refused::new("not-heeded".into(), text))
         })
     }
@@ -236,10 +234,10 @@ pub(super) fn read<I: Value>(
     is_trusted: bool,
     knows: &Knows,
 ) -> Result<(By, I), Instead> {
-    let Some((input, by)) = unsigned(request)? else {
+    let Some(Unsigned { input, by, later }) = unsigned(request)? else {
         return Ok((By::agent(None), I::read(request, Unknown::Refused)?));
     };
-    knows.check(&by)?;
+    knows.check(&by, later.as_deref())?;
     let by = if is_trusted {
         by
     } else {

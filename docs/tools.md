@@ -67,7 +67,7 @@ The answer, written as JSON here; plugins send each other the same as CBOR:
 | `long` | `false` | it can take longer than a moment: up to 30 seconds, or [as an order](#work-that-goes-on) |
 | `undo` | `false` | what it does can be undone |
 | `preview` | `false` | it can say what it would do without doing it, see `_by` |
-| `heeds` | none | what it [keeps to if a call is bound](#bounds): a list of `player`, `area`, `blocks` |
+| `heeds` | none | what it [keeps to if a call is bound](#bounds): a list of `player`, `area`, `blocks`. A reader ignores a word it does not know, and keeps the function |
 | `needs` | none | a list of further rights the reader should ask for, by the reader's names |
 
 The whole answer has at most 64 kB. The reader passes over fields it does not know, so that a later version can say more. A function with a mistake is left out, and the others stay.
@@ -99,8 +99,9 @@ The reader checks the request against `input` first. It adds a field **`_by`**, 
 | `player` | | the UUID of the player for whom the agent asks, see [bounds](#bounds) |
 | `area` | the whole server | nothing outside of it may change: `world` (its id), `from` and `to`, two corners `{ x, y, z }` that belong to it |
 | `blocks` | any number | no more blocks may change |
+| `bounds` | none | an object with the bounds of later versions, see [there](#bounds-of-later-versions) |
 
-A function that does not need it ignores `_by`, but must not refuse it. **Any plugin can write this field.** The server vouches only for the id of the plugin that calls. So a function that relies on `confirmed` looks at who calls, and believes a plugin in a sandbox only if the function is restricted.
+**Every other field of `_by` is information, and a function ignores one it does not know,** whatever its class. A function that does not need `_by` must not refuse it either; only [bounds](#bounds) it has to look for. **Any plugin can write this field.** The server vouches only for the id of the plugin that calls. So a function that relies on `confirmed` looks at who calls, and believes a plugin in a sandbox only if the function is restricted.
 
 The function answers one of these, always with fields:
 
@@ -122,6 +123,18 @@ Therefore no field of `output` is called `refused`, `ask` or `order`.
 - **`blocks`**: a call that would change more is refused or stops there. An order says in `blocks` how many have changed.
 
 A function that only reads can heed `area` and `blocks` without doing anything.
+
+#### Bounds of later versions
+
+`player`, `area` and `blocks` stand directly in `_by`, and no further bound is ever added beside them. One that a later version adds stands in `_by.bounds`, under the word it has in `heeds`:
+
+```json
+{ "agent": "builder", "blocks": 500, "bounds": { "<word>": … } }
+```
+
+- A function that finds a word in `bounds` that it does not know or does not list in `heeds` refuses with `not-heeded`, **whatever its class, also an open one that only reads.** This version knows none, so a function made by it refuses each.
+- `bounds` that is not an object is a wrong call: an error that names the field `_by.bounds`. An empty object binds nothing.
+- For the reader the same holds as for the others: it sends such a bound only to a function that lists it, and refuses the call by itself otherwise.
 
 An error instead of an answer means that the call was wrong or something is broken; its text names the field. **After `Unclear` the reader never calls again:** the function may have run. With `NotFound`, `Disabled`, `Denied`, `Busy`, `Limit`, `InvalidArgument` and `WrongPhase` it certainly has not.
 
@@ -191,7 +204,7 @@ Numbers only go up, also after a restart. The plugin keeps a bounded number of e
 
 The reader looks through the interfaces of all plugins when it starts, and listens for `PLUGIN_API_ADDED` and `PLUGIN_API_REMOVED`. A plugin that is reloaded offers its interface again and is asked again. The description must not change in between: whoever has other functions offers the interface anew.
 
-A later version `1.x` only adds to this. Version 1.1 added orders, 1.2 the format `world`, 1.3 what stands beside the functions, and 1.4 the bounds; a plugin of an earlier version is read as before. A version `2.0` would be an interface beside this one.
+A later version `1.x` only adds to this. Version 1.1 added orders, 1.2 the format `world`, 1.3 what stands beside the functions, and 1.4 the bounds; a plugin of an earlier version is read as before. A later version puts further bounds only into `_by.bounds`, where a function that does not know them refuses; whatever else it adds to `_by` can be ignored. A version `2.0` would be an interface beside this one.
 
 ## In Rust
 

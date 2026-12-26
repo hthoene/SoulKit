@@ -778,7 +778,7 @@ Two rules of part 1 change with it: shared code lives in SoulKit instead of belo
 |---|---|
 | `scripts/quick-check.sh` (for landing) | conventions, formatting, licences; clippy for native and `wasm32-wasip2`; `soulkit` also without its default features; tests with documentation examples; `cargo doc` without warnings |
 | `scripts/interface-lock` (part of it) | `<plugin>:panel` has only additions since `main` and since the last release (13.18) |
-| `scripts/check.sh` | all of that, security advisories, both packages of the example |
+| `scripts/check.sh` | all of that, security advisories, both packages of the example, the types of all crates below `crates/` for Windows |
 | `scripts/server.py test` | the example on a real server, both builds: a command, a changed text, a wrong setting; with a player from Soulshale's `tools/loadbot` also a suggestion, a teleport and saving |
 | `scripts/interface.py` | the interface for other plugins on real servers: both examples in all four pairs of builds, and a plugin in Java; with each new Soulshale and after changes to `soulkit-api` or `soulkit-server::api` |
 

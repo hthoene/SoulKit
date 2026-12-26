@@ -28,6 +28,14 @@ pub trait Caller<A: App> {
     /// Who it is.
     fn sender(&self) -> Sender;
 
+    /// Whether somebody typed the line at the console of the server itself, for commands that only
+    /// they may use: `== Some(true)`. `Some(false)` for everything else, also for what runs as
+    /// [`Sender::Console`]: RCON, scheduled tasks, functions and other plugins. `None` where the
+    /// server does not tell.
+    fn attended(&self) -> Option<bool> {
+        None
+    }
+
     /// Whether the sender has a permission. The console has all.
     fn may(&self, node: &str) -> bool;
 
@@ -118,6 +126,10 @@ impl<A: App> Debug for WithOwn<'_, A> {
 impl<A: App> Caller<A> for WithOwn<'_, A> {
     fn sender(&self) -> Sender {
         self.caller.sender()
+    }
+
+    fn attended(&self) -> Option<bool> {
+        self.caller.attended()
     }
 
     fn may(&self, node: &str) -> bool {

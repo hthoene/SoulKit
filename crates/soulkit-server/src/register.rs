@@ -80,6 +80,9 @@ pub struct Source {
     pub sender: Sender,
     /// The place of a sender that is no player; players move, so they are asked.
     pub place: Option<(WorldHandle, BlockPos)>,
+    /// Whether it was typed at the console of the server itself, see
+    /// [`Caller::attended`](soulkit::command::Caller::attended).
+    pub attended: Option<bool>,
 }
 
 impl From<Sender> for Source {
@@ -92,17 +95,25 @@ impl From<Sender> for Source {
             }
             _ => None,
         };
-        Self { sender, place }
+        Self {
+            sender,
+            place,
+            attended: None,
+        }
     }
 }
 
 impl Source {
     fn of(invocation: &Invocation<'_>) -> Self {
-        Self::new(
+        let source = Self::new(
             invocation.sender(),
             invocation.world(),
             invocation.position(),
-        )
+        );
+        Self {
+            attended: invocation.attended(),
+            ..source
+        }
     }
 
     fn new(
@@ -124,7 +135,11 @@ impl Source {
             // A sender this version does not know: an entity that is not there, never the console.
             _ => (Sender::Entity(0), place),
         };
-        Self { sender, place }
+        Self {
+            sender,
+            place,
+            attended: None,
+        }
     }
 }
 
@@ -299,6 +314,7 @@ impl<A: App, R: Sync> Names<A, R> {
         let source = Source {
             sender: Sender::Player(event.player().to_u128()),
             place: None,
+            attended: Some(false),
         };
         let (found, start) = match (root, root.command(rest)) {
             (Root::Group(group, _), _) if root.takes_before() || root.has_long_names() => {

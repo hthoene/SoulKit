@@ -26,6 +26,9 @@ use crate::texts;
 pub struct Somebody<A: App> {
     /// Who it is.
     pub sender: Sender,
+    /// Whether they type at the console of the server itself; `None` as on a server that does not
+    /// tell.
+    pub attended: Option<bool>,
     /// Where they stand and look.
     pub body: Option<(BlockPos, View)>,
     /// The world they are in.
@@ -91,6 +94,7 @@ impl<A: App> Somebody<A> {
         };
         Self {
             sender: Sender::Player(1),
+            attended: Some(false),
             body: Some((BlockPos::new(10, 64, -5), view)),
             world: Some("minecraft:overworld".to_owned()),
             ..Self::console(own)
@@ -101,6 +105,7 @@ impl<A: App> Somebody<A> {
     pub fn console(own: A::Own) -> Self {
         Self {
             sender: Sender::Console,
+            attended: Some(true),
             body: None,
             world: None,
             denied: BTreeSet::new(),
@@ -139,6 +144,10 @@ impl<A: App> Debug for Somebody<A> {
 impl<A: App> Caller<A> for Somebody<A> {
     fn sender(&self) -> Sender {
         self.sender
+    }
+
+    fn attended(&self) -> Option<bool> {
+        self.attended
     }
 
     fn may(&self, node: &str) -> bool {

@@ -433,6 +433,10 @@ impl<A: App> Caller<A> for Ask<'_, A> {
         self.who.sender()
     }
 
+    fn attended(&self) -> Option<bool> {
+        self.who.source().attended
+    }
+
     fn may(&self, node: &str) -> bool {
         self.who.may(node)
     }

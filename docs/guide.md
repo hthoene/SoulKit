@@ -49,8 +49,8 @@ While you try things out, `soulshale-wasm build --native` builds only the first 
 ## 3. Try it on a server
 
 1. Download the server from [soulshale.org/downloads](https://soulshale.org/downloads) and put it into a folder of its own.
-2. Start it once, accept the EULA and stop it with `stop`.
-3. Copy `dist/dice.soul` into the folder `plugins/`, and start the server again.
+2. Start it once. It writes the file `eula.txt` and ends. Read what is said there, and change `eula=false` to `eula=true` in it.
+3. Make a folder `plugins` beside it and copy `dist/dice.soul` into it. Start the server again; `stop` ends it.
 4. Join `localhost` with Minecraft and type `/roll`.
 
 You read:

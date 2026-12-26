@@ -258,14 +258,19 @@ fn shape(of: &config::Shape) -> Shape {
         config::Shape::Style => Shape::color(true),
         config::Shape::List { of, most, .. } => Shape::list(shape(of), *most),
         config::Shape::Table { of, most, .. } => Shape::map(shape(of), *most),
-        // Also what a later version of the settings knows.
+        // A length of time, and what a later version of the settings knows.
         _ => Shape::checked(),
     }
 }
 
+/// Whether the page has the value as it stands in the file.
 fn is_checked(shape: &config::Shape) -> bool {
     match shape {
-        config::Shape::List { of, .. } | config::Shape::Table { of, .. } => is_checked(of),
+        // Its text without the quotes.
+        config::Shape::Span => false,
+        config::Shape::List { of, .. } | config::Shape::Table { of, .. } => {
+            **of == config::Shape::Span || is_checked(of)
+        }
         shape => self::shape(shape).name() == "checked",
     }
 }

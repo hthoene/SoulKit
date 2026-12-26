@@ -202,7 +202,7 @@ impl Rule for Span {
     }
 
     fn shape(&self) -> Shape {
-        Shape::Checked
+        Shape::Span
     }
 }
 

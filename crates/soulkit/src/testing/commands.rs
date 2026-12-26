@@ -16,6 +16,7 @@ use crate::command::run::{Outcome, run, run_alone, run_in, suggest};
 use crate::command::spec::{Commands, Familiar, Group, Root, Roots, Slashes, all, roots};
 use crate::command::suggest::suggest_in;
 use crate::files::Problem;
+use crate::language::Form;
 use crate::message::{Content, Message, places};
 use crate::pos::BlockPos;
 use crate::texts;
@@ -289,16 +290,21 @@ impl English {
             self.check(&explanation);
         }
         match &message.content {
-            Content::Text(_) | Content::Markup(_) | Content::Colored(_) => {}
             Content::Parts(parts) => parts.iter().for_each(|part| self.check(part)),
             Content::Key(key, args) => {
-                let pattern = self.pattern(key);
-                let pattern = pattern.unwrap_or_else(|| panic!("{key} has no text"));
-                assert_eq!(places(pattern), args.len(), "{key}: {pattern}");
+                if let Some(pattern) = self.pattern(key) {
+                    assert_eq!(places(pattern), args.len(), "{key}: {pattern}");
+                } else {
+                    let other = self.pattern(&format!("{key}{}", Form::Other.suffix()));
+                    let other = other.unwrap_or_else(|| panic!("{key} has no text"));
+                    assert_eq!(places(other), args.len(), "{key}: {other}");
+                    assert!(message.counted().is_some(), "{key} gets no Message::count");
+                }
                 for arg in args {
                     self.check(arg);
                 }
             }
+            _ => {}
         }
     }
 }
@@ -437,7 +443,7 @@ fn first<'r, 'l, A: App>(roots: &'r Roots<A>, line: &'l str) -> Option<(&'r Root
 }
 
 /// Checks the descriptions of all commands: names are unique and single words, in a group also
-/// several, permissions are well formed, flags are unique, defaults fit `who`, settings
+/// several, permissions are well formed and have one default each, flags are unique, defaults fit `who`, settings
 /// they come from have a name and a comment of their own; and all texts: those the
 /// commands and the Rust files below `source` ask for exist, and no other does.
 ///
@@ -453,10 +459,16 @@ pub fn check_commands<A: App, R>(
     check_names(commands);
     #[cfg(feature = "config")]
     check_presets(commands);
+    let mut defaults = BTreeMap::new();
     for command in all(commands) {
         let typed = command.typed();
         let node = command.permission;
-        let valid = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+        let default = *defaults.entry(node).or_insert(command.everybody);
+        assert!(
+            default == command.everybody,
+            "{typed}: another command with {node} differs in `for_everybody`"
+        );
+        let valid = |c: char| matches!(c, 'a'..='z' | '0'..='9' | '-' | '_');
         let is_word = |word: &str| !word.is_empty() && word.chars().all(valid);
         assert!(node.split('.').all(is_word), "{typed}: permission {node:?}");
         english.text(&command.help());
@@ -533,7 +545,7 @@ fn check_presets<A: App, R>(commands: Commands<A, R>) {
     let params = all(commands).flat_map(|command| command.params);
     for preset in params.filter_map(|param| param.shape.preset()) {
         let name = preset.name();
-        let valid = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+        let valid = |c: char| matches!(c, 'a'..='z' | '0'..='9' | '-' | '_');
         let is_name = !name.is_empty() && name.chars().all(valid);
         assert!(is_name, "{name:?} is no name of a setting");
         assert!(!preset.about().is_empty(), "{name} is not explained");
@@ -545,10 +557,12 @@ fn check_presets<A: App, R>(commands: Commands<A, R>) {
 }
 
 fn check_texts<A: App, R>(commands: Commands<A, R>, english: &English, source: &Path) {
-    let texts: BTreeSet<&str> = english.texts.keys().map(String::as_str).collect();
+    let whole = |key| Form::split(key).map_or(key, |(key, _)| key);
+    let texts = english.texts.keys().map(String::as_str);
+    let texts: BTreeSet<&str> = texts.map(whole).collect();
     let areas = texts.iter().filter_map(|key| key.split('.').next());
     let mut used = keys_in_code(source, &areas.collect());
-    used.retain(|key| texts::own(key).is_none());
+    used.retain(|key| !texts::is_own(key));
     for command in all(commands) {
         // What a command says about itself need not be a key.
         for text in [command.text, command.permission] {
@@ -567,14 +581,17 @@ fn check_texts<A: App, R>(commands: Commands<A, R>, english: &English, source: &
     }
     for (old, new) in english.renamed {
         assert!(!texts.contains(old), "{old} has a text and a new key");
-        assert!(english.pattern(new).is_some(), "{new} has no text");
+        assert!(
+            texts.contains(new) || texts::is_own(new),
+            "{new} has no text"
+        );
         used.remove(*old);
     }
     let missing: Vec<_> = used
         .iter()
         .filter(|key| !texts.contains(key.as_str()))
         .collect();
-    let is_unused = |key: &&&str| !used.contains(**key) && texts::own(key).is_none();
+    let is_unused = |key: &&&str| !used.contains(**key) && !texts::is_own(key);
     let unused: Vec<_> = texts.iter().filter(is_unused).collect();
     assert!(
         missing.is_empty() && unused.is_empty(),

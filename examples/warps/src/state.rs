@@ -1,38 +1,35 @@
 //! The warps and the settings.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io;
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::Duration;
+use std::sync::{Arc, OnceLock};
 
 use serde::{Deserialize, Serialize};
 use soulkit::config::{Api, Current, Named, Whole};
-use soulkit::files::{self, Kept, Problem};
-use soulkit::message::Message;
+use soulkit::files::Problem;
 use soulkit::pos::BlockPos;
-use soulkit::records::Record;
-use soulkit::settings;
+use soulkit::{message_settings, record, settings};
 use soulkit_api::By;
 use soulkit_api::panel::News;
 use soulkit_server::api::Extensions;
 use soulkit_server::panel::Pages;
-use soulkit_server::{PlayerData, Soon, Wait, players};
+use soulkit_server::travel::Travel as Journeys;
+use soulkit_server::{PlayerData, PluginData, Texts, players};
 use warps_api::Kinds;
 
 use crate::api::KnownKinds;
 
-const WAIT: Wait = Wait {
-    quiet: Duration::from_secs(1),
-    most: Duration::from_secs(10),
-};
-
 settings! {
     /// How players travel to a warp that does not say otherwise.
     pub struct Travel {
-        /// Seconds between typing /warp and the teleport.
+        /// Seconds players have to stand still before they travel.
         delay_seconds: u32 = 0 => Whole(0, 60); mark(normal),
     }
+}
+
+message_settings! {
+    /// Messages to players.
+    pub struct Messages for "Warps" {}
 }
 
 settings! {
@@ -42,8 +39,9 @@ settings! {
         most_warps: u32 = 100 => Whole(1, 10_000); mark(normal),
         defaults: Travel,
         /// A section for each warp that differs from [defaults], such as [warps.home].
-        /// `/editwarp home delay 3` writes one.
+        /// `/editwarp home delay 3s` writes one.
         warps: Named<Travel> => defaults,
+        messages: Messages,
         api: Api,
     }
 }
@@ -94,67 +92,69 @@ pub struct Traveller {
     /// The warp a `/warp` without a name leads to.
     pub favourite: Option<String>,
 }
+record!(Traveller);
 
-impl Record for Traveller {
-    fn read(json: &str) -> Result<Self, String> {
-        serde_json::from_str(json).map_err(|error| error.to_string())
-    }
-
-    fn write(&self) -> Result<String, String> {
-        serde_json::to_string(self).map_err(|error| error.to_string())
-    }
-}
-
-type Places = BTreeMap<String, Place>;
+/// All warps by their names.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Places(pub BTreeMap<String, Place>);
+// In lines, since an admin may edit them.
+record!(Places; lines);
 
 /// What all commands share.
 #[derive(Debug)]
 pub struct State {
     pub settings: Arc<Current<Settings>>,
-    /// Asked after each change of the warps.
-    pub saving: Soon,
+    /// The file `warps.json`.
+    pub warps: PluginData<Places>,
     /// A file for each player in the folder `players`.
     pub travellers: PlayerData<Traveller>,
+    /// Who is on the way to a warp.
+    pub travel: Journeys,
     /// The kinds of places other plugins add, and who is asked for them. Empty without a server.
     pub kinds: Arc<KnownKinds>,
     pub added: OnceLock<Extensions<Kinds>>,
     /// Hears of changes by commands. Empty without a server.
     pub pages: OnceLock<Pages>,
-    places: Arc<Mutex<Places>>,
+    /// Shows messages as the settings say. Empty without a server.
+    pub texts: OnceLock<Arc<Texts>>,
 }
 
 impl State {
     /// Reads settings and warps from the plugin's folder. Touches files.
     pub fn open(folder: &Path) -> (Self, Vec<Problem>) {
-        let (settings, mut problems) = Current::open(folder.join("config.toml"));
-        let path = folder.join("warps.json");
-        let file = Kept::new(&path);
-        let (places, problem) = read(&path, &file);
-        problems.extend(problem);
-        let places = Arc::new(Mutex::new(places));
-        let saved = Arc::clone(&places);
+        let (settings, problems) = Current::open(folder.join("config.toml"));
         let state = Self {
             settings: Arc::new(settings),
-            saving: Soon::new("warps.json", WAIT, move || save(&file, &saved)),
+            warps: PluginData::open("warps", folder.join("warps.json")),
             travellers: PlayerData::new("warps", folder.join("players"), players::WAIT),
+            travel: Journeys::new(),
             kinds: Arc::default(),
             added: OnceLock::new(),
             pages: OnceLock::new(),
-            places,
+            texts: OnceLock::new(),
         };
         (state, problems)
     }
 
-    /// Saves soon, and tells a panel, after somebody has changed this warp.
+    /// Tells a panel after somebody has changed this warp.
     pub fn changed(&self, warp: &str, by: By) {
-        self.saving.ask();
         let mut news = News::new("warps");
         news.object = Some(warp.to_owned());
         self.tell(news, by);
     }
 
-    /// Tells a panel that the settings may be others.
+    /// Takes over what the settings say about messages.
+    pub fn use_messages(&self) {
+        if let Some(texts) = self.texts.get() {
+            let settings = self.settings.get();
+            texts.use_name(&settings.messages.prefix);
+            texts.use_default_language(&settings.messages.default_language);
+        }
+    }
+
+    /// Uses settings that may be others now, and tells a panel.
     pub fn settings_changed(&self, by: By) {
+        self.use_messages();
         self.tell(News::new("settings"), by);
     }
 
@@ -165,38 +165,8 @@ impl State {
         }
     }
 
-    /// The warps, for a moment.
-    pub fn places(&self) -> MutexGuard<'_, Places> {
-        self.places.lock().unwrap_or_else(PoisonError::into_inner)
+    /// The warps as they are now.
+    pub fn places(&self) -> Arc<Places> {
+        self.warps.get()
     }
-}
-
-/// The warps of a file. One that is damaged is put aside, since the next saving would replace
-/// what can still be repaired by hand.
-fn read(path: &Path, file: &Kept) -> (Places, Option<Problem>) {
-    let failed = |error| (Places::new(), Some(Problem::failed("warps.json", &error)));
-    let text = match file.read() {
-        Ok(Some(text)) => text,
-        Ok(None) => return (Places::new(), None),
-        Err(error) => return failed(error),
-    };
-    let error = match serde_json::from_slice(&text) {
-        Ok(places) => return (places, None),
-        Err(error) => error,
-    };
-    match files::put_aside(path) {
-        Ok(aside) => {
-            let name = aside.file_name().unwrap_or_default().to_string_lossy();
-            let what = Message::new("store.damaged")
-                .arg(error.to_string())
-                .arg(name.into_owned());
-            (Places::new(), Some(Problem::of("warps.json", what)))
-        }
-        Err(error) => failed(error),
-    }
-}
-
-fn save(file: &Kept, places: &Mutex<Places>) -> io::Result<()> {
-    let json = serde_json::to_vec_pretty(&*places.lock().unwrap_or_else(PoisonError::into_inner))?;
-    file.write(&json)
 }

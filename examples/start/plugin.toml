@@ -1,0 +1,10 @@
+# What the server reads, for both builds.
+id = "__plugin_id__"
+name = "__plugin_name__"
+version = "0.1.0"
+authors = []
+description = "Rolls a die and remembers the best roll of each player."
+# The version of the plugin interface it needs.
+api = "1.0"
+# It is called from several threads at once. The compiler checks that it can be.
+threading = "concurrent"

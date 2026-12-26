@@ -20,7 +20,7 @@ use soulkit_server::sdk::{Ctx, ItemStack, Result, Uuid, WorldHandle};
 use soulkit_server::worlds;
 
 use super::read::{beside, block, held, what_is_at};
-use super::{Handlers, IsTopic, Topic, things};
+use super::{Handlers, IsTopic, Topic};
 use crate::{Holds, Protects, refuse};
 
 pub(super) const MAIN_HAND: &str = "weapon.mainhand";
@@ -45,12 +45,6 @@ where
 
 fn use_block<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut InteractEvent<'_>) {
     let kind = event.action();
-    if kind == interact::USE_ITEM {
-        let is_egg = held(&protects.kept().catalog(), event.item()) == Held::SpawnEgg;
-        things::holds_egg(is_egg.then(|| event.player()));
-        return;
-    }
-    things::holds_egg(None);
     if !matches!(
         kind,
         interact::USE_ON_BLOCK | interact::LEFT_CLICK_BLOCK | interact::PHYSICAL
@@ -118,7 +112,7 @@ pub(super) const fn places<'a>(
     around: &'a [BlockPos],
 ) -> &'a [BlockPos] {
     match action {
-        Action::SpawnBeing | Action::PlaceThing => around,
+        Action::SpawnBeing => around,
         _ => halves,
     }
 }

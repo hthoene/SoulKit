@@ -9,7 +9,7 @@ use soulkit_server::sdk::{Ctx, Result, Uuid};
 
 use super::read::{block, what_is_at};
 use super::{Handlers, IsTopic, Topic};
-use crate::{Holds, Protects, refuse};
+use crate::{Holds, Protects, behind, refuse};
 
 pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
@@ -30,17 +30,18 @@ fn cauldron<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut CauldronEvent<
         return;
     }
     let entity = event.entity();
-    let who = if is_player(protects, entity) {
-        Subject::Player(entity.to_u128())
-    } else {
-        // Often the event names nobody. Then nothing uses up protected water, which harms no
-        // member: the fire goes out all the same.
-        Subject::Unknown
-    };
     let what = What::Block(BlockState(event.old_state()));
     let (world, at) = (event.world(), [block(event.pos())]);
     let case = Case::new(Action::PutOutSelf, what);
-    refuse::all(protects, ctx, event, world, case, &at, || who);
+    // An arrow puts out whoever shot it, a wolf its owner.
+    let who = || {
+        if entity.is_nil() {
+            Subject::Unknown
+        } else {
+            behind::being(protects, ctx, world, entity)
+        }
+    };
+    refuse::all(protects, ctx, event, world, case, &at, who);
 }
 
 /// Of players it tells only of powder snow that melts around a burning one, and of blocks that

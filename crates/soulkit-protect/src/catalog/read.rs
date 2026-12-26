@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use soulkit::pos::BlockPos;
 
 use super::blocks::{self, Class, Halves, property};
-use super::dispensed::{self, Dispensed};
+use super::dispensed::{self, Dispensed, Step};
 use super::machines::Machines;
 use super::nature;
 use super::{Harm, Held, Kind, Life, Machine, beings, harm, held};
@@ -168,6 +168,13 @@ impl Catalog {
         class.clicked(Held::Nothing, || false) == Some(Action::OpenContainer)
     }
 
+    /// Whether it is a candle, also one on a cake.
+    pub fn is_candle(&self, block: BlockState) -> bool {
+        let clicked = |held| self.class(block).clicked(held, || false);
+        clicked(Held::Nothing) == Some(Action::PutOutCandle)
+            || clicked(Held::Lighter) == Some(Action::LightCandle)
+    }
+
     /// Whether it is still water or lava.
     pub fn is_fluid(&self, block: BlockState) -> bool {
         block == self.water || block == self.lava
@@ -178,7 +185,7 @@ impl Catalog {
     /// item. It is asked only where it matters.
     ///
     /// Items that bring something new into the world, such as blocks and boats, have events of
-    /// their own. Spawn eggs and cushions have none.
+    /// their own. Spawn eggs have one only when the being is there.
     pub fn clicked(
         &self,
         block: BlockState,
@@ -186,6 +193,17 @@ impl Catalog {
         sneaks: impl FnOnce() -> bool,
     ) -> Option<Action> {
         self.class(block).clicked(held, sneaks)
+    }
+
+    /// What using a block is if nobody knows what is in the hand: what an empty hand does, or else
+    /// any item, or else stepping on it without harm to it. `None` if it reacts to none of them.
+    pub fn used(&self, block: BlockState) -> Option<Action> {
+        let class = self.class(block);
+        let clicked = |held| class.clicked(held, || false);
+        let stepped = || class.stepped().filter(|&action| action != Action::Trample);
+        clicked(Held::Nothing)
+            .or_else(|| clicked(Held::Other))
+            .or_else(stepped)
     }
 
     /// What a left click on a block is before it breaks; `None` if nothing happens then.
@@ -229,7 +247,7 @@ impl Catalog {
         self.nature(block)?.vanishes
     }
 
-    /// What it is when this fluid flows somewhere; `None` if it is none.
+    /// What it is when this block flows or jumps somewhere; `None` if it does not.
     #[inline]
     pub fn flows(&self, block: BlockState) -> Option<Action> {
         self.nature(block)?.flows
@@ -250,11 +268,34 @@ impl Catalog {
     /// What a dispenser does with an item, given by its number, at a block; `None` if the item is
     /// dropped or shot.
     pub fn dispensed(&self, item: u32, block: BlockState) -> Option<Action> {
-        match *self.dispensed.get(&item)? {
+        self.does(*self.dispensed.get(&item)?, block)
+    }
+
+    /// The same for an item that says itself what a dispenser does with it: all steps in
+    /// `behavior`, the component `minecraft:dispense_behavior` or an entry of the registry of this
+    /// name, written out.
+    pub fn dispensed_by(
+        &self,
+        behavior: &str,
+        item: u32,
+        block: BlockState,
+    ) -> impl Iterator<Item = Action> {
+        dispensed::steps(behavior).filter_map(move |step| match step {
+            // What was shot is asked where it hits, unless it bursts.
+            Step::Shoots => self
+                .dispensed(item, block)
+                .filter(|&action| action == Action::BurstWind),
+            Step::Is(dispensed) => self.does(dispensed, block),
+        })
+    }
+
+    fn does(&self, dispensed: Dispensed, block: BlockState) -> Option<Action> {
+        match dispensed {
             Dispensed::Does(action) => Some(action),
             Dispensed::Uses(held, action) => self
                 .clicked(block, held, || false)
                 .filter(|&click| click == action),
+            Dispensed::Changes(action) => (!self.is_passable(block)).then_some(action),
         }
     }
 
@@ -409,12 +450,14 @@ mod tests {
     /// A server with a few of everything. The names stand in for the real tags.
     struct Few(Vec<&'static str>);
 
-    const TAGS: [(&str, &[&str]); 9] = [
+    const TAGS: [(&str, &[&str]); 11] = [
         ("air", &["air"]),
         ("doors", &["oak_door", "copper_door"]),
         ("beds", &["red_bed"]),
         ("pressure_plates", &["stone_pressure_plate"]),
         ("campfires", &["campfire"]),
+        ("candles", &["candle"]),
+        ("candle_cakes", &["candle_cake"]),
         ("cauldrons", &["cauldron"]),
         ("turns_into_farmland", &["dirt"]),
         ("dirt", &["dirt"]),
@@ -537,12 +580,6 @@ mod tests {
                 Some(A::SpawnBeing),
                 Some(A::SpawnBeing),
             ),
-            (
-                "chest",
-                Held::Cushion,
-                Some(A::OpenContainer),
-                Some(A::PlaceThing),
-            ),
             ("lectern[has_book=true]", Held::Book, Some(A::Operate), None),
             (
                 "lectern[has_book=false]",
@@ -577,12 +614,28 @@ mod tests {
         assert_eq!((catalog.hit(chest), catalog.stepped(chest)), (None, None));
         assert_eq!(catalog.stepped(plate), Some(Action::PressPlate));
         assert_eq!(catalog.clicked(plate, Held::Nothing, || false), None);
+        let used = [egg, plate, chest, dirt].map(|state| catalog.used(state));
+        let expected = [A::AdjustBlock, A::PressPlate, A::OpenContainer].map(Some);
+        assert_eq!(used, [expected[0], expected[1], expected[2], None]);
         assert_eq!(catalog.fertilized(dirt), Action::FertilizeGround);
         assert_eq!(catalog.fertilized(chest), Action::Fertilize);
         assert_eq!(catalog.fluid(Held::Lava), BlockState(5));
         assert_eq!(catalog.fluid(Held::Other), BlockState(4));
         let fluids = [3, 4, 5, 6].map(|state| catalog.is_fluid(BlockState(state)));
         assert_eq!(fluids, [false, true, true, false]);
+    }
+
+    #[test]
+    fn candles_are_known() {
+        let states = [
+            "candle[candles=1,lit=true]",
+            "candle_cake[lit=true]",
+            "campfire[lit=false]",
+            "cake[bites=0]",
+        ];
+        let catalog = Catalog::new(&Few(states.into())).0;
+        let seen = [0, 1, 2, 3].map(|state| catalog.is_candle(BlockState(state)));
+        assert_eq!(seen, [true, true, false, false]);
     }
 
     #[test]
@@ -635,6 +688,23 @@ mod tests {
         let does = |item, state| catalog.dispensed(item, BlockState(state));
         assert_eq!([does(0, 0), does(1, 0)], [None, Some(A::SpawnBeing)]);
         assert_eq!([does(5, 0), does(5, 1)], [None, Some(A::UseAnchor)]);
+    }
+
+    #[test]
+    fn an_item_can_say_what_a_dispenser_does_with_it() {
+        let catalog = Catalog::new(&Few(vec!["stone", "air"])).0;
+        let does = |behavior, state| -> Vec<_> {
+            let all = catalog.dispensed_by(behavior, 0, BlockState(state));
+            all.collect()
+        };
+        let component = r#"[{type:"minecraft:place_block"},{type: "drop_item"}]"#;
+        assert_eq!(does(component, 1), [A::Place]);
+        let entry = r#"[ { "type": "minecraft:ignite" }, { "type": "minecraft:transform_block",
+            "transformer": [ { "type": "minecraft:uniform" } ] } ]"#;
+        assert_eq!(does(entry, 0), [A::Light, A::Rework]);
+        assert_eq!(does(entry, 1), [A::Light]);
+        assert_eq!(does(r#""minecraft:place_boat""#, 1), []);
+        assert_eq!(does(r#"[{type:"shoot_projectile"}]"#, 0), []);
     }
 
     #[test]

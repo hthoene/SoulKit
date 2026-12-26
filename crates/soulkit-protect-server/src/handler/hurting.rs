@@ -3,6 +3,7 @@
 use soulkit::pos::BlockPos;
 use soulkit_protect::catalog::{Harm, Kind};
 use soulkit_protect::{Action, Being, Blast, Case, Subject, What};
+use soulkit_server::sdk::abi::game_mode;
 use soulkit_server::sdk::{Ctx, Uuid, WorldHandle};
 use soulkit_server::worlds;
 
@@ -22,6 +23,8 @@ pub(super) struct Hit {
     pub direct: Uuid,
     /// Whether an explosion does it.
     pub is_blast: bool,
+    /// Whether it only pushes, also those it does not hurt.
+    pub is_push: bool,
 }
 
 /// A hit whose place is known.
@@ -62,6 +65,9 @@ pub(super) fn is_refused<P: Protects>(protects: &P, ctx: &Ctx<'_>, hit: Hit) -> 
             .is_blast
             .then(|| past(protects, ctx, &hit, worlds::block(place.pos))),
     };
+    if there.is_push_alone() {
+        return there.is_held();
+    }
     there.is_blown_up() || there.is_hurt()
 }
 
@@ -74,7 +80,15 @@ fn past<P: Protects>(protects: &P, ctx: &Ctx<'_>, hit: &Hit, at: BlockPos) -> Pa
             && (source == 0 || past.source == source)
     };
     let kept = protects.kept();
-    kept.blasts.find(is_it).unwrap_or_else(|| {
+    let known = kept.blasts.find(is_it).map(|past| match past.blast {
+        // What hurts is no gust, whatever it looked like.
+        Blast::Gust if !hit.is_push => Past {
+            blast: Blast::Other,
+            ..past
+        },
+        _ => past,
+    });
+    known.unwrap_or_else(|| {
         let direct = ctx.entity(hit.direct);
         let (kind, place) = (direct.kind(), direct.location());
         Past {
@@ -85,6 +99,11 @@ fn past<P: Protects>(protects: &P, ctx: &Ctx<'_>, hit: &Hit, at: BlockPos) -> Pa
             subject: Subject::Unknown,
         }
     })
+}
+
+/// Explosions that push and hurt nobody.
+const fn is_wind(blast: Blast) -> bool {
+    matches!(blast, Blast::WindCharge | Blast::Breeze | Blast::Gust)
 }
 
 impl<P: Protects> There<'_, '_, P> {
@@ -105,7 +124,10 @@ impl<P: Protects> There<'_, '_, P> {
             places,
             why,
         };
-        let is_fight = matches!(case.action, Action::HurtPlayer | Action::HurtPlayerFrom);
+        let is_fight = matches!(
+            case.action,
+            Action::HurtPlayer | Action::BlowUpPlayer | Action::HurtPlayerFrom
+        );
         if is_fight && protects.is_let(ctx, &refusal) {
             return false;
         }
@@ -129,6 +151,28 @@ impl<P: Protects> There<'_, '_, P> {
         };
         let case = self.case(Action::HurtByBlast(past.blast)).from(past.center);
         self.is_refused(case, self.at, || past.subject)
+    }
+
+    /// Whether an explosion pushes a player whom it does not hurt.
+    fn is_push_alone(&self) -> bool {
+        let Some(past) = self.past.filter(|_| self.hit.is_push) else {
+            return false;
+        };
+        let is_creative = || {
+            let mode = self.ctx.player(self.hit.victim).game_mode();
+            mode.is_ok_and(|mode| mode == i64::from(game_mode::CREATIVE))
+        };
+        self.harm == Harm::Player && (is_wind(past.blast) || is_creative())
+    }
+
+    /// Whether such a player may not be pushed.
+    fn is_held(&self) -> bool {
+        let Some(past) = self.past else {
+            return false;
+        };
+        let case = self.case(Action::PushByBlast(past.blast)).from(past.center);
+        self.is_refused(case, self.at, || past.subject)
+            || self.player().is_some_and(|by| self.is_hurt_by(by))
     }
 
     fn is_hurt(&self) -> bool {
@@ -162,12 +206,14 @@ impl<P: Protects> There<'_, '_, P> {
         refuse::is_asked(self.protects, self.hit.world, action, at)
     }
 
-    fn is_shot_by_firework(&self, who: impl FnOnce() -> Subject) -> bool {
+    fn is_firework(&self) -> bool {
         let kind = self.ctx.entity(self.hit.direct).kind();
         let catalog = self.protects.kept().catalog();
-        let is_firework = kind.is_ok_and(|kind| catalog.is_firework(kind.raw()));
-        drop(catalog);
-        is_firework && self.is_refused(self.case(Action::HurtByFirework), self.at, who)
+        kind.is_ok_and(|kind| catalog.is_firework(kind.raw()))
+    }
+
+    fn is_shot_by_firework(&self, who: impl FnOnce() -> Subject) -> bool {
+        self.is_firework() && self.is_refused(self.case(Action::HurtByFirework), self.at, who)
     }
 
     /// Who hurts something that is no player.
@@ -198,11 +244,22 @@ impl<P: Protects> There<'_, '_, P> {
             let case = Case::new(Action::MobHurtsPlayer, What::Being(mob));
             return self.is_refused(case, self.at, victim);
         };
+        self.is_hurt_by(player)
+    }
+
+    /// Whether this player may not hurt or push the one it is about.
+    fn is_hurt_by(&self, player: u128) -> bool {
         if player == self.being.id {
             return false;
         }
         let who = || Subject::Player(player);
-        if self.is_refused(self.case(Action::HurtPlayer), self.at, who) {
+        let is_blown_up = self.past.is_some_and(|past| !is_wind(past.blast)) && !self.is_firework();
+        let action = if is_blown_up {
+            Action::BlowUpPlayer
+        } else {
+            Action::HurtPlayer
+        };
+        if self.is_refused(self.case(action), self.at, who) {
             return true;
         }
         let from = self.ctx.entity(Uuid::from_u128(player)).location();

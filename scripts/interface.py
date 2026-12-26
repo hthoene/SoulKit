@@ -40,7 +40,7 @@ class Trial(Server):
     """A server with both plugins, and what has gone wrong on it."""
 
     def __init__(self, pair, visitor):
-        self.pair, self.failed, self.told, self.waits = pair, [], [], set()
+        self.pair, self.failed, self.told = pair, [], []
         self.warps_wasm, self.tour_wasm = (build == "wasm" for build in pair.split("-"))
         files = {"plugins": [], "plugins/wasm": []}
         for name, wasm in (("warps", self.warps_wasm), ("tour", self.tour_wasm)):
@@ -90,15 +90,6 @@ class Trial(Server):
         self.expect(f"{plugin} is {'on' if on else 'off'}", rf"(?i){plugin}.* (is )?(turned )?{'on|enabled' if on else 'off|disabled'}", start, 20)
         return start
 
-    def finds(self, what, start):
-        """Warps finds what Tour adds when it is switched on after Tour."""
-        adds = "tour adds 1 kinds of places"
-        early = self.expect(what, f"{adds}|tour adds .*WrongPhase", start, 20)
-        if early and "WrongPhase" in early:
-            # Until the WebAssembly layer lets a plugin call others in its `enable`.
-            self.waits.add("a WASM build asks for extensions in its `enable`")
-            self.try_it("found by hand", "warps reload", adds)
-
     def order(self, name, seconds):
         self.told.append(name)
         return self.try_it(f"an order for {seconds} s", f"tour open {name} {seconds}", "tour Open: taken")
@@ -137,7 +128,7 @@ def trial(server):
     # Orders. Tour asks Warps while it hears that Warps makes one.
     start = server.order("later", 1)
     # A sandbox lets nobody in twice.
-    near = "warps: the plugin is running already" if server.warps_wasm else r"1 warps near \[stage\]"
+    near = "warps: the plugin is busy with the call this one comes from" if server.warps_wasm else r"1 warps near \[stage\]"
     expect("a question while Warps is in a call", f"tour makes the warp later, {near}", start)
     server.ends("later", "done", start)
     try_it("the end is known", "tour state", "tour State: done")
@@ -157,7 +148,7 @@ def trial(server):
     server.turn("warps", False)
     server.ends("long", "stopped", start)
     try_it("without Warps", "tour near", "tour Near: no Warps: ")
-    server.finds("it is found again", server.turn("warps", True))
+    expect("it is found again", adds, server.turn("warps", True), 20)
     try_it("with Warps again", "tour near", r"warps near \[.*stage")
     orphan = server.say("tour open orphan 2")
     expect("what is gone adds nothing", "tour adds nothing any more", server.turn("tour", False))
@@ -168,7 +159,7 @@ def trial(server):
     server.turn("warps", False)
     server.turn("tour", False)
     server.turn("tour", True)
-    server.finds("Tour first", server.turn("warps", True))
+    expect("Tour first", adds, server.turn("warps", True), 20)
     server.turn("warps", False)
     server.turn("tour", False)
     server.turn("warps", True)
@@ -269,8 +260,6 @@ def main():
             failed[pair] = ["it did not come to its end"]
             trial(server)
             failed[pair] = server.failed
-            for gap in server.waits:
-                report("WAITS ", f"{pair}: for Soulshale: {gap}")
         except SystemExit as end:
             failed[pair] = [str(end)]
 

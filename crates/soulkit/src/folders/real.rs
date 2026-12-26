@@ -5,6 +5,7 @@ use std::io::{self, BufWriter, ErrorKind, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 
 use super::disk::{Disk, FileCopy, Found, Names, Piece};
+use crate::files;
 
 /// Only where the system does not copy between files by itself.
 const BUFFER: usize = 256 * 1024;
@@ -77,7 +78,7 @@ impl Disk for RealDisk {
     }
 
     fn flush(&self, folder: &Path) -> io::Result<()> {
-        flush(folder)
+        files::flush(folder)
     }
 
     fn remove_file(&self, file: &Path) -> io::Result<()> {
@@ -106,30 +107,6 @@ fn disk_of(about: &fs::Metadata) -> u64 {
 #[cfg(not(unix))]
 const fn disk_of(_about: &fs::Metadata) -> u64 {
     0
-}
-
-#[cfg(not(windows))]
-fn flush(folder: &Path) -> io::Result<()> {
-    match File::open(folder)?.sync_all() {
-        // Some disks in the network have no such call for folders.
-        Err(error)
-            if matches!(
-                error.kind(),
-                ErrorKind::InvalidInput | ErrorKind::Unsupported
-            ) =>
-        {
-            Ok(())
-        }
-        done => done,
-    }
-}
-
-/// Windows flushes no folders. It keeps names in a journal in their order, so the next file that is
-/// flushed takes them along.
-#[cfg(windows)]
-#[allow(clippy::unnecessary_wraps, reason = "the other systems can fail")]
-const fn flush(_folder: &Path) -> io::Result<()> {
-    Ok(())
 }
 
 /// Makes a copy that shares its content with the original, if the disk can.

@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use soulkit_protect::effect::Effects;
 use soulkit_server::sdk::scheduler::TaskId;
-use soulkit_server::sdk::{ConcurrentPlugin, Load, Result};
+use soulkit_server::sdk::{ConcurrentPlugin, Load, Location, Result};
 
 use super::notes::Notes;
 use super::{Place, stage};
@@ -33,6 +33,8 @@ struct Shared {
 pub(crate) struct Walk {
     /// Where they were last. Nobody knows as long as nobody follows them.
     at: Mutex<Option<Place>>,
+    /// Where the lowest vehicle below them was last; old when they ride nothing.
+    seat: Mutex<Option<Location>>,
     pub(crate) effects: Effects,
     /// Counts the seconds for healing, feeding and what the plugin does itself.
     clock: Mutex<Option<TaskId>>,
@@ -100,6 +102,16 @@ impl Walk {
     /// Where the player was seen last; `None` as long as nobody follows them.
     pub(super) fn place(&self) -> Option<Place> {
         *lock(&self.at)
+    }
+
+    /// Remembers where the vehicle of the player is.
+    pub(super) fn sit(&self, at: Location) {
+        *lock(&self.seat) = Some(at);
+    }
+
+    /// Where the vehicle of the player was last.
+    pub(super) fn seat(&self) -> Option<Location> {
+        *lock(&self.seat)
     }
 
     /// Whether a clock runs.

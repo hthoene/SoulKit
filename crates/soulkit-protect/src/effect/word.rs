@@ -17,6 +17,8 @@ pub enum Word {
     Ends(Kind, Option<Value>),
     /// This is the player's normal game mode now. Taken by whoever has the earlier one.
     ModeBase(GameMode),
+    /// The same for whether the player can fly in modes in which not everybody does.
+    FlightBase(bool),
     /// I hold no time any more. Taken by whoever still does.
     TimeEnds,
     /// The same for the weather.
@@ -45,6 +47,7 @@ impl Word {
             Self::Ends(kind, None) => format!("{kind} ends"),
             Self::Ends(kind, Some(value)) => format!("{kind} ends {value}"),
             Self::ModeBase(mode) => format!("game-mode base {}", mode.name()),
+            Self::FlightBase(may) => format!("flight base {may}"),
             Self::TimeEnds => "time ends".into(),
             Self::WeatherEnds => "weather ends".into(),
         }
@@ -67,6 +70,7 @@ impl Word {
             ("begins", None) => Some(Self::Begins(kind)),
             ("ends", value) => Some(Self::Ends(kind, value)),
             ("base", Some(Value::Mode(mode))) => Some(Self::ModeBase(mode)),
+            ("base", Some(Value::Flight(may))) => Some(Self::FlightBase(may)),
             _ => None,
         }
     }

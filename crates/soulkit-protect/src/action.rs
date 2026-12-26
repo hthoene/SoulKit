@@ -136,6 +136,8 @@ pub enum Action {
     MoveItem,
     /// A hopper takes up an item that lies around.
     TakeItem,
+    /// A copper golem puts something into a container or takes it out.
+    CarryItem,
     /// A sponge soaks up water; asked for each block of it.
     SoakUp,
     /// A falling block becomes a block again.
@@ -146,6 +148,8 @@ pub enum Action {
     FlowWater,
     /// Lava flows somewhere.
     FlowLava,
+    /// A dragon egg jumps somewhere, because somebody has touched it.
+    JumpEgg,
     /// Lava becomes stone, cobblestone, obsidian or basalt.
     HardenLava,
     /// Concrete powder hardens in water.
@@ -200,13 +204,24 @@ pub enum Action {
     DryFarmland,
     /// Farmland becomes wetter or drier.
     MoistenFarmland,
-    /// An explosion destroys blocks. `from` is its centre, where it can be refused as a whole.
+    /// An explosion destroys blocks, wind moves them. `from` is its centre, where it can be refused
+    /// as a whole. A candle that wind puts out is asked on its own, with
+    /// [`What::Block`](crate::What::Block).
     Explode(Blast),
     /// An explosion hurts a being. `from` is its centre. Hurting this being is asked as well.
     HurtByBlast(Blast),
+    /// An explosion pushes a player it does not hurt: one in creative mode, or with wind. `from` is
+    /// its centre. Asked instead of [`HurtByBlast`](Self::HurtByBlast); if another player is behind
+    /// it, hurting them is asked as well.
+    PushByBlast(Blast),
     /// Hurting a player, asked where they are.
     HurtPlayer,
-    /// The same, asked where the attacker is.
+    /// The same with an explosion that is not wind.
+    BlowUpPlayer,
+    /// The smash of a mace pushes a being beside the one it hits. Where something has a say in it,
+    /// hurting this being is asked; everywhere else it is pushed.
+    PushWithMace,
+    /// The same as [`HurtPlayer`](Self::HurtPlayer), asked where the attacker is.
     HurtPlayerFrom,
     /// Hurting a peaceful being that belongs to nobody.
     HurtAnimal,
@@ -286,6 +301,8 @@ pub enum Blast {
     Breeze,
     /// The wind charge of a player or dispenser.
     WindCharge,
+    /// A gust that comes from no wind charge and breaks nothing, such as that of an enchanted mace.
+    Gust,
     /// An end crystal.
     Crystal,
     /// Everything else, such as a bed or a respawn anchor.
@@ -362,6 +379,7 @@ impl Action {
                 | Self::Trample
                 | Self::Explode(_)
                 | Self::HurtByBlast(_)
+                | Self::PushByBlast(_)
                 | Self::MobHurtsPlayer
                 | Self::Appear(_)
                 | Self::MobBreaks(_)

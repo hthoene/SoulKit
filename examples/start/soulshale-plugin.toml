@@ -1,0 +1,6 @@
+#:schema https://soulshale.org/schemas/soulshale-plugin-1.json
+# What the list on soulshale.org shows. All fields: https://soulshale.org/plugin-info
+format = 1
+name = "__plugin_name__"
+description = "Rolls a die and remembers the best roll of each player."
+category = "gameplay"

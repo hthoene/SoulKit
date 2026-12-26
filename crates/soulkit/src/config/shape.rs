@@ -76,6 +76,8 @@ pub enum Shape {
         /// The most entries.
         most: usize,
     },
+    /// A length of time as text, such as `3d12h`. How short and long it may be only the rule knows.
+    Span,
     /// Only the rule knows. A program treats the value as the text that stands in the file, and
     /// lets [`Rule::read`](super::Rule::read) check it.
     Checked,

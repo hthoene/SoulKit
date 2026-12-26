@@ -126,7 +126,7 @@ pub(crate) fn samples(shape: &Shape) -> Vec<(String, bool)> {
             };
             of_many(of, *most, &table)
         }
-        Shape::Checked => Vec::new(),
+        Shape::Span | Shape::Checked => Vec::new(),
     }
 }
 

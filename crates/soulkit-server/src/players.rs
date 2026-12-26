@@ -10,7 +10,7 @@
 //! #[derive(Clone, Default)]
 //! struct Cheers(u32);
 //!
-//! // Most plugins derive this with serde: `serde_json::from_str` and `to_string`.
+//! // With serde's derives `soulkit::record!(Cheers);` does this.
 //! impl Record for Cheers {
 //!     fn read(json: &str) -> std::result::Result<Self, String> {
 //!         json.parse().map(Self).map_err(|_| "not a number".to_owned())

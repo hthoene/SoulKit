@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::Duration;
 
-use soulkit::config::{Current, Switch, Text, Whole};
+use soulkit::config::{Current, List, Rule as _, Span, Switch, Text, Whole};
 use soulkit::files::Problem;
 use soulkit::testing::folder;
 use soulkit_api::panel::testing::Trial;
@@ -18,6 +18,7 @@ use soulkit_api::panel::{
 use soulkit_api::{Form, Reason, Refused, Unknown, Value, Wrong};
 use soulshale_plugin::calls::Data;
 
+use super::settings::{from_toml, to_toml};
 use super::{Ask, Asker, Did, Found, No, Objects, Pages, Panel, Settings, Step, Table};
 use crate::soon::{Soon, Wait};
 
@@ -255,6 +256,17 @@ fn start(folder: &Path, is_full: &Arc<AtomicBool>) -> Running {
         animals,
         pages,
     }
+}
+
+#[test]
+fn a_length_of_time_has_no_quotes_on_a_page() {
+    let span = Span(Duration::ZERO, Duration::from_hours(24)).shape();
+    assert_eq!(from_toml(&span, "\"5s\""), Data::from("5s"));
+    assert_eq!(to_toml(&span, &"30s".into()).unwrap(), "\"30s\"");
+    // In a list it stays as it is in the file.
+    let list = List(Span(Duration::ZERO, Duration::MAX), 3).shape();
+    assert_eq!(from_toml(&list, "[\"5s\"]"), Data::from("[\"5s\"]"));
+    assert_eq!(to_toml(&list, &"[\"5s\"]".into()).unwrap(), "[\"5s\"]");
 }
 
 impl Plugin {

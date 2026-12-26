@@ -10,42 +10,9 @@ mod word;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+pub use soulkit::game_mode::GameMode;
 pub use value::{Kind, Layer, Value};
 pub use word::{Note, Word};
-
-/// The game modes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[allow(missing_docs, reason = "everybody knows them")]
-pub enum GameMode {
-    Survival,
-    Creative,
-    Adventure,
-    Spectator,
-}
-
-impl GameMode {
-    /// All of them, in the order of the numbers the game gives them.
-    pub const ALL: [Self; 4] = [
-        Self::Survival,
-        Self::Creative,
-        Self::Adventure,
-        Self::Spectator,
-    ];
-
-    /// As it stands in files and commands.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Survival => "survival",
-            Self::Creative => "creative",
-            Self::Adventure => "adventure",
-            Self::Spectator => "spectator",
-        }
-    }
-
-    fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|mode| mode.name() == name)
-    }
-}
 
 /// The weather a player can be shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -464,25 +431,29 @@ impl Effects {
                 self.settle(vec![begun], Vec::new(), stage);
                 true
             }
-            Word::ModeBase(base) => {
-                let slot = self.slot(&Kind::Mode);
-                let Some(slot) = slot.filter(|slot| slot.earlier.is_some()) else {
-                    return false;
-                };
-                let (base, now) = (Some(Value::Mode(base)), stage.now());
-                let mut held = self.held();
-                for slot in held.slots.iter_mut().filter(|slot| slot.kind == Kind::Mode) {
-                    slot.earlier.clone_from(&base);
-                }
-                drop(held);
-                let slot = Slot {
-                    earlier: base,
-                    ..slot
-                };
-                self.settle(Vec::new(), slot.note(now).into_iter().collect(), stage);
-                true
-            }
+            Word::ModeBase(base) => self.set_earlier(&Kind::Mode, Value::Mode(base), stage),
+            Word::FlightBase(may) => self.set_earlier(&Kind::Flight, Value::Flight(may), stage),
         }
+    }
+
+    /// The player gets this back later instead. `false` if nothing comes back from here.
+    fn set_earlier(&self, kind: &Kind, base: Value, stage: &impl Stage) -> bool {
+        let slot = self.slot(kind).filter(|slot| slot.earlier.is_some());
+        let Some(slot) = slot else {
+            return false;
+        };
+        let (base, now) = (Some(base), stage.now());
+        let mut held = self.held();
+        for slot in held.slots.iter_mut().filter(|slot| slot.kind == *kind) {
+            slot.earlier.clone_from(&base);
+        }
+        drop(held);
+        let slot = Slot {
+            earlier: base,
+            ..slot
+        };
+        self.settle(Vec::new(), slot.note(now).into_iter().collect(), stage);
+        true
     }
 
     /// A status effect of the player is about to change. Answers whether that may happen: what is
@@ -662,7 +633,7 @@ fn earlier(kind: &Kind, status: &mut Read, stage: &impl Stage) -> Option<Value> 
 
 /// Whether the present game mode lets the player fly.
 fn flies_anyway(stage: &impl Stage) -> bool {
-    matches!(stage.mode(), Some(GameMode::Creative | GameMode::Spectator))
+    stage.mode().is_some_and(GameMode::flies)
 }
 
 /// Holds something no longer: hands the earlier value over, or gives it back. Answers the note

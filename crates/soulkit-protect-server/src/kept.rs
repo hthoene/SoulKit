@@ -12,7 +12,7 @@ use soulkit_server::sdk::{
 
 use crate::Protects;
 use crate::players::Players;
-use crate::recent::{Past, Recent};
+use crate::recent::{Past, Recent, Stab};
 
 /// What the handlers keep for a plugin: the players online and the catalog of blocks.
 pub struct Kept<P: Protects> {
@@ -23,6 +23,8 @@ pub struct Kept<P: Protects> {
     pub(crate) blasts: Recent<Past, 64>,
     /// The end crystals hit last, with whoever is behind it. They explode only afterwards.
     pub(crate) crystals: Recent<(u128, Subject), 16>,
+    /// The last stabs that were permitted. The damage of each comes right after it.
+    pub(crate) stabs: Recent<Stab, 16>,
 }
 
 impl<P: Protects> Default for Kept<P> {
@@ -32,6 +34,7 @@ impl<P: Protects> Default for Kept<P> {
             catalog: Arc::new(State::new(Catalog::default())),
             blasts: Recent::default(),
             crystals: Recent::default(),
+            stabs: Recent::default(),
         }
     }
 }
@@ -49,6 +52,7 @@ impl<P: Protects> Kept<P> {
             catalog: Arc::clone(&self.catalog),
             blasts: Recent::default(),
             crystals: Recent::default(),
+            stabs: Recent::default(),
         }
     }
 

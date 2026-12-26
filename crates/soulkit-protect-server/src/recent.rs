@@ -2,6 +2,7 @@
 
 use std::fmt;
 use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use soulkit::pos::BlockPos;
 use soulkit_protect::{Blast, Subject};
@@ -26,6 +27,35 @@ pub(crate) struct Past {
     pub center: BlockPos,
     /// Who is behind it.
     pub subject: Subject,
+}
+
+/// A player who may stab somebody or something.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Stab {
+    by: u128,
+    victim: u128,
+    at: Instant,
+}
+
+impl Stab {
+    /// So long the answer counts. The damage comes within the same tick.
+    const COUNTS: Duration = Duration::from_millis(50);
+
+    pub(crate) const fn new(by: u128, victim: u128, at: Instant) -> Self {
+        Self { by, victim, at }
+    }
+}
+
+impl<const N: usize> Recent<Stab, N> {
+    /// Whether this one has just been permitted, so that its damage needs no question.
+    pub(crate) fn has(&self, by: u128, victim: u128, now: Instant) -> bool {
+        let is_it = |stab: &Stab| {
+            stab.by == by
+                && stab.victim == victim
+                && now.saturating_duration_since(stab.at) < Stab::COUNTS
+        };
+        self.find(is_it).is_some()
+    }
 }
 
 impl<T: Copy, const N: usize> Default for Recent<T, N> {
@@ -74,5 +104,15 @@ mod tests {
         recent.push((3, 3));
         recent.push((3, 4));
         assert_eq!((find(1), find(2), find(3)), (None, Some(2), Some(4)));
+    }
+    #[test]
+    fn a_permitted_stab_counts_for_its_damage_only() {
+        let stabs = Recent::<Stab, 2>::default();
+        let start = Instant::now();
+        let after = |ms| start + Duration::from_millis(ms);
+        stabs.push(Stab::new(1, 2, start));
+        assert!(stabs.has(1, 2, start) && stabs.has(1, 2, after(49)));
+        assert!(!stabs.has(1, 3, start) && !stabs.has(2, 1, start));
+        assert!(!stabs.has(1, 2, after(50)));
     }
 }

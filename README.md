@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/hthoene/SoulKit/tags"><img src="https://img.shields.io/github/v/tag/hthoene/SoulKit?sort=semver&label=version&color=e2ac3f" alt="Latest version"></a>
-  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-0.1.0--beta.39%20or%20newer-e2ac3f" alt="Needs Soulshale 0.1.0-beta.39 or newer"></a>
+  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-0.1.0--beta.40%20or%20newer-e2ac3f" alt="Needs Soulshale 0.1.0-beta.40 or newer"></a>
   <img src="https://img.shields.io/badge/Minecraft-26.4.1-62b47a" alt="Minecraft 26.4.1">
   <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/rust-1.99-dea584?logo=rust" alt="Rust 1.99"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0"></a>
@@ -39,12 +39,31 @@
 
 ## A plugin
 
-`Cargo.toml`, with `crate-type = ["cdylib"]` below `[lib]`:
+It is four small files. **New to this?** [The guide](docs/guide.md) goes from an empty folder to a published plugin.
+
+`Cargo.toml`:
 
 ```toml
+[package]
+name = "dice"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.7.0" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.7.0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
+```
+
+`plugin.toml`:
+
+```toml
+id = "dice"
+name = "Dice"
+version = "0.1.0"
+api = "1.0"
 ```
 
 `src/lib.rs`:
@@ -54,7 +73,7 @@ use soulkit::arguments;
 use soulkit::command::kind::Whole;
 use soulkit::command::{App, Command, Commands, Or};
 use soulkit::message::Message;
-use soulkit_server::sdk::{self, prelude::{Ctx, Load, Plugin, Result}};
+use soulkit_server::sdk::{self, prelude::{Load, Plugin, Result}};
 use soulkit_server::{Act, Kit};
 
 /// What the library has to know about the plugin.
@@ -100,7 +119,7 @@ sdk::export_plugin!(DicePlugin);
 { "dice.roll.help": "Rolls a die.", "dice.roll.done": "You rolled %s." }
 ```
 
-A player who types `/roll` reads, in the colours of [all our plugins](docs/chat-design.md):
+[`soulshale-wasm build`](docs/guide.md#1-set-up) makes the packages `dice.soul` and `dice.wasm` from it. An operator who types `/roll` reads, in the colours of [all our plugins](docs/chat-design.md):
 
 ```text
 Dice » You rolled 4.
@@ -114,7 +133,7 @@ You describe each command and each setting once. The rest follows from that:
 
 - **Commands:** reading what was typed, mistakes with their place, suggestions, help and registration at the server.
 - **Settings:** a `config.toml` with explanations, checked, and carried over when defaults change.
-- **Messages:** one look for all plugins, and texts an operator can change or translate.
+- **Messages:** one look for all plugins, in the language of each player, with the right plural form and numbers as usual there. An operator can change or translate every text.
 - **Files and data per player** that survive a crash.
 - **Functions for other plugins,** and for AI agents, as types both sides share.
 - **Protection of places,** for plugins that need it.
@@ -123,17 +142,20 @@ What a plugin does not use costs nothing while it runs.
 
 ## Start your own
 
-Copy [`examples/warps`](examples/warps): a whole plugin with arguments of its own, settings, saving, data per player and tests. It also offers functions to other plugins, described in [`examples/warps-api`](examples/warps-api); [`examples/tour`](examples/tour) uses them.
+Follow [the guide](docs/guide.md). It makes a project of your own from [`examples/start`](examples/start), a small plugin with a command, a setting, a text and something it saves.
 
-```sh
-scripts/package.sh            # its packages, in dist/
-scripts/server.py run         # a server with it
-```
+| Example | Shows |
+|---|---|
+| [`examples/start`](examples/start) | the template to begin with; words such as `__plugin_id__` become your plugin's name |
+| [`examples/dice`](examples/dice) | what the guide makes of it: an argument, a cooldown, a page for a panel |
+| [`examples/warps`](examples/warps) | a larger plugin: arguments of its own, questions, travelling, data per player, functions for other plugins ([`warps-api`](examples/warps-api)) |
+| [`examples/tour`](examples/tour) | a plugin that uses the functions of another one |
 
 How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soulshale/blob/dev/docs/plugins.md).
 
 | SoulKit | Oldest server | Rust |
 |---|---|---|
+| 0.8 | Soulshale 0.1.0-beta.40 for Minecraft 26.4.1 | 1.99 |
 | 0.5 to 0.7 | Soulshale 0.1.0-beta.39 for Minecraft 26.4.1 | 1.99 |
 | 0.1 to 0.4 | Soulshale 0.1.0-beta.37 for Minecraft 26.4.1 | 1.99 |
 
@@ -141,7 +163,7 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 
 | Crate | Holds |
 |---|---|
-| `soulkit` | Commands, settings, messages, positions, files, data per player; knows no server and is tested without one. Features: `commands` and `config` (on), `testing` for `dev-dependencies` |
+| `soulkit` | Commands, settings, messages, positions, files, data per player and of the whole plugin; knows no server and is tested without one. Features: `commands` and `config` (on), `testing` for `dev-dependencies` |
 | `soulkit-server` | The connection to Soulshale, and its SDK as `soulkit_server::sdk` |
 | `soulkit-api` | For plugins that call others or are called: requests, answers, refusals, events and orders as types, the same on both sides |
 | `soulkit-web` | Only for native builds: fetches files from the web and sends them there, without reaching what only the server can reach |
@@ -152,15 +174,17 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 
 | Page | What is in it |
 |---|---|
+| [Guide](docs/guide.md) | From an empty folder to a published plugin |
 | `cargo doc --open` | The reference; each module begins with an example |
 | [Design](docs/architecture.md) | What belongs into the library, what will come, and what counts as a breaking change |
 | [Chat design](docs/chat-design.md) | One look for all messages |
+| [Translating](docs/translating.md) | How to bring a language into our plugins, and the German words for our terms |
 | [README design](docs/readme-design.md) | One look for the front pages of our repositories |
 | [Functions for agents](docs/tools.md) | The agreement by which a plugin offers functions to AI agents, in any language |
 | [Pages for a panel](docs/panel.md) | The agreement by which a plugin shows and changes its settings and contents in a panel, in any language. A draft |
 | [Changelog](CHANGELOG.md) | What each version has brought |
 
-These pages describe `main`. Functions for agents whose work goes on after the answer come after 0.7.0.
+These pages describe `main`.
 
 ## Used by
 
@@ -183,6 +207,7 @@ You need [Rust](https://rustup.rs) (the toolchain of `rust-toolchain.toml` insta
 ```sh
 scripts/quick-check.sh        # what a change can break, before every push
 scripts/check.sh              # everything
+scripts/server.py run         # a server with the example
 scripts/server.py test        # the example on a real server
 scripts/interface.py          # two plugins that use each other
 scripts/bench.sh              # the hot paths

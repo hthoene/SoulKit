@@ -24,11 +24,12 @@ pub const COMMAND: Command = Command::new(&["invite"], "warps.set", |given, call
     let by = by(call.caller().sender());
     input.guests.look_up(call.caller(), move |guests, _| {
         let ids = guests.known.iter().map(|guest| uuid(guest.id)).collect();
-        let mut places = state.places();
-        let place = places.get_mut(&name);
-        let place = place.ok_or_else(|| Message::new("no-warp"))?;
-        place.guests = (!guests.everyone).then_some(ids);
-        drop(places);
+        state.warps.change(|all| {
+            let place = all.0.get_mut(&name);
+            let place = place.ok_or_else(|| Message::new("no-warp"))?;
+            place.guests = (!guests.everyone).then_some(ids);
+            Ok::<_, Message>(())
+        })?;
         state.changed(&name, by);
         if guests.everyone {
             return Ok(Message::new("invite.everybody").arg(name).into());

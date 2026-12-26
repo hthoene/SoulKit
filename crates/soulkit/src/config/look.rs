@@ -86,8 +86,9 @@ macro_rules! color_settings {
 }
 
 /// Declares the settings of the section `[messages]`: the name in front of messages, whose default
-/// stands behind `for`, and behind it what this plugin has besides, written as for
-/// [`settings!`](crate::settings). `prefix` goes to `Texts::use_name`.
+/// stands behind `for`, the language of players whose own has no texts, and behind them what this plugin has besides, written as for
+/// [`settings!`](crate::settings). `prefix` goes to `Texts::use_name` and `default_language` to
+/// `Texts::use_default_language`, at the start and after each reload.
 ///
 /// ```
 /// use soulkit::config::{Section, Whole};
@@ -120,6 +121,9 @@ macro_rules! message_settings {
                 /// none.
                 prefix: ::std::string::String = ::std::borrow::ToOwned::to_owned($plugin)
                     => $crate::config::MiniText; mark(normal),
+                /// What players read whose own language has no texts, as its file is called: "de".
+                default_language: ::std::string::String = ::std::borrow::ToOwned::to_owned("en_us")
+                    => $crate::config::LanguageName; mark(normal),
                 $($more)*
             }
         }

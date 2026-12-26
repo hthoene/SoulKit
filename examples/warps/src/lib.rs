@@ -44,10 +44,13 @@ impl ConcurrentPlugin for WarpsPlugin {
         let (state, problems) = State::open(&data_dir()?);
         let state = Arc::new(state);
         let own = Arc::clone(&state);
-        let kit = Kit::new("warps", commands::ALL, move |_| Arc::clone(&own)).named("Warps");
+        let kit = Kit::new("warps", commands::ALL, move |_| Arc::clone(&own));
         kit.log(&problems);
         kit.load(load)?;
+        state.texts.get_or_init(|| Arc::clone(kit.texts()));
+        state.use_messages();
         state.travellers.load(load)?;
+        state.travel.load(load)?;
         let texts = Arc::clone(kit.texts());
         state.travellers.on_loaded(move |player, traveller| {
             if let Some(warp) = &traveller.favourite {
@@ -71,7 +74,7 @@ impl ConcurrentPlugin for WarpsPlugin {
 
     fn disable(&self, ctx: &Ctx<'_>) -> Result<()> {
         self.interface.finish(ctx);
-        self.state.saving.finish();
+        self.state.warps.finish();
         self.state.travellers.finish();
         Ok(())
     }

@@ -8,9 +8,8 @@ use soulkit_server::sdk::event::{
 };
 use soulkit_server::sdk::{Ctx, Result, Uuid};
 use soulkit_server::worlds;
-use std::cell::Cell;
 
-use super::read::{beside, block, named, what_is_at};
+use super::read::{beside, block, named, state_at, what_is_at};
 use super::{Handlers, IsTopic, Topic};
 use crate::{Holds, Protects, refuse};
 
@@ -31,28 +30,25 @@ where
     })
 }
 
-thread_local! {
-    /// Who has just clicked with a spawn egg without hitting a block.
-    static HOLDS_EGG: Cell<Option<Uuid>> = const { Cell::new(None) };
-}
-
-/// Whose spawn egg the next being of this thread comes from. Aimed at water, the click names no
-/// place, and the being that comes out during the same call names no player.
-pub(super) fn holds_egg(player: Option<Uuid>) {
-    HOLDS_EGG.set(player);
-}
-
+/// Only what comes out in a fluid. Aimed at a block, the click has been asked already.
 fn hatch<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntitySpawnEvent<'_>) {
-    if event.reason() != spawn_reason::SPAWN_ITEM_USE {
+    let player = event.parent();
+    if event.reason() != spawn_reason::SPAWN_ITEM_USE
+        || !protects.kept().players.is_online(player.to_u128())
+    {
         return;
     }
-    let Some(player) = HOLDS_EGG.take() else {
-        return;
-    };
     let place = event.at();
+    let at = [worlds::block(place.pos)];
+    let is_fluid = |state| {
+        let action = protects.kept().catalog().flows(state);
+        matches!(action, Some(Action::FlowWater | Action::FlowLava))
+    };
+    if !state_at(ctx, place.world, at[0]).is_some_and(is_fluid) {
+        return;
+    }
     let being = thing(protects, event.entity(), event.kind());
     let case = Case::new(Action::SpawnInFluid, What::Being(being));
-    let at = [worlds::block(place.pos)];
     refuse::player(protects, ctx, event, place.world, case, &at, player);
 }
 

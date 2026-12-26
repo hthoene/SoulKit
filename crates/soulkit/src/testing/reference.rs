@@ -139,8 +139,13 @@ impl<'a> Reference<'a> {
         } else {
             ""
         };
+        let everybody = if command.everybody {
+            ", by default for everybody"
+        } else {
+            ""
+        };
         self.line(&format!(
-            "- Permission: {}{depends}",
+            "- Permission: {}{everybody}{depends}",
             code(command.permission)
         ));
         if command.sender == SenderKind::Player {
@@ -163,6 +168,7 @@ impl<'a> Reference<'a> {
         source: impl AsRef<Path>,
     ) {
         let mut found: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+        let open = |node| all(commands).any(|c| c.permission == node && c.everybody);
         for command in all(commands) {
             let uses = found.entry(command.permission).or_default();
             uses.push(code(&command.typed()));
@@ -178,9 +184,10 @@ impl<'a> Reference<'a> {
             named.is_empty(),
             "permissions without a sentence: {named:?}"
         );
-        let rows = found
-            .into_iter()
-            .map(|(node, uses)| [code(node), "operators".to_owned(), uses.join(", ")]);
+        let rows = found.into_iter().map(|(node, uses)| {
+            let default = if open(node) { "everybody" } else { "operators" };
+            [code(node), default.to_owned(), uses.join(", ")]
+        });
         self.table(["Permission", "Default", "Allows"], rows);
     }
 

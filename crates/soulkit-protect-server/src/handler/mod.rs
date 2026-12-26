@@ -28,6 +28,8 @@ use soulkit_protect::{Action, Blast, Gate, Mob, Origin, Shot, Thing};
 use soulkit_server::sdk::event::ResourcesReloaded;
 use soulkit_server::sdk::{Concurrent, ConcurrentPlugin, Load, Result};
 
+pub(crate) use blocks::of_halves;
+pub use fighting::is_stab;
 pub(crate) use read::state_at;
 
 use crate::{Handlers, Holds, Protects, Wake, players};
@@ -83,17 +85,19 @@ pub enum Topic {
     Thing,
     /// Pistons moving and breaking blocks.
     Piston,
-    /// Items going from one container to another.
+    /// Items going from one container to another, but not by copper golems.
     MoveItem,
     /// Hoppers taking up items that lie around.
     TakeItem,
+    /// Copper golems carrying items from one container to another.
+    CarryItem,
     /// Sponges soaking up water.
     SoakUp,
     /// Dispensers doing something with what is in front of them.
     Dispense,
     /// Falling blocks that land.
     Land,
-    /// Fluids flowing.
+    /// Fluids flowing, and dragon eggs jumping.
     Flow,
     /// Fires that begin.
     Ignite,
@@ -197,6 +201,7 @@ impl Topic {
             Self::Piston => &[Action::PushBlock],
             Self::MoveItem => &[Action::MoveItem],
             Self::TakeItem => &[Action::TakeItem],
+            Self::CarryItem => &[Action::CarryItem],
             Self::SoakUp => &[Action::SoakUp],
             Self::Dispense => &[
                 Action::Place,
@@ -212,7 +217,7 @@ impl Topic {
                 Action::UseBeing,
             ],
             Self::Land => &[Action::Land],
-            Self::Flow => &[Action::FlowWater, Action::FlowLava],
+            Self::Flow => &[Action::FlowWater, Action::FlowLava, Action::JumpEgg],
             Self::Ignite => &[
                 Action::Light,
                 Action::LightByLava,
@@ -290,7 +295,6 @@ const USE: &[Action] = &[
     Action::LightOre,
     Action::Trample,
     Action::SpawnBeing,
-    Action::PlaceThing,
 ];
 
 /// The damage of an explosion needs to know about the explosion, but not the other way round:
@@ -304,12 +308,15 @@ const EXPLODE: &[Action] = &[
     Action::Explode(Blast::Dragon),
     Action::Explode(Blast::Breeze),
     Action::Explode(Blast::WindCharge),
+    Action::Explode(Blast::Gust),
     Action::Explode(Blast::Crystal),
     Action::Explode(Blast::Other),
 ];
 
 const HURT: &[Action] = &[
     Action::HurtPlayer,
+    Action::BlowUpPlayer,
+    Action::PushWithMace,
     Action::HurtPlayerFrom,
     Action::HurtAnimal,
     Action::HurtTamed,
@@ -333,8 +340,20 @@ const HURT: &[Action] = &[
     Action::HurtByBlast(Blast::Dragon),
     Action::HurtByBlast(Blast::Breeze),
     Action::HurtByBlast(Blast::WindCharge),
+    Action::HurtByBlast(Blast::Gust),
     Action::HurtByBlast(Blast::Crystal),
     Action::HurtByBlast(Blast::Other),
+    Action::PushByBlast(Blast::Creeper),
+    Action::PushByBlast(Blast::Tnt),
+    Action::PushByBlast(Blast::Fireball),
+    Action::PushByBlast(Blast::WitherSkull),
+    Action::PushByBlast(Blast::Wither),
+    Action::PushByBlast(Blast::Dragon),
+    Action::PushByBlast(Blast::Breeze),
+    Action::PushByBlast(Blast::WindCharge),
+    Action::PushByBlast(Blast::Gust),
+    Action::PushByBlast(Blast::Crystal),
+    Action::PushByBlast(Blast::Other),
 ];
 
 const CHANGE: &[Action] = &[

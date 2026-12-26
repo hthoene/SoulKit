@@ -34,6 +34,7 @@ toml = { workspace = true, optional = true }
 rustix = { workspace = true, optional = true }
 
 [dev-dependencies]
+serde.workspace = true
 # The examples in the documentation use it as well.
 soulkit = { path = ".", features = ["folders", "foreign", "state", "testing"] }
 

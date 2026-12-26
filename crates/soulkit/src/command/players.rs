@@ -197,7 +197,7 @@ impl<A: App> Kind<A> for SomePlayers {
                 return Err(Fault::new(at, Message::new("common.not-player")));
             }
             if players.names.len() == self.1 {
-                let what = Message::new("common.too-many-players").arg(self.1);
+                let what = Message::new("common.too-many-players").arg(Message::count(self.1));
                 return Err(Fault::new(at, what));
             }
             let id = uuid::read(name).map(Typed::Id);

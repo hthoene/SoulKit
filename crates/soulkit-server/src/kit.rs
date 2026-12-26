@@ -181,9 +181,11 @@ impl<A: App> Kit<A> {
         self
     }
 
-    /// Registers texts, permissions, commands and suggestions. Belongs into `load`.
+    /// Registers texts, permissions, commands and suggestions, and learns which language players
+    /// read. Belongs into `load`.
     pub fn load<P: Send + 'static, M: Mode<P>>(&self, load: &mut Load<P, M>) -> Result<()> {
         self.shared.texts.register_own()?;
+        self.shared.texts.load(load)?;
         self.log(&self.shared.read_texts());
         let mut roots = roots(all(self.shared.commands), self.familiar, self.slashes);
         for (name, others) in &self.also {

@@ -41,8 +41,6 @@ pub enum Held {
     PowderSnow,
     /// An egg a being comes out of at once.
     SpawnEgg,
-    /// A cushion, which is placed as a being.
-    Cushion,
     /// A saddle or a harness, which is put on a being that has none.
     Gear,
     /// A lead or a name tag, which a being gets instead of being mounted.
@@ -68,7 +66,6 @@ pub(super) const ROWS: &[(Held, &[&str])] = &[
     (Held::Lava, &["lava_bucket"]),
     (Held::PowderSnow, &["powder_snow_bucket"]),
     (Held::SpawnEgg, &["*_spawn_egg"]),
-    (Held::Cushion, &["#cushions"]),
     (Held::Gear, &["saddle", "#harnesses"]),
     (Held::Tag, &["lead", "name_tag"]),
 ];

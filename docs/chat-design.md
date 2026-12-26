@@ -49,5 +49,6 @@ SoulKit does most of this by itself; `Texts::send` is the only way to an answer.
 - **Refusals:** `Tone::Error`. The first sentence is red, all behind it grey. So the reason comes first and the way out behind it, both in one text of the language file.
 - **The faulty word:** `Tone::Marked` for the argument. For mistakes in arguments of a command SoulKit does it.
 - **What can be typed** stands between backticks in the language file: ``Type `/rg load` to try again.`` Arguments can stand in it: `` `/rg info %s` ``. It is gold, and what begins with a slash goes into the chat field at a click.
+- **Numbers:** `Message::count` for how many, with a text for each form (`_one`, `_other`), `Message::decimal` for others, `Message::span` for lengths of time (`3 d 4 h`), `Message::item` for names of items. What can be typed again, ids and coordinates are plain arguments.
 - **Lists:** `Message::heading` for the title, `command::page` for pages, `Message::dotted` or ` · ` in the language file between parts of a line, `Tone::Accent` for entries that can be clicked.
 - An answer with several lines gets its indentation by itself.

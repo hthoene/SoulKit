@@ -3,9 +3,10 @@
 //!
 //! Somebody who stays in their block costs a comparison. Whoever reaches another one is asked
 //! for with [`Follows::enter`]; whether anything is different there says [`Follows::is_same`].
-//! Nobody hears of players riding a living being, because the server does not tell.
+//! Riders are where the lowest vehicle below them is, also when that is a living being.
 
 mod notes;
+mod riding;
 mod settle;
 mod stage;
 mod walks;
@@ -17,9 +18,8 @@ use soulkit::pos::BlockPos;
 use soulkit_protect::effect::{GameMode, Wants};
 use soulkit_server::sdk::abi::events::teleport_cause;
 use soulkit_server::sdk::event::{
-    EntityPotionEffect, Event as _, PlayerBedEnter, PlayerChangeWorld, PlayerGameModeChange,
-    PlayerJoin, PlayerLeave, PlayerMove, PlayerRespawn, PlayerTeleport, PlayersMoved, VehicleEnter,
-    VehicleMove,
+    EntityPotionEffect, Event as _, PlayerChangeWorld, PlayerGameModeChange, PlayerJoin,
+    PlayerLeave, PlayerMove, PlayerRespawn, PlayerTeleport, PlayersMoved,
 };
 use soulkit_server::sdk::{
     Concurrent, ConcurrentPlugin, Ctx, Load, Location, Priority, Result, Vec3, WorldHandle,
@@ -115,7 +115,7 @@ pub struct Step {
 pub enum Way {
     /// On their own feet, also flying, falling and swimming.
     Walk,
-    /// In a boat or minecart, getting on and getting off, and into a bed.
+    /// In a vehicle or on a being, getting on and getting off, and into a bed.
     Ride,
     /// All at once.
     Teleport(Cause),
@@ -149,8 +149,11 @@ pub enum Topic {
     Step,
     /// Asks before each teleport and hears of it. Needed for both.
     Teleport,
-    /// Boats, minecarts and beds: asks and hears of it. Needed for both.
+    /// Vehicles, mounts and beds: asks and hears of it. Needed for both.
     Ride,
+    /// Asks before each step of a vehicle or mount that a player steers. Needed when a step can be
+    /// refused.
+    Steer,
     /// Hears who has reached another block on foot. Needed when something can be different there.
     Moved,
     /// Hears who comes to another world, back to life or into another game mode. Needed for the
@@ -166,7 +169,7 @@ impl Topic {
     /// different somewhere, and if that can be a status effect.
     pub const fn is_needed(self, asks: bool, follows: bool, status: bool) -> bool {
         match self {
-            Self::Step => asks,
+            Self::Step | Self::Steer => asks,
             Self::Teleport | Self::Ride => asks || follows,
             Self::Moved | Self::Arrive => follows,
             Self::Status => status,
@@ -294,7 +297,7 @@ where
     })?;
     wake.add(Topic::Teleport.into(), subscription);
 
-    vehicles(load, wake, follows)?;
+    riding::register(load, wake, follows)?;
 
     let subscription = load
         .on::<PlayerChangeWorld>()
@@ -344,89 +347,6 @@ where
             Ok(())
         })?;
     wake.rest(|_| false);
-    Ok(())
-}
-
-/// Vehicles and beds, which take a player to where they are. Boats and minecarts tell of a step
-/// only when it is done, so a refused one is undone.
-fn vehicles<P, F, T>(
-    load: &mut Load<P, Concurrent>,
-    wake: &mut Wake<T>,
-    follows: fn(&P) -> &F,
-) -> Result<()>
-where
-    P: ConcurrentPlugin,
-    F: Follows,
-    T: Copy + Debug + From<Topic>,
-{
-    let on = load.on::<VehicleEnter>();
-    let on = on.priority(Priority::LOW).ignore_cancelled();
-    let subscription = on.handle(move |plugin, ctx, event| {
-        let (follows, player) = (follows(plugin), event.passenger().to_u128());
-        if !follows.kept().players.is_online(player) {
-            return Ok(());
-        }
-        let from = Place::of(&ctx.entity(event.passenger()).location()?);
-        let to = Place::of(&ctx.entity(event.vehicle()).location()?);
-        if from == to || may(follows, ctx, player, &Step::new(from, to, Way::Ride)) {
-            settle_soon(follows, player, Way::Ride)
-        } else {
-            event.cancel();
-            Ok(())
-        }
-    })?;
-    wake.add(Topic::Ride.into(), subscription);
-
-    let on = load.on::<PlayerBedEnter>();
-    let on = on.priority(Priority::LOW).ignore_cancelled();
-    let subscription = on.handle(move |plugin, ctx, event| {
-        let (follows, player) = (follows(plugin), event.player().to_u128());
-        let from = Place::of(&ctx.entity(event.player()).location()?);
-        let (world, bed) = (event.world(), event.pos());
-        let block = BlockPos::new(bed.x, bed.y, bed.z);
-        let step = Step::new(from, Place { world, block }, Way::Ride);
-        if from == step.to || may(follows, ctx, player, &step) {
-            settle_soon(follows, player, Way::Ride)
-        } else {
-            event.cancel();
-            Ok(())
-        }
-    })?;
-    wake.add(Topic::Ride.into(), subscription);
-
-    let subscription = load.on::<VehicleMove>().handle(move |plugin, ctx, event| {
-        let (from, to) = (Place::of(&event.from()), Place::of(&event.to()));
-        if from == to {
-            return Ok(());
-        }
-        let follows = follows(plugin);
-        let step = Step::new(from, to, Way::Ride);
-        let vehicle = ctx.entity(event.vehicle());
-        let mut is_refused = false;
-        for passenger in vehicle.passengers()? {
-            let player = passenger.to_u128();
-            if !follows.kept().players.is_online(player) {
-                continue;
-            }
-            if may(follows, ctx, player, &step) {
-                settle(follows, ctx, player, step);
-                continue;
-            }
-            if !is_refused {
-                is_refused = true;
-                vehicle.set_velocity(Vec3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 0.0,
-                })?;
-                vehicle.teleport(&event.from())?;
-            }
-            // Now that the vehicle is back, the player gets off outside.
-            ctx.entity(passenger).dismount()?;
-        }
-        Ok(())
-    })?;
-    wake.add(Topic::Ride.into(), subscription);
     Ok(())
 }
 

@@ -1,45 +1,43 @@
 //! A small file for each player, with data the plugin defines: for players in the game and for
-//! those who are not.
+//! those who are not. For one file of the whole plugin there is [`OneRecord`].
 //!
 //! Functions that touch files say so; they belong into the background. All others are for the
 //! tick and never wait for a file. `soulkit-server` calls them when players come and leave, see
-//! its module `players`; most plugins need only that and [`Record`].
+//! its module `players`; most plugins need only that and [`record!`](crate::record).
 //!
 //! ```
-//! use soulkit::records::{Record, Records};
+//! use serde::{Deserialize, Serialize};
+//! use soulkit::records::Records;
 //!
 //! /// Which doors a player can open.
-//! #[derive(Clone, Default)]
-//! struct Doors(u32);
-//!
-//! // Most plugins derive this with serde: `serde_json::from_str` and `to_string`.
-//! impl Record for Doors {
-//!     fn read(json: &str) -> Result<Self, String> {
-//!         json.parse().map(Self).map_err(|_| "not a number".to_owned())
-//!     }
-//!     fn write(&self) -> Result<String, String> {
-//!         Ok(self.0.to_string())
-//!     }
+//! #[derive(Clone, Default, Serialize, Deserialize)]
+//! #[serde(default)]
+//! struct Doors {
+//!     open: u32,
 //! }
+//! soulkit::record!(Doors);
 //!
 //! # let folder = soulkit::testing::folder("records-example");
 //! let anna = 1;
 //! let doors = Records::<Doors>::new(folder.join("doors"), |problem| eprintln!("{problem:?}"));
 //! // She is not in the game, so the file is written at once and nothing stays in memory.
-//! doors.change_any(anna, |doors| doors.0 += 2)?;
+//! doors.change_any(anna, |doors| doors.open += 2)?;
 //! assert_eq!(doors.count(), 0);
 //!
 //! doors.join(anna);
 //! assert!(doors.get(anna).is_none()); // her file has not been read yet
 //! doors.load(anna)?;
-//! assert_eq!(doors.get(anna).unwrap().0, 2);
-//! doors.change(anna, |doors| doors.0 += 1);
+//! assert_eq!(doors.get(anna).unwrap().open, 2);
+//! doors.change(anna, |doors| doors.open += 1);
 //! doors.leave(anna);
 //! while doors.save_next()? {}
 //! assert_eq!(doors.count(), 0);
 //! # Ok::<(), std::io::Error>(())
 //! ```
 
+mod one;
+#[cfg(test)]
+mod one_tests;
 mod rest;
 #[cfg(test)]
 mod tests;
@@ -51,6 +49,7 @@ use std::io::{self, ErrorKind};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockWriteGuard};
 
+pub use self::one::OneRecord;
 pub use self::rest::Rest;
 use crate::files::{self, Problem};
 use crate::message::Message;
@@ -60,12 +59,20 @@ use crate::uuid;
 /// written, and those whose files cannot be written. Beyond it nobody else's is read.
 const MOST_ABSENT: usize = 1024;
 
-/// What a plugin keeps for each player. A player without a file has the default.
+/// What a plugin keeps in a file, for each player or once. Without a file it is the default.
+///
+/// For a type with serde's `Serialize` and `Deserialize`, [`record!`](crate::record) writes this.
 ///
 /// The text is JSON, as a rule an object with a field for each thing. Fields a later version of
 /// the plugin has written stay in the file, also within objects; `read` has to accept them, as
 /// serde does unless told otherwise, and to accept that a field is missing. Within lists only what
 /// the plugin itself keeps stays, so things that may get more fields later are better kept by name.
+/// If `read` refuses its own data together with such fields, they go: that happens to a field with
+/// a new name whose old one is still accepted.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not say how it is saved",
+    note = "derive serde's `Serialize` and `Deserialize` for it and write `soulkit::record!({Self});`"
+)]
 pub trait Record: Clone + Default + Send + Sync + 'static {
     /// Fields of the object that earlier versions have written and this one does not, such as
     /// after renaming one. All others `read` does not know count as those of a later version.
@@ -76,6 +83,63 @@ pub trait Record: Clone + Default + Send + Sync + 'static {
 
     /// The data as JSON.
     fn write(&self) -> Result<String, String>;
+}
+
+/// Makes a type with serde's `Serialize` and `Deserialize` a [`Record`](crate::records::Record).
+///
+/// The type has to accept that a field is missing, so `#[serde(default)]` belongs to it. Behind a
+/// semicolon can stand `lines`, for a file that people read and edit, and then `old` with the
+/// [fields of earlier versions](crate::records::Record::OLD).
+///
+/// ```
+/// use serde::{Deserialize, Serialize};
+/// use soulkit::records::Record;
+///
+/// #[derive(Clone, Default, Serialize, Deserialize)]
+/// #[serde(default)]
+/// struct Score {
+///     best: u32,
+/// }
+/// soulkit::record!(Score);
+///
+/// #[derive(Clone, Default, Serialize, Deserialize)]
+/// #[serde(default)]
+/// struct Prices {
+///     #[serde(alias = "wood")]
+///     planks: u32,
+/// }
+/// soulkit::record!(Prices; lines old("wood"));
+///
+/// assert_eq!(Score { best: 6 }.write()?, r#"{"best":6}"#);
+/// assert_eq!(Prices::read(r#"{"wood":3}"#)?.write()?, "{\n  \"planks\": 3\n}");
+/// # Ok::<(), String>(())
+/// ```
+#[macro_export]
+macro_rules! record {
+    ($record:ty) => {
+        $crate::record!(@ $record, to_string, []);
+    };
+    ($record:ty; lines $(old($($old:literal),+ $(,)?))?) => {
+        $crate::record!(@ $record, to_string_pretty, [$($($old),+)?]);
+    };
+    ($record:ty; old($($old:literal),+ $(,)?)) => {
+        $crate::record!(@ $record, to_string, [$($old),+]);
+    };
+    (@ $record:ty, $write:ident, [$($old:literal),*]) => {
+        impl $crate::records::Record for $record {
+            const OLD: &'static [&'static str] = &[$($old),*];
+
+            fn read(
+                json: &str,
+            ) -> ::std::result::Result<Self, ::std::string::String> {
+                $crate::__json::from_str(json).map_err(|error| ::std::string::ToString::to_string(&error))
+            }
+
+            fn write(&self) -> ::std::result::Result<::std::string::String, ::std::string::String> {
+                $crate::__json::$write(self).map_err(|error| ::std::string::ToString::to_string(&error))
+            }
+        }
+    };
 }
 
 /// The records of all players: in memory of those in the game, on disk of all.
@@ -348,13 +412,8 @@ impl<T: Record> Records<T> {
             content => content?,
         };
         let text = str::from_utf8(&content).map_err(|error| error.to_string());
-        let read = text.and_then(|text| {
-            let record = T::read(text)?;
-            let rest = Rest::of(text, &record.write()?, T::OLD)?;
-            Ok((record, rest))
-        });
-        let error = match read {
-            Ok((record, rest)) => return Ok((record, rest, None)),
+        let error = match text.and_then(rest::read::<T>) {
+            Ok((record, rest, _)) => return Ok((record, rest, None)),
             Err(error) => error,
         };
         let aside = files::put_aside(&path)?;

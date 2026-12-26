@@ -71,11 +71,12 @@ flowchart TD
 | `message` | `Message`, `Tone`, `Click`; `Text` for crates that only name a key | SoulEdit `message`, `shared::Text` | always |
 | `palette` | `Color`, `Style`, `Palette`: how each `Tone` looks | the one look of all plugins | always |
 | `marks` | what a pattern of a language file says about its look | new | always |
+| `language` | how languages count and write numbers | new | always |
 | `texts` | the library's own texts; what an admin has changed | SoulEdit `overrides`, `lang/common` | always |
 | `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Kept` for one that may be edited by hand, which it never writes over; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
 | `folders` | copy, measure and delete whole folders piece by piece, rename them, write a small file, all so that a crash at any moment leaves something that can be told apart; `Disk`, the calls it is made of, for the machine or for tests | new, for plugins that manage worlds | `folders` |
 | `price` | `Price`, items or money; `Ledger`, which writes payments down so that a crash at any moment costs nobody anything (6.1) | SoulPlots `payment`, written anew for any plugin with money | always |
-| `records` | a file with data of the plugin for each player: its states in memory and on disk, unknown fields | SoulEdit `session::store` without history and clipboard, written anew | always |
+| `records` | a file with data of the plugin for each player, and `OneRecord`, one of the whole plugin: their states in memory and on disk, unknown fields | SoulEdit `session::store` without history and clipboard, written anew | always |
 | `report` | a file for whoever helps: versions, settings that differ, the last errors; no names, addresses and paths | SoulGuard `admin::report`; the errors are new, for SoulEdit and SoulGuard | `commands` and `config` |
 | `uuid` | UUIDs as texts, with and without hyphens | from `records` and the players of commands | always |
 | `command` | description, arguments, argument types, reading, suggestions, running, help, pages, directions, sender | SoulEdit `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction`, `caller`, and the parts of `run` and `general::help` that know nothing of editing | `commands` |
@@ -92,6 +93,7 @@ flowchart TD
 | `texts` | a `Message` as the server takes it, for players and for the console | SoulEdit `common::texts` |
 | `background` | workers with urgent work first; `Soon` for saving | SoulEdit `common::exec::background`; `Soon` is new |
 | `panel` | settings and objects of a plugin as pages for a panel (13.18) | new |
+| `data` | `PluginData`: one small file of the whole plugin, saved by itself | new; `examples/warps` and SoulEdit's brushes for everybody had each written it themselves |
 | `players` | `PlayerData`: the records of players who come, leave or are not in the game | SoulEdit `players`, without what is about editing |
 | `price` | `Till`: players pay with items or money and get back what comes to nothing (6.1) | new, for SoulWorlds and later SoulPlots |
 | `who` | what the server knows about whoever typed a command | SoulEdit `server` |
@@ -147,10 +149,11 @@ arguments! {
 
 pub const COMMAND: Command = Command::new(&["warp"], "warps.use", |given, call| {
     let name = Input::read(given)?.warp;
-    let (player, to) = (Uuid::from_u128(call.player()?), call.own().place(&name)?);
-    let ticks = u64::from(call.own().settings.get().delay_seconds) * 20;
+    let (player, goal) = (call.player()?, call.own().goal(&name)?);
+    let wait = Duration::from_secs(call.own().settings.get().delay_seconds.into());
+    let (travel, journey) = (call.own().travel.clone(), Journey::new(player, goal).stand_still(wait));
     Ok(act(move |_| {
-        scheduler::run_on(Owner::of_entity(player), ticks, move |ctx| ctx.entity(player).teleport(&to))?;
+        travel.go(journey); // loads the chunks first and finds a safe place
         Ok(vec![Message::new("warp.going").arg(name)])
     }))
 })
@@ -183,7 +186,7 @@ impl Kind<Warps> for WarpName {
 settings! {
     /// Settings of Warps. `/warps reload` reads them again.
     pub struct Settings {
-        /// Seconds between typing /warp and the teleport.
+        /// Seconds players have to stand still before they travel.
         delay_seconds: u32 = 3 => Whole(0, 60),
     }
 }
@@ -329,7 +332,7 @@ pub enum Failure { Typed(Fault), Refused(Message), Confirm(Box<Question>) }
 
 - **`Caller<A>`** is the sender as commands see it: `sender`, `may`, `position`, `view`, `world`, `worlds`, `players`, `own`, `about` (version, build, server), `reload_texts`, `is_refused` (whether another plugin stops what is about to happen). It is one trait because tests need a second implementation.
 - **`Call<A>`** adds what has an error message of its own: `player()?`, `position()?`, `world(named)?` (the world named by a flag, else the sender's, else "name a world"), and hands on `own()`.
-- **Permissions** are asked before a line is read. With `asks_itself()` the command does so later, and its node only stands in help and reference.
+- **Permissions** are asked before a line is read. With `asks_itself()` the command does so later, and its node only stands in help and reference. Operators have them by default, everybody those of a command with `for_everybody()`.
 - **Mistakes** carry the place in the line and a key, never a finished sentence.
 - **An argument type sees the sender, not the other arguments** when it reads. The name of something in the world of `-w` is therefore looked up in the body, as in 2.2. For suggestions it can ask for an argument typed before, with `Offers::earlier(name)`: the values of a flag depend on the flag.
 - **A job answers like a body:** `Job<A>` gives an `Answer<A>`, not only lines. So a name looked up off the tick can still turn out wrong and be marked in the line, or lead to an effect.
@@ -358,7 +361,7 @@ The library's own types work for every plugin: `impl<A: App> Kind<A> for Whole<T
 
 ### 3.3 Argument types in the first version
 
-`Whole`, `Decimal`, `Choice`, `SWITCH`, `Word`, `Words`, `CommandLine`, `Radii`, `Coordinates`, `Offset`, `OneDirection`, `Directions`, `OneWorld`, `PAGE` as in SoulEdit; new: `OnePlayer`, an online player by name, with suggestions. SoulEdit looks it up by hand in `Call::whose`.
+`Whole`, `Decimal`, `Choice`, `SWITCH`, `Word`, `Words`, `CommandLine`, `Radii`, `Coordinates`, `Offset`, `OneDirection`, `Directions`, `OneWorld`, `PAGE` as in SoulEdit; new: `OnePlayer`, an online player by name, with suggestions. SoulEdit looks it up by hand in `Call::whose`. `Span`, a length of time such as `90s` or `3d12h`, with limits.
 
 Positions of an argument stay: `Required`, `Optional`, `Or`, `Preset`, `Many`, `Switch`, `Setting`, `Ignored`. Flags with a word are `LongSwitch`, `LongSetting` and `LongEither`, `--seed [seed]`, whose value may be left out; each can have a letter as well. Only in a command that has one does `--` in front of a word begin a flag.
 
@@ -431,7 +434,7 @@ settings! {
 
 This gives the structure with typed fields, its defaults, the reading with key and line of each mistake, and the text of the shipped file with the comments. Keys are the field names with hyphens, or with `#[underscores]` exactly the field names. **[T]** for structure, defaults, reading, nesting and text.
 
-- **`Rule`** says what a value may be: `Switch`, `Whole`, `Decimal`, `Choice`, `Text`, `Id`, `List(rule, most)`, `Table(rule, most)` for entries with free names such as limit groups. A plugin adds its own by implementing `Rule` with `read` and `write`.
+- **`Rule`** says what a value may be: `Switch`, `Whole`, `Decimal`, `Choice`, `Text`, `Id`, `Span` for lengths of time, `List(rule, most)`, `Table(rule, most)` for entries with free names such as limit groups. A plugin adds its own by implementing `Rule` with `read` and `write`.
 - **`Rule::shape`** says what the rule allows, as a `Shape`: `Switch`, `Whole` and `Decimal` with their ends, `Text` with its length, `Word`, `Id`, `Color`, `Style`, `List` and `Table` with what is in them. An own rule that does not say it is `Checked`: programs treat its value as the text in the file and let `read` decide. `check_settings` compares shape and `read` at the edges of each range.
 - **Marks** say more about one setting, behind its rule and a semicolon, in any order: `=> Whole(-1, 9); restart unit "MB" none(-1)`.
 
@@ -474,15 +477,37 @@ The SDK has a configuration of its own (`Load::config`). It does not name the li
 - **Keys in code have no plugin name:** `Message::new("warp.going")` is `warps.warp.going` in the language files. The name comes in at one place, in `soulkit-server`.
 - **Arguments are never interpreted,** neither as markup nor as a placeholder, so a player's name or input cannot colour or fill in anything.
 - **`Message::markup(text)`** is new: a text an admin or somebody with the permission has written, such as a greeting. The server side reads its colours (MiniMessage or the old codes, as the plugin says) and then fills in placeholders of other plugins through Soulshale's service: in this order, so that a value, such as a nickname, cannot add markup of its own. A placeholder inside a colour gradient is therefore not filled in, because the gradient takes the text apart. SoulGuard needs it for greetings and refusals.
-- **The library's own texts,** about 50, live under `common.` and come in English with the library. At the start `soulkit-server` registers those the plugin's language files do not have, as `<plugin>.common.…`. So they appear under the plugin's name, admins can change them in the same place as all others, and a plugin that wants another wording puts the key into its own file. Texts of SoulEdit that name its own commands stay there; the library's wording is neutral.
+- **The library's own texts** live under `common.` and come with the library, in English and whatever else is in `crates/soulkit/lang`. At the start `soulkit-server` registers those the plugin's language files do not have, as `<plugin>.common.…`. So they appear under the plugin's name, admins can change them in the same place as all others, and a plugin that wants another wording puts the key into its own file. Texts of SoulEdit that name its own commands stay there; the library's wording is neutral.
 - **Changed texts** in `plugins/<plugin>/lang/<locale>.json` work as in SoulEdit: read at the start and at a reload, unknown keys are reported.
 - **Placeholders in changed texts** stand in braces, `{luckperms_prefix}`, since `%` marks the arguments. They are found once, when a text is first sent, and become arguments behind those of the message (`fillers`); sending asks Soulshale's placeholder service for their values, for the player who gets the message. So the server goes on choosing the language, neither a value nor an argument is searched for placeholders, and a text without any costs one look into a table that is mostly empty. One that nobody knows stays as it is written, and so does one with an argument in it, `{player_%s}`. The texts of a package are not searched.
 - **One look for all plugins:** [chat-design.md](chat-design.md) has the rules, and SoulKit does what follows from them: the name in front, indented lines, pages, the usage behind a mistake. A plugin gives its name and nothing else.
 - **Colours by the kind of message:** a message names a `Tone` (a mistake, a value, a heading, a command …), never a colour. `Palette::STANDARD` has the colours; what an admin has set in `[colors]` goes through `Texts::use_palette`, at any time and so again after a reload. A whole message without a tone is a text. An argument without one is a value, unless it is a text with arguments of its own; every other part without one looks like the message around it. An admin's markup is left as it is. The rule `config::ChatStyle` reads a colour from the settings, with ` bold` behind it for bold text; `config::ChatColor` reads a colour alone. A part with a colour of its own in a bold message is bold only if its own look says so.
-- **What a language file says about the look** is only what depends on the sentence (`marks`): backticks around what can be typed, and that the first sentence of a refusal is its reason. The first time a text is sent, `fillers` takes it apart: what is between backticks and the dots between parts become arguments behind those of the message, and a text with several sentences gets a key for the first one and a key for the others. The server gets these patterns once, by `translations::register`, and goes on choosing the language. A package that brings texts in another language than English has to register them through an admin's `lang` folder for now: only those and `en_us` are taken apart.
+- **What a language file says about the look** is only what depends on the sentence (`marks`): backticks around what can be typed, and that the first sentence of a refusal is its reason. The first time a text is sent, `fillers` takes it apart: what is between backticks and the dots between parts become arguments behind those of the message, and a text with several sentences gets a key for the first one and a key for the others. The server gets these patterns once, by `translations::register`, and goes on choosing the language. Texts in other languages are taken apart as well, see 5.1.
 - **`Texts::use_name`** sets the name in front of the first line of each answer to a player; without it the plugin's id stands there. `Texts::text` is a message without it.
 - **What can be clicked explains itself** when somebody points at it: that a click runs, writes, copies or opens something, and what. These texts come with the library; `Message::hover` gives a message another one, such as "Click to travel to home". They are keys like all others, so an admin can change them, and nothing is built for a message that has no click.
 - The console and remote consoles get the text without colours. A remote console's answer goes only to the log so far; the SDK can also send it to the connection (`commands` 1.9), and SoulKit is still to follow.
+
+### 5.1 Languages
+
+Each player reads the language their game is set to; there is no command to choose another one. **The server picks the text:** the player's `de_at`, else `de`, else the default, else `en_us`, for each text alone. Players with any kind of English get `en_us` before the default. So a translation may be incomplete, and a language belongs into `de.json`. SoulKit adds what the server cannot do.
+
+- **Who reads what:** `Kit::load` listens to the options a client sends (`PlayerClientOptions`, which comes before `PlayerJoin`), and forgets a player who leaves. A plugin without `Kit` calls `Texts::load`. English players take no place in that list. **After a reload with players in the game** nobody says their language again until their options change: until then their numbers and forms are those of English, while the words are in their language as always. `Player::locale()` is asked for at Soulshale.
+- **Counts:** `Message::new("list.names").arg(Message::count(n))` stands for `zoo.list.names_one`, `_other` and whatever forms the language has, spelled as in i18next. The first count of a text decides; a second one goes into a text of its own. The rules are a table in `soulkit::language`, written from the charts of the Unicode CLDR.
+- **The form is that of the language the text is in,** not that of the player: Russian counts 21 as one, an English text shown to a Russian does not. SoulKit finds out by comparing what the server has for that language with the English text. Two texts that are the same in both are therefore taken for English; that shows only where the languages count differently.
+- **Numbers:** `count` and `decimal` get the separators of the text they stand in, in the way of the player's country: `1.204` in Germany, `1'204` in Switzerland. The separator is a wide space where a language prefers a narrow one, which Minecraft's font shows as a box. `.arg(1204)` stays as it is, for ids, coordinates and what can be typed again. Within backticks a count has no separators either.
+- **Times:** `Message::span` gives the two largest units, `3 d 4 h`, `Message::ago` the same as past. The signs are texts of the library. They are signs since words like "days" change with the sentence in many languages.
+- **Times typed:** `soulkit::span::read` is the one reader for `3d12h`, behind `kind::Span` for arguments and `config::Span` for settings: `s`, `m`, `h`, `d`, `w`, `y`, in any order, small or capital, in every language. The same unit twice adds up, as in the plugins this comes from. A number without a unit is refused, since `90` could mean anything, and so are months, which differ in length. A setting that is a number of seconds or days stays one.
+- **Names of items:** `Message::item` sends the key of the game, which the client translates.
+- **Texts on items:** the server leaves names and descriptions of items alone, so `Texts::rendered` puts the words in. They stay in the language the player had then.
+- **Default:** `[messages] default-language` of every plugin with `message_settings!` goes to `Texts::use_default_language`. It is for languages without a translation. The server asks it before `en_us` and does not know that `en_gb` is English too. So if the default is another language, SoulKit gives the server our English texts for `en` as well, and for the other kinds of English in Minecraft (`enp`, `enws`, `lol_us`): each text when it is in use and the first such player is there. An operator's `en_gb.json` or `en.json` still wins. If the default is itself a kind of English, such as `en_gb`, it stands in for the others.
+- **Texts an admin has changed** count for all forms if they stand under the key without a form, as they did before the text had any. One that asks for arguments the original does not have is named in the console, and the original holds; so is a language that lacks a form. A file that is no JSON is named and left out.
+- **The library's own translations** go to the server with the first player of the language, except for texts the plugin says in its own English words or has translated itself.
+
+`testing::check_languages("…/lang")` finds in a test: texts English does not have, other arguments, other commands between backticks, forms that are missing or that the language does not have, and names of files that leave players out. Missing texts are no mistake; it prints how many there are.
+
+**What it costs,** measured on a server with release builds before and after: a text with a word or a number takes 0.63 µs as it did, for English and for other languages alike; one with a count 1.0 µs, since two arguments and a form come with it; one with the name of an item 0.8 to 1.2 µs. The machine was busy, so take these as the best of 30 runs. Nobody asks for a language per message where the text has no count, item or decimal in it.
+
+**Memory:** nothing until a player of the language comes. Then what SoulKit keeps for each of its texts, once it has been shown, is less than 90 bytes: for the largest plugin, SoulEdit with 1249 texts, about 105 KiB per language with all of them in use, and 50 KiB of patterns the server gets back in its own form. The file itself is the server's, whether anybody reads it or not. A player who reads another language than English takes about 60 bytes.
 
 ---
 
@@ -528,7 +553,7 @@ saving.finish();    // in `disable`: does what is still open, and waits for it
 
 The work runs in the background, once `quiet` has passed without a new request, at the latest after `most`. If it fails, the console says once that the file cannot be written, and it runs again after `most`. Between requests there is no task.
 
-**`PlayerData`: data for each player.** The plugin says what it keeps by implementing `Record`, two lines with serde; the library does the rest.
+**`PlayerData`: data for each player.** The plugin says what it keeps with `record!(Traveller);` behind a type with serde's derives, or by implementing `Record` itself; the library does the rest.
 
 ```rust
 let data = PlayerData::<Traveller>::new("warps", folder.join("players"), players::WAIT);
@@ -558,7 +583,28 @@ stateDiagram-v2
 - **Later versions:** fields `Record::read` does not know are found by comparing the file with what `Record::write` makes of it. They are kept and written again, also within objects that still exist, but not within lists. A field a plugin has given up belongs into `Record::OLD`, or it would count as one of a later version.
 - **In the sandbox** saving goes on for 2 ms before the server gets a turn.
 
-*Decision: text between library and plugin.* `Record` reads and writes JSON as text instead of asking for serde's traits, so that no outside crate is part of the interface (1). It costs a second parsing of a small file, in the background, and only if it is not exactly what this version writes.
+*Decision: text between library and plugin.* `Record` reads and writes JSON as text instead of asking for serde's traits, so that no outside crate is part of the interface (1). `record!` writes both for a type with serde's derives. It costs a second parsing of a small file, in the background, and only if it is not exactly what this version writes.
+
+**`PluginData`: one small file of the plugin's own.** What belongs to no player: warps, presets, owners. It takes the same `Record`.
+
+```rust
+let warps = PluginData::<Warps>::open("warps", folder.join("warps.json")); // in `load`
+warps.get();                                 // Arc<Warps>, for the tick
+warps.change(|all| all.insert(name, place)); // for the tick, saved soon
+warps.change_now(|all| …)?;                  // on the disk when it answers; touches the file
+warps.reload();                              // takes over an edit by hand, for the command that reads the settings again
+warps.finish();                              // in `disable`
+```
+
+- **The tick never waits for the file.** As for a player there are two locks, one for the file and one for the data, held for a moment. Saving is done by `Soon` with `players::WAIT`, so a crash costs at most the last five seconds.
+- **`change_now` writes first.** The changed copy goes to the disk, folder included, and counts only then; if that fails, nothing has changed. If the tick has changed something meanwhile, the change is made once more on top of that. Therefore it is a `Fn`, and what it refuses it refuses before changing anything.
+- **Nothing is written over that nobody has read:** not a file that could not be read at the start, and not one somebody has edited since. The console says so once and saving is tried again. `reload` takes the edited file over; if it has a mistake, everything stays as it was.
+- **Nothing is dropped silently.** Changes that lose against an edited file, or cannot be written in `disable`, go into `<name>.unsaved` beside it, and the console names it.
+- **A damaged file** is put aside as `<name>.damaged`, and the plugin begins with the default. There is no copy of the last good one: since a file is only ever replaced as a whole, damage comes from an edit or from the disk, and the file put aside is what can be repaired.
+- **Bound:** up to some thousand entries, since a change writes all of it, and copies all of it while somebody still holds what `get` gave them. Whoever has more, or searches in it, needs a store of their own.
+- **`OneRecord`** in `soulkit` is all of this without `Soon`, for tests and for a plugin that only uses `change_now`.
+
+*Decision: not `Kept`, as planned.* `files::Kept` is the file below it, and `soulkit-protect-server` has a third thing of that name. `PluginData` stands beside `PlayerData`.
 
 **`Travel`: going somewhere.** SoulPlots takes players to plots, SoulWorlds to other worlds. Both want the same: nobody waits in a tick for a chunk, and the player goes on playing until the place is ready.
 
@@ -632,6 +678,7 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 |---|---|
 | `Background` | only SoulEdit uses it, but it is the part that hides the difference to WASM |
 | `Before`, names of several words, `SomePlayers`, `confirm`, `Named`, `Current::change` | SoulPlots needs all of them before its first command and is planned with them; the example is the second user |
+| `PluginData` | the example and SoulEdit's brushes for everybody |
 | `records`, `PlayerData` | SoulPlots keeps the switches of its players, grants and seen notices in it; the example is the second user, and SoulEdit's sessions can follow |
 | `place`, `Travel` | SoulPlots uses them, SoulWorlds is planned with them |
 | `polygon` | SoulEdit and SoulGuard must agree on every block of an edge, so there must be one version |
@@ -645,9 +692,8 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 | **Data per player:** deleting what nobody has used for some days, a folder for each player instead of a file | SoulEdit, when its sessions move here | `Records` | SoulPlots needs neither: grants stay |
 | **Reading YAML** of another plugin | the first plugin that takes over settings | the plugin itself, or a feature of its own if a second one needs it | it brings an outside crate along |
 | **Renamed settings** | the first renamed setting | an option of an entry in `settings!` | nothing has been renamed |
-| Lengths of time (`3d12h`), sums of money typed or set | the first plugin with them | one `Kind` and one `Rule` each | no user |
+| Sums of money | the first plugin with them | a `Kind` and a `Rule` | no user |
 | Texts on hovering, titles, bars | the second plugin with them | fields of `Message`, functions of `Kit` | no user |
-| Other languages of the library's texts | when somebody translates them | `lang/<locale>.json` of the library | English only is a project rule |
 
 None of these breaks a plugin: new modules, new variants of enums marked `#[non_exhaustive]`, new builder functions with a default, new methods with a default.
 
@@ -672,8 +718,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.7.0" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.7.0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
@@ -763,9 +809,11 @@ Each is one line in a plugin's test.
 
 - **README:** what it is, which server each version needs, a plugin in 40 lines, where to go on.
 - **`cargo doc`** is the reference. Each module begins with its task and an example.
-- **`examples/warps`**, about 200 lines: `/warp`, `/setwarp`, `/delwarp`, `/warps [reload]`, two settings, saving with `Soon`, a favourite warp for each player with `PlayerData`, tests. It is a member of the workspace, so it always compiles. It is the check that the library also fits somebody who knows neither SoulEdit nor SoulGuard, and it is what a new plugin is copied from.
+- **`examples/warps`**, about 200 lines: `/warp`, `/setwarp`, `/delwarp`, `/warps [reload]`, two settings, the warps in `PluginData`, a favourite warp for each player with `PlayerData`, tests. It is a member of the workspace, so it always compiles. It is the check that the library also fits somebody who knows neither SoulEdit nor SoulGuard.
+- **`examples/start`**, about 100 lines and two tests: one command, one setting, one text and the best roll of each player. It is the template a new plugin begins with. Its names are the placeholders of `soulshale-wasm new --template`, which are valid names, so it is a member of the workspace and compiles as it is. It names SoulKit by its address as any plugin does; `[patch]` in the workspace puts the crates beside it in their place. The folder needs nothing from outside, so it can stand at the top of a repository of its own.
+- **[The guide](guide.md)** goes from there to a published plugin. **`examples/dice`** is what it ends with, and a test there compares every piece of code in the guide with it.
 
-*Decision: an example, but no separate template.* A template would be a second plugin to keep up to date.
+*Decision: the template is an example in this repository* and no repository of its own, which nothing would check when the library changes.
 
 ---
 
@@ -853,7 +901,7 @@ flowchart LR
 | **State** | reading without a lock, swapping as a whole | what is in it |
 | **Movement** | who reached another block, on foot, riding or by teleport; setting back | where a player is, who may enter, what is said on the way |
 | **Effects on players** | game mode, flight, speeds, status effects, time, weather, healing, feeding: applied, compared, taken back, also after a crash | which values hold where |
-| **Contract** | registering while something is protected, translating `may` and `may_area`, a box answered block by block | the answer; a faster one for a box; what tools may less than hands |
+| **Contract** | registering while something is protected, translating `may` and `may_area`, with the block or kind of being whoever asks has named, a box answered block by block | the answer; a faster one for a box; what tools may less than hands |
 
 **Not shared,** although two plugins may have it: greetings and titles, blocked commands, flags with their kinds and storage, bypass permissions, commands. The rules differ, and the common rest is a few lines. What only one plugin needs stays there and moves when a second one gets it (7).
 
@@ -985,11 +1033,14 @@ pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub plac
 
 - **An action is as fine as the finest plugin needs.** An action never says what permits it.
 - **What an action asks is one `match` over all actions in each plugin, without a "rest" arm.** Therefore `Action` is not `#[non_exhaustive]`: with a new action no plugin compiles until it says what the action means there. Nothing slips through because a plugin has not heard of it. It counts as a breaking change of the crates, on purpose.
-- **An attack on a player is two questions:** `HurtPlayer` at the victim's place and `HurtPlayerFrom` at the attacker's. So a safe zone far from the victim is asked, too, and `spot` never needs a box from one to the other.
+- **An attack on a player is two questions:** `HurtPlayer` at the victim's place and `HurtPlayerFrom` at the attacker's. So a safe zone far from the victim is asked, too, and `spot` never needs a box from one to the other. With an explosion that is not wind, `BlowUpPlayer` takes the place of `HurtPlayer`: some protection lets no flag for fights decide about TNT.
+- **A push is not always a blow.** Where an explosion hurts, one answer holds for both. Players it does not hurt, in creative mode or with wind, are asked about with `PushByBlast`; everything else with `HurtByBlast`.
+- **Wind asks for candles on their own.** `Explode` is asked once for all blocks around it, with `What::Nothing`. Candles among what wind moves are asked after that, one by one with `What::Block`, because some protection tells them from doors; whoever does not look at `what` answers as before.
 - **A plugin adds handlers of its own** in the same form (event, function, topic) and has them put to rest with the shared ones: its topics are a type of its own that contains the shared `Topic` (`IsTopic`).
 - **Second rules of the same plugin** that have nothing to do with places, such as a permission for each kind of block, are a `Protects` of their own. The plugin `Holds` them, `Kept::beside` gives them its players and catalog, and `handler::add_beside` takes in the shared handlers once more for them, `Handlers::only` those for the topics they have a say in. Registered later, they are asked later and never about what the first rules have refused. `Holds::rules` answers `None` while they are switched off: a resting handler is still called while another one of its event is awake. The compiler resolves it, so a plugin with one set of rules does not pay for it.
 - **Each shared `Topic` names the actions its handlers ask for** (`Topic::actions`). A plugin only says whether it has a say in an action, and thus which handlers may rest.
 - **An action that nobody does carries what is known:** always the target, and the source where the event names it (fluids, pistons, hoppers, dispensers, falling blocks). Otherwise the subject is unknown.
+- **A question of another plugin is the one our own events ask.** It can name the block and the kind of being (`soulshale.services` 1.3): a chest is asked as `OpenContainer`, a cow as `HurtAnimal`, a door or bed at both halves, a chest beside another one as `JoinChest` and `SplitChest`, too. The world is not read, so what only it could tell counts as usual: an empty hand, a saddle that is on, a being that is not tame, a frame whose item changes. Without a name a block counts as a door (`Operate`) and a being as an animal.
 - **No plugin's word in it:** no region, plot, flag, permission or text key. `scripts/lint.py` looks for the names of the plugins, for `region` and `plot`, and for dependencies on a plugin.
 
 ### 12.4 What a plugin chooses
@@ -1219,7 +1270,7 @@ sequenceDiagram
 | Our plugin is not installed | `is_there()` is false, calls answer `Missing` |
 | It is older than needed | the same, with both versions in the text |
 | It is reloaded | functions are found again by the SDK; open orders end with `Lost` |
-| It calls before its own `enable` | `WrongPhase`; events and extensions are set up in `load`. A WASM plugin gets it within `enable` too (13.14) |
+| It calls before its own `enable` | `WrongPhase`; events and extensions are set up in `load` |
 | The caller is reloaded | what we keep for it in memory (clipboards) goes with `PLUGIN_DISABLE`; its orders end; its flags stay known until the next start |
 
 ### 13.11 Cost
@@ -1284,8 +1335,8 @@ flowchart TD
 | | Now | Reason |
 |---|---|---|
 | Settings `[api]` | in `soulkit`, not in `soulkit-server` | the settings of the plugins live in crates that know no server |
-| Records | have no `==` | positions and UUIDs of the SDK have none (13.14) |
-| `extend` | the author names the id of their own plugin | the SDK does not say it (13.14) |
+| Records | have no `==` | positions and UUIDs of the SDK had none before 2.1.0 (13.14) |
+| `extend` | the author names the id of their own plugin | the SDK did not say it before 2.1.0 (13.14) |
 | Nested or not | follows from the kind of function: `Function::open` and `restricted` read and may be nested, `change` may not | one decision less for each function |
 | Ends of orders | are told in a task of their own, never within the call that gave the order | the server does not tell a plugin what its own call has caused; an end within the call would never arrive |
 | `Tell` | can be used without `Orders` | SoulEdit has a queue with a list of its own |
@@ -1343,13 +1394,13 @@ None stops the work.
 |---|---|---|
 | **1** `soulshale.interop`, `has_handlers`, `may_area` | **there** since beta.39, which brings WASM layer 0.1.4 and Open Bukkit Layer 0.1.54 along | none |
 | **2** SDK on crates.io | `soulshale-plugin` 1.0.1, `soulshale-keys` an empty placeholder, the WASM guest missing | SDK 2, ABI, keys and guest with each release |
-| **3** One right for a whole plugin | `plugins.call.soulguard` allows reading a region and deleting all of them | a right for each API name as well, so that a plugin can offer `soulguard` and `soulguard:read` |
+| **3** One right for a whole plugin | **there** since WASM layer 0.1.5: `plugins.call.soulguard:read` allows only the API of this name. Nothing of ours is divided into several yet | none |
 | **4** Costs between two WASM plugins | "not measured" | measure them |
-| **5** Comparing values | `Uuid`, `BlockPos` and `WorldHandle` have neither `==` nor a hash | derive them |
-| **6** Names known only at run time | `PluginApi` takes only `&'static str`, so the name of each plugin that adds something is leaked once | an owned name |
-| **7** The plugin's own id | not to be had as text | a function for it |
-| **8** Calls in `enable` | a WASM plugin gets `WrongPhase` there, because the layer reports it as enabled only afterwards. A plugin whose WASM build is switched on while the server runs finds extensions only at the next reload of the settings; at the start of the server they are found, a moment later | report it before |
-| **9** Events with raw data | the SDK has safe calls to publish and to hear genuine ones only for fields. For lines we use the raw function and look at the source ourselves, which the server does before it calls anybody | both also for bytes |
+| **5** Comparing values | **there** since SDK 2.1.0: `Uuid`, `BlockPos` and `WorldHandle` have `==` and a hash | none |
+| **6** Names known only at run time | **there** since SDK 2.1.0: `PluginApi::named`. `Extensions` still leaks the name of each plugin that adds something once | none |
+| **7** The plugin's own id | **there** since SDK 2.1.0: `plugin_id` (`soulshale.lifecycle` 1.2), not yet in the WASM layer. `extend` still takes the id | none |
+| **8** Calls in `enable` | **there** for WASM plugins as well since layer 0.1.5 (`soulshale.hosting` 1.6) | none |
+| **9** Events with raw data | **there** since SDK 2.1.0: `Ctx::publish_raw` and `On::genuine`. `LineEvent` still uses the raw function, with the number of the event it already has | none |
 
 ### 13.15 Order of the work
 

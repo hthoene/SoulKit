@@ -1,5 +1,5 @@
 //! What the tests of a plugin need again and again: a sender, texts in English, an empty folder,
-//! folders in memory that can be cut off, repeatable random numbers, checks over all commands and settings, and a page that describes them.
+//! folders in memory that can be cut off, repeatable random numbers, checks over all commands, settings and translations, and a page that describes them.
 //!
 //! It belongs into the `dev-dependencies`, with the feature `testing`. Everything here panics when
 //! something is wrong, as tests do.
@@ -7,6 +7,8 @@
 #[cfg(feature = "commands")]
 #[allow(clippy::panic, reason = "a wrong command or text shall end the test")]
 mod commands;
+#[allow(clippy::panic, reason = "a wrong translation shall end the test")]
+mod languages;
 #[cfg(feature = "commands")]
 #[allow(clippy::panic, reason = "a page out of date shall end the test")]
 mod reference;
@@ -24,6 +26,7 @@ pub use commands::{
     English, Plugins, Somebody, Typed, agree, check_commands, check_random_lines, complete_line,
     type_line,
 };
+pub use languages::check_languages;
 #[cfg(feature = "commands")]
 pub use reference::{Reference, code};
 #[cfg(feature = "config")]

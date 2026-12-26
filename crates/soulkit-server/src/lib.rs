@@ -9,7 +9,9 @@
 //! | [`background`] | a stream of jobs off the tick, urgent ones first |
 //! | [`api`] | functions for other plugins, their orders, and what they add |
 //! | [`panel`] | settings and objects as pages, for a panel in the browser and for programs |
+//! | [`data`] | data of the whole plugin, in memory and as one file |
 //! | [`soon`] | saving once for many changes |
+//! | [`normal`] | the game mode somebody has normally, and whether they can fly |
 //! | [`players`] | data for each player, in memory and as files |
 //! | [`price`] | players pay with items or money, and get back what comes to nothing |
 //! | [`travel`] | taking players somewhere without a tick that waits for a chunk |
@@ -59,13 +61,17 @@
 
 pub mod api;
 pub mod background;
+pub mod data;
 pub mod drops;
 mod fillers;
 pub mod kit;
+mod locales;
+pub mod normal;
 pub mod panel;
 pub mod players;
 pub mod price;
 pub mod register;
+mod rendered;
 mod repeats;
 pub mod soon;
 pub mod target;
@@ -82,7 +88,9 @@ pub mod worlds;
 struct Readme;
 
 pub use background::Background;
+pub use data::PluginData;
 pub use kit::{Act, Ask, Here, Kit, Reply, act};
+pub use normal::Normal;
 pub use players::PlayerData;
 pub use price::{Paid, Till};
 pub use soon::{Soon, Wait};

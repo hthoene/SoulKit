@@ -360,13 +360,15 @@ fn collect(line: &str, found: Vec<(usize, String)>) -> Suggestions {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::super::args::{
         Ignored, LongEither, LongSetting, LongSwitch, Optional, Or, Required, Setting, Switch,
     };
     use super::super::bare::Bare;
     use super::super::direction::Direction;
     use super::super::kind::{
-        Choice, Coordinates, Diagonals, Directions, Kind, OneWorld, SWITCH, Whole, Word,
+        Choice, Coordinates, Diagonals, Directions, Kind, OneWorld, SWITCH, Span, Whole, Word,
     };
     use super::*;
     use crate::arguments;
@@ -414,6 +416,22 @@ mod tests {
     #[test]
     fn a_list_offers_its_next_part() {
         assert_eq!(lines("on north,do"), ["on north,down"]);
+    }
+
+    #[test]
+    fn a_length_of_time_offers_the_units_behind_a_number() {
+        arguments! {
+            #[allow(dead_code, reason = "only the description is used")]
+            struct Wait for Bare {
+                wait: Duration = Required(Span(Duration::from_secs(10), Duration::from_hours(48))),
+            }
+        }
+        let texts = |line| suggest(Wait::PARAMS, line, &Somebody::player("")).texts;
+        assert_eq!(texts(""), ["1m", "1h", "1d"]);
+        assert_eq!(texts("30"), ["30s", "30m", "30h"]);
+        assert_eq!(texts("1d3"), ["1d3s", "1d3m", "1d3h"]);
+        assert_eq!(texts("1d"), [""; 0]);
+        assert_eq!(texts("x"), [""; 0]);
     }
 
     #[test]

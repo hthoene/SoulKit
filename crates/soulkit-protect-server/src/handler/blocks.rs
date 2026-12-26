@@ -36,7 +36,7 @@ where
 /// The questions about a block with these halves. The other half of a door or a bed comes and goes
 /// with it. That of a double chest stays, so it is a question of its own: the second of the two
 /// actions. Without places there is no second question.
-pub(super) fn of_halves(
+pub(crate) fn of_halves(
     halves: &[BlockPos],
     is_container: bool,
     [action, chest]: [Action; 2],

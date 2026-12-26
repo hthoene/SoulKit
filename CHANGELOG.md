@@ -2,8 +2,34 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## Unreleased
+## 0.8.0
 
+- **Lengths of time such as `3d12h`, the same everywhere:** `kind::Span` for arguments, with the units as suggestions, `config::Span` for settings (on a page of a panel without the quotes of the file), and `soulkit::span::read` for texts inside other values. Units are `s`, `m`, `h`, `d`, `w` and `y`. A number without a unit is refused, and so are months, with what to type instead. This is a draft and may still change. A plugin that does not use it pays nothing. `examples/dice` and `examples/warps` use it.
+- **A command for everybody:** `Command::for_everybody` gives its permission to all players by default, so the line `load.permission(…, PermissionDefault::True)` is no longer needed. Without it a command stays for operators. Help and reference show it, and `testing::check_commands` finds commands with the same permission that differ in it; such a permission stays with operators.
+- **`record!` makes a type with serde's derives a `Record`:** `record!(Score);`, for a file people read `record!(Places; lines);`, and with `old("name")` the fields of earlier versions. A plugin that only saves needs `serde_json` no longer. A `Record` written by hand works as before.
+- `config::Whole` in `arguments!` and `kind::Whole` in `settings!`: the compiler now says which of the two belongs there. The same holds for the other rules and types of arguments.
+- **One small file of the plugin's own:** `soulkit_server::PluginData` keeps what belongs to no player, such as all warps, as `PlayerData` does for each player. `get` and `change` never wait for the disk, `change_now` answers once the change is on it, `finish` saves the rest. A crash leaves the old file or the new one, a damaged one is put aside, an unreadable one is never written over, fields of a later version stay, and an edit by hand waits for `reload`. `soulkit::records::OneRecord` is the part without a server. At rest there is no task, and the memory is that of the data. This is a draft and may still change. `examples/warps` uses it.
+- `files::Kept::is_edited` says whether somebody has edited a file since.
+- `Record`: a field that has a new name, and whose old one is still read, no longer makes the file unreadable the next time.
+- `Rest::add_to` writes in lines what it was given in lines.
+- **A guide for new plugins:** [docs/guide.md](docs/guide.md) goes from an empty folder to a published plugin, with a cooldown as a recipe. `examples/start` is the template it begins with, for `soulshale-wasm new --template`, and `examples/dice` the plugin it ends with.
+- `examples/warps` takes players to a warp with `Travel`: the chunks are loaded first, and somebody who has to wait has to stand still.
+- `testing::check_commands` allows `_` in permissions, as ids of plugins do.
+- **Languages:** players read numbers, plural forms and names of items as their language has them. [Section 5.1 of the design](docs/architecture.md#51-languages) says how.
+  - `Message::count` gives a text the form its language has for the number, from the keys `…_one`, `…_other` and so on, and writes `1,204` or `1.204`. `Message::decimal` does the latter for other numbers. New module `soulkit::language` with the rules.
+  - `Message::span` shows a length of time, `3 d 4 h`, `Message::ago` how long something is past, and `Message::item` the name of a block or an item.
+  - `Texts::rendered` gives a finished text for names and descriptions of items, which the server does not translate.
+  - `lang/<language>.json` of a package has the same colours and commands to click as English. Until now only the texts an operator had changed did.
+  - `testing::check_languages` checks all translations of a plugin.
+  - The library speaks **German**. [docs/translating.md](docs/translating.md) says how to add a language, and which German word stands for which term.
+  - Texts of an operator go on counting when a text gets forms. Those that cannot be filled in are named, and the original holds.
+  - `Till::shown` names items in the player's language.
+- **New setting `default-language` in `message_settings!`:** what players read whose own language has no texts. A plugin hands it to `Texts::use_default_language` where it calls `Texts::use_name`, and its reference has to be written again. A plugin that does without `Kit` calls `Texts::load`, for which its `Texts` are in an `Arc`.
+  Players with any kind of English, `en_gb` as well as `en_us`, read the English texts whatever it is.
+- An operator's text that was in use and then taken back no longer leaves its colours behind.
+- New module `soulkit_server::normal`: `Normal` sets the game mode a player has normally and whether they can fly, for a plugin that says so for whole worlds. Where a region or plot of another plugin has set its own, that stays, and the player gets the normal one on leaving. Whoever loses their flight in the air lands softly.
+- `Word::FlightBase` tells plugins with places whether a player flies normally, as `Word::ModeBase` does for the game mode. Plugins built with an earlier version do not know it: they give back what the player had when they came.
+- `GameMode` has moved from `soulkit-protect` to `soulkit::game_mode`, with its number and whether everybody flies in it. The old name stays.
 - **One question instead of two:** `panel::Block::asks` for a button that always asks by itself before it does anything, so that a panel does not ask as well. In the agreement `<plugin>:panel` that is the optional `asks` of a `button`.
 - **Work says whether it can be stopped:** `panel::Progress::can_stop`, for a panel that offers "stop" only where it helps. In the agreement `<plugin>:panel` that is the optional `cancel` in the answer of `order`. **The default of this draft has changed:** without the field the work cannot be stopped, where a panel used to offer it, so a plugin whose work heeds `Order::cancel` has to say `can_stop(true)`.
 - Whom `panel::Objects::may_see` keeps from a page reads that the plugin has permissions of its own for it.
@@ -41,6 +67,10 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - `check_settings` also tries the edges of every shape, so it finds an own rule whose `shape` and `read` differ. A rule may take other forms of a value, such as `5` for `"5"`, if it writes them as its shape says.
 - Journeys take fewer ticks: one to the spawn of a loaded world whose chunks are there is over in two instead of five, if whoever is asked last goes on at once.
 - `Travel::stop` ends the journey of a player from outside, such as when the world they go to is about to be unloaded. It lets go of the chunks, which would keep the world loaded.
+- Built with the SDK 2.1.0 of Soulshale 0.1.0-beta.40, which is the oldest server it works with. The WASM build needs WebAssembly layer 0.1.5, which that server brings along.
+- Wind asks for each candle it puts out on its own, with `Action::Explode` as before and the candle in `Case::what`. A policy that does not look at it answers as before. `Catalog::is_candle` tells candles.
+- Whoever may not ride on is not put down beyond the border in a WASM build either: the server sets riders down beside their vehicle at once, without telling the plugin whose call it was.
+- The effects somebody has are read with the call for them (`soulshale.entities` 1.34) and no longer out of the data of the whole player.
 - **Changes through an interface no longer overwrite each other unnoticed:** new module `soulkit_api::versions`. `Version` is made of the content of a value (`soulkit_server::api::version`), a change can say which ones its caller has seen, and `Conflicts` makes the refusal `conflict`, which names each value, what it is now, its version and who has changed it. `Refused::conflicts` reads it. `soulkit_server::api::Changers` remembers who has changed what, from the moment somebody asks for versions.
 - `Stored` says whether values are on the disk, wait for it, could not be written or do not count any more. `Tell::while_heard` tells an event with fields only while somebody listens. Both plugins that save soon after a change use them the same way; [section 13.17 of the design](docs/architecture.md#1317-versions-and-whether-a-change-is-saved) has the form.
 - `soulkit_web::trusting` makes the TLS of connections that fetch no file, such as a WebSocket, with the same authorities.
@@ -91,6 +121,17 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## 0.6.0 (2026-12-25)
 
+- Built with the SDK of a commit after Soulshale 0.1.0-beta.39 (`soulshale.events` 1.83, `soulshale.players` 1.31), which needs a server of the same state, and with the WebAssembly guest of that time: the WASM build needs a layer after 0.1.4.
+- **Breaking:** new `Action::CarryItem` for copper golems at containers and `Action::JumpEgg` for a dragon egg that jumps. Every policy has to answer them; permitting them always is what happened before. `Held::Cushion` is gone: a cushion is asked for with `ENTITY_PLACE`, as `Action::PlaceThing`.
+- `soulkit-protect-server` asks for riders of every mount and for all players on it: `VEHICLE_STEER` before a step that is steered, `PLAYERS_CARRIED` after one of a minecart or a drifting boat, which is undone. Whoever is refused gets off, unless there are more than three blocks of air below. `movement::Topic::Steer` rests as long as nobody asks about steps, and `VEHICLE_MOVE` has no handler any more.
+- The push of explosions and maces is asked like the harm they do, and so is lightning from a trident that transforms a being. **Breaking:** what a policy may answer differently has actions of its own: `Action::PushByBlast` for players an explosion does not hurt (in creative mode, or with wind), `Action::BlowUpPlayer` instead of `HurtPlayer` for explosions other than wind, and `Action::PushWithMace`, which says whether a mace pushes only whom one may hurt.
+- **Breaking:** new `Blast::Gust` for wind that comes from no wind charge, such as that of a mace with the enchantment "wind burst". What it hurts counts as `Blast::Other`.
+- A player's spear is asked at each target before it hits, with `PLAYER_ATTACK_ENTITY` (`soulshale.events` 1.79): it pushes and unseats also whom it does not hurt. The damage that follows is not asked about again. `handler::is_stab` tells such an attack, for a plugin's own handlers. A WASM build that keeps `ENTITY_DAMAGE` refused after a crash names `PLAYER_ATTACK_ENTITY` in `cancel-on-crash`, too.
+- The contract answers what other plugins name in their questions (`soulshale.services` 1.3): the contents of containers apart from doors, buttons and levers, and animals, monsters, villagers, players, vehicles, frames and armour stands apart, by the same rules as for events. Policies get it without a change. `Catalog::used` and `Kind::used` say what using something is when nobody knows what is in the hand.
+- TNT, projectiles and lightning say themselves who is behind them, also through chains of TNT and inside sulfur cubes. A creeper belongs to who lit it, except where it hurts players.
+- A dispenser asks for what the component `dispense_behavior` of its item does. Fire and wind charges, which start in the middle of the block in front of a dispenser, count as coming from it.
+- Melons and pumpkins name their stem as the source of `Action::GrowCrop`, and an own fire in a cauldron names who burnt.
+- `soulkit-protect-server` leaves the exit portal of the End alone, which comes with the event of nether portals now.
 - New module `soulkit::report` for a file an admin can hand to whoever helps: versions, plugins and the settings that differ from the defaults, without names, addresses and paths. `soulkit_server::who::about_server` knows the server for it.
 - `soulkit_server::trouble` keeps the last kinds of errors for such a report. The library notes its own there, and `trouble::note` those of a plugin.
 - `files::time_name` makes a time part of the name of a file: `20260131-235959`.

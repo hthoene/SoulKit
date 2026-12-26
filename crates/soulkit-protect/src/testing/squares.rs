@@ -143,6 +143,8 @@ impl Squares {
             | Action::PlaceVehicle
             | Action::PushVehicle
             | Action::HurtPlayer
+            | Action::BlowUpPlayer
+            | Action::PushWithMace
             | Action::HurtAnimal
             | Action::HurtTamed
             | Action::HurtVillager
@@ -160,11 +162,13 @@ impl Squares {
             | Action::LightPortal
             | Action::MoveItem
             | Action::TakeItem
+            | Action::CarryItem
             | Action::SoakUp
             | Action::Land
             | Action::BurstWind
             | Action::FlowWater
             | Action::FlowLava
+            | Action::JumpEgg
             | Action::GrowTree => match case.subject {
                 Subject::Player(player) if self.owners.get(&square) == Some(&player) => Ok(()),
                 Subject::Place(block) => reaches(block),
@@ -210,6 +214,7 @@ impl Squares {
             Action::PushBlock
             | Action::Explode(_)
             | Action::HurtByBlast(_)
+            | Action::PushByBlast(_)
             | Action::RollVehicle => reaches(case.from.unwrap_or(place)),
         }
     }

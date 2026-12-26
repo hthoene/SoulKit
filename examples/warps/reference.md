@@ -10,15 +10,15 @@ Everything the example offers.
 
 Agrees to what you were asked last.
 
-- Permission: `warps.use`
+- Permission: `warps.use`, by default for everybody
 
-### `/editwarp [warp] delay <seconds>`
+### `/editwarp [warp] delay <delay>`
 
 Sets how long it takes to travel to a warp.
 
 - Also: `/editwarp set delay`
 - `warp` – the name of a warp
-- `seconds` – a whole number from 0 to 60
+- `delay` – a length of time from 0 s to 1 min, in s, m, h, d, w or y
 - Permission: `warps.set`
 
 ### `/delwarp <warp>`
@@ -64,7 +64,7 @@ Makes the place where you stand a warp, or moves one there.
 Takes you to a warp, or to your favourite one.
 
 - `warp` – the name of a warp
-- Permission: `warps.use`
+- Permission: `warps.use`, by default for everybody
 - Only for players in the game
 
 ### `/warps [deed]`
@@ -72,7 +72,7 @@ Takes you to a warp, or to your favourite one.
 Lists all warps or the kinds of places other plugins add, or reads settings and texts again.
 
 - `deed` – one of: reload, kinds
-- Permission: `warps.use`
+- Permission: `warps.use`, by default for everybody
 
 ## Permissions
 
@@ -80,7 +80,7 @@ Lists all warps or the kinds of places other plugins add, or reads settings and 
 |---|---|---|
 | `warps.reload` | operators | Reading settings and texts again. |
 | `warps.set` | operators | `/editwarp delay`, `/delwarp`, `/editwarp favourite`, `/editwarp give`, `/editwarp invite`, `/setwarp` |
-| `warps.use` | operators | `/editwarp confirm`, `/warp`, `/warps` |
+| `warps.use` | everybody | `/editwarp confirm`, `/warp`, `/warps` |
 
 ## Settings
 
@@ -98,11 +98,20 @@ How players travel to a warp that does not say otherwise.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `delay-seconds` | `0` | Seconds between typing /warp and the teleport. |
+| `delay-seconds` | `0` | Seconds players have to stand still before they travel. |
 
 ### `[warps.<name>]`
 
-A section for each warp that differs from [defaults], such as [warps.home]. `/editwarp home delay 3` writes one.
+A section for each warp that differs from [defaults], such as [warps.home]. `/editwarp home delay 3s` writes one.
+
+### `[messages]`
+
+Messages to players.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `prefix` | `"Warps"` | The name in front of messages to players; its colours are in the section "colors". Or a whole beginning with colours of its own, such as "\<gold>Name\</gold> \<gray>:". "": none. |
+| `default-language` | `"en_us"` | What players read whose own language has no texts, as its file is called: "de". |
 
 ### `[api]`
 

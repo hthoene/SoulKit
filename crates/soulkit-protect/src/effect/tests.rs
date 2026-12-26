@@ -244,6 +244,25 @@ fn the_normal_game_mode_changes_behind_an_effect() {
 }
 
 #[test]
+fn whether_somebody_flies_normally_changes_behind_an_effect() {
+    let game = Game::new();
+    let hears = |may| game.plugins[0].hear(Word::FlightBase(may), &Seen(&game, 0));
+    let wants = |flight| {
+        let wants = Wants {
+            flight,
+            ..Wants::default()
+        };
+        game.wants(0, &wants);
+        game.flies.get()
+    };
+    assert!(!hears(true), "nothing holds");
+    assert!(!wants(Some(false)));
+    assert!(hears(true));
+    assert!(!game.flies.get());
+    assert!(wants(None));
+}
+
+#[test]
 fn time_goes_back_only_when_nobody_wants_another() {
     let game = Game::new();
     let time = |plugin, time| {

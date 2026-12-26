@@ -393,6 +393,32 @@ impl Texts {
         self.filled_in(message).render(&pattern)
     }
 
+    /// The message without colours for whoever a page of a [panel](crate::panel) is answered for at
+    /// this moment, on this thread: in their language if the plugin has it, and as
+    /// [`plain`](Self::plain) otherwise. For everything a page answers that people read, such as why
+    /// something is refused.
+    pub fn for_panel(&self, message: &Message) -> String {
+        match crate::panel::language() {
+            Some(language) => self.spoken_in(message, &language),
+            None => self.plain(message),
+        }
+    }
+
+    fn spoken_in(&self, message: &Message, locale: &str) -> String {
+        let files = self.files();
+        let reader = Reader {
+            player: None,
+            palette: Palette::default(),
+            spoken: OnceCell::from(self.fillers.speak(locale, &files)),
+        };
+        let mut component = self.whole(message, &reader);
+        rendered::finish(&mut component, &|key| {
+            let own = files.pattern(key, locale);
+            own.or_else(|| files.pattern(key, ENGLISH))
+        });
+        rendered::words(&component)
+    }
+
     /// The message with all its markup read, English patterns in place of keys and the values of
     /// their fillers as arguments.
     fn filled_in(&self, message: &Message) -> Message {
@@ -541,6 +567,14 @@ impl Texts {
         self.fillers
             .change(self.by_present_keys(changed), is_own, &self.files())
     }
+}
+
+/// The pattern of a key in this language, or in the one that stands in for missing ones; `None` if
+/// that is English.
+pub(crate) fn pattern_in(key: &str, locale: &str) -> Option<String> {
+    let own = translations::pattern(key, locale).ok()?;
+    let english = translations::pattern(key, ENGLISH).ok();
+    (Some(&own) != english.as_ref()).then_some(own)
 }
 
 /// The language files of a plugin, as the server has them.

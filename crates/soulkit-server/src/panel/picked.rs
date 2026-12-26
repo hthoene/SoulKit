@@ -3,10 +3,13 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use soulkit::message::Message;
 use soulkit_api::panel::{Each, Limits, Press};
 use soulkit_api::{Fields, Reason, Refused, Version};
 
+use super::speech::{no, no_object};
 use super::step::{Rules, held};
+use super::values::changed;
 use super::{Asker, Did, No};
 
 pub(super) type Run<O> = Box<dyn Fn(&mut Picked<'_, O>) -> Result<Did, No> + Send + Sync>;
@@ -48,9 +51,12 @@ impl<'a, O: Fields + Clone> Picked<'a, O> {
         }
         let most = Limits::new().most().changes;
         if chosen.len() > most {
-            let text = format!("a request has at most {most} objects");
             let most = u32::try_from(most).unwrap_or(u32::MAX);
-            return Err(Refused::new(Reason::Limit, text).with("limit", most));
+            return Err(no(
+                Reason::Limit,
+                &Message::new("common.panel.most-objects").arg(most),
+            )
+            .with("limit", most));
         }
         let names: BTreeSet<_> = chosen.iter().map(|one| &*one.object).collect();
         if names.len() < chosen.len() {
@@ -88,13 +94,12 @@ impl<'a, O: Fields + Clone> Picked<'a, O> {
             let name = &chosen.object;
             let object = now(name).filter(|_| !self.hidden.contains(name));
             let Some(object) = object else {
-                *each = Each::refused(&**name, Refused::not_found(&format!("object {name}")));
+                *each = Each::refused(&**name, no_object(name));
                 continue;
             };
             let version = self.rules.whole(&held(object.clone()));
             if version != chosen.version {
-                let text = "somebody else has changed this meanwhile";
-                *each = Each::refused(&**name, Refused::new(Reason::Conflict, text));
+                *each = Each::refused(&**name, changed());
                 each.version = Some(version);
                 continue;
             }

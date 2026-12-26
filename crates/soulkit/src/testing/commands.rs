@@ -559,7 +559,9 @@ fn check_presets<A: App, R>(commands: Commands<A, R>) {
 fn check_texts<A: App, R>(commands: Commands<A, R>, english: &English, source: &Path) {
     let whole = |key| Form::split(key).map_or(key, |(key, _)| key);
     let texts = english.texts.keys().map(String::as_str);
-    let texts: BTreeSet<&str> = texts.map(whole).collect();
+    let is_named =
+        |key: &&str| !key.starts_with(texts::PAGES) || !key[texts::PAGES.len()..].starts_with('.');
+    let texts: BTreeSet<&str> = texts.filter(is_named).map(whole).collect();
     let areas = texts.iter().filter_map(|key| key.split('.').next());
     let mut used = keys_in_code(source, &areas.collect());
     used.retain(|key| !texts::is_own(key));

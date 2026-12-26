@@ -4,12 +4,14 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
+use soulkit::message::Message;
 use soulkit_api::panel::{At, Block, Change, Changed, Kind, Mark, PageInfo, Verb};
 use soulkit_api::{Fields, Reason, Refused, Unknown, Version};
 use soulshale_plugin::calls::Data;
 
 use super::earlier::{Earlier, Planned};
-use super::values::{Shared, Wrongs};
+use super::speech::{no, no_object, told};
+use super::values::{Shared, Wrongs, changed};
 use super::{Asker, How};
 use soulkit::config::Section;
 
@@ -235,8 +237,7 @@ impl<O: Fields + Clone + Send + Sync + 'static> Step<O> {
                 let is_same =
                     |one: &Ready<O>| now(&one.name).map(held) == one.before.clone().map(held);
                 if !back.iter().all(is_same) {
-                    let text = "somebody else has changed this meanwhile";
-                    return Err(Refused::new(Reason::Conflict, text));
+                    return Err(changed());
                 }
                 (back.clone(), Vec::new())
             }
@@ -347,7 +348,10 @@ impl<O: Fields + Clone> Work<'_, O> {
             let object = self.objects.get_mut(name);
             let object = object.ok_or_else(|| Refused::not_found("object"))?;
             if object.now.is_some() {
-                let refused = Refused::new(Reason::Exists, format!("there is a {name} already"));
+                let refused = no(
+                    Reason::Exists,
+                    &Message::new("common.panel.exists").arg(name),
+                );
                 return Err(refused.at_places(vec![At::new(index)]));
             }
             (object.now, object.change) = (Some(values.clone()), index);
@@ -387,7 +391,7 @@ impl<O: Fields + Clone> Work<'_, O> {
             .objects
             .get_mut(name)
             .filter(|object| object.now.is_some());
-        object.ok_or_else(|| Refused::not_found(&format!("object {name}")))
+        object.ok_or_else(|| no_object(name))
     }
 
     /// Whether a value may be set to this one.
@@ -395,9 +399,11 @@ impl<O: Fields + Clone> Work<'_, O> {
         let checked = match self.rules.fields.get(path) {
             None => Err("there is no such value".to_owned()),
             Some(block) if block.power() == Mark::Locked => {
-                Err("it cannot be changed here".to_owned())
+                Err(told(&Message::new("common.panel.locked")))
             }
-            Some(block) => block.check_own(value).map_err(|wrong| wrong.to_string()),
+            Some(block) => block
+                .check_own(value)
+                .map_err(|wrong| told(&wrong.message())),
         };
         if let Err(text) = checked {
             self.wrongs.invalid(At::new(index).path(path).text(text));
@@ -435,7 +441,8 @@ impl<O: Fields + Clone> Work<'_, O> {
                 None if block.is_some_and(Block::is_optional) => {}
                 None => {
                     let at = At::new(index).path(path);
-                    self.wrongs.invalid(at.text("it is always there"));
+                    self.wrongs
+                        .invalid(at.text(told(&Message::new("common.panel.always-there"))));
                 }
             }
             let old = match value {

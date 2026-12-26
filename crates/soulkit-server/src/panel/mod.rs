@@ -79,6 +79,7 @@ mod picked;
 mod requests;
 mod sections;
 mod settings;
+mod speech;
 mod step;
 mod table;
 #[cfg(test)]
@@ -94,6 +95,8 @@ pub use pages::Pages;
 pub use picked::Picked;
 pub use sections::Sections;
 pub use settings::Settings;
+pub(crate) use speech::language;
+pub use speech::told;
 pub use step::{Ready, Step};
 pub use table::{Beside, Objects, Table};
 
@@ -202,8 +205,8 @@ impl Panel {
         self
     }
 
-    /// Writes messages as text, for rules of the plugin's own whose texts are its own:
-    /// `texts.plain(message)`. Without it only the texts of `SoulKit` are known.
+    /// Writes messages as text for whoever asks: `texts.for_panel(message)`. Without it only the
+    /// English texts of `SoulKit` are known.
     pub fn words(mut self, words: impl Fn(&Message) -> String + Send + Sync + 'static) -> Self {
         self.plugin.words = Some(Box::new(words));
         self

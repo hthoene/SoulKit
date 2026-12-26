@@ -3,7 +3,10 @@
 use std::cell::Cell;
 use std::io::{self, Read};
 
+use soulkit::message::Message;
 use soulkit_api::{Reason, Refused};
+
+use super::super::speech::{no, told};
 
 /// How much a packed file may turn into. A small one can become endless, so whoever unpacks counts:
 /// bytes with [`read`](Self::read), what is in an archive with [`entry`](Self::entry), and what lies
@@ -61,7 +64,8 @@ impl Bounds {
     /// There is one more entry.
     pub fn entry(&self) -> Result<(), Refused> {
         let left = self.entries.get().checked_sub(1);
-        self.entries.set(left.ok_or_else(|| too("many entries"))?);
+        self.entries
+            .set(left.ok_or_else(|| too("common.panel.file.many-entries"))?);
         Ok(())
     }
 
@@ -70,7 +74,7 @@ impl Bounds {
         let left = self.depth.get();
         let below = left
             .checked_sub(1)
-            .ok_or_else(|| too("much in each other"))?;
+            .ok_or_else(|| too("common.panel.file.too-deep"))?;
         self.depth.set(below);
         let seen = look();
         self.depth.set(left);
@@ -78,8 +82,8 @@ impl Bounds {
     }
 }
 
-fn too(what: &str) -> Refused {
-    Refused::new(Reason::Limit, format!("the file holds too {what}"))
+fn too(key: &'static str) -> Refused {
+    no(Reason::Limit, &Message::new(key))
 }
 
 /// Something that is read within [`Bounds`].
@@ -94,9 +98,11 @@ impl<R: Read> Read for Bounded<'_, R> {
         let count = self.unpacks.read(buffer)?;
         let bytes = u64::try_from(count).unwrap_or(u64::MAX);
         let left = self.bounds.bytes.get().checked_sub(bytes);
-        self.bounds
-            .bytes
-            .set(left.ok_or_else(|| io::Error::other("it is too long once it is unpacked"))?);
+        self.bounds.bytes.set(
+            left.ok_or_else(|| {
+                io::Error::other(told(&Message::new("common.panel.file.too-long")))
+            })?,
+        );
         Ok(count)
     }
 }

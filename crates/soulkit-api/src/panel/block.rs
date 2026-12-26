@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use soulkit::message::Message;
+use soulkit::texts;
 use soulshale_plugin::calls::Data;
 
 use super::shape::ELSE;
@@ -742,6 +744,12 @@ impl Block {
     /// Of a block that takes files: whether it takes one with this name and size, as far as can be
     /// said before anybody has seen what is in it. The answer is a sentence for people.
     pub fn takes(&self, name: &str, bytes: u64) -> Result<(), String> {
+        self.check_file(name, bytes)
+            .map_err(|why| why.render(&|key| texts::own(key).map(str::to_owned)))
+    }
+
+    /// The same with a message, which has translations.
+    pub fn check_file(&self, name: &str, bytes: u64) -> Result<(), Message> {
         let kinds: Vec<String> = self.get(KINDS_OF_FILES).unwrap_or_default();
         let name = name.to_ascii_lowercase();
         let has = |kind: &String| {
@@ -749,13 +757,16 @@ impl Block {
             before.is_some_and(|before| before.len() > 1 && before.ends_with('.'))
         };
         if !kinds.iter().any(has) {
-            return Err(format!("only files of these kinds: {}", kinds.join(", ")));
+            return Err(Message::new("common.panel.file.kinds").arg(kinds.join(", ")));
         }
         if bytes == 0 {
-            return Err("the file is empty".to_owned());
+            return Err(Message::new("common.panel.file.empty"));
         }
         match self.get::<u64>(MOST).unwrap_or(0) {
-            most if bytes > most => Err(format!("the file has {bytes} bytes, at most {most}")),
+            most if bytes > most => {
+                let message = Message::new("common.panel.file.too-large").arg(bytes.to_string());
+                Err(message.arg(most.to_string()))
+            }
             _ => Ok(()),
         }
     }

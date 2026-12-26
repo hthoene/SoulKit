@@ -21,6 +21,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
   - `Texts::rendered` gives a finished text for names and descriptions of items, which the server does not translate.
   - `lang/<language>.json` of a package has the same colours and commands to click as English. Until now only the texts an operator had changed did.
   - `testing::check_languages` checks all translations of a plugin.
+  - **Pages of a panel in several languages:** a page answers in the language of the hint `_language`. `Pages::check_texts` in a test writes what the pages say of themselves into `lang/pages/en_us.json`, translations stand beside it, and the code stays as it is. `Texts::for_panel` does it for refusals, questions and results; plugins hand it to `Panel::words` in place of `plain`, and `panel::told` gives a message in the language of whoever asks. The refusals of SoulKit itself are messages under `common.panel.`, `Wrong::message` and `Block::check_file` give them. [How](docs/panel.md#in-rust), and [what the interface says of it](docs/panel.md#languages).
   - The library speaks **German**. [docs/translating.md](docs/translating.md) says how to add a language, and which German word stands for which term.
   - Texts of an operator go on counting when a text gets forms. Those that cannot be filled in are named, and the original holds.
   - `Till::shown` names items in the player's language.

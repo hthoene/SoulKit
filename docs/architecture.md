@@ -737,8 +737,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.7.0" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.7.0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
@@ -1413,12 +1413,12 @@ None stops the work.
 |---|---|---|
 | **1** `soulshale.interop`, `has_handlers`, `may_area` | **there** since beta.39, which brings WASM layer 0.1.4 and Open Bukkit Layer 0.1.54 along | none |
 | **2** SDK on crates.io | `soulshale-plugin` 1.0.1, `soulshale-keys` an empty placeholder, the WASM guest missing | SDK 2, ABI, keys and guest with each release |
-| **3** One right for a whole plugin | **there** in the layer after 0.1.4: `plugins.call.soulguard:read` allows only the API of this name. Nothing of ours is divided into several yet | none |
+| **3** One right for a whole plugin | **there** since WASM layer 0.1.5: `plugins.call.soulguard:read` allows only the API of this name. Nothing of ours is divided into several yet | none |
 | **4** Costs between two WASM plugins | "not measured" | measure them |
 | **5** Comparing values | **there** since SDK 2.1.0: `Uuid`, `BlockPos` and `WorldHandle` have `==` and a hash | none |
 | **6** Names known only at run time | **there** since SDK 2.1.0: `PluginApi::named`. `Extensions` still leaks the name of each plugin that adds something once | none |
 | **7** The plugin's own id | **there** since SDK 2.1.0: `plugin_id` (`soulshale.lifecycle` 1.2), not yet in the WASM layer. `extend` still takes the id | none |
-| **8** Calls in `enable` | **there** for WASM plugins as well since the layer after 0.1.4 (`soulshale.hosting` 1.6) | none |
+| **8** Calls in `enable` | **there** for WASM plugins as well since layer 0.1.5 (`soulshale.hosting` 1.6) | none |
 | **9** Events with raw data | **there** since SDK 2.1.0: `Ctx::publish_raw` and `On::genuine`. `LineEvent` still uses the raw function, with the number of the event it already has | none |
 
 ### 13.15 Order of the work

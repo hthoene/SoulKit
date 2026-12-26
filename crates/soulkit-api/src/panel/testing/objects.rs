@@ -4,7 +4,8 @@ use soulshale_plugin::calls::Data;
 
 use super::{Found, Place, Trial, check_values, with_unknown};
 use crate::panel::{
-    Change, Column, JUMP, List, PageInfo, PageText, Read, Row, Rows, Sequence, Sort, Verb, Where,
+    Change, Column, JUMP, List, Origin, PageInfo, PageText, Read, Row, Rows, Sequence, Sort, Verb,
+    Where,
 };
 use crate::refused::Reason;
 use crate::value::{Shown, Value};
@@ -241,7 +242,9 @@ impl Objects<'_, '_> {
                 let read = trial.reader().read_all(page, Some(first));
                 let read = read.map_err(|why| format!("read: {why}"))?;
                 let fields = self.text.values();
-                let values = read.values.into_iter().filter(|(path, _)| {
+                let own = read.values.into_iter();
+                let own = own.filter(|(_, now)| now.from != Some(Origin::Above));
+                let values = own.filter(|(path, _)| {
                     fields
                         .get(path)
                         .is_some_and(|block| block.can_be_changed(|_| false))

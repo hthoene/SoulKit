@@ -151,7 +151,7 @@ impl<S: Section> Settings<S> {
 }
 
 /// All settings with their whole keys.
-fn keys(parts: &[Part]) -> Vec<(String, Entry)> {
+pub(super) fn keys(parts: &[Part]) -> Vec<(String, Entry)> {
     let of = |part: &Part| -> Vec<_> {
         let entries = part.entries.iter();
         entries
@@ -223,7 +223,7 @@ fn data(plain: Plain) -> Option<Data> {
 }
 
 /// A value of the file as the page has it. What only its rule knows stays as it stands there.
-fn from_toml(shape: &config::Shape, toml: &str) -> Data {
+pub(super) fn from_toml(shape: &config::Shape, toml: &str) -> Data {
     let known = if is_checked(shape) {
         None
     } else {
@@ -247,7 +247,7 @@ fn plain(value: &Data) -> Option<Plain> {
     })
 }
 
-fn to_toml(shape: &config::Shape, value: &Data) -> Option<String> {
+pub(super) fn to_toml(shape: &config::Shape, value: &Data) -> Option<String> {
     match value {
         // As it was sent, and so that no value can be more than one.
         Data::Text(toml) if is_checked(shape) => Some(toml.clone()),
@@ -255,38 +255,47 @@ fn to_toml(shape: &config::Shape, value: &Data) -> Option<String> {
     }
 }
 
+/// What a setting says of itself, without its default.
+pub(super) fn block(key: &str, entry: &Entry) -> Block {
+    let marks = &entry.marks;
+    let name = marks
+        .title
+        .map_or_else(|| title(&entry.name), str::to_owned);
+    let shape = if is_checked(&entry.shape) {
+        Shape::checked()
+    } else {
+        shape(&entry.shape)
+    };
+    let mut block = Block::field(key, name, shape).help(help(entry.about));
+    // Without one it stays without one, and counts as power.
+    block = match marks.mark {
+        Some(config::Mark::Normal) => block.mark(Mark::Normal),
+        Some(config::Mark::Careful) => block.mark(Mark::Careful),
+        Some(config::Mark::Private) => block.mark(Mark::Private),
+        Some(config::Mark::Locked) => block.mark(Mark::Locked),
+        _ => block,
+    };
+    if let Some(unit) = marks.unit {
+        block = block.unit(unit);
+    }
+    if let Some(none) = entry.none() {
+        block = block.none(from_toml(&entry.shape, none));
+    }
+    if let Some(counts) = counts(entry) {
+        block = block.counts(counts);
+    }
+    if marks.is_secret {
+        block = block.secret();
+    }
+    block
+}
+
 impl<S: Section> SettingsPage<S> {
     fn block(&self, key: &str, entry: &Entry) -> Block {
-        let marks = &entry.marks;
-        let name = marks
-            .title
-            .map_or_else(|| title(&entry.name), str::to_owned);
-        let shape = if is_checked(&entry.shape) {
-            Shape::checked()
-        } else {
-            shape(&entry.shape)
-        };
-        let mut block = Block::field(key, name, shape).help(help(entry.about));
-        // Without one it stays without one, and counts as power.
-        block = match marks.mark {
-            Some(config::Mark::Normal) => block.mark(Mark::Normal),
-            Some(config::Mark::Careful) => block.mark(Mark::Careful),
-            Some(config::Mark::Private) => block.mark(Mark::Private),
-            Some(config::Mark::Locked) => block.mark(Mark::Locked),
-            _ => block,
-        };
-        if let Some(unit) = marks.unit {
-            block = block.unit(unit);
-        }
-        if let Some(none) = entry.none() {
-            block = block.none(from_toml(&entry.shape, none));
-        }
-        if let Some(counts) = counts(entry) {
-            block = block.counts(counts);
-        }
-        if marks.is_secret {
-            block = block.secret();
-        } else if let Some(default) = self.defaults.get(key) {
+        let mut block = block(key, entry);
+        if !entry.marks.is_secret
+            && let Some(default) = self.defaults.get(key)
+        {
             block = block.default(from_toml(&entry.shape, default));
         }
         let custom = self.custom.iter().filter(|(of, _)| of == key);

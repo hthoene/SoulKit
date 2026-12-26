@@ -40,6 +40,10 @@ request page page: a text, always
 answer page blocks: a list, each a block, always
 answer page object: a list, each a block, optional
 answer page removal: a text, optional
+answer page making: fields, optional
+answer page making.title: a text, optional
+answer page making.help: a text, optional
+answer page making.options: a text, optional
 answer page gone: fields with names of any kind, each a text, optional, then { }
 function read: restricted
 request read page: a text, always
@@ -269,6 +273,7 @@ block field none: a value, optional
 block field none-title: a text, optional
 block field secret: `true` or `false`, optional
 block field optional: `true` or `false`, optional
+block field above-title: a text, optional
 block field options: `true` or `false`, optional
 block long-text
 block long-text path: a path, always
@@ -280,6 +285,7 @@ block long-text none: a value, optional
 block long-text none-title: a text, optional
 block long-text secret: `true` or `false`, optional
 block long-text optional: `true` or `false`, optional
+block long-text above-title: a text, optional
 block long-text options: `true` or `false`, optional
 block code
 block code path: a path, always
@@ -291,6 +297,7 @@ block code none: a value, optional
 block code none-title: a text, optional
 block code secret: `true` or `false`, optional
 block code optional: `true` or `false`, optional
+block code above-title: a text, optional
 block code options: `true` or `false`, optional
 block slider
 block slider path: a path, always
@@ -302,6 +309,7 @@ block slider none: a value, optional
 block slider none-title: a text, optional
 block slider secret: `true` or `false`, optional
 block slider optional: `true` or `false`, optional
+block slider above-title: a text, optional
 block slider options: `true` or `false`, optional
 block three-way
 block three-way path: a path, always
@@ -313,6 +321,7 @@ block three-way none: a value, optional
 block three-way none-title: a text, optional
 block three-way secret: `true` or `false`, optional
 block three-way optional: `true` or `false`, optional
+block three-way above-title: a text, optional
 block three-way options: `true` or `false`, optional
 block table
 block table columns: a list of columns, always

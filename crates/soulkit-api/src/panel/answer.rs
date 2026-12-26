@@ -23,7 +23,7 @@ crate::words! {
     pub enum Origin {
         /// Nobody has set it.
         Default = "default",
-        /// It is as in what this falls back on.
+        /// It is as in what this falls back on, and not there itself: its version is `none`.
         Above = "above",
     }
 }
@@ -86,6 +86,15 @@ impl Stamped {
             text: None,
             set: None,
             long: None,
+        }
+    }
+
+    /// A value that is not there itself, but as in what this falls back on.
+    pub fn above(value: impl Into<Data>) -> Self {
+        Self {
+            value: Some(value.into()),
+            from: Some(Origin::Above),
+            ..Self::missing()
         }
     }
 

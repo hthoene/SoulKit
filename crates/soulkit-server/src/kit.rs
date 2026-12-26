@@ -14,8 +14,8 @@ use soulkit::command::run::{self, Outcome};
 use soulkit::command::spec::{Familiar, Slashes, all, name_also, roots};
 use soulkit::command::suggest::{Suggestions, suggest_in};
 use soulkit::command::{
-    About, App, Caller, Command, Commands, Group, OnlinePlayer, Sender, caller::View,
-    caller::WorldName,
+    About, App, Caller, Command, Commands, Group, OnlinePlayer, Sender, caller::NoSelection,
+    caller::View, caller::WorldName,
 };
 use soulkit::files::Problem;
 use soulkit::message::{Message, Tone};
@@ -469,6 +469,10 @@ impl<A: App> Caller<A> for Ask<'_, A> {
 
     fn player(&self, name: &str) -> Option<OnlinePlayer> {
         who::find(name)
+    }
+
+    fn select(&self, selector: &str) -> std::result::Result<Vec<OnlinePlayer>, NoSelection> {
+        self.who.select(selector)
     }
 
     fn find_player(&self, name: &str) -> std::result::Result<KnownPlayer, NoPlayer> {

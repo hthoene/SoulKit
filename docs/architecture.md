@@ -332,7 +332,7 @@ pub enum Outcome<A: App> {
 pub enum Failure { Typed(Fault), Refused(Message), Confirm(Box<Question>) }
 ```
 
-- **`Caller<A>`** is the sender as commands see it: `sender`, `may`, `position`, `view`, `world`, `worlds`, `players`, `own`, `about` (version, build, server), `reload_texts`, `is_refused` (whether another plugin stops what is about to happen). It is one trait because tests need a second implementation.
+- **`Caller<A>`** is the sender as commands see it: `sender`, `may`, `position`, `view`, `world`, `worlds`, `players`, `select` (whom a selector stands for), `own`, `about` (version, build, server), `reload_texts`, `is_refused` (whether another plugin stops what is about to happen). It is one trait because tests need a second implementation.
 - **`Call<A>`** adds what has an error message of its own: `player()?`, `position()?`, `world(named)?` (the world named by a flag, else the sender's, else "name a world"), and hands on `own()`.
 - **Permissions** are asked before a line is read. With `asks_itself()` the command does so later, and its node only stands in help and reference. Operators have them by default, everybody those of a command with `for_everybody()`.
 - **Mistakes** carry the place in the line and a key, never a finished sentence.

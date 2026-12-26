@@ -9,7 +9,7 @@ use std::sync::{Mutex, PoisonError};
 use super::Rng;
 use crate::command::App;
 use crate::command::args::{Flag, Reader, Role};
-use crate::command::caller::{About, Caller, OnlinePlayer, Sender, View, WorldName};
+use crate::command::caller::{About, Caller, NoSelection, OnlinePlayer, Sender, View, WorldName};
 use crate::command::confirm::Asked;
 use crate::command::players::{KnownPlayer, NoPlayer};
 use crate::command::run::{Outcome, run, run_alone, run_in, suggest};
@@ -39,6 +39,8 @@ pub struct Somebody<A: App> {
     pub others: Vec<OnlinePlayer>,
     /// Who is not in the game, but known by name.
     pub absent: Vec<OnlinePlayer>,
+    /// Whom selectors stand for, by their text. Any other is [`NoSelection::NotHere`].
+    pub selectors: BTreeMap<String, Result<Vec<OnlinePlayer>, NoSelection>>,
     /// What a command of theirs has asked, themselves or another player.
     pub question: Question<A>,
     /// What reading the changed texts again finds wrong.
@@ -117,6 +119,7 @@ impl<A: App> Somebody<A> {
                 id: 3,
                 name: "Cleo".to_owned(),
             }],
+            selectors: BTreeMap::new(),
             question: Question(Mutex::new(None)),
             text_problems: Vec::new(),
             plugins: Plugins::default(),
@@ -187,6 +190,11 @@ impl<A: App> Caller<A> for Somebody<A> {
             _ => None,
         };
         anna.into_iter().chain(self.others.clone()).collect()
+    }
+
+    fn select(&self, selector: &str) -> Result<Vec<OnlinePlayer>, NoSelection> {
+        let known = self.selectors.get(selector).cloned();
+        known.unwrap_or(Err(NoSelection::NotHere))
     }
 
     fn find_player(&self, name: &str) -> Result<KnownPlayer, NoPlayer> {

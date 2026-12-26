@@ -14,7 +14,7 @@
 //! }
 //! ```
 
-use soulkit::command::caller::{About, View};
+use soulkit::command::caller::{About, NoSelection, View};
 use soulkit::command::players::{KnownPlayer, NoPlayer};
 use soulkit::command::{OnlinePlayer, Sender};
 use soulkit::pos::BlockPos;
@@ -91,6 +91,23 @@ impl<'a> Who<'a> {
             yaw: at.yaw,
             pitch: at.pitch,
         })
+    }
+
+    /// The players in the game that one selector stands for, as
+    /// [`Caller::select`](soulkit::command::Caller::select) says.
+    pub fn select(&self, selector: &str) -> Result<Vec<OnlinePlayer>, NoSelection> {
+        let ctx = self.ctx.ok_or(NoSelection::NotHere)?;
+        let found = ctx
+            .select_players(selector)
+            .map_err(|why| match why.code() {
+                ErrorCode::Denied => NoSelection::Denied,
+                ErrorCode::WrongPhase | ErrorCode::Unsupported => NoSelection::NotHere,
+                _ => NoSelection::Unreadable(
+                    why.message().map_or_else(|| why.to_string(), str::to_owned),
+                ),
+            })?;
+        let players = found.into_iter().map(Player::new);
+        Ok(players.filter_map(named).collect())
     }
 
     fn place(&self) -> Option<(WorldHandle, BlockPos)> {

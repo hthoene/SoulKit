@@ -126,6 +126,45 @@ impl Description {
 }
 
 crate::record! {
+    /// What a new object of a page begins with: its name.
+    #[non_exhaustive]
+    pub struct Making {
+        /// What the name is called, such as `World`.
+        title: Option<String>,
+        /// What it may be.
+        help: Option<String>,
+        /// A value of the objects whose proposals are the names there can be, by its path. It may be
+        /// one that cannot be changed.
+        options: Option<String>,
+    }
+}
+
+impl Making {
+    /// Says what the name may be.
+    pub fn new(help: impl Into<String>) -> Self {
+        Self {
+            title: None,
+            help: Some(help.into()),
+            options: None,
+        }
+    }
+
+    /// Calls the name something else than a name.
+    #[must_use]
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// Names come from the proposals for this value.
+    #[must_use]
+    pub fn options(mut self, path: impl Into<String>) -> Self {
+        self.options = Some(path.into());
+        self
+    }
+}
+
+crate::record! {
     /// The answer of `page`.
     #[non_exhaustive]
     pub struct PageText {
@@ -135,6 +174,8 @@ crate::record! {
         object: Option<Vec<Block>>,
         /// On a page with objects: what it means to remove one.
         removal: Option<String>,
+        /// On a page with objects: what somebody has to know who makes one.
+        making: Option<Making>,
         /// The page before without one of its values: its path, and why it is gone.
         gone: BTreeMap<String, String> = BTreeMap::new(),
     }
@@ -147,6 +188,7 @@ impl PageText {
             blocks,
             object: None,
             removal: None,
+            making: None,
             gone: BTreeMap::new(),
         }
     }

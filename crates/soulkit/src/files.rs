@@ -258,11 +258,16 @@ fn mark(content: &[u8]) -> u64 {
 /// Puts a damaged file aside, so that a new one can take its place and nothing is lost. Answers
 /// where it is now. Files put aside earlier stay.
 pub fn put_aside(path: &Path) -> io::Result<PathBuf> {
-    let mut to = beside(path, ".damaged");
+    aside(path, "damaged")
+}
+
+/// The same with another word behind the name.
+pub(crate) fn aside(path: &Path, word: &str) -> io::Result<PathBuf> {
+    let mut to = beside(path, &format!(".{word}"));
     let mut number = 1;
     while to.try_exists()? {
         number += 1;
-        to = beside(path, &format!(".damaged-{number}"));
+        to = beside(path, &format!(".{word}-{number}"));
     }
     fs::rename(path, &to)?;
     Ok(to)

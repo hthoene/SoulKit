@@ -53,7 +53,7 @@ pub use answer::{
     State, Values, Would,
 };
 pub use block::{Address, Block, Column, Noun, Sequence, When};
-pub use page::{Description, Holds, PageInfo, PageText, Verb, verify, verify_page};
+pub use page::{Description, Holds, Making, PageInfo, PageText, Verb, verify, verify_page};
 pub use reader::Reader;
 pub use request::{
     Apply, Asked, Asks, Change, Check, Limits, List, Most, Options, Order, PageAsk, Person, Press,

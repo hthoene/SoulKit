@@ -6,6 +6,7 @@
 //! | [`Panel`] | the pages of a plugin, tied together |
 //! | [`Settings`] | a page made of a [`settings!`](soulkit::settings) |
 //! | [`Table`], [`Objects`], [`Step`] | a page with things that come and go |
+//! | [`OwnValues`] | settings that fall back on others, as such things |
 //! | [`Pages`] | what is offered to other plugins, and to a test |
 //!
 //! Versions, conflicts, all or nothing, repeated requests, secrets, "saved" only once it is on the
@@ -65,6 +66,7 @@ use crate::soon::Pass;
 
 mod earlier;
 mod find;
+mod own;
 mod pages;
 mod requests;
 mod settings;
@@ -75,10 +77,11 @@ mod tests;
 mod values;
 
 pub use find::{Ask, Found};
+pub use own::OwnValues;
 pub use pages::Pages;
 pub use settings::Settings;
 pub use step::{Ready, Step};
-pub use table::{Objects, Table};
+pub use table::{Beside, Objects, Table};
 
 use earlier::Earlier;
 use values::Shared;
@@ -246,6 +249,10 @@ trait Page: Send + Sync {
     fn has(&self, function: &str) -> bool;
     /// Whether changing it does. Then that never happens on a tick.
     fn touches_files(&self) -> bool;
+    /// Whether looking at it does, and it knows no way without. Then nobody can on a tick.
+    fn only_from_files(&self) -> bool {
+        false
+    }
     fn read(&self, read: &Read, how: How<'_>) -> Result<Values, Refused>;
     /// At most `most` rows.
     fn list(&self, list: List, most: usize, who: &Asker) -> Result<Rows, Refused>;

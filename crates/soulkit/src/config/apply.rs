@@ -270,7 +270,7 @@ impl<S: Section> Current<S> {
 }
 
 /// All settings with their whole keys.
-fn entries<S: Section>(settings: &S) -> Vec<(String, Entry)> {
+pub(super) fn entries<S: Section>(settings: &S) -> Vec<(String, Entry)> {
     let of = |part: Part| {
         let keys: Vec<_> = part.entries.iter().map(|entry| part.key(entry)).collect();
         keys.into_iter().zip(part.entries)
@@ -279,7 +279,11 @@ fn entries<S: Section>(settings: &S) -> Vec<(String, Entry)> {
 }
 
 /// The settings with other values, or what is wrong with these.
-fn with<S: Section>(base: &S, name: &str, wanted: &[(String, String)]) -> Result<S, Vec<Problem>> {
+pub(super) fn with<S: Section>(
+    base: &S,
+    name: &str,
+    wanted: &[(String, String)],
+) -> Result<S, Vec<Problem>> {
     let wrong = |key: &str, what: Message| {
         let mut problem = Problem::of(name, what);
         key.clone_into(&mut problem.key);

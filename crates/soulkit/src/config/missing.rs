@@ -100,6 +100,39 @@ pub(super) fn changed(text: &str, from: &[Part], to: &[Part]) -> Option<Changed>
     Some(Changed { text: result, left })
 }
 
+/// The file without these settings and the comments the shipped file has above them. What it has no
+/// line of its own for stays. `None` if it is no TOML.
+pub(super) fn without(text: &str, keys: &BTreeSet<&String>, shipped: &[Part]) -> Option<String> {
+    let mut new = text.to_owned();
+    // From the end, so that the places of the others stay.
+    for leaf in leaves(text)?.iter().rev() {
+        let Some(key) = keys.iter().find(|key| is_within(&leaf.key, key)) else {
+            continue;
+        };
+        let line = |at: usize| text[..at].rfind('\n').map_or(0, |end| end + 1);
+        let mut start = line(leaf.start);
+        let end = text[leaf.end..].find('\n');
+        let end = end.map_or(text.len(), |end| leaf.end + end + 1);
+        let entry = shipped.iter().find_map(|part| {
+            let mut entries = part.entries.iter();
+            entries.find(|entry| part.key(entry) == **key)
+        });
+        let mut comment = String::new();
+        if let Some(entry) = entry {
+            entry.comment(&mut comment);
+        }
+        for shipped in comment.lines().rev() {
+            let above = line(start.saturating_sub(1));
+            if start == 0 || text[above..start].trim() != shipped.trim() {
+                break;
+            }
+            start = above;
+        }
+        new.replace_range(start..end, "");
+    }
+    Some(new)
+}
+
 /// All values of a file as they stand there, by their whole keys. `None` if it is no TOML.
 pub(super) fn values(text: &str) -> Option<BTreeMap<String, String>> {
     let leaves = leaves(text)?

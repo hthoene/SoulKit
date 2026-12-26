@@ -167,8 +167,8 @@ impl Objects for Animals {
         Ok(())
     }
 
-    fn saving(&self) -> &Soon {
-        &self.saving
+    fn saving(&self) -> Option<&Soon> {
+        Some(&self.saving)
     }
 
     fn title(&self, name: &str, _: &Animal) -> Option<String> {
@@ -410,8 +410,8 @@ fn a_failure_on_one_page_takes_back_the_other() {
             }
             Err(Refused::new(Reason::Stopping, "not any more").into())
         }
-        fn saving(&self) -> &Soon {
-            &self.0
+        fn saving(&self) -> Option<&Soon> {
+            Some(&self.0)
         }
     }
     let folder = folder("panel-back");
@@ -620,8 +620,8 @@ impl Objects for Lands {
         Ok(())
     }
 
-    fn saving(&self) -> &Soon {
-        &self.saving
+    fn saving(&self) -> Option<&Soon> {
+        Some(&self.saving)
     }
 
     fn may_see(&self, who: &Asker) -> bool {
@@ -791,8 +791,8 @@ impl Objects for Shelves {
         Ok(())
     }
 
-    fn saving(&self) -> &Soon {
-        &self.1
+    fn saving(&self) -> Option<&Soon> {
+        Some(&self.1)
     }
 }
 
@@ -834,8 +834,8 @@ impl Objects for Things {
         Ok(())
     }
 
-    fn saving(&self) -> &Soon {
-        &self.1
+    fn saving(&self) -> Option<&Soon> {
+        Some(&self.1)
     }
 }
 

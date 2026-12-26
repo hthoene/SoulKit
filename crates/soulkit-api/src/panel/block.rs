@@ -77,6 +77,7 @@ const VALUE: &[Property] = &[
     ("none-title", "a text", false),
     ("secret", "`true` or `false`", false),
     ("optional", "`true` or `false`", false),
+    ("above-title", "a text", false),
     ("options", "`true` or `false`", false),
 ];
 
@@ -521,6 +522,13 @@ impl Block {
     #[must_use]
     pub fn optional(self) -> Self {
         self.with("optional", true)
+    }
+
+    /// Without a value of its own it is as in something else, which is called this, such as "the
+    /// server".
+    #[must_use]
+    pub fn above_title(self, title: impl Into<String>) -> Self {
+        self.with("above-title", title.into())
     }
 
     /// Has values the plugin proposes, with the function `options`.

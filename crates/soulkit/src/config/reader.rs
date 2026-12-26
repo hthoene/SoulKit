@@ -110,6 +110,11 @@ impl<'a> Reader<'a> {
         (is_empty || !keys.is_empty()).then_some(keys)
     }
 
+    /// The whole keys of all values nobody has asked for yet.
+    pub(super) fn keys(self) -> Vec<String> {
+        self.values.into_keys().collect()
+    }
+
     /// Reports a key as wrong and forgets its value.
     pub(super) fn refuse(&mut self, key: &str, what: Message) {
         let refused = |_: &Value<'_>| Err::<(), _>(what);

@@ -104,6 +104,7 @@ One word for each thing, in all plugins. A translation that needs a new one adds
 | claim | claimen | |
 | merge, unlink (plots) | verbinden, trennen | |
 | road, wall, floor | Straße, Mauer, Boden | |
+| to clear, to give away (a plot) | leeren, verschenken | |
 | owner | Besitzer | |
 | member | Mitglied | of a region |
 | added, trusted, denied | hinzugefügt, vertraut, ausgesperrt | the three lists of a plot |
@@ -136,6 +137,8 @@ One word for each thing, in all plugins. A translation that needs a new one adds
 | setting | Einstellung | |
 | to repair (a file) | berichtigen | |
 | page (of the panel) | Seite | |
+| session, guest, proposal, role (panel) | Sitzung, Gast, Vorschlag, Rolle | |
+| key, level, lock (of an agent) | Schlüssel, Stufe, Sperre | |
 | setting of its own | eigene Einstellung | |
 | default | Standardwert | |
 | everybody | alle | as a group: „Alle“ |

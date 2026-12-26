@@ -302,7 +302,10 @@ mod tests {
         assert_eq!(found, page("Neu", new));
         let mut found = read(r#"{ "title": "Old: Old", "help": "Old: Old" }"#);
         each(&mut found, &mut change);
-        assert_eq!(found, read(r#"{ "title": "Neu: Neu", "help": "Old: Old" }"#));
+        assert_eq!(
+            found,
+            read(r#"{ "title": "Neu: Neu", "help": "Old: Old" }"#)
+        );
         // The words of a list are names.
         let list = r#"{ "shape": { "of": { "words": [{ "value": "Old" }] } } }"#;
         let mut found = read(list);

@@ -902,24 +902,25 @@ impl Objects for State {
     }
 
     fn get(&self, name: &str) -> Option<Warp> {
-        self.warps().get(name).cloned()
+        self.warps.get().get(name).cloned()
     }
 
     fn apply(&self, step: &mut Step<Warp>) -> Result<(), No> {
-        let mut warps = self.warps(); // the lock
-        step.compare(|name| warps.get(name).cloned())?;
-        // Rules of its own: step.wanted(), step.refuse(…), or No::Ask("Really?".to_owned()).
-        for warp in step.take() {
-            match warp.after {
-                Some(after) => warps.insert(warp.name, after),
-                None => warps.remove(&warp.name),
-            };
-        }
-        Ok(())
+        self.warps.change(|warps| {
+            step.compare(|name| warps.get(name).cloned())?;
+            // Rules of its own: step.wanted(), step.refuse(…), or No::Ask("Really?".to_owned()).
+            for warp in step.take() {
+                match warp.after {
+                    Some(after) => warps.insert(warp.name, after),
+                    None => warps.remove(&warp.name),
+                };
+            }
+            Ok(())
+        })
     }
 
     fn saving(&self) -> &Soon {
-        &self.saving
+        self.warps.saving()
     }
 }
 
@@ -940,7 +941,7 @@ Search, order, filters, versions, conflicts, repeated requests, several pages in
 - **Who asks** is in `step.who()`, for a plugin whose own rules say who may do what; `step.forbid(…)` refuses it. `may_see` closes the whole page to somebody.
 - **A refusal of the whole object** is `step.refuse_whole(object, "it is not empty")`.
 - **Contents in a file of their own:** settings stand in `config.toml`, objects in a file of the plugin. A `record!` needs no serde for that: `into_data` and `read` with `soulkit_api::tools::json` make JSON of it and back.
-- **A file edited by hand** is not written over if the plugin reads and writes it with `soulkit::files::Kept`. Then a change is in force, `order` says why it is not on the disk, and the command that reads the files again takes over the edit. `Objects::unsaved` is for a plugin that does more about it.
+- **A file edited by hand** is not written over if the plugin keeps its objects in `soulkit_server::PluginData`, or reads and writes the file with `soulkit::files::Kept`. Then a change is in force, `order` says why it is not on the disk, and the command that reads the files again takes over the edit. `Objects::unsaved` is for a plugin that does more about it.
 - **The plugin should be a concurrent one:** `impl ConcurrentPlugin for Shop`, `load: &mut Load<Self, Concurrent>` and `export_plugin!(concurrent Shop)`. Without the word in the last one the compiler only says that `Shop` is no `Plugin`.
 - **What is wrong in `config.toml`** comes from `Current::open` as a list of `Problem`. `Kit` writes it into the log; without it `Texts::new("shop").plain(&problem.message())` is the sentence.
 

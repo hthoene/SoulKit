@@ -2,6 +2,8 @@
 
 use serde_json::{Map, Value};
 
+use super::Record;
+
 /// The unknown fields of a JSON object, for a plugin that keeps its data in files of its own.
 /// [`Records`](super::Records) does this by itself.
 ///
@@ -52,11 +54,15 @@ impl Rest {
     }
 
     /// The data as this version writes it, with these fields. Those of an object that is no longer
-    /// there go with it.
+    /// there go with it. In lines if `known` is.
     pub fn add_to(&self, known: &str) -> Result<String, String> {
         let mut json = parse(known)?;
         if let Value::Object(known) = &mut json {
             self.add(known);
+        }
+        // In a text a line ends as `\n`, so one that ends here is between the values.
+        if known.contains('\n') {
+            return serde_json::to_string_pretty(&json).map_err(|error| error.to_string());
         }
         Ok(json.to_string())
     }
@@ -73,6 +79,17 @@ impl Rest {
             }
         }
     }
+}
+
+/// Reads a record: what it is, what a later version has added, and the text this version makes of
+/// it alone.
+pub(super) fn read<T: Record>(file: &str) -> Result<(T, Option<Rest>, String), String> {
+    let record = T::read(file)?;
+    let json = record.write()?;
+    let rest = Rest::of(file, &json, T::OLD)?;
+    // Otherwise the file would count as damaged the next time.
+    let rest = rest.filter(|rest| rest.add_to(&json).is_ok_and(|both| T::read(&both).is_ok()));
+    Ok((record, rest, json))
 }
 
 fn parse(json: &str) -> Result<Value, String> {

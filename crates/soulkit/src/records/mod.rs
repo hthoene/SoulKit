@@ -1,5 +1,5 @@
 //! A small file for each player, with data the plugin defines: for players in the game and for
-//! those who are not.
+//! those who are not. For one file of the whole plugin there is [`OneRecord`].
 //!
 //! Functions that touch files say so; they belong into the background. All others are for the
 //! tick and never wait for a file. `soulkit-server` calls them when players come and leave, see
@@ -40,6 +40,9 @@
 //! # Ok::<(), std::io::Error>(())
 //! ```
 
+mod one;
+#[cfg(test)]
+mod one_tests;
 mod rest;
 #[cfg(test)]
 mod tests;
@@ -51,6 +54,7 @@ use std::io::{self, ErrorKind};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockWriteGuard};
 
+pub use self::one::OneRecord;
 pub use self::rest::Rest;
 use crate::files::{self, Problem};
 use crate::message::Message;
@@ -60,12 +64,14 @@ use crate::uuid;
 /// written, and those whose files cannot be written. Beyond it nobody else's is read.
 const MOST_ABSENT: usize = 1024;
 
-/// What a plugin keeps for each player. A player without a file has the default.
+/// What a plugin keeps in a file, for each player or once. Without a file it is the default.
 ///
 /// The text is JSON, as a rule an object with a field for each thing. Fields a later version of
 /// the plugin has written stay in the file, also within objects; `read` has to accept them, as
 /// serde does unless told otherwise, and to accept that a field is missing. Within lists only what
 /// the plugin itself keeps stays, so things that may get more fields later are better kept by name.
+/// If `read` refuses its own data together with such fields, they go: that happens to a field with
+/// a new name whose old one is still accepted.
 pub trait Record: Clone + Default + Send + Sync + 'static {
     /// Fields of the object that earlier versions have written and this one does not, such as
     /// after renaming one. All others `read` does not know count as those of a later version.
@@ -348,13 +354,8 @@ impl<T: Record> Records<T> {
             content => content?,
         };
         let text = str::from_utf8(&content).map_err(|error| error.to_string());
-        let read = text.and_then(|text| {
-            let record = T::read(text)?;
-            let rest = Rest::of(text, &record.write()?, T::OLD)?;
-            Ok((record, rest))
-        });
-        let error = match read {
-            Ok((record, rest)) => return Ok((record, rest, None)),
+        let error = match text.and_then(rest::read::<T>) {
+            Ok((record, rest, _)) => return Ok((record, rest, None)),
             Err(error) => error,
         };
         let aside = files::put_aside(&path)?;

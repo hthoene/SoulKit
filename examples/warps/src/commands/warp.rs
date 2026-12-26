@@ -28,7 +28,7 @@ pub const COMMAND: Command = Command::new(&["warp"], "warps.use", |given, call| 
     let favourite = || call.own().travellers.get(id)?.favourite.clone();
     let name = Input::read(given)?.warp.or_else(favourite);
     let name = name.ok_or_else(|| Message::new("warp.no-favourite"))?;
-    let place = call.own().places().get(&name).cloned();
+    let place = call.own().places().0.get(&name).cloned();
     let place = place.ok_or_else(|| Message::new("no-warp"))?;
     if !place.admits(id) {
         return Err(Message::new("warp.not-invited").arg(name).into());

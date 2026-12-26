@@ -20,7 +20,7 @@ fn chosen(named: Option<String>, call: &Call<'_, Warps>) -> Result<String, Failu
     }
     let (world, at) = (call.world(None)?, call.position()?);
     let places = call.own().places();
-    let here = places.iter().find(|(_, place)| place.is_in(&world, at));
+    let here = places.0.iter().find(|(_, place)| place.is_in(&world, at));
     let here = here.map(|(name, _)| name.clone());
     here.ok_or_else(|| Message::new("no-warp-here").into())
 }
@@ -33,7 +33,7 @@ impl Kind<Warps> for WarpName {
     type Value = String;
 
     fn parse(&self, text: &str, caller: &dyn Caller<Warps>) -> Result<String, Fault> {
-        if caller.own().places().contains_key(text) {
+        if caller.own().places().0.contains_key(text) {
             Ok(text.to_owned())
         } else {
             Err(Fault::all(text, Message::new("no-warp")))
@@ -42,7 +42,7 @@ impl Kind<Warps> for WarpName {
 
     fn suggest(&self, caller: &dyn Caller<Warps>, offers: &mut Offers<'_>) {
         let places = caller.own().places();
-        places.keys().for_each(|name| offers.add(name));
+        places.0.keys().for_each(|name| offers.add(name));
     }
 
     fn explain(&self) -> Message {
@@ -79,7 +79,7 @@ mod tests {
             type_line(ALL, line, &anna, &english())
         });
         assert_eq!(typed("/setwarp home").lines, ["home is a warp now."]);
-        assert_eq!(anna.own.places()["home"].at, [10.5, 64.0, -4.5]);
+        assert_eq!(anna.own.places().0["home"].at, [10.5, 64.0, -4.5]);
         assert_eq!(complete_line(ALL, "/warp h", &anna), ["/warp home"]);
         assert!(typed("/warp home").effect.is_some());
         assert_eq!(typed("/warps").lines[1], "Warps: home");
@@ -97,13 +97,14 @@ mod tests {
         let folder = folder("warps-saved");
         let anna = Somebody::player(Arc::new(State::open(&folder).0));
         type_line(ALL, "/setwarp home", &anna, &english());
-        anna.own.saving.finish();
+        anna.own.warps.finish();
         let (state, problems) = State::open(&folder);
-        assert_eq!((state.places().len(), problems), (1, vec![]));
+        assert_eq!((state.places().0.len(), problems), (1, vec![]));
 
         std::fs::write(folder.join("warps.json"), "{").unwrap();
         let (state, problems) = State::open(&folder);
-        assert_eq!((state.places().len(), problems.len()), (0, 1));
+        // The console has said what is wrong with it.
+        assert_eq!((state.places().0.len(), problems), (0, vec![]));
         assert!(folder.join("warps.json.damaged").exists());
     }
 
@@ -136,7 +137,7 @@ mod tests {
             typed("/editwarp invite Ben,Cleo"),
             ["Only you, Ben, Cleo can travel to home now."]
         );
-        let admits = |player| anna.own.places()["home"].admits(player);
+        let admits = |player| anna.own.places().0["home"].admits(player);
         assert_eq!([1, 2, 3, 4].map(admits), [true, true, true, false]);
         assert_eq!(
             typed("/editwarp invite Ben,Dora"),

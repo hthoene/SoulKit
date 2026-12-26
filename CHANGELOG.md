@@ -4,6 +4,10 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- **One small file of the plugin's own:** `soulkit_server::PluginData` keeps what belongs to no player, such as all warps, as `PlayerData` does for each player. `get` and `change` never wait for the disk, `change_now` answers once the change is on it, `finish` saves the rest. A crash leaves the old file or the new one, a damaged one is put aside, an unreadable one is never written over, fields of a later version stay, and an edit by hand waits for `reload`. `soulkit::records::OneRecord` is the part without a server. At rest there is no task, and the memory is that of the data. This is a draft and may still change. `examples/warps` uses it.
+- `files::Kept::is_edited` says whether somebody has edited a file since.
+- `Record`: a field that has a new name, and whose old one is still read, no longer makes the file unreadable the next time.
+- `Rest::add_to` writes in lines what it was given in lines.
 - **A guide for new plugins:** [docs/guide.md](docs/guide.md) goes from an empty folder to a published plugin, with a cooldown as a recipe. `examples/start` is the template it begins with, for `soulshale-wasm new --template`, and `examples/dice` the plugin it ends with.
 - `examples/warps` takes players to a warp with `Travel`: the chunks are loaded first, and somebody who has to wait has to stand still.
 - `testing::check_commands` allows `_` in permissions, as ids of plugins do.

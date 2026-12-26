@@ -28,7 +28,6 @@
   "warps.setwarp.done": "%s is a warp now.",
   "warps.setwarp.full": "There are %s warps already, and config.toml allows no more.",
   "warps.setwarp.help": "Makes the place where you stand a warp, or moves one there.",
-  "warps.store.damaged": "The file cannot be read: %s. It is now called %s, and there are no warps.",
   "warps.warp.failed": "You cannot get there right now. Type `/warp` to try again.",
   "warps.warp.going": "You are on your way to %s.",
   "warps.warp.help": "Takes you to a warp, or to your favourite one.",

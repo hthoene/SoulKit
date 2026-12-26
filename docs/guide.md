@@ -358,7 +358,7 @@ let rolled = random_below(settings.sides) + 1;
 | You want to | Look at |
 |---|---|
 | teleport somebody | [`Travel`](../examples/warps/src/commands/warp.rs): it loads the chunks first and finds a safe place |
-| save something that belongs to no player | `Soon` and `files::Kept`, as [`examples/warps`](../examples/warps/src/state.rs) does |
+| save something that belongs to no player | `PluginData`, as [`examples/warps`](../examples/warps/src/state.rs) does |
 | ask "Are you sure?" | [`/delwarp`](../examples/warps/src/commands/delwarp.rs) |
 | take money or items | `soulkit_server::price` |
 | react to events, blocks and entities | the guides of Soulshale: [events](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-events.md), [worlds](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-worlds.md) |

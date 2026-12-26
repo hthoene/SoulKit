@@ -72,7 +72,7 @@ impl ConcurrentPlugin for WarpsPlugin {
 
     fn disable(&self, ctx: &Ctx<'_>) -> Result<()> {
         self.interface.finish(ctx);
-        self.state.saving.finish();
+        self.state.warps.finish();
         self.state.travellers.finish();
         Ok(())
     }

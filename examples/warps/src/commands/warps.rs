@@ -44,13 +44,14 @@ pub const COMMAND: Command = Command::new(&["warps"], "warps.use", |given, call|
         }
         let state = Arc::clone(call.own());
         return Ok(Outcome::later(move |caller| {
-            let settings = state.settings.reload();
+            let mut problems = state.settings.reload();
+            problems.extend(state.warps.reload());
             state.settings_changed(By::file());
             // Another plugin may be shut out now, or no longer.
             if let Some(added) = state.added.get() {
                 added.look_soon();
             }
-            Ok(config::reloaded(&settings, &caller.reload_texts()).into())
+            Ok(config::reloaded(&problems, &caller.reload_texts()).into())
         }));
     }
     let about = call.about();
@@ -59,13 +60,13 @@ pub const COMMAND: Command = Command::new(&["warps"], "warps.use", |given, call|
         .arg(about.format)
         .arg(about.server);
     let places = call.own().places();
-    let names = places.keys().map(|name| {
+    let names = places.0.keys().map(|name| {
         let run = Click::Run(format!("/warp \"{name}\""));
         let explained = Message::new("list.travel").arg(name.as_str());
         let name = Message::text(name).tone(Tone::Accent);
         name.click(run).hover(explained)
     });
-    let list = if places.is_empty() {
+    let list = if places.0.is_empty() {
         Message::new("list.none")
     } else {
         Message::new("list.names").arg(Message::listed(names))

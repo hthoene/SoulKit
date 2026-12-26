@@ -76,36 +76,38 @@ impl Objects for State {
 
     fn list(&self, ask: &Ask) -> Found<Warp> {
         let places = self.places();
-        let all = places.iter();
+        let all = places.0.iter();
         ask.find(all.map(|(name, place)| (name.clone(), place.into())))
     }
 
     fn get(&self, name: &str) -> Option<Warp> {
-        self.places().get(name).map(Warp::from)
+        self.places().0.get(name).map(Warp::from)
     }
 
     fn apply(&self, step: &mut Step<Warp>) -> Result<(), No> {
-        let mut places = self.places();
-        step.compare(|name| places.get(name).map(Warp::from))?;
-        // A rule of the plugin's own: as many warps as /setwarp allows.
-        let wanted = step.wanted().iter();
-        let new = wanted.filter(|warp| warp.before.is_none()).count();
         let most = self.settings.get().most_warps;
-        if new > 0 && places.len() + new > most as usize {
-            let text = format!("there may be {most} warps");
-            return Err(Refused::new(Reason::Limit, text).with("limit", most).into());
-        }
-        for warp in step.take() {
-            match warp.after {
-                Some(after) => places.insert(warp.name, after.into()),
-                None => places.remove(&warp.name),
-            };
-        }
-        Ok(())
+        self.warps.change(|all| {
+            let places = &mut all.0;
+            step.compare(|name| places.get(name).map(Warp::from))?;
+            // A rule of the plugin's own: as many warps as /setwarp allows.
+            let wanted = step.wanted().iter();
+            let new = wanted.filter(|warp| warp.before.is_none()).count();
+            if new > 0 && places.len() + new > most as usize {
+                let text = format!("there may be {most} warps");
+                return Err(Refused::new(Reason::Limit, text).with("limit", most).into());
+            }
+            for warp in step.take() {
+                match warp.after {
+                    Some(after) => places.insert(warp.name, after.into()),
+                    None => places.remove(&warp.name),
+                };
+            }
+            Ok(())
+        })
     }
 
     fn saving(&self) -> &Soon {
-        &self.saving
+        self.warps.saving()
     }
 }
 
@@ -140,6 +142,7 @@ pub fn pages(state: &Arc<State>) -> Pages {
 
 #[cfg(test)]
 mod tests {
+    use crate::state::Places;
     use soulkit::testing::folder;
     use soulkit_api::panel::testing::Trial;
 
@@ -157,12 +160,13 @@ mod tests {
             guests: None,
             kind: Some("shop".to_owned()),
         };
-        state.places().insert("home".to_owned(), home.clone());
+        let set = |all: &mut Places| all.0.insert("home".to_owned(), home.clone());
+        state.warps.change(set);
         let pages = pages(&state);
-        let tried = Trial::new(&pages).settled(|| state.saving.finish()).run();
+        let tried = Trial::new(&pages).settled(|| state.warps.finish()).run();
         assert_eq!(tried.pages, 2);
         assert!(tried.values >= 2 && tried.objects > 0, "{tried:?}");
         // All of it was put back, also what no page has changed.
-        assert_eq!(state.places().get("home"), Some(&home));
+        assert_eq!(state.places().0.get("home"), Some(&home));
     }
 }

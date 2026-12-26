@@ -225,12 +225,22 @@ impl Kept {
         Ok(content)
     }
 
+    /// Whether somebody has edited it since it was read or written last. One that is gone is not
+    /// edited, one that nobody has read yet is.
+    pub fn is_edited(&self) -> io::Result<bool> {
+        self.differs(*self.known.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    fn differs(&self, known: Option<u64>) -> io::Result<bool> {
+        let now = content(&self.path)?.as_deref().map(mark);
+        Ok(now.is_some() && now != known)
+    }
+
     /// Writes it like [`write()`], unless somebody has edited it since. A file that is gone is written
     /// again.
     pub fn write(&self, content: &[u8]) -> io::Result<()> {
         let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
-        let now = self::content(&self.path)?.as_deref().map(mark);
-        if now.is_some() && now != *known {
+        if self.differs(*known)? {
             let name = self.path.file_name().unwrap_or_default().to_string_lossy();
             let text = format!("somebody has edited {name}, and it has to be read again first");
             return Err(io::Error::other(text));
@@ -249,22 +259,53 @@ fn content(path: &Path) -> io::Result<Option<Vec<u8>>> {
     }
 }
 
-fn mark(content: &[u8]) -> u64 {
+pub(crate) fn mark(content: &[u8]) -> u64 {
     let mut hasher = DefaultHasher::new();
     hasher.write(content);
     hasher.finish()
 }
 
+/// Brings the names in a folder to the disk, so that a power cut does not bring an old file back.
+#[cfg(not(windows))]
+pub(crate) fn flush(folder: &Path) -> io::Result<()> {
+    match File::open(folder)?.sync_all() {
+        // Some disks in the network have no such call for folders.
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::InvalidInput | io::ErrorKind::Unsupported
+            ) =>
+        {
+            Ok(())
+        }
+        done => done,
+    }
+}
+
+/// Windows flushes no folders. It keeps names in a journal in their order, so the next file that is
+/// flushed takes them along.
+#[cfg(windows)]
+#[allow(clippy::unnecessary_wraps, reason = "the other systems can fail")]
+const fn flush(_folder: &Path) -> io::Result<()> {
+    Ok(())
+}
+
 /// Puts a damaged file aside, so that a new one can take its place and nothing is lost. Answers
 /// where it is now. Files put aside earlier stay.
 pub fn put_aside(path: &Path) -> io::Result<PathBuf> {
-    let mut to = beside(path, ".damaged");
+    let to = free(path, ".damaged")?;
+    fs::rename(path, &to)?;
+    Ok(to)
+}
+
+/// A name that nothing has yet: this one with `more` behind it, and a number if there are others.
+pub(crate) fn free(path: &Path, more: &str) -> io::Result<PathBuf> {
+    let mut to = beside(path, more);
     let mut number = 1;
     while to.try_exists()? {
         number += 1;
-        to = beside(path, &format!(".damaged-{number}"));
+        to = beside(path, &format!("{more}-{number}"));
     }
-    fs::rename(path, &to)?;
     Ok(to)
 }
 

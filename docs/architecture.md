@@ -75,7 +75,7 @@ flowchart TD
 | `files` | write a file, at once or piece by piece, so that a crash leaves the old or the new one; put a damaged one aside; `Kept` for one that may be edited by hand, which it never writes over; `Problem`, a mistake in a file with its line | SoulEdit `session::store`, 15 lines, plus flushing; `config::Problem` | always |
 | `folders` | copy, measure and delete whole folders piece by piece, rename them, write a small file, all so that a crash at any moment leaves something that can be told apart; `Disk`, the calls it is made of, for the machine or for tests | new, for plugins that manage worlds | `folders` |
 | `price` | `Price`, items or money; `Ledger`, which writes payments down so that a crash at any moment costs nobody anything (6.1) | SoulPlots `payment`, written anew for any plugin with money | always |
-| `records` | a file with data of the plugin for each player: its states in memory and on disk, unknown fields | SoulEdit `session::store` without history and clipboard, written anew | always |
+| `records` | a file with data of the plugin for each player, and `OneRecord`, one of the whole plugin: their states in memory and on disk, unknown fields | SoulEdit `session::store` without history and clipboard, written anew | always |
 | `report` | a file for whoever helps: versions, settings that differ, the last errors; no names, addresses and paths | SoulGuard `admin::report`; the errors are new, for SoulEdit and SoulGuard | `commands` and `config` |
 | `uuid` | UUIDs as texts, with and without hyphens | from `records` and the players of commands | always |
 | `command` | description, arguments, argument types, reading, suggestions, running, help, pages, directions, sender | SoulEdit `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction`, `caller`, and the parts of `run` and `general::help` that know nothing of editing | `commands` |
@@ -92,6 +92,7 @@ flowchart TD
 | `texts` | a `Message` as the server takes it, for players and for the console | SoulEdit `common::texts` |
 | `background` | workers with urgent work first; `Soon` for saving | SoulEdit `common::exec::background`; `Soon` is new |
 | `panel` | settings and objects of a plugin as pages for a panel (13.18) | new |
+| `data` | `PluginData`: one small file of the whole plugin, saved by itself | new; `examples/warps` and SoulEdit's brushes for everybody had each written it themselves |
 | `players` | `PlayerData`: the records of players who come, leave or are not in the game | SoulEdit `players`, without what is about editing |
 | `price` | `Till`: players pay with items or money and get back what comes to nothing (6.1) | new, for SoulWorlds and later SoulPlots |
 | `who` | what the server knows about whoever typed a command | SoulEdit `server` |
@@ -561,6 +562,27 @@ stateDiagram-v2
 
 *Decision: text between library and plugin.* `Record` reads and writes JSON as text instead of asking for serde's traits, so that no outside crate is part of the interface (1). It costs a second parsing of a small file, in the background, and only if it is not exactly what this version writes.
 
+**`PluginData`: one small file of the plugin's own.** What belongs to no player: warps, presets, owners. It takes the same `Record`.
+
+```rust
+let warps = PluginData::<Warps>::open("warps", folder.join("warps.json")); // in `load`
+warps.get();                                 // Arc<Warps>, for the tick
+warps.change(|all| all.insert(name, place)); // for the tick, saved soon
+warps.change_now(|all| …)?;                  // on the disk when it answers; touches the file
+warps.reload();                              // takes over an edit by hand, for the command that reads the settings again
+warps.finish();                              // in `disable`
+```
+
+- **The tick never waits for the file.** As for a player there are two locks, one for the file and one for the data, held for a moment. Saving is done by `Soon` with `players::WAIT`, so a crash costs at most the last five seconds.
+- **`change_now` writes first.** The changed copy goes to the disk, folder included, and counts only then; if that fails, nothing has changed. If the tick has changed something meanwhile, the change is made once more on top of that. Therefore it is a `Fn`, and what it refuses it refuses before changing anything.
+- **Nothing is written over that nobody has read:** not a file that could not be read at the start, and not one somebody has edited since. The console says so once and saving is tried again. `reload` takes the edited file over; if it has a mistake, everything stays as it was.
+- **Nothing is dropped silently.** Changes that lose against an edited file, or cannot be written in `disable`, go into `<name>.unsaved` beside it, and the console names it.
+- **A damaged file** is put aside as `<name>.damaged`, and the plugin begins with the default. There is no copy of the last good one: since a file is only ever replaced as a whole, damage comes from an edit or from the disk, and the file put aside is what can be repaired.
+- **Bound:** up to some thousand entries, since a change writes all of it, and copies all of it while somebody still holds what `get` gave them. Whoever has more, or searches in it, needs a store of their own.
+- **`OneRecord`** in `soulkit` is all of this without `Soon`, for tests and for a plugin that only uses `change_now`.
+
+*Decision: not `Kept`, as planned.* `files::Kept` is the file below it, and `soulkit-protect-server` has a third thing of that name. `PluginData` stands beside `PlayerData`.
+
 **`Travel`: going somewhere.** SoulPlots takes players to plots, SoulWorlds to other worlds. Both want the same: nobody waits in a tick for a chunk, and the player goes on playing until the place is ready.
 
 ```rust
@@ -633,6 +655,7 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 |---|---|
 | `Background` | only SoulEdit uses it, but it is the part that hides the difference to WASM |
 | `Before`, names of several words, `SomePlayers`, `confirm`, `Named`, `Current::change` | SoulPlots needs all of them before its first command and is planned with them; the example is the second user |
+| `PluginData` | the example and SoulEdit's brushes for everybody |
 | `records`, `PlayerData` | SoulPlots keeps the switches of its players, grants and seen notices in it; the example is the second user, and SoulEdit's sessions can follow |
 | `place`, `Travel` | SoulPlots uses them, SoulWorlds is planned with them |
 | `polygon` | SoulEdit and SoulGuard must agree on every block of an edge, so there must be one version |
@@ -764,7 +787,7 @@ Each is one line in a plugin's test.
 
 - **README:** what it is, which server each version needs, a plugin in 40 lines, where to go on.
 - **`cargo doc`** is the reference. Each module begins with its task and an example.
-- **`examples/warps`**, about 200 lines: `/warp`, `/setwarp`, `/delwarp`, `/warps [reload]`, two settings, saving with `Soon`, a favourite warp for each player with `PlayerData`, tests. It is a member of the workspace, so it always compiles. It is the check that the library also fits somebody who knows neither SoulEdit nor SoulGuard.
+- **`examples/warps`**, about 200 lines: `/warp`, `/setwarp`, `/delwarp`, `/warps [reload]`, two settings, the warps in `PluginData`, a favourite warp for each player with `PlayerData`, tests. It is a member of the workspace, so it always compiles. It is the check that the library also fits somebody who knows neither SoulEdit nor SoulGuard.
 - **`examples/start`**, about 100 lines and two tests: one command, one setting, one text and the best roll of each player. It is the template a new plugin begins with. Its names are the placeholders of `soulshale-wasm new --template`, which are valid names, so it is a member of the workspace and compiles as it is. It names SoulKit by its address as any plugin does; `[patch]` in the workspace puts the crates beside it in their place. The folder needs nothing from outside, so it can stand at the top of a repository of its own.
 - **[The guide](guide.md)** goes from there to a published plugin. **`examples/dice`** is what it ends with, and a test there compares every piece of code in the guide with it.
 

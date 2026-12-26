@@ -29,22 +29,24 @@ pub const COMMAND: Command = Command::new(&["setwarp"], "warps.set", |given, cal
     };
     let state = call.own();
     let most = state.settings.get().most_warps;
-    let mut places = state.places();
-    if places.len() >= most as usize && !places.contains_key(&name) {
-        return Err(Message::new("setwarp.full").arg(most).into());
-    }
-    if let Some(old) = places.get_mut(&name) {
-        // It has moved, but still belongs to the same player.
-        let (owner, guests) = (old.owner.take(), old.guests.take());
-        *old = Place {
-            owner,
-            guests,
-            ..place
-        };
-    } else {
-        places.insert(name.clone(), place);
-    }
-    drop(places);
+    state.warps.change(|all| {
+        let places = &mut all.0;
+        if places.len() >= most as usize && !places.contains_key(&name) {
+            return Err(Message::new("setwarp.full").arg(most));
+        }
+        if let Some(old) = places.get_mut(&name) {
+            // It has moved, but still belongs to the same player.
+            let (owner, guests) = (old.owner.take(), old.guests.take());
+            *old = Place {
+                owner,
+                guests,
+                ..place
+            };
+        } else {
+            places.insert(name.clone(), place);
+        }
+        Ok(())
+    })?;
     state.changed(&name, by(call.caller().sender()));
     Ok(Message::new("setwarp.done").arg(name).into())
 })

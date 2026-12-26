@@ -20,7 +20,7 @@
 //! | [`files`] | files that survive a crash |
 //! | `folders` | copying, measuring, renaming and deleting whole folders, with the feature `folders` |
 //! | [`price`] | what something costs, in items or money, and payments that survive a crash |
-//! | [`records`] | a small file with data of the plugin for each player |
+//! | [`records`] | small files with data of the plugin: one for each player, one for the plugin as a whole |
 //! | `report` | a file for whoever helps with a problem, without names, with the features `commands` and `config` |
 //! | `state` | a state that is read without a lock and replaced as a whole, with the feature `state` |
 //! | [`marks`] | what stands between backticks in a language file, and the reason of a refusal |

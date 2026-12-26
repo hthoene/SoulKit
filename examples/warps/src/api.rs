@@ -126,7 +126,7 @@ fn near(state: &State, around: &api::Around) -> api::Near {
             && pairs.all(|(at, middle)| (at - middle).abs() <= f64::from(around.radius))
     };
     let places = state.places();
-    let near = places.iter().filter(|(_, place)| is_near(place));
+    let near = places.0.iter().filter(|(_, place)| is_near(place));
     api::Near::new(near.map(|(name, _)| name.clone()).collect())
 }
 
@@ -149,7 +149,8 @@ fn set(state: &State, ctx: &Ctx<'_>, by: &str, warp: &api::Warp) -> Result<(), R
         guests: None,
         kind: warp.kind.clone(),
     };
-    state.places().insert(warp.name.clone(), place);
+    let name = warp.name.clone();
+    state.warps.change(|all| all.0.insert(name, place));
     state.changed(&warp.name, By::plugin(by));
     Ok(())
 }
@@ -166,7 +167,7 @@ impl State {
         }
         let most = self.settings.get().most_warps;
         let places = self.places();
-        if places.len() >= most as usize && !places.contains_key(&warp.name) {
+        if places.0.len() >= most as usize && !places.0.contains_key(&warp.name) {
             let text = format!("there are {most} warps already");
             return Err(Refused::new(Reason::Limit, text).with("limit", most));
         }

@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::Duration;
 
 use soulkit::config::{Current, Switch, Text, Whole};
+use soulkit::files::Problem;
 use soulkit::testing::folder;
 use soulkit_api::panel::testing::Trial;
 use soulkit_api::panel::{
@@ -952,6 +953,37 @@ fn each_page_sees_the_changes_before_it() {
     assert_eq!(names(Vec::new()), ["bow", "cup"]);
     let stock = stock.lock().unwrap();
     assert!(!stock.shelves.contains_key("old") && stock.things["cup"].shelf == "new");
+}
+
+#[test]
+fn settings_that_do_not_go_with_other_files_are_refused_before_anything_is_written() {
+    let path = folder("panel-check").join("config.toml");
+    let settings = Arc::new(Current::<Zoo>::open(path.clone()).0);
+    let before = fs::read_to_string(&path).unwrap();
+    let check = |zoo: &Zoo| {
+        let mut problem = Problem::of("houses.toml", soulkit::message::Message::text("no room"));
+        problem.key = "most-animals.of-all".to_owned();
+        let is_wrong = zoo.most_animals > 50;
+        is_wrong.then_some(problem).into_iter().collect()
+    };
+    let pages = Panel::new("zoo")
+        .settings(Settings::new("settings", "Settings", &settings).check(check))
+        .pages();
+    let send = |function: &str, request: Data| Ok(pages.answer(function, &request));
+    let reader = Reader::new(send, Asked::by(Person::new(Asks::Console)));
+    let seen = reader.read_all("settings", None).unwrap().values;
+    let most = |number: u32| {
+        let version = seen["most-animals"].version.clone();
+        vec![Change::on("settings", None).set("most-animals", number, version)]
+    };
+    let refused = refusal(reader.check(most(60)));
+    assert_eq!(refused.places()[0].path.as_deref(), Some("most-animals"));
+    let refused = refusal(reader.apply(Apply::new("1", most(60))));
+    assert_eq!(refused.reason, Reason::Invalid);
+    assert_eq!(fs::read_to_string(&path).unwrap(), before);
+    let done = reader.apply(Apply::new("2", most(50)));
+    assert!(matches!(done, Ok(Outcome::Done { .. })), "{done:?}");
+    assert_eq!(settings.get().most_animals, 50);
 }
 
 #[test]

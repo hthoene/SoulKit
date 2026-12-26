@@ -451,7 +451,14 @@ pub fn change<S: Section>(path: &Path, from: &S, to: &S) -> io::Result<Vec<Strin
     change_text(path, old.as_deref(), from, to)
 }
 
-/// The same for a file with this text; if it has another one by now, that is an error.
+/// What [`change`] would make of a file with this text, and the keys that have no place in it.
+/// `None` if it is no TOML.
+pub fn changed_text<S: Section>(text: &str, from: &S, to: &S) -> Option<(String, Vec<String>)> {
+    let new = changed(text, &from.parts(""), &to.parts(""))?;
+    Some((new.text, new.left))
+}
+
+/// [`change`] for a file with this text; if it has another one by now, that is an error.
 pub(super) fn change_text<S: Section>(
     path: &Path,
     old: Option<&str>,

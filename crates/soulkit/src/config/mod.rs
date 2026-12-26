@@ -143,7 +143,7 @@ mod shape;
 pub use crate::files::Problem;
 pub use api::{Api, ApiSettings};
 pub use apply::{Applied, NotApplied, Setting};
-pub use current::{Current, Difference, change, load, load_part, reloaded};
+pub use current::{Current, Difference, change, changed_text, load, load_part, reloaded};
 pub use look::Colors;
 #[doc(hidden)]
 pub use look::look;

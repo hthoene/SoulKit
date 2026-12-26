@@ -5,6 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use soulkit::config::{self, Current, Entry, NotApplied, Part, Plain, Section, Setting, Shown};
+use soulkit::files::Problem;
 use soulkit_api::panel::{
     At, Block, Change, Changed, Choice, Counts, List, Mark, Options, Origin, PageInfo, PageText,
     Press, Pressed, Proposals, Read, Rows, Shape, Stamped, Values,
@@ -19,6 +20,7 @@ use crate::soon::Pass;
 /// Id, title, and the sections in it with their titles.
 type Group = (String, String, Vec<(String, String)>);
 type Custom = Box<dyn Fn(Block) -> Block + Send + Sync>;
+type Check<S> = Box<dyn Fn(&S) -> Vec<Problem> + Send + Sync>;
 
 /// A page with all settings of a plugin. Names, ranges, explanations, defaults and marks come from
 /// [`settings!`](soulkit::settings), so there is nothing more to write. Sections of a
@@ -52,6 +54,7 @@ pub struct Settings<S> {
     groups: Vec<Group>,
     custom: Vec<(String, Custom)>,
     extras: Extras,
+    check: Option<Check<S>>,
 }
 
 impl<S> fmt::Debug for Settings<S> {
@@ -71,6 +74,7 @@ impl<S: Section> Settings<S> {
             groups: Vec::new(),
             custom: Vec::new(),
             extras: Extras::default(),
+            check: None,
         }
     }
 
@@ -118,6 +122,14 @@ impl<S: Section> Settings<S> {
         self.field(key, Block::options)
     }
 
+    /// Refuses settings that hold only together with something else, such as with other files, as
+    /// [`Current::reload_with`] does: `check` gets them as they would be, before anything is written,
+    /// and answers what is wrong then. It must not change them itself.
+    pub fn check(mut self, check: impl Fn(&S) -> Vec<Problem> + Send + Sync + 'static) -> Self {
+        self.check = Some(Box::new(check));
+        self
+    }
+
     /// Adds something in front of the settings that has no value, such as a text.
     pub fn block(mut self, block: Block) -> Self {
         self.extras.blocks.push(block);
@@ -144,6 +156,7 @@ impl<S: Section> Settings<S> {
             groups: self.groups,
             custom: self.custom,
             extras: self.extras,
+            check: self.check,
             shared,
         })
     }
@@ -181,6 +194,7 @@ struct SettingsPage<S> {
     groups: Vec<Group>,
     custom: Vec<(String, Custom)>,
     extras: Extras,
+    check: Option<Check<S>>,
     shared: Shared,
 }
 
@@ -442,23 +456,26 @@ impl<S: Section> SettingsPage<S> {
         Ok(wanted)
     }
 
+    /// The refusal of values that are not allowed.
+    fn invalid(&self, problems: &[Problem], wanted: &[Wanted]) -> Refused {
+        let mut wrongs = Wrongs::default();
+        for problem in problems {
+            // It can be about one entry of a value.
+            let mut wanted = wanted.iter().map(|one| &one.seen);
+            let one = wanted.find(|one| is_within(&problem.key, &one.key));
+            let (index, key) = one.map_or((0, &problem.key), |one| (one.index, &one.key));
+            let at = At::new(index).path(&**key);
+            wrongs.invalid(at.text(self.shared.text(problem)));
+        }
+        let none = || Refused::new(Reason::Invalid, "a value is not allowed");
+        wrongs.end().err().unwrap_or_else(none)
+    }
+
     fn refused(&self, why: NotApplied<Refused>, wanted: &[Wanted]) -> Refused {
-        let index = |key: &str| {
-            let one = wanted.iter().find(|one| one.seen.key == key);
-            one.map_or(0, |one| one.seen.index)
-        };
         match why {
             NotApplied::Refused(refused) => refused,
             NotApplied::Unknown(key) => Refused::not_found(&format!("setting {key}")),
-            NotApplied::Wrong(problems) => {
-                let mut wrongs = Wrongs::default();
-                for problem in &problems {
-                    let at = At::new(index(&problem.key)).path(&*problem.key);
-                    wrongs.invalid(at.text(self.shared.text(problem)));
-                }
-                let none = || Refused::new(Reason::Invalid, "a value is not allowed");
-                wrongs.end().err().unwrap_or_else(none)
-            }
+            NotApplied::Wrong(problems) => self.invalid(&problems, wanted),
             NotApplied::File(problems) => self.shared.unwritten(&problems),
             _ => Refused::new(Reason::NotSaved, "the settings cannot be changed"),
         }
@@ -590,7 +607,16 @@ impl<S: Section> Page for SettingsPage<S> {
         let compare = |now: &[Setting]| {
             let mut wrongs = Wrongs::default();
             self.compare(wanted.iter().map(|one| &one.seen).zip(now), &mut wrongs);
-            wrongs.end()
+            wrongs.end()?;
+            // What is not allowed by itself is refused afterwards.
+            let new = self.check.as_ref().zip(self.current.preview(&values));
+            let mut wrong = new.map(|(check, new)| check(&new)).unwrap_or_default();
+            wrong.retain(|problem| !problem.is_notice());
+            if wrong.is_empty() {
+                Ok(())
+            } else {
+                Err(self.invalid(&wrong, &wanted))
+            }
         };
         let applied = if how.is_dry {
             self.current.try_apply(&values, compare)

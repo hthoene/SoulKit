@@ -213,8 +213,9 @@ impl Panel {
     /// the plugin that has pressed it and the number of that request, `None` if there is no such
     /// work. The plugin keeps the work with that number, also over a crash, and its end for a while:
     /// until then the same request is never carried out twice. An end without an
-    /// [`answer`](Progress::answer) gets one from its text. [`can_stop`](Progress::can_stop) says
-    /// whether it can be stopped now; work that heeds no [`cancel`](Order::cancel) says `false`.
+    /// [`answer`](Progress::answer) gets one from its text. Work that heeds
+    /// [`cancel`](Order::cancel) says so with [`can_stop`](Progress::can_stop); no other is offered to
+    /// be stopped.
     pub fn works(
         mut self,
         works: impl Fn(&str, &Order) -> Option<Progress> + Send + Sync + 'static,

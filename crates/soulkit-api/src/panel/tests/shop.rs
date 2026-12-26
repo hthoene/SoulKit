@@ -578,9 +578,7 @@ impl Shop {
             .filter(|_| self.flaw != Flaw::ForgetsOrders);
         let answer = answer.ok_or_else(|| Refused::not_found("order"))?;
         Ok(if inner.is_unsaved {
-            Progress::going_on()
-                .text("the disk is full")
-                .can_stop(false)
+            Progress::going_on().text("the disk is full")
         } else {
             let over = Progress::over(End::Done, Some(answer.clone()));
             if self.flaw == Flaw::StopsWhatIsOver {

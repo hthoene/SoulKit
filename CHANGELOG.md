@@ -5,7 +5,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 ## Unreleased
 
 - **One question instead of two:** `panel::Block::asks` for a button that always asks by itself before it does anything, so that a panel does not ask as well. In the agreement `<plugin>:panel` that is the optional `asks` of a `button`.
-- **Work says whether it can be stopped:** `panel::Progress::can_stop`, for a panel that offers "stop" only where it helps. In the agreement `<plugin>:panel` that is the optional `cancel` in the answer of `order`. What `soulkit_server::panel` follows by itself, such as a change on its way to the disk, says `false`.
+- **Work says whether it can be stopped:** `panel::Progress::can_stop`, for a panel that offers "stop" only where it helps. In the agreement `<plugin>:panel` that is the optional `cancel` in the answer of `order`. **The default of this draft has changed:** without the field the work cannot be stopped, where a panel used to offer it, so a plugin whose work heeds `Order::cancel` has to say `can_stop(true)`.
 - Whom `panel::Objects::may_see` keeps from a page reads that the plugin has permissions of its own for it.
 - **Buttons for several chosen objects of a table:** `panel::Table::for_chosen` adds one, pressed once for all of them. `Picked` hands out those that are as they were seen, and the answer says what has become of each. In the agreement `<plugin>:panel` that is `chosen` of a `table`, `objects` of `do` and of its answer, with the ability `chosen-1`.
 - `Table::does` also carries out buttons beside the table, which have no object, such as one that makes something with its own fields and goes on for longer.

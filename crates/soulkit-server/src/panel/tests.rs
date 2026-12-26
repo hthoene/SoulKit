@@ -1273,3 +1273,26 @@ fn a_button_beside_the_table_asks_and_goes_on() {
     (press.id, press.object) = ("open-3".to_owned(), Some("leo".to_owned()));
     assert_eq!(refusal(reader.press(press)).reason, Reason::Invalid);
 }
+
+#[test]
+fn a_page_is_made_at_the_first_question() {
+    let made = Arc::new(AtomicU32::new(0));
+    let count = Arc::clone(&made);
+    let blocks = move || {
+        count.fetch_add(1, Ordering::SeqCst);
+        vec![Block::field("kind", "Kind", Shape::text(1, None))]
+    };
+    let animals = Animals::open(folder("page-made-late").join("animals"), &Arc::default());
+    let table = Table::new("animals", "Animals", Arc::new(animals)).object(|| 0, blocks);
+    let pages = Panel::new("zoo").table(table).pages();
+    // What decides which functions are offered.
+    assert!(pages.has("list") && !pages.has("options"));
+    assert_eq!(made.load(Ordering::SeqCst), 0);
+    let reader = Reader::new(
+        |function: &str, request| Ok(pages.answer(function, &request)),
+        Asked::by(Person::new(Asks::Console)),
+    );
+    assert_eq!(reader.describe().unwrap().pages.len(), 1);
+    assert_eq!(reader.page("animals").unwrap().object.unwrap().len(), 1);
+    assert_eq!(made.load(Ordering::SeqCst), 1);
+}

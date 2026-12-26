@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use soulkit::config::{self, Current, Entry, NotApplied, Part, Plain, Section, Setting, Shown};
 use soulkit::files::Problem;
@@ -187,10 +187,8 @@ impl<S: Section> Settings<S> {
     }
 
     pub(super) fn page(self, shared: Shared) -> Box<dyn Page> {
-        let defaults = keys(&S::default().parts(""));
-        let defaults = defaults.into_iter().map(|(key, entry)| (key, entry.value));
         Box::new(SettingsPage {
-            defaults: defaults.collect(),
+            defaults: OnceLock::new(),
             info: self.info,
             current: self.current,
             groups: self.groups,
@@ -230,8 +228,8 @@ fn is_within(key: &str, table: &str) -> bool {
 struct SettingsPage<S> {
     info: PageInfo,
     current: Arc<Current<S>>,
-    /// As TOML.
-    defaults: BTreeMap<String, String>,
+    /// As TOML, from the first question on.
+    defaults: OnceLock<BTreeMap<String, String>>,
     groups: Vec<Group>,
     custom: Vec<(String, Custom)>,
     extras: Extras,
@@ -363,10 +361,18 @@ pub(super) fn block(key: &str, entry: &Entry) -> Block {
 }
 
 impl<S: Section> SettingsPage<S> {
+    fn default_of(&self, key: &str) -> Option<&String> {
+        let all = self.defaults.get_or_init(|| {
+            let defaults = keys(&S::default().parts("")).into_iter();
+            defaults.map(|(key, entry)| (key, entry.value)).collect()
+        });
+        all.get(key)
+    }
+
     fn block(&self, key: &str, entry: &Entry) -> Block {
         let mut block = block(key, entry);
         if !entry.marks.is_secret
-            && let Some(default) = self.defaults.get(key)
+            && let Some(default) = self.default_of(key)
         {
             block = block.default(from_toml(&entry.shape, default));
         }
@@ -414,7 +420,7 @@ impl<S: Section> SettingsPage<S> {
             stamped.counts = Some(counts.unwrap_or(Counts::Reload));
         }
         let live = setting.live.as_ref().map(|entry| &entry.value);
-        if setting.is_same() && live.is_some() && live == self.defaults.get(&setting.key) {
+        if setting.is_same() && live.is_some() && live == self.default_of(&setting.key) {
             stamped.from = Some(Origin::Default);
         }
         stamped

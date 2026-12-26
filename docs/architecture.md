@@ -1508,7 +1508,7 @@ A plugin can show and change its settings and contents in a panel, or let a prog
 - **"Saved" is a fact:** `Soon::after` gives a `Pass` that is done when a work that began after the change has succeeded. `order` asks it; nobody has to be told. `Soon::hurry` saves at once when a person waits.
 - **No tick waits for a disk:** functions run in the background. Called on a tick, a change of settings answers `order` and is done beside it, `check` answers `busy`, and `read` comes from memory.
 - **The last 1,024 requests** are remembered, at most 1 MiB, by the plugin that made them. After a restart reading tells.
-- **Nothing runs without a reader:** no task, no event nobody hears, no note of who changed what before somebody has asked for versions.
+- **Nothing runs without a reader:** no page is put together (0.95 MB in SoulPlots), no task, no event nobody hears, no note of who changed what before somebody has asked for versions.
 
 **It has to grow without a break,** since plugins of other authors stand on it, also in languages SoulKit does not reach. So the rules stand in the messages, not in our types, and each has a test:
 

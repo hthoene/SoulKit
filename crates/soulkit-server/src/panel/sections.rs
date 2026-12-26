@@ -140,9 +140,9 @@ impl<S: Section, T: Section> Sections<S, T> {
     /// The page, with this name for ever, and this title for people. `above` is what is said of
     /// whatever the sections fall back on, such as "everybody".
     pub fn page(self, id: &str, title: &str, above: &str) -> Table<Self> {
-        let blocks = OwnValues::<T>::blocks(above, &[]);
+        let above = above.to_owned();
         let table = Table::new(id, title, Arc::new(self)).info(|info| info.settings = true);
-        table.object(|| 0, move || blocks.clone())
+        table.object(|| 0, move || OwnValues::<T>::blocks(&above, &[]))
     }
 
     fn own(&self, all: &S, name: &str) -> Option<Own> {

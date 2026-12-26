@@ -198,7 +198,8 @@ impl<T: Objects> Table<T> {
     /// that are only known while the plugin runs, such as those other plugins add. The object is then
     /// no [`record!`](soulkit_api::record) but a type with a [`Value`](soulkit_api::Value) of its own,
     /// whose fields are the paths; it reads what the blocks have checked. `state` is a cheap number
-    /// that is another one when `blocks` would answer something else.
+    /// that is another one when `blocks` would answer something else. Neither is called before
+    /// somebody asks for the pages.
     ///
     /// What belongs to a value is said in its block, also that it has [`options`](Block::options);
     /// [`mark`](Self::mark) and [`field`](Self::field) are for a record.
@@ -413,15 +414,10 @@ impl<T: Objects> Table<T> {
     }
 
     pub(super) fn page(self, shared: Shared) -> Box<dyn Page> {
-        let state = self.build.as_ref().map_or(0, |build| (build.state)());
-        let blocks = match &self.build {
-            Some(build) => (build.blocks)(),
-            None => self.fields.clone(),
-        };
-        let made = Arc::new(self.made(shared, state, blocks));
         Box::new(TablePage {
-            made: RwLock::new(made),
+            made: RwLock::default(),
             table: self,
+            shared,
         })
     }
 
@@ -557,22 +553,22 @@ struct Made {
 
 struct TablePage<T: Objects> {
     table: Table<T>,
-    made: RwLock<Arc<Made>>,
+    /// Empty until somebody asks: most of the memory of a page is in it.
+    made: RwLock<Option<Arc<Made>>>,
+    shared: Shared,
 }
 
 impl<T: Objects> TablePage<T> {
     fn made(&self) -> Arc<Made> {
-        let made = Arc::clone(&self.made.read().unwrap_or_else(PoisonError::into_inner));
-        let Some(build) = &self.table.build else {
-            return made;
-        };
-        let state = (build.state)();
-        if state == made.state {
+        let build = self.table.build.as_ref();
+        let state = build.map_or(0, |build| (build.state)());
+        let made = Option::clone(&self.made.read().unwrap_or_else(PoisonError::into_inner));
+        if let Some(made) = made.filter(|made| made.state == state) {
             return made;
         }
-        let shared = made.rules.shared.clone();
-        let made = Arc::new(self.table.made(shared, state, (build.blocks)()));
-        *self.made.write().unwrap_or_else(PoisonError::into_inner) = Arc::clone(&made);
+        let blocks = build.map_or_else(|| self.table.fields.clone(), |build| (build.blocks)());
+        let made = Arc::new(self.table.made(self.shared.clone(), state, blocks));
+        *self.made.write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&made));
         made
     }
 

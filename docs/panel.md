@@ -967,6 +967,12 @@ pages.offer(load, &gate)?; // in `load`; the gate is the section `[api]`
 
 A setting gets its mark there: `most_warps: u32 = 100 => Whole(1, 10_000); mark(normal) unit "warps"`. Without one it counts as `power`. `Panel::then` runs after each change what the plugin does after a reload, and `Panel::words` gives the texts for rules of its own; both hold for all pages with settings. `Settings::group` puts sections that belong together under one title.
 
+**Nothing is made before somebody asks.** On a server without a panel the pages take a few kilobytes: their blocks are put together at the first question, and kept from then on. So what is given to `Table::object` runs then, on the thread that answers. A mistake such as two blocks with the same name does not show at the start of the plugin; the test finds it, so every plugin with pages has one:
+
+```rust
+Trial::new(&pages(&nothing_there)).run();
+```
+
 **In several languages.** A page is written in English in the code, and an author who has only English does nothing more. For translations add one test, once:
 
 ```rust

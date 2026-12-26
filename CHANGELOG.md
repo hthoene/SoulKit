@@ -4,6 +4,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- **Pages of a panel take next to no memory until a panel asks:** what a page says of itself is put together at the first question, no longer in `load`, 0.95 MB in SoulPlots. The first question takes a few milliseconds longer. A plugin changes nothing. The function given to `Table::object` first runs at that question, away from `load` and on any thread, and a mistake in a page shows up in the test of the pages or when somebody opens it, not at the start: [what such a test looks like](docs/panel.md#in-rust). What `Tools` says of its functions is kept in a compact form until somebody asks.
 - Built with the SDK 2.2.0 of a commit after Soulshale 0.1.0-beta.40, which needs a server of the same state. There is no WebAssembly layer for it yet; the WASM build needs one newer than 0.1.5.
 - **One permission that brings many:** `PermissionSets` keeps what a set brings granted to whoever has its permission, in one world only if the permission plugin says so. What an operator denies stays denied. Players without a set cost next to nothing.
 - **Selectors with conditions:** `Caller::select` gives the players a selector such as `@a[distance=..5]` stands for, for commands that read their line themselves. In tests `Somebody::selectors` says whom. It needs Soulshale's `soulshale.commands` 1.18; before, and in the background, the answer is `NoSelection::NotHere`.

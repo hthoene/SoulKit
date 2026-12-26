@@ -15,7 +15,7 @@
 //!
 //! Versions, conflicts, all or nothing, repeated requests, secrets, "saved" only once it is on the
 //! disk: all of that is done here. A plugin that has no panel carries none of it, and one that has
-//! does nothing until somebody asks.
+//! does nothing until somebody asks: only then its pages are put together.
 //!
 //! The plugin should be a [concurrent](soulshale_plugin::ConcurrentPlugin) one: a serialized one
 //! does nothing else while the server runs a function of it in the background.

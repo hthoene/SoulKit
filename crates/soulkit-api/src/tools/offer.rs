@@ -161,8 +161,10 @@ impl<'l, P: Send + 'static, M: Threading<P>> Tools<'l, P, M> {
         } = self;
         wrong.map_or(Ok(()), Err)?;
         verify(&description)?;
-        let description = description.into_data();
-        let describe = move |_: M::This<'_>, _: &Ctx<'_>, _: &Call<'_>| Ok(description.clone());
+        // Seldom asked for, and as `Data` it takes several times the memory.
+        let description = description.into_data().encode()?.into_boxed_slice();
+        let describe =
+            move |_: M::This<'_>, _: &Ctx<'_>, _: &Call<'_>| Ok(Data::decode(&description)?);
         offer.named(DESCRIBE, Access::Open, describe).register()
     }
 }

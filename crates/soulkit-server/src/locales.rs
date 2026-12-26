@@ -8,6 +8,10 @@ use soulkit::language::{self, Language};
 /// The language of the console and of players whose language has no texts.
 pub const ENGLISH: &str = "en_us";
 
+/// What Minecraft has of English, the language alone: that of the countries, Anglish, Shakespeare's
+/// and that of cats.
+const ENGLISHES: [&str; 4] = ["en", "enp", "enws", "lol"];
+
 /// Languages known at a time. Minecraft has about 130, but a client can send any name.
 const MOST: usize = 200;
 
@@ -52,6 +56,7 @@ impl Spoken {
 struct Locale {
     name: String,
     alone: Option<Place>,
+    is_english: bool,
     language: Language,
 }
 
@@ -93,9 +98,11 @@ impl Locales {
         }
         let place = Place(u16::try_from(self.all.len()).ok()?);
         let language = Language::of(&name);
+        let is_english = ENGLISHES.contains(&name.split('_').next().unwrap_or_default());
         self.all.push(Locale {
             name,
             alone,
+            is_english,
             language,
         });
         new.push(place);
@@ -109,10 +116,29 @@ impl Locales {
         self.default.into_iter().chain(others)
     }
 
-    /// Where the server looks for texts this language does not have, English aside.
+    /// The default if it is one that a kind of English must not get. The server would give it to
+    /// them, since it does not know that they are English.
+    pub fn foreign_default(&self, place: Place) -> Option<Place> {
+        let is_english = |place| self.get(place).is_some_and(|locale| locale.is_english);
+        self.default
+            .filter(|&default| is_english(place) && !is_english(default))
+    }
+
+    /// Whether the server needs the English texts under this name as well.
+    pub fn needs_english(&self, place: Place) -> bool {
+        let is_alone = self.get(place).is_some_and(|locale| locale.alone.is_none());
+        is_alone && self.foreign_default(place).is_some()
+    }
+
+    fn default_for(&self, place: Place) -> Option<Place> {
+        let is_foreign = self.foreign_default(place).is_some();
+        self.default.filter(|_| !is_foreign)
+    }
+
+    /// Where a player gets texts from that this language does not have, English aside.
     pub fn behind(&self, place: Place) -> Vec<Place> {
         let alone = self.get(place).and_then(|locale| locale.alone);
-        let behind = alone.into_iter().chain(self.default);
+        let behind = alone.into_iter().chain(self.default_for(place));
         behind.filter(|other| *other != place).collect()
     }
 
@@ -156,7 +182,7 @@ impl Locales {
         Some(Spoken {
             place,
             alone: locale.alone,
-            default: self.default,
+            default: self.default_for(place),
             language: locale.language,
         })
     }

@@ -205,7 +205,7 @@ All plugins with SoulKit look alike in the chat: your plugin's name in gold in f
 
 Write short sentences, without colours, frames and capitals. Say why something does not work first, and then what helps. All rules: [chat design](chat-design.md).
 
-An operator can change every text in `plugins/dice/lang/en_us.json`. Another language is a further file in your `lang` folder, such as `de.json`; each player sees their own, and English where a text is missing. `testing::check_languages("lang")` in a test finds mistakes in it. A language can need more endings than `_one` and `_other`; the check names them. [How to translate](translating.md).
+An operator can change every text in `plugins/dice/lang/en_us.json`. Another language is a further file in your `lang` folder, such as `de.json`; each player sees their own, and the operator's `default-language` where a text is missing, which is English unless they change it. Players with any kind of English always read English. `testing::check_languages("lang")` in a test finds mistakes in it. A language can need more endings than `_one` and `_other`; the check names them. [How to translate](translating.md).
 
 ## 7. Tests
 

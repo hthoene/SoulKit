@@ -146,6 +146,8 @@ struct Variant {
     text: String,
     /// Whether an admin has written it.
     is_changed: bool,
+    /// Whether it is the English one, which the server does not find for this language.
+    is_copy: bool,
 }
 
 /// A text in all languages anybody reads, English first.
@@ -296,7 +298,7 @@ impl State {
         for &place in &new {
             let name = self.locales.name(place);
             let mut library = files.library(name);
-            library.retain(|key, _| self.lacks_library(key, name, files));
+            library.retain(|key, _| self.lacks_library(key, place, files));
             if !library.is_empty()
                 && let Err(error) = files.register(name, &library)
             {
@@ -311,7 +313,7 @@ impl State {
 
     /// Whether the plugin says this text of the library as the library does, and has it not in
     /// this language itself.
-    fn lacks_library(&self, key: &str, locale: &str, files: &impl Files) -> bool {
+    fn lacks_library(&self, key: &str, place: Place, files: &impl Files) -> bool {
         let short = key.split_once('.').map_or(key, |(_, short)| short);
         let general = |key: &str| {
             let (key, _) = Form::split(key)?;
@@ -322,7 +324,9 @@ impl State {
         let english = english.or_else(|| self.original(&general(key)?, files));
         own.is_some()
             && english.as_deref() == own
-            && files.pattern(key, locale) == files.pattern(key, ENGLISH)
+            && self
+                .own(key, place, &self.locales.behind(place), files)
+                .is_none()
     }
 
     /// Takes the texts in use apart in new languages as well.
@@ -383,7 +387,8 @@ impl State {
             let key = in_form(key, variant.form);
             let has_other = patterns.get(&variant.place);
             if has_other.is_some_and(|patterns| patterns.contains_key(&key)) {
-                self.keep(&key, variant.place, Some(variant.text));
+                let text = (!variant.is_copy).then_some(variant.text);
+                self.keep(&key, variant.place, text);
             }
         }
     }
@@ -425,26 +430,26 @@ impl State {
         }
         let of = |place| files.pattern(key, self.locales.name(place));
         let text = of(place)?;
-        let mut others = others.iter().chain([&Place::ENGLISH]);
-        let is_own = others.all(|&other| of(other).as_ref() != Some(&text));
+        let others = others.iter().copied();
+        let others = others.chain(self.locales.foreign_default(place));
+        let mut others = others.chain([Place::ENGLISH]);
+        let is_own = others.all(|other| of(other).as_ref() != Some(&text));
         is_own.then_some(text)
     }
 
-    /// What stands in for a text that a language does not have.
-    fn stand_in(&self, key: &str, place: Place, files: &impl Files) -> Option<String> {
+    /// What stands in for a text that a language does not have, and whether an admin has written
+    /// it.
+    fn stand_in(&self, key: &str, place: Place, files: &impl Files) -> Option<(String, bool)> {
         let changed = |place| {
-            self.changed
-                .get(self.locales.name(place))?
-                .get(key)
-                .cloned()
+            let texts = self.changed.get(self.locales.name(place))?;
+            Some((texts.get(key)?.clone(), true))
         };
-        let behind = self.locales.behind(place).into_iter();
-        let mut found =
-            behind.map(|place| changed(place).or_else(|| self.own(key, place, &[], files)));
-        found
-            .find_map(|text| text)
+        let own = |place| Some((self.own(key, place, &[], files)?, false));
+        let mut behind = self.locales.behind(place).into_iter();
+        behind
+            .find_map(|place| changed(place).or_else(|| own(place)))
             .or_else(|| changed(Place::ENGLISH))
-            .or_else(|| self.english(key, place, files))
+            .or_else(|| Some((self.english(key, place, files)?, false)))
     }
 
     /// A text in all languages.
@@ -458,6 +463,7 @@ impl State {
             form,
             text,
             is_changed,
+            is_copy: false,
         };
         let english = |form| {
             let key = in_form(key, form);
@@ -483,6 +489,7 @@ impl State {
             } else {
                 vec![None]
             };
+            let needs_english = self.locales.needs_english(place);
             // Those behind it that have the text themselves.
             let mut behind = self.locales.behind(place);
             behind.retain(|place| others.iter().any(|other| other.place == *place));
@@ -498,10 +505,13 @@ impl State {
                     is_of_package |= !is_changed;
                     variants.push(variant(form, place, text, is_changed));
                     there.extend(form);
-                } else if let Some(None) = self.kept(&key, place) {
-                    // An admin has taken a text back, and the server still has one here.
-                    let text = self.stand_in(&key, place, files)?;
-                    variants.push(variant(form, place, text, false));
+                } else if needs_english || matches!(self.kept(&key, place), Some(None)) {
+                    // Or an admin has taken a text back, and the server still has one here.
+                    let (text, is_changed) = self.stand_in(&key, place, files)?;
+                    variants.push(Variant {
+                        is_copy: needs_english,
+                        ..variant(form, place, text, is_changed)
+                    });
                 } else if files.pattern(&key, self.locales.name(place)).is_some() {
                     as_others.extend(form);
                 }
@@ -601,8 +611,8 @@ impl State {
                 if has(&self.changed) || original.is_some() && !has(before) {
                     continue;
                 }
-                let text = original.clone();
-                if let Some(text) = text.or_else(|| self.stand_in(key, *place, files)) {
+                let stand_in = || Some(self.stand_in(key, *place, files)?.0);
+                if let Some(text) = original.clone().or_else(stand_in) {
                     let of_locale = texts.entry(locale.to_owned()).or_default();
                     of_locale.insert(key.clone(), text);
                 }
@@ -663,7 +673,7 @@ fn take(key: &str, others: Vec<Other>, variants: &[Variant]) -> (Taken, BTreeMap
     let mut patterns: BTreeMap<Place, Patterns> = BTreeMap::new();
     for (variant, pattern, sentences) in all {
         let key = in_form(key, variant.form);
-        let is_other = pattern != variant.text;
+        let is_other = variant.is_copy || pattern != variant.text;
         if !is_other && !taken.is_split {
             continue;
         }
@@ -1034,6 +1044,54 @@ mod tests {
         }
         fillers.use_default("en_us", &files);
         assert_eq!(how("fr_fr"), "No. Type </feed>.");
+    }
+
+    #[test]
+    fn every_english_reads_english_whatever_the_default_is() {
+        let files = server(&FED);
+        let fillers = Fillers::new();
+        let read = |locale, count| {
+            let how = shown(&fillers, &files, locale, "zoo.how", 1);
+            assert_eq!(how, "No. Type </feed>.", "{locale}");
+            shown(&fillers, &files, locale, "zoo.fed", count)
+        };
+        let (english, german) = ("%s animals | </feed>", "%s Tiere | </feed>");
+        for (default, french) in [("en_us", english), ("de", german), ("en_us", english)] {
+            fillers.use_default(default, &files);
+            for locale in ["en_us", "en_gb", "en_au", "enp", "enws", "lol_us"] {
+                assert_eq!(read(locale, 2), english, "{locale}, {default}");
+                assert_eq!(
+                    read(locale, 1),
+                    "%s animal | </feed>",
+                    "{locale}, {default}"
+                );
+            }
+            assert_eq!(read("de_at", 2), german, "{default}");
+            assert_eq!(read("fr_fr", 2), french, "{default}");
+        }
+    }
+
+    #[test]
+    fn an_admins_english_counts_for_every_english() {
+        let (fillers, server) = (Fillers::new(), server(&FED));
+        fillers.use_default("de", &server);
+        let fed = |locale| shown(&fillers, &server, locale, "zoo.fed", 2);
+        assert_eq!(fed("en_gb"), "%s animals | </feed>");
+        let texts = [("en_us", "fed", "{a_b}Fed: %s"), ("en_gb", "fed", "Fed up")];
+        assert_eq!(change(&fillers, &server, &texts), [""; 0]);
+        assert_eq!(
+            ["en_us", "en_gb", "en_au", "fr_fr"].map(fed),
+            [
+                "[a_b]Fed: %s",
+                "Fed up",
+                "[a_b]Fed: %s",
+                "%s Tiere | </feed>"
+            ]
+        );
+        assert_eq!(change(&fillers, &server, &texts[..1]), [""; 0]);
+        assert_eq!(fed("en_gb"), "[a_b]Fed: %s");
+        assert_eq!(change(&fillers, &server, &[]), [""; 0]);
+        assert_eq!(fed("en_gb"), "%s animals | </feed>");
     }
 
     #[test]

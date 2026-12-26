@@ -17,6 +17,8 @@ A translation may be incomplete. Players read English where a text is missing, s
 
 The language alone: `de.json`, `fr.json`, `pl.json`. Players from all its countries read it, `de_at` as well as `de_de`. A file with a country, `pt_br.json`, holds only what differs there. Chinese is written in two ways and has a file for each: `zh_cn.json`, `zh_tw.json`.
 
+English is `en_us.json`, and players with British, Australian or any other English read it too, whatever the server's `default-language` is. That setting is for players whose language has no file.
+
 ## What stands in a text
 
 | In English | In your language |

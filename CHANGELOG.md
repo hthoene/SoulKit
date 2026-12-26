@@ -25,6 +25,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
   - Texts of an operator go on counting when a text gets forms. Those that cannot be filled in are named, and the original holds.
   - `Till::shown` names items in the player's language.
 - **New setting `default-language` in `message_settings!`:** what players read whose own language has no texts. A plugin hands it to `Texts::use_default_language` where it calls `Texts::use_name`, and its reference has to be written again. A plugin that does without `Kit` calls `Texts::load`, for which its `Texts` are in an `Arc`.
+  Players with any kind of English, `en_gb` as well as `en_us`, read the English texts whatever it is.
 - An operator's text that was in use and then taken back no longer leaves its colours behind.
 - New module `soulkit_server::normal`: `Normal` sets the game mode a player has normally and whether they can fly, for a plugin that says so for whole worlds. Where a region or plot of another plugin has set its own, that stays, and the player gets the normal one on leaving. Whoever loses their flight in the air lands softly.
 - `Word::FlightBase` tells plugins with places whether a player flies normally, as `Word::ModeBase` does for the game mode. Plugins built with an earlier version do not know it: they give back what the player had when they came.

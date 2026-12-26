@@ -162,6 +162,7 @@ answer order end = unsaved
 answer order end = refused
 answer order end = failed
 answer order answer: anything, optional
+answer order cancel: `true` or `false`, optional
 function do: restricted, changes something
 request do id: a text, always
 request do page: a text, always

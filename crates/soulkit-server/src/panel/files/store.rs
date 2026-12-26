@@ -503,6 +503,9 @@ impl Inner {
         let path = folder.join(format!("{}{count}{ENDING}", self.start));
         let mut options = OpenOptions::new();
         options.read(true).write(true).create_new(true);
+        // Other users of the machine have no part in it, whatever may be in there.
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         let made = fs::create_dir_all(&folder).and_then(|()| options.open(&path));
         Ok((Temp(path), made.map_err(|why| unwritten(&why))?))
     }

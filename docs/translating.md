@@ -48,6 +48,17 @@ If your language needs forms where English has none, say so in the pull request:
 
 Numbers get the separators of the language by themselves, `1,204` or `1.204`.
 
+## Pages in the browser
+
+`lang/pages` holds what the pages of a panel say: titles, explanations of the settings, choices. Translate it like the rest, with these differences:
+
+- The keys are made of the English words. Never change one. When the English changes, the key does too, and the test names your old text as one English does not have: read the new one and move yours there if it still fits.
+- Each text stands there once, wherever a page shows it.
+- A single lower-case word such as `fast` is a value of a setting. With a translation the page shows that instead of the word; leave it out if people type the word in the game or in the file and should recognise it.
+- On a page there is room for whole sentences, and titles are short.
+
+Which language a page has is chosen on the website and not in the game. The configuration file stays English.
+
 ## Style
 
 - Speak to one player as a friend would. In German that is "du", in French "tu".
@@ -93,6 +104,7 @@ One word for each thing, in all plugins. A translation that needs a new one adds
 | claim | claimen | |
 | merge, unlink (plots) | verbinden, trennen | |
 | road, wall, floor | Straße, Mauer, Boden | |
+| to clear, to give away (a plot) | leeren, verschenken | |
 | owner | Besitzer | |
 | member | Mitglied | of a region |
 | added, trusted, denied | hinzugefügt, vertraut, ausgesperrt | the three lists of a plot |
@@ -124,4 +136,12 @@ One word for each thing, in all plugins. A translation that needs a new one adds
 | permission | Berechtigung | |
 | setting | Einstellung | |
 | to repair (a file) | berichtigen | |
+| page (of the panel) | Seite | |
+| session, guest, proposal, role (panel) | Sitzung, Gast, Vorschlag, Rolle | |
+| key, level, lock (of an agent) | Schlüssel, Stufe, Sperre | |
+| setting of its own | eigene Einstellung | |
+| default | Standardwert | |
+| everybody | alle | as a group: „Alle“ |
+| limit | Limit, die Limits | |
+| to take effect, to be in force | gelten | |
 | is typed | tippen | "Tippe …", not "Gib … ein" |

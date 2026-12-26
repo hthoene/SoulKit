@@ -6,13 +6,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use soulkit::config::{Current, Named, NotApplied, Own, Section};
 use soulkit::files::Problem;
+use soulkit::message::Message;
 use soulkit_api::panel::At;
 use soulkit_api::{Reason, Refused};
 
 use super::find::{Ask, Found};
+use super::speech::{no, told};
 use super::step::{Ready, Step};
 use super::table::{Beside, Objects, Table};
-use super::values::Wrongs;
+use super::values::{Wrongs, not_allowed, unwritten};
 use super::{No, OwnValues};
 use crate::soon::Soon;
 
@@ -192,10 +194,9 @@ impl<S: Section, T: Section> Sections<S, T> {
         wanted: &[Ready<OwnValues<T>>],
         why: NotApplied<Refused>,
     ) -> Refused {
-        let shared = step.shared();
         match why {
             NotApplied::Refused(refused) => refused,
-            NotApplied::File(problems) => shared.unwritten(&problems),
+            NotApplied::File(problems) => unwritten(&problems),
             NotApplied::Wrong(problems) => {
                 let mut wrongs = Wrongs::default();
                 for problem in &problems {
@@ -204,7 +205,7 @@ impl<S: Section, T: Section> Sections<S, T> {
                             .as_ref()
                             .is_some_and(|after| after.get(&problem.key).is_some())
                     };
-                    let text = shared.text(problem);
+                    let text = told(&problem.what);
                     let one = wanted.iter().find(has).or_else(|| wanted.first());
                     let places = one.map(|one| step.refuse(one, &problem.key, text).places());
                     places
@@ -212,10 +213,12 @@ impl<S: Section, T: Section> Sections<S, T> {
                         .flatten()
                         .for_each(|at: At| wrongs.invalid(at));
                 }
-                let none = || Refused::new(Reason::Invalid, "a value is not allowed");
-                wrongs.end().err().unwrap_or_else(none)
+                wrongs.end().err().unwrap_or_else(not_allowed)
             }
-            _ => Refused::new(Reason::NotSaved, "the settings cannot be changed"),
+            _ => no(
+                Reason::NotSaved,
+                &Message::new("common.panel.settings-fixed"),
+            ),
         }
     }
 }
@@ -269,7 +272,7 @@ impl<S: Section, T: Section> Objects for Sections<S, T> {
             return Ok(());
         }
         if !unsaved.is_empty() {
-            let text = format!("the file has no place for {}", unsaved.join(", "));
+            let text = told(&Message::new("common.panel.no-place").arg(unsaved.join(", ")));
             let names = wanted.into_iter().map(|one| (one.name, text.clone()));
             let mut all = self.unsaved.lock().unwrap_or_else(PoisonError::into_inner);
             all.extend(names);

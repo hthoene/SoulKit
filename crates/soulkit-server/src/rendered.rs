@@ -33,6 +33,28 @@ pub fn finish(component: &mut Value, pattern: &impl Fn(&str) -> Option<String>) 
     }
 }
 
+/// The words of a finished text. What only clients can translate is in English.
+pub fn words(component: &Value) -> String {
+    let mut words = String::new();
+    write(component, &mut words);
+    words
+}
+
+fn write(component: &Value, words: &mut String) {
+    match component {
+        Value::String(text) => words.push_str(text),
+        Value::Array(parts) => parts.iter().for_each(|part| write(part, words)),
+        Value::Object(fields) => {
+            let own = fields.get("text").or_else(|| fields.get("fallback"));
+            let own = own.or_else(|| fields.get("translate"));
+            own.into_iter()
+                .chain(fields.get("extra"))
+                .for_each(|part| write(part, words));
+        }
+        other => words.push_str(&other.to_string()),
+    }
+}
+
 /// A pattern with its arguments, as Minecraft reads it: `%s` is the next one, `%1$s` the first and
 /// `%%` a percent sign. `None` if it has any other `%` or lacks an argument: then it is shown as it
 /// is written.

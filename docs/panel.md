@@ -438,8 +438,20 @@ Fields of a request that begin with `_`. Every request can have them, and whoeve
 |---|---|
 | `_by` | who asks: `{kind, name?, player?, for?}`. `kind` is `player`, `console`, `guest` or `agent`; missing or unknown it counts as `guest`, and never as more. `player` is a UUID, `for` who has let them in. Any plugin can write this; the server vouches only for the plugin that calls |
 | `_can` | abilities of the asking side, with every request. Only then an answer may be of a kind that came with one |
-| `_language` | such as `de`, for texts |
+| `_language` | such as `de`: [the language for texts](#languages). Missing: English |
 | `_limits` | the asking side takes more than everybody has to |
+
+## Languages
+
+`_language` stands in every request, and **every text for people in its answer** can be in that language: titles, explanations and choices of `describe` and `page`, the `text` of refusals, questions, results and progress, what stands `at` a value, previews of files.
+
+- **A plugin that does not have the language answers in English.** So does one that does not know the hint; there is nothing else to do for it. A text whose translation is missing is English alone.
+- **Only texts for people change.** Ids, paths, values, words such as `invalid`, versions and names of objects are the same in every language, so a change made on a German page fits an English one.
+- **`hash` of a page is another one in another language,** or whoever keeps pages would show the wrong one.
+- The language can change from one request to the next. A request that is repeated is answered as before, in the language of then.
+- Files that `export` gives, the log and configuration files stay as they are.
+
+A panel sends the language its own pages are in, so that both fit together.
 
 ## Numbers
 
@@ -954,6 +966,19 @@ pages.offer(load, &gate)?; // in `load`; the gate is the section `[api]`
 ```
 
 A setting gets its mark there: `most_warps: u32 = 100 => Whole(1, 10_000); mark(normal) unit "warps"`. Without one it counts as `power`. `Panel::then` runs after each change what the plugin does after a reload, and `Panel::words` gives the texts for rules of its own; both hold for all pages with settings. `Settings::group` puts sections that belong together under one title.
+
+**In several languages.** A page is written in English in the code, and an author who has only English does nothing more. For translations add one test, once:
+
+```rust
+#[test]
+fn pages_have_their_texts() {
+    pages(&nothing_there).check_texts(concat!(env!("CARGO_MANIFEST_DIR"), "/lang/pages"));
+}
+```
+
+`UPDATE_PAGES=1 cargo test pages` writes `lang/pages/en_us.json` with everything the pages say of themselves, also what comes from `settings!`: titles, explanations, units, groups, choices. The keys are made of the English words, `zoo.pages.animals-at-once-3f2a`, so nobody has to think of one, and a changed text gets a new key: `check_languages` then names the translation of the old one as stale. `lang/pages/de.json` stands beside it. A choice without a title, `mode = "fast"`, gets one if the word itself is translated. The configuration file stays English.
+
+What a page answers is a message like any other in the plugin: `Message::new("page.no-dragons")` with its text in `lang/<area>/`. `Panel::words(move |message| texts.for_panel(message))` once, and `panel::told(&message)` wherever a refusal, a question, a result or the title of an object is written, give it in the language of whoever asks. It works on the thread that answers, and in files that are read or written for the answer; elsewhere it is English. The texts of SoulKit itself are translated already.
 
 **Sections with names an admin chooses,** `groups: Named<Group> => everybody`, are objects of a page of their own. What a section does not say itself is shown as taken `from` above:
 

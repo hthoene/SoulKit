@@ -59,8 +59,8 @@ pub use file::{Export, Given, Import, Incoming, Outgoing, Piece, Preview, Taken,
 pub use page::{Description, Holds, Making, PageInfo, PageText, Verb, verify, verify_page};
 pub use reader::Reader;
 pub use request::{
-    Apply, Asked, Asks, Change, Check, Chosen, Limits, List, Most, Options, Order, PageAsk, Person,
-    Press, Read, Set, Sort, Where, not_understood,
+    Apply, Asked, Asks, Change, Check, Chosen, LANGUAGE, Limits, List, Most, Options, Order,
+    PageAsk, Person, Press, Read, Set, Sort, Where, not_understood,
 };
 pub use shape::{Kind, LEGACY, MINIMESSAGE, Part, Shape};
 

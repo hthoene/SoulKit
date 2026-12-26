@@ -71,6 +71,11 @@ impl Gate {
     pub fn most_open_orders(&self) -> usize {
         self.0.most_open_orders()
     }
+
+    /// Whether changes by other plugins are written into the log.
+    pub(crate) fn logs_changes(&self) -> bool {
+        self.0.logs_changes()
+    }
 }
 
 impl Watch for Gate {

@@ -1,0 +1,12 @@
+{
+  "at": [
+    {
+      "change": 0,
+      "path": "greeting",
+      "value": "Welcome!",
+      "version": "9a843f20-677a-32ca-b9af-903123147af0"
+    }
+  ],
+  "refused": "conflict",
+  "text": "Somebody else has changed it"
+}

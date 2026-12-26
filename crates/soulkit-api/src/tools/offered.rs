@@ -4,8 +4,12 @@ use std::collections::BTreeSet;
 
 use soulshale_plugin::calls::{Data, FunctionInfo};
 
-use super::offer::{is_small, twice};
-use super::{Description, MOST_GUIDE, MOST_TOOLS, Tool, is_text};
+use super::more::{HAPPENED, More, reads};
+use super::offer::{is_small, too_many, twice};
+use super::{
+    Description, Kind, MOST_GUIDE, MOST_MORE, MOST_TOOLS, Prompt, Resource, Tool, is_text,
+    plain_name,
+};
 use crate::extension;
 use crate::function::Access;
 use crate::record::short;
@@ -31,6 +35,12 @@ pub struct Offered {
     pub tools: Vec<Tool>,
     /// How they work together.
     pub guide: Option<String>,
+    /// What can be read by an address.
+    pub resources: Vec<Resource>,
+    /// Ready-made tasks.
+    pub prompts: Vec<Prompt>,
+    /// The kinds of events, which [`news_later`](super::news_later) asks for.
+    pub events: Vec<Kind>,
     /// What does not count, and why.
     pub left_out: Vec<LeftOut>,
 }
@@ -63,6 +73,21 @@ impl Offered {
             });
             false
         });
+        // What leans on a function that is gone goes along, and so do events nobody can ask for.
+        self.resources = checked(std::mem::take(&mut self.resources), &self.tools, left_out);
+        self.prompts = checked(std::mem::take(&mut self.prompts), &self.tools, left_out);
+        self.events = checked(std::mem::take(&mut self.events), &self.tools, left_out);
+        let why = match is_open(HAPPENED) {
+            _ if self.events.is_empty() => return,
+            Some(false) => return,
+            Some(true) => "happened tells everything, so it has to be restricted",
+            None => "the interface has no function happened",
+        };
+        self.events.clear();
+        left_out.push(LeftOut {
+            name: Kind::LIST.to_owned(),
+            why: why.to_owned(),
+        });
     }
 
     fn take(&mut self, index: usize, data: &Data, names: &mut BTreeSet<String>) {
@@ -89,6 +114,52 @@ impl Offered {
     }
 }
 
+/// What of these is good, together with the functions there are.
+fn checked<T: More>(all: Vec<T>, tools: &[Tool], left_out: &mut Vec<LeftOut>) -> Vec<T> {
+    let mut good = Vec::new();
+    for one in all {
+        match one.verify(&reads(tools)) {
+            Ok(()) => good.push(one),
+            Err(wrong) => left_out.push(LeftOut {
+                name: format!("{} in {}", short(one.name()), T::LIST),
+                why: wrong.to_string(),
+            }),
+        }
+    }
+    good
+}
+
+/// Reads one of the lists beside the functions. Plugins of earlier versions have none.
+fn more<T: More>(data: &Data, tools: &[Tool], left_out: &mut Vec<LeftOut>) -> Vec<T> {
+    let all = match data.field(T::LIST) {
+        None | Some(Data::Null) => return Vec::new(),
+        Some(Data::List(all)) => all.as_slice(),
+        Some(_) => {
+            let (name, why) = (T::LIST.to_owned(), "it has to be a list".to_owned());
+            left_out.push(LeftOut { name, why });
+            return Vec::new();
+        }
+    };
+    let (mut good, mut names) = (Vec::new(), BTreeSet::new());
+    for (index, one) in all.iter().enumerate() {
+        let read = T::read(one, Unknown::Skipped).and_then(|one| {
+            if index >= MOST_MORE {
+                return Err(too_many());
+            }
+            let is_new = names.insert(plain_name(one.name()));
+            is_new.then_some(one).ok_or_else(twice)
+        });
+        match read {
+            Ok(one) => good.push(one),
+            Err(wrong) => left_out.push(LeftOut {
+                name: format!("number {} in {}", index + 1, T::LIST),
+                why: wrong.to_string(),
+            }),
+        }
+    }
+    checked(good, tools, left_out)
+}
+
 impl Fields for Offered {}
 
 impl Value for Offered {
@@ -101,8 +172,22 @@ impl Value for Offered {
     }
 
     fn into_data(self) -> Data {
-        let Self { tools, guide, .. } = self;
-        Description { tools, guide }.into_data()
+        let Self {
+            tools,
+            guide,
+            resources,
+            prompts,
+            events,
+            ..
+        } = self;
+        let description = Description {
+            tools,
+            guide,
+            resources,
+            prompts,
+            events,
+        };
+        description.into_data()
     }
 
     fn read(data: &Data, _: Unknown) -> Result<Self, Wrong> {
@@ -114,6 +199,10 @@ impl Value for Offered {
         for (index, tool) in tools.iter().enumerate() {
             offered.take(index, tool, &mut names);
         }
+        let left_out = &mut offered.left_out;
+        offered.resources = more(data, &offered.tools, left_out);
+        offered.prompts = more(data, &offered.tools, left_out);
+        offered.events = more(data, &offered.tools, left_out);
         let guide = data.field("guide").filter(|guide| **guide != Data::Null);
         let guide = guide.map(|guide| {
             let guide = String::read(guide, Unknown::Skipped)?;
@@ -131,7 +220,8 @@ impl Value for Offered {
 
     fn size(&self) -> usize {
         let guide = self.guide.as_ref().map_or(0, String::len);
-        self.tools.size() + guide + 32
+        let more = self.resources.size() + self.prompts.size() + self.events.size();
+        self.tools.size() + guide + more + 64
     }
 }
 

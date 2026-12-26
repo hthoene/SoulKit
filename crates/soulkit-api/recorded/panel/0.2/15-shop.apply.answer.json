@@ -1,0 +1,18 @@
+{
+  "done": [
+    {
+      "before": {
+        "price": 10
+      },
+      "page": "shop",
+      "values": {
+        "price": {
+          "value": 11,
+          "version": "5"
+        }
+      },
+      "version": "5"
+    }
+  ],
+  "saved": true
+}

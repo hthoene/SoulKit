@@ -1,0 +1,439 @@
+# The interface <plugin>:panel, written by a test. `scripts/interface-lock` compares
+# it with the last one. UPDATE_REFERENCE=1 cargo test --package=soulkit-api lock
+version 0.2
+function describe: open
+answer describe pages: a list, each fields, always
+answer describe pages[].id: a text, always
+answer describe pages[].title: a text, always
+answer describe pages[].help: a text, optional
+answer describe pages[].kind: a word, optional, then "values"
+answer describe pages[].kind = values
+answer describe pages[].kind = objects
+answer describe pages[].symbol: a text, optional
+answer describe pages[].group: a text, optional
+answer describe pages[].hash: a text, optional
+answer describe pages[].verbs: a list, each a word, optional, then ["change"]
+answer describe pages[].verbs = change
+answer describe pages[].verbs = make
+answer describe pages[].verbs = remove
+answer describe pages[].mark: a word, optional, then "power"
+answer describe pages[].mark = normal
+answer describe pages[].mark = careful
+answer describe pages[].mark = power
+answer describe pages[].mark = private
+answer describe pages[].mark = locked
+answer describe pages[].needs-to-see: a list, each a text, optional, then []
+answer describe pages[].needs-to-change: a list, each a text, optional, then []
+answer describe pages[].was: a list, each a text, optional, then []
+answer describe can: a list, each a text, optional, then []
+answer describe limits: fields, optional
+answer describe limits.pages: a whole number, optional
+answer describe limits.blocks: a whole number, optional
+answer describe limits.page-bytes: a whole number, optional
+answer describe limits.changes: a whole number, optional
+answer describe limits.request-bytes: a whole number, optional
+answer describe limits.rows: a whole number, optional
+answer describe limits.options: a whole number, optional
+answer describe gone: fields with names of any kind, each a text, optional, then { }
+function page: restricted
+request page page: a text, always
+answer page blocks: a list, each a block, always
+answer page object: a list, each a block, optional
+answer page removal: a text, optional
+answer page gone: fields with names of any kind, each a text, optional, then { }
+function read: restricted
+request read page: a text, always
+request read object: a text, optional
+request read paths: a list, each a text, optional
+request read after: a text, optional
+answer read values: fields with names of any kind, each fields, always
+answer read values.<name>.value: anything, optional
+answer read values.<name>.version: a version as text, always
+answer read values.<name>.stored: anything, optional
+answer read values.<name>.counts: a word, optional
+answer read values.<name>.counts = now
+answer read values.<name>.counts = reload
+answer read values.<name>.counts = restart
+answer read values.<name>.from: a word, optional
+answer read values.<name>.from = default
+answer read values.<name>.from = above
+answer read values.<name>.state: a word, optional
+answer read values.<name>.state = saving
+answer read values.<name>.state = not-saved
+answer read values.<name>.text: a text, optional
+answer read values.<name>.set: `true` or `false`, optional
+answer read values.<name>.long: a whole number, optional
+answer read version: a version as text, optional
+answer read next: a text, optional
+answer read title: a text, optional
+answer read help: a text, optional
+function list: restricted
+request list page: a text, always
+request list count: a whole number, optional
+request list after: a text, optional
+request list skip: a whole number, optional [jump-1]
+request list search: a text, optional
+request list where: a list, each fields, optional, then []
+request list where[].path: a text, always
+request list where[].is: a list, each anything, optional
+request list where[].from: a number, optional
+request list where[].to: a number, optional
+request list sort: a list, each fields, optional, then []
+request list sort[].path: a text, always
+request list sort[].down: `true` or `false`, optional, then false
+request list paths: a list, each a text, optional
+answer list rows: a list, each fields, always
+answer list rows[].object: a text, always
+answer list rows[].title: a text, optional
+answer list rows[].help: a text, optional
+answer list rows[].values: fields with names of any kind, each fields, always
+answer list rows[].values.<name>.value: anything, optional
+answer list rows[].values.<name>.version: a version as text, always
+answer list rows[].values.<name>.stored: anything, optional
+answer list rows[].values.<name>.counts: a word, optional
+answer list rows[].values.<name>.counts = now
+answer list rows[].values.<name>.counts = reload
+answer list rows[].values.<name>.counts = restart
+answer list rows[].values.<name>.from: a word, optional
+answer list rows[].values.<name>.from = default
+answer list rows[].values.<name>.from = above
+answer list rows[].values.<name>.state: a word, optional
+answer list rows[].values.<name>.state = saving
+answer list rows[].values.<name>.state = not-saved
+answer list rows[].values.<name>.text: a text, optional
+answer list rows[].values.<name>.set: `true` or `false`, optional
+answer list rows[].values.<name>.long: a whole number, optional
+answer list rows[].version: a version as text, optional
+answer list next: a text, optional
+answer list total: a whole number, optional
+answer list more: `true` or `false`, optional, then false
+function options: restricted
+request options page: a text, always
+request options object: a text, optional
+request options path: a text, always
+request options text: a text, optional
+request options with: fields with names of any kind, each anything, optional
+request options count: a whole number, optional
+answer options options: a list, each fields, always
+answer options options[].value: a text, always
+answer options options[].title: a text, optional
+answer options options[].help: a text, optional
+answer options more: `true` or `false`, optional, then false
+function check: restricted
+request check changes: a list, each fields, always
+request check changes[].page: a text, always
+request check changes[].object: a text, optional
+request check changes[].set: fields with names of any kind, each fields, optional
+request check changes[].set.<name>.value: anything, always
+request check changes[].set.<name>.version: a version as text, always
+request check changes[].unset: fields with names of any kind, each a version as text, optional
+request check changes[].add: fields with names of any kind, each a list, each anything, optional
+request check changes[].take: fields with names of any kind, each a list, each anything, optional
+request check changes[].make: fields with names of any kind, each anything, optional
+request check changes[].remove: a version as text, optional
+function apply: restricted, changes something
+request apply id: a text, always
+request apply changes: a list, each fields, always
+request apply changes[].page: a text, always
+request apply changes[].object: a text, optional
+request apply changes[].set: fields with names of any kind, each fields, optional
+request apply changes[].set.<name>.value: anything, always
+request apply changes[].set.<name>.version: a version as text, always
+request apply changes[].unset: fields with names of any kind, each a version as text, optional
+request apply changes[].add: fields with names of any kind, each a list, each anything, optional
+request apply changes[].take: fields with names of any kind, each a list, each anything, optional
+request apply changes[].make: fields with names of any kind, each anything, optional
+request apply changes[].remove: a version as text, optional
+request apply asked: `true` or `false`, optional, then false
+function order: restricted, changes something
+request order id: a text, always
+request order cancel: `true` or `false`, optional, then false
+answer order share: a number, optional
+answer order text: a text, optional
+answer order end: a word, optional
+answer order end = done
+answer order end = unsaved
+answer order end = refused
+answer order end = failed
+answer order answer: anything, optional
+function do: restricted, changes something
+request do id: a text, always
+request do page: a text, always
+request do object: a text, optional
+request do button: a text, always
+request do values: fields with names of any kind, each anything, optional, then { }
+request do asked: `true` or `false`, optional, then false
+outcome refused
+outcome ask
+outcome order
+outcome done
+outcome checked
+done apply page: a text, always
+done apply object: a text, optional
+done apply values: fields with names of any kind, each fields, always
+done apply values.<name>.value: anything, optional
+done apply values.<name>.version: a version as text, always
+done apply values.<name>.stored: anything, optional
+done apply values.<name>.counts: a word, optional
+done apply values.<name>.counts = now
+done apply values.<name>.counts = reload
+done apply values.<name>.counts = restart
+done apply values.<name>.from: a word, optional
+done apply values.<name>.from = default
+done apply values.<name>.from = above
+done apply values.<name>.state: a word, optional
+done apply values.<name>.state = saving
+done apply values.<name>.state = not-saved
+done apply values.<name>.text: a text, optional
+done apply values.<name>.set: `true` or `false`, optional
+done apply values.<name>.long: a whole number, optional
+done apply before: fields with names of any kind, each anything, always
+done apply version: a version as text, optional
+done do text: a text, optional
+done do values: fields with names of any kind, each anything, optional
+done do link: fields, optional
+done do link.plugin: a text, optional
+done do link.page: a text, always
+done do link.object: a text, optional
+done do link.block: a text, optional
+done do blocks: a list, each a block, optional
+checked page: a text, always
+checked object: a text, optional
+checked counts: fields with names of any kind, each a word, optional, then { }
+checked counts = now
+checked counts = reload
+checked counts = restart
+refused at change: a whole number, always
+refused at path: a text, optional
+refused at text: a text, optional
+refused at value: anything, optional
+refused at version: a version as text, optional
+refused at by: fields, optional
+refused at by.kind: a word, always
+refused at by.kind = plugin
+refused at by.kind = player
+refused at by.kind = console
+refused at by.kind = file
+refused at by.id: a text, optional
+event panel-changed
+event page: a text, always
+event object: a text, optional
+event paths: a list, each a text, optional
+event by: fields, optional
+event by.kind: a word, always
+event by.kind = plugin
+event by.kind = player
+event by.kind = console
+event by.kind = file
+event by.id: a text, optional
+hint _by kind: a word, optional, then "guest"
+hint _by kind = player
+hint _by kind = console
+hint _by kind = guest
+hint _by kind = agent
+hint _by name: a text, optional
+hint _by player: a UUID as text, optional
+hint _by for: a text, optional
+hint _can: a list of texts
+hint _language: a text
+hint _limits pages: a whole number, optional
+hint _limits blocks: a whole number, optional
+hint _limits page-bytes: a whole number, optional
+hint _limits changes: a whole number, optional
+hint _limits request-bytes: a whole number, optional
+hint _limits rows: a whole number, optional
+hint _limits options: a whole number, optional
+block * id: a name, always
+block * kind: a word, always
+block * title: a text, optional
+block * help: a text, optional
+block * mark: a word, optional
+block * needs-to-see: a list of words, optional
+block * needs-to-change: a list of words, optional
+block * when: a condition, optional
+block * else: a block, optional
+block * was: a list of paths or names, optional
+block section
+block section blocks: a list of blocks, always
+block section folded: `true` or `false`, optional
+block flags
+block flags blocks: a list of blocks, always
+block flags noun: a noun, optional
+block field
+block field path: a path, always
+block field shape: a shape, always
+block field default: a value, optional
+block field counts: a word, optional
+block field unit: a text, optional
+block field none: a value, optional
+block field none-title: a text, optional
+block field secret: `true` or `false`, optional
+block field optional: `true` or `false`, optional
+block field options: `true` or `false`, optional
+block long-text
+block long-text path: a path, always
+block long-text shape: a shape, always
+block long-text default: a value, optional
+block long-text counts: a word, optional
+block long-text unit: a text, optional
+block long-text none: a value, optional
+block long-text none-title: a text, optional
+block long-text secret: `true` or `false`, optional
+block long-text optional: `true` or `false`, optional
+block long-text options: `true` or `false`, optional
+block code
+block code path: a path, always
+block code shape: a shape, always
+block code default: a value, optional
+block code counts: a word, optional
+block code unit: a text, optional
+block code none: a value, optional
+block code none-title: a text, optional
+block code secret: `true` or `false`, optional
+block code optional: `true` or `false`, optional
+block code options: `true` or `false`, optional
+block slider
+block slider path: a path, always
+block slider shape: a shape, always
+block slider default: a value, optional
+block slider counts: a word, optional
+block slider unit: a text, optional
+block slider none: a value, optional
+block slider none-title: a text, optional
+block slider secret: `true` or `false`, optional
+block slider optional: `true` or `false`, optional
+block slider options: `true` or `false`, optional
+block three-way
+block three-way path: a path, always
+block three-way shape: a shape, always
+block three-way default: a value, optional
+block three-way counts: a word, optional
+block three-way unit: a text, optional
+block three-way none: a value, optional
+block three-way none-title: a text, optional
+block three-way secret: `true` or `false`, optional
+block three-way optional: `true` or `false`, optional
+block three-way options: `true` or `false`, optional
+block table
+block table columns: a list of columns, always
+block table sort: a list of sortings, optional
+block table order: a sequence, optional
+block table filters: a list of paths, optional
+block table noun: a noun, optional
+block table empty: a text, optional
+block button
+block button blocks: a list of fields that are asked for first, optional
+block text
+block text text: a text, always
+block notice
+block notice text: a text, always
+block notice tone: a word, optional
+block facts
+block facts facts: a list of choices, always
+block link
+block link to: an address, always
+column path: a text, always
+column title: a text, always
+column shape: a shape, always
+column unit: a text, optional
+column sort: `true` or `false`, optional, then false
+column search: `true` or `false`, optional, then false
+column edit: `true` or `false`, optional, then false
+column narrow: `true` or `false`, optional, then false
+sequence path: a text, always
+sequence within: a text, optional
+address plugin: a text, optional
+address page: a text, always
+address object: a text, optional
+address block: a text, optional
+noun one: a text, always
+noun many: a text, always
+choice value: a text, always
+choice title: a text, optional
+choice help: a text, optional
+condition is
+condition not
+condition all
+condition any
+shape yes-no
+shape whole
+shape whole from: a whole number, optional
+shape whole to: a whole number, optional
+shape decimal
+shape decimal from: a number, optional
+shape decimal to: a number, optional
+shape decimal decimals: a whole number, optional
+shape text
+shape text least: a whole number, optional
+shape text most: a whole number, optional
+shape text markup: a word, optional
+shape word
+shape word words: a list of choices, always
+shape list
+shape list of: a shape, always
+shape list most: a whole number, optional
+shape record
+shape record fields: a list of parts, always
+shape map
+shape map of: a shape, always
+shape map most: a whole number, optional
+shape player
+shape player groups: `true` or `false`, optional
+shape player names: `true` or `false`, optional
+shape world
+shape position
+shape area
+shape id
+shape id registry: a text, optional
+shape color
+shape color bold: `true` or `false`, optional
+shape checked
+part name: a text, always
+part title: a text, optional
+part help: a text, optional
+part shape: a shape, always
+part default: anything, optional
+part optional: `true` or `false`, optional, then false
+part unit: a text, optional
+mark = normal
+mark = careful
+mark = power
+mark = private
+mark = locked
+counts = now
+counts = reload
+counts = restart
+from = default
+from = above
+state = saving
+state = not-saved
+end = done
+end = unsaved
+end = refused
+end = failed
+reason = not-found
+reason = exists
+reason = conflict
+reason = not-loaded
+reason = unreadable
+reason = limit
+reason = refused-by-plugin
+reason = closed
+reason = offline
+reason = off
+reason = stopping
+reason = not-understood
+reason = invalid
+reason = not-allowed
+reason = busy
+reason = not-saved
+number name: 64
+number path: 256
+number levels: 8
+number pages: 64
+number blocks: 400
+number page-bytes: 262144
+number changes: 100
+number request-bytes: 262144
+number rows: 100
+number options: 50

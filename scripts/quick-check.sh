@@ -7,6 +7,7 @@ set -uo pipefail
 
 pids=()
 step "conventions" python3 scripts/lint.py & pids+=($!)
+step "the interface only grows" scripts/interface-lock & pids+=($!)
 step "formatting" cargo fmt --all -- --check & pids+=($!)
 step "licences and sources" cargo deny --locked check licenses bans sources & pids+=($!)
 all "${pids[@]}" || exit 1
@@ -20,7 +21,8 @@ documentation() {
 
 pids=()
 {
-    step "clippy for WASM" wasm clippy --workspace -- -D warnings &&
+    # The sandbox has no network, and soulkit-web is not for it.
+    step "clippy for WASM" wasm clippy --workspace --exclude soulkit-web -- -D warnings &&
         step "soulkit without its features" \
             wasm clippy --package soulkit --package soulkit-protect --no-default-features -- -D warnings
 } & pids+=($!)

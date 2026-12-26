@@ -1,0 +1,20 @@
+{
+  "answer": {
+    "done": [
+      {
+        "before": {
+          "greeting": "Welcome!"
+        },
+        "page": "shop",
+        "values": {
+          "greeting": {
+            "value": "aaaaa",
+            "version": "594f803b-380a-3139-aed6-3dca39503542"
+          }
+        }
+      }
+    ],
+    "saved": true
+  },
+  "end": "done"
+}

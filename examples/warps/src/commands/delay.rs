@@ -5,6 +5,7 @@ use soulkit::command::kind::Whole;
 use soulkit::command::{Before, Outcome, Required};
 use soulkit::files::Problem;
 use soulkit::message::Message;
+use soulkit_server::api::by;
 
 use super::{EDIT, WarpName, chosen};
 use crate::{Command, Warps};
@@ -20,6 +21,7 @@ pub const COMMAND: Command = Command::new(&["delay", "set delay"], "warps.set", 
     let input = Input::read(given)?;
     let (name, seconds) = (chosen(input.warp, call)?, input.seconds);
     let state = Arc::clone(call.own());
+    let by = by(call.caller().sender());
     // Writes the file.
     Ok(Outcome::later(move |_| {
         let problems = state.settings.change(|settings| {
@@ -27,6 +29,7 @@ pub const COMMAND: Command = Command::new(&["delay", "set delay"], "warps.set", 
             settings.warps.change(&name, change);
         });
         if problems.is_empty() {
+            state.settings_changed(by);
             return Ok(Message::new("delay.done").arg(name).arg(seconds).into());
         }
         let problems: Vec<_> = problems.iter().map(Problem::message).collect();

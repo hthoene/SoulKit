@@ -82,6 +82,49 @@ impl Soon {
         }
     }
 
+    /// Asks, and answers a [`Pass`] that says when everything until now is done, such as when a
+    /// change that was just made is on the disk. Cheap, and from any thread.
+    ///
+    /// ```no_run
+    /// # let saving = soulkit_server::Soon::new("x", soulkit_server::Wait {
+    /// #     quiet: std::time::Duration::ZERO, most: std::time::Duration::ZERO,
+    /// # }, || Ok::<_, String>(()));
+    /// use soulkit_server::soon::Passed;
+    ///
+    /// // The change is made; now:
+    /// let pass = saving.after();
+    /// saving.hurry(); // if somebody waits for it
+    /// // Later, as often as somebody wants to know:
+    /// match pass.state() {
+    ///     Passed::Done => println!("saved"),
+    ///     Passed::Failed(why) => println!("not yet: {why}"),
+    ///     _ => println!("in a moment"),
+    /// }
+    /// ```
+    pub fn after(&self) -> Pass {
+        let (number, start) = self.0.plan().after(self.0.now());
+        if let Some(delay) = start {
+            self.0.schedule(delay);
+        }
+        let shared = Arc::clone(&self.0);
+        Pass { shared, number }
+    }
+
+    /// Says when everything that was asked for until now is done, if it is not yet. Asks for nothing.
+    pub(crate) fn pending(&self) -> Option<Pass> {
+        let number = self.0.plan().pending()?;
+        let shared = Arc::clone(&self.0);
+        Some(Pass { shared, number })
+    }
+
+    /// Does what was asked for as soon as possible instead of after a quiet while, since somebody
+    /// waits for it. Also after a failure. From any thread.
+    pub fn hurry(&self) {
+        if self.0.plan().hurry(self.0.now()) {
+            self.0.schedule(Duration::ZERO);
+        }
+    }
+
     /// Does what is still to do, on this thread, and waits for work that runs. For `disable`.
     pub fn finish(&self) {
         let mut plan = self.0.plan();
@@ -92,14 +135,54 @@ impl Soon {
                 .wait(plan)
                 .unwrap_or_else(PoisonError::into_inner);
         }
-        if plan.begin_now() {
+        // Twice at most: to the end of what had begun, and once for whoever has asked since.
+        for _ in 0..2 {
+            if !plan.begin_now() {
+                break;
+            }
             drop(plan);
             // After a failure there is no later.
             let _ = self.0.work(None);
             plan = self.0.plan();
+            if plan.failure.is_some() {
+                break;
+            }
         }
         // A server that sleeps stops the plugin with its tasks and wakes the same one again.
         plan.has_task = false;
+    }
+}
+
+/// What was asked for with [`Soon::after`].
+#[derive(Clone)]
+pub struct Pass {
+    shared: Arc<Shared>,
+    number: u64,
+}
+
+/// What has become of a [`Pass`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Passed {
+    /// It is still to come, or at work.
+    Waiting,
+    /// It is done.
+    Done,
+    /// The last attempt has failed, and there will be another one.
+    Failed(String),
+}
+
+impl Pass {
+    /// What has become of it. Cheap, and from any thread.
+    pub fn state(&self) -> Passed {
+        self.shared.plan().passed(self.number)
+    }
+}
+
+impl fmt::Debug for Pass {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = (self.shared.what, self.number);
+        f.debug_tuple("Pass").field(&name).finish()
     }
 }
 
@@ -159,8 +242,8 @@ impl Shared {
             }
         };
         let mut plan = self.plan();
-        let had_failed = plan.has_failed;
-        let next = plan.ended(self.now(), result.is_ok());
+        let had_failed = plan.failure.is_some();
+        let next = plan.ended(self.now(), result.as_ref().err().cloned());
         drop(plan);
         self.ended.notify_all();
         match result {
@@ -182,6 +265,10 @@ impl fmt::Debug for Soon {
 }
 
 /// When to work, without a clock of its own: times are counted from any beginning.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each can be true with each other one"
+)]
 #[derive(Debug)]
 struct Plan {
     wait: Wait,
@@ -190,7 +277,17 @@ struct Plan {
     /// Whether a task will ask [`Plan::due`].
     has_task: bool,
     is_working: bool,
-    has_failed: bool,
+    /// Whether it goes on where it has stopped, and does not begin anew.
+    is_paused: bool,
+    /// Whether an additional task is on its way, for somebody who waits.
+    is_hurried: bool,
+    /// Why the last attempt has failed.
+    failure: Option<String>,
+    /// How often it has begun, and which of these was the last one that was done.
+    begun: u64,
+    done: u64,
+    /// The latest one somebody wants to know of.
+    awaited: u64,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -207,15 +304,54 @@ impl Plan {
             asked: None,
             has_task: false,
             is_working: false,
-            has_failed: false,
+            is_paused: false,
+            is_hurried: false,
+            failure: None,
+            begun: 0,
+            done: 0,
+            awaited: 0,
         }
+    }
+
+    /// A request, and the number of the first work that begins after it. What has begun before may
+    /// have missed the latest change.
+    fn after(&mut self, now: Duration) -> (u64, Option<Duration>) {
+        self.awaited = self.begun + 1;
+        (self.awaited, self.ask(now))
+    }
+
+    /// The number of the work after which nothing is left of what was asked for.
+    fn pending(&mut self) -> Option<u64> {
+        if self.asked.is_some() {
+            self.awaited = self.begun + 1;
+            return Some(self.awaited);
+        }
+        self.is_working.then_some(self.begun)
+    }
+
+    fn passed(&self, number: u64) -> Passed {
+        match &self.failure {
+            _ if self.done >= number => Passed::Done,
+            Some(why) => Passed::Failed(why.clone()),
+            None => Passed::Waiting,
+        }
+    }
+
+    /// Puts what is asked for first. Answers whether it needs a task of its own: the one there is
+    /// comes later.
+    fn hurry(&mut self, now: Duration) -> bool {
+        let Some((at, latest)) = &mut self.asked else {
+            return false;
+        };
+        (*at, *latest) = (now, now);
+        !self.is_working && !std::mem::replace(&mut self.is_hurried, true)
     }
 
     /// A request. Answers when a task has to look, if there is none.
     fn ask(&mut self, now: Duration) -> Option<Duration> {
         let (at, latest) = match self.asked {
             // Until then it would fail again.
-            Some(asked) if self.has_failed => asked,
+            Some(asked) if self.failure.is_some() => asked,
             Some((_, latest)) => (latest.min(now + self.wait.quiet), latest),
             None => {
                 let latest = now + self.wait.most;
@@ -258,24 +394,35 @@ impl Plan {
         }
         self.asked = None;
         self.is_working = true;
+        self.is_hurried = false;
+        if !std::mem::replace(&mut self.is_paused, false) {
+            self.begun += 1;
+        }
         true
     }
 
     /// The work goes on after a turn of the server. Answers when.
     fn paused(&mut self, now: Duration) -> Option<Duration> {
         self.is_working = false;
+        self.is_paused = true;
         self.asked = Some((now, now));
         self.task(now)
     }
 
     /// The work has ended. Answers when a task has to look again.
-    fn ended(&mut self, now: Duration, is_done: bool) -> Option<Duration> {
+    fn ended(&mut self, now: Duration, failure: Option<String>) -> Option<Duration> {
         self.is_working = false;
-        self.has_failed = !is_done;
-        if !is_done {
+        if failure.is_some() {
             let again = now + self.wait.most;
             self.asked = Some((again, again));
+        } else {
+            self.done = self.begun;
+            // Asked for in a pause of this work, which may have passed that place already.
+            if self.awaited > self.begun && self.asked.is_none() {
+                self.asked = Some((now, now));
+            }
         }
+        self.failure = failure;
         self.task(now)
     }
 }
@@ -295,6 +442,11 @@ mod tests {
         })
     }
 
+    #[allow(clippy::unnecessary_wraps, reason = "as the plan takes it")]
+    fn failure() -> Option<String> {
+        Some("the disk is full".to_owned())
+    }
+
     #[test]
     fn many_requests_are_one_work_after_a_quiet_while() {
         let mut plan = plan();
@@ -302,7 +454,7 @@ mod tests {
         assert_eq!(plan.ask(secs(11)), None);
         assert_eq!(plan.due(secs(12)), Step::Wait(secs(1)));
         assert_eq!(plan.due(secs(13)), Step::Work);
-        assert_eq!(plan.ended(secs(13), true), None);
+        assert_eq!(plan.ended(secs(13), None), None);
         assert_eq!(plan.due(secs(14)), Step::Nothing);
     }
 
@@ -325,9 +477,9 @@ mod tests {
         assert_eq!(plan.ask(secs(3)), None);
         // `finish` waits for the end and then finds the new one.
         assert!(!plan.begin_now());
-        assert_eq!(plan.ended(secs(4), true), Some(secs(1)));
+        assert_eq!(plan.ended(secs(4), None), Some(secs(1)));
         assert!(plan.begin_now());
-        assert_eq!(plan.ended(secs(4), true), None);
+        assert_eq!(plan.ended(secs(4), None), None);
         assert_eq!(plan.due(secs(5)), Step::Nothing);
     }
 
@@ -352,10 +504,10 @@ mod tests {
         for _ in 0..2 {
             assert_eq!(soon.0.plan().due(secs(9)), Step::Work);
             assert_eq!(soon.0.work(Some(secs(0))), Some(secs(0)));
-            assert!(!soon.0.plan().has_failed);
+            assert!(soon.0.plan().failure.is_none());
         }
         soon.finish();
-        assert!(soon.0.plan().has_failed);
+        assert!(soon.0.plan().failure.is_some());
     }
 
     #[test]
@@ -371,10 +523,73 @@ mod tests {
         let mut plan = plan();
         plan.ask(secs(0));
         plan.due(secs(2));
-        assert_eq!(plan.ended(secs(2), false), Some(secs(5)));
+        assert_eq!(plan.ended(secs(2), failure()), Some(secs(5)));
         assert_eq!(plan.ask(secs(3)), None);
         assert_eq!(plan.due(secs(7)), Step::Work);
-        assert_eq!(plan.ended(secs(7), true), None);
-        assert!(!plan.has_failed);
+        assert_eq!(plan.ended(secs(7), None), None);
+        assert!(plan.failure.is_none());
+    }
+
+    #[test]
+    fn whoever_waits_hears_of_the_work_that_began_after_their_change() {
+        let mut plan = plan();
+        let (first, _) = plan.after(secs(0));
+        assert_eq!(plan.passed(first), Passed::Waiting);
+        assert_eq!(plan.due(secs(2)), Step::Work);
+        // It may have missed this one.
+        let (second, _) = plan.after(secs(2));
+        assert_eq!(plan.ended(secs(3), None), Some(secs(1)));
+        assert_eq!(plan.passed(first), Passed::Done);
+        assert_eq!(plan.passed(second), Passed::Waiting);
+        assert_eq!(plan.due(secs(4)), Step::Work);
+        plan.ended(secs(4), failure());
+        assert_eq!(plan.passed(first), Passed::Done);
+        assert_eq!(
+            plan.passed(second),
+            Passed::Failed("the disk is full".to_owned())
+        );
+        assert_eq!(plan.due(secs(9)), Step::Work);
+        assert_eq!(plan.ended(secs(9), None), None);
+        assert_eq!(plan.passed(second), Passed::Done);
+    }
+
+    #[test]
+    fn a_request_in_a_pause_gets_work_of_its_own() {
+        let mut plan = plan();
+        plan.ask(secs(0));
+        assert_eq!(plan.due(secs(2)), Step::Work);
+        plan.paused(secs(2));
+        let (number, _) = plan.after(secs(2));
+        assert_eq!(plan.due(secs(2)), Step::Work);
+        assert_eq!(plan.ended(secs(2), None), Some(secs(0)));
+        assert_eq!(plan.passed(number), Passed::Waiting);
+        assert_eq!(plan.due(secs(2)), Step::Work);
+        assert_eq!(plan.ended(secs(2), None), None);
+        assert_eq!(plan.passed(number), Passed::Done);
+
+        // The same when the plugin stops in the pause.
+        let soon = Soon::new("x", plan.wait, || Ok::<_, String>(()));
+        soon.0.plan().ask(secs(0));
+        assert_eq!(soon.0.plan().due(secs(9)), Step::Work);
+        soon.0.plan().paused(secs(9));
+        let (number, _) = soon.0.plan().after(secs(9));
+        soon.finish();
+        assert_eq!(soon.0.plan().passed(number), Passed::Done);
+    }
+
+    #[test]
+    fn whoever_is_in_a_hurry_gets_one_task_more() {
+        let mut plan = plan();
+        assert!(!plan.hurry(secs(0)));
+        assert_eq!(plan.ask(secs(0)), Some(secs(2)));
+        assert!(plan.hurry(secs(1)) && !plan.hurry(secs(1)));
+        assert_eq!(plan.due(secs(1)), Step::Work);
+        assert!(!plan.hurry(secs(1)));
+        assert_eq!(plan.ended(secs(1), failure()), Some(secs(5)));
+        assert!(plan.hurry(secs(2)));
+        assert_eq!(plan.due(secs(2)), Step::Work);
+        plan.ended(secs(2), None);
+        // The task from before finds nothing.
+        assert_eq!(plan.due(secs(6)), Step::Nothing);
     }
 }

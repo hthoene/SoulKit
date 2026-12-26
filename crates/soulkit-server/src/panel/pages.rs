@@ -1,0 +1,584 @@
+//! The functions of `<id>:panel`, on top of the pages.
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::sync::{Arc, OnceLock};
+
+use soulkit_api::panel::{
+    Apply, Asked, Asks, At, Change, Changed, Check, Checked, Description, End, JUMP, Limits, List,
+    MOST_NAME, NAME, News, Options, Order, Outcome, PageAsk, Press, Read, VERSION, Verb, Would,
+    not_understood, offer, refused,
+};
+use soulkit_api::{Called, Event, Offer, Reason, Refused, Threading, Value, Watch};
+use soulshale_plugin::calls::{ApiHandle, Data, PluginKind};
+use soulshale_plugin::scheduler::run_async;
+use soulshale_plugin::{Load, Owner, Result as SdkResult, error, info};
+
+use super::earlier::Earlier;
+use super::requests::{Over, Requests};
+use super::values::{Shared, Wrongs};
+use super::{All, Applied, Asker, How, No, Page, Unsaved};
+use crate::api::{Gate, Tell, version};
+use crate::soon::Pass;
+use crate::trouble;
+
+/// The pages of a plugin: what is [offered](Self::offer) to others. Without a server it answers as
+/// well, so a test can try it with `soulkit_api::panel::testing::Trial`. Clones share everything.
+#[derive(Clone)]
+pub struct Pages(Arc<Inner>);
+
+struct Inner {
+    id: String,
+    pages: All,
+    shared: Shared,
+    requests: Requests,
+    /// Empty without a server.
+    tell: OnceLock<Tell<News>>,
+}
+
+impl fmt::Debug for Pages {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Pages").field(&self.0.id).finish()
+    }
+}
+
+/// Who calls, and from where.
+#[derive(Clone)]
+struct Caller {
+    plugin: String,
+    kind: PluginKind,
+    is_on_tick: bool,
+    /// Says whether changes are written into the log.
+    gate: Option<Gate>,
+}
+
+impl Caller {
+    fn asker(&self, asked: &Asked) -> Asker {
+        Asker::new(self.plugin.clone(), self.kind, asked.by.clone())
+    }
+}
+
+/// Lets a call in or not. Writing it down is done with the change, since the request itself can
+/// hold secrets.
+struct Door(Gate);
+
+impl Watch for Door {
+    fn before(&self, call: &Called<'_>) -> Result<(), Refused> {
+        self.0.before(call)
+    }
+}
+
+/// What a request has done on all pages.
+#[derive(Default)]
+struct Whole {
+    done: Vec<Changed>,
+    counts: Vec<BTreeMap<String, soulkit_api::panel::Counts>>,
+    passes: Vec<Pass>,
+    unsaved: Vec<Unsaved>,
+}
+
+/// What a request wants of one page, each change with its place in the request.
+type Part<'a> = (&'a dyn Page, Vec<(usize, Change)>);
+
+/// Why a request was not done.
+enum Not {
+    No(No),
+    /// A part could not be taken back.
+    Unclear,
+}
+
+impl<N: Into<No>> From<N> for Not {
+    fn from(no: N) -> Self {
+        Self::No(no.into())
+    }
+}
+
+impl soulkit_api::panel::Owner for Pages {
+    fn answer(&self, function: &str, request: &Data) -> Data {
+        let caller = Caller {
+            plugin: "trial".to_owned(),
+            kind: PluginKind::Native,
+            is_on_tick: false,
+            gate: None,
+        };
+        self.answered(function, request, &caller)
+    }
+
+    fn has(&self, function: &str) -> bool {
+        let is_extra = matches!(function, "list" | "options" | "do");
+        !is_extra || self.0.pages.iter().any(|page| page.has(function))
+    }
+}
+
+impl Pages {
+    pub(super) fn new(id: String, shared: Shared, pages: Vec<Box<dyn Page>>) -> Self {
+        Self(Arc::new(Inner {
+            id,
+            pages: pages.into(),
+            shared,
+            requests: Requests::default(),
+            tell: OnceLock::new(),
+        }))
+    }
+
+    /// Offers `<id>:panel` to the plugins the gate lets in. In `load`.
+    pub fn offer<P: Send + 'static, M: Threading<P>>(
+        &self,
+        load: &mut Load<P, M>,
+        gate: &Gate,
+    ) -> SdkResult<ApiHandle> {
+        if self.0.tell.get().is_none() {
+            let name = format!("{}:{}", self.0.id, soulkit_api::panel::CHANGED);
+            // Once for each start of the plugin; the server wants it for ever.
+            let name: &'static str = Box::leak(name.into_boxed_str());
+            let tell = Tell::while_heard(Event::new(name, "Something on a page has changed."))?;
+            self.0.tell.get_or_init(|| tell);
+        }
+        let name = format!("{}:{NAME}", self.0.id);
+        let functions = Offer::new(load, &name, VERSION)
+            .watched(Door(gate.clone()))
+            .in_background();
+        let (this, gate) = (self.clone(), gate.clone());
+        let has = |function: &str| soulkit_api::panel::Owner::has(self, function);
+        let functions = offer(functions, has, move |function, ctx, call| {
+            let caller = Caller {
+                plugin: call.caller().to_owned(),
+                kind: call.caller_kind(),
+                is_on_tick: !matches!(ctx.owner(), Ok(Owner::Background)),
+                gate: Some(gate.clone()),
+            };
+            this.answered(function, call.data(), &caller)
+        });
+        functions.register()
+    }
+
+    /// Says that something on a page is another one now, after a command or when files were read
+    /// again. Cheap while nobody listens, and from any thread. What came through the panel is told
+    /// without this.
+    pub fn changed(&self, news: News) {
+        let changers = &self.0.shared.changers;
+        if changers.is_following() {
+            match &news.by {
+                Some(by) => {
+                    let spot = |path| (news.page.clone(), news.object.clone(), path);
+                    let spots = match &news.paths {
+                        Some(paths) => paths.iter().cloned().map(|path| spot(Some(path))).collect(),
+                        None => vec![spot(None)],
+                    };
+                    changers.note(by, spots);
+                }
+                // Rather nobody is named than somebody wrong.
+                None => changers.forget(),
+            }
+        }
+        if let Some(tell) = self.0.tell.get() {
+            tell.add(news);
+        }
+    }
+
+    /// Whether anybody wants to know what has changed. For a plugin that has to look for the
+    /// difference first, and can do without while this is `false`.
+    pub fn is_followed(&self) -> bool {
+        self.0.shared.changers.is_following() || self.0.tell.get().is_some_and(Tell::is_heard)
+    }
+
+    fn page(&self, id: &str) -> Result<&dyn Page, Refused> {
+        let mut pages = self.0.pages.iter();
+        let page = pages.find(|page| page.info().id == id);
+        let page = page.ok_or_else(|| Refused::not_found(&format!("page {id}")))?;
+        Ok(&**page)
+    }
+
+    fn answered(&self, function: &str, request: &Data, caller: &Caller) -> Data {
+        self.answer(function, request, caller)
+            .unwrap_or_else(refused)
+    }
+
+    fn answer(&self, function: &str, request: &Data, caller: &Caller) -> Result<Data, Refused> {
+        if matches!(function, "read" | "list") {
+            self.0.shared.changers.follow();
+        }
+        Ok(match function {
+            "describe" => {
+                Asked::read::<()>(request)?;
+                self.description().into_data()
+            }
+            "page" => {
+                let (_, PageAsk { page }) = Asked::read(request)?;
+                self.page(&page)?.text().into_data()
+            }
+            "read" => {
+                let (asked, read): (_, Read) = Asked::read(request)?;
+                let who = caller.asker(&asked);
+                let how = How {
+                    is_on_tick: caller.is_on_tick,
+                    ..How::new(&who)
+                };
+                self.page(&read.page)?.read(&read, how)?.into_data()
+            }
+            "list" => {
+                let (asked, list): (_, List) = Asked::read(request)?;
+                let most = asked.limits.most().rows.min(Limits::new().most().rows);
+                self.page(&list.page)?
+                    .list(list, most, &caller.asker(&asked))?
+                    .into_data()
+            }
+            "options" => {
+                let (asked, options): (_, Options) = Asked::read(request)?;
+                let page = self.page(&options.page)?;
+                let proposals = page.options(&options, &caller.asker(&asked))?;
+                proposals.into_data()
+            }
+            "check" => {
+                let (asked, Check { changes }) = Asked::read(request)?;
+                let who = caller.asker(&asked);
+                let how = How {
+                    is_on_tick: caller.is_on_tick,
+                    ..How::new(&who)
+                };
+                self.check(changes, how)?.into_data()
+            }
+            "order" => {
+                let (_, order): (_, Order) = Asked::read(request)?;
+                let progress = self.0.requests.progress(&caller.plugin, &order.id);
+                let progress = progress.ok_or_else(|| Refused::not_found("such request"))?;
+                progress.into_data()
+            }
+            "apply" => {
+                let apply = |asked: &Asked, wanted, id: &str| self.apply(asked, wanted, id, caller);
+                self.once(request, caller, apply)?
+            }
+            "do" => {
+                let press = |_: &Asked, press: Press, _: &str| Some(self.press(&press, caller));
+                self.once(request, caller, press)?
+            }
+            _ => return Err(Refused::not_found(&format!("function {function}"))),
+        })
+    }
+
+    fn description(&self) -> Description {
+        let page = |page: &dyn Page| {
+            let mut info = page.info().clone();
+            let hash = version(Some(&page.text().into_data()));
+            info.hash = Some(hash.as_str().to_owned());
+            info
+        };
+        let pages = self.0.pages.iter().map(|one| page(&**one));
+        let mut description = Description::new(pages.collect());
+        if self.0.pages.iter().any(|page| page.has("list")) {
+            description.can.push(JUMP.to_owned());
+        }
+        description
+    }
+
+    /// Does what has a number, unless it was done before.
+    fn once<Q: Value>(
+        &self,
+        request: &Data,
+        caller: &Caller,
+        run: impl FnOnce(&Asked, Q, &str) -> Option<Over>,
+    ) -> Result<Data, Refused> {
+        let requests = &self.0.requests;
+        // First of all: what was done is said even if it were not understood by now.
+        if let Some(Data::Text(id)) = request.field("id")
+            && let Some(answer) = requests.answer(&caller.plugin, id)
+        {
+            return Ok(answer);
+        }
+        let (asked, wanted) = Asked::read::<Q>(request)?;
+        let id = match request.field("id") {
+            Some(Data::Text(id)) if (1..=MOST_NAME).contains(&id.chars().count()) => id,
+            _ => {
+                let text = format!("the id has 1 to {MOST_NAME} letters");
+                return Err(Refused::new(Reason::Invalid, text));
+            }
+        };
+        if let Some(answer) = requests.begin(&caller.plugin, id)? {
+            return Ok(answer);
+        }
+        Ok(match run(&asked, wanted, id) {
+            Some(over) => requests.end(&caller.plugin, id, over),
+            None => Outcome::<Data>::Order(id.clone()).into_data(),
+        })
+    }
+
+    /// `None`: it goes on in the background.
+    fn apply(&self, asked: &Asked, apply: Apply, id: &str, caller: &Caller) -> Option<Over> {
+        let who = caller.asker(asked);
+        let how = How {
+            is_agreed: apply.asked,
+            is_waited_for: asked.by.kind != Asks::Agent,
+            is_on_tick: caller.is_on_tick,
+            ..How::new(&who)
+        };
+        let changes = apply.changes;
+        let is_file = |change: &Change| self.page(&change.page).is_ok_and(Page::touches_files);
+        if !(caller.is_on_tick && changes.iter().any(is_file)) {
+            return Some(self.applied(changes, how, caller));
+        }
+        let (this, by, number) = (self.clone(), caller.clone(), id.to_owned());
+        let (is_agreed, is_waited_for) = (how.is_agreed, how.is_waited_for);
+        let who = who.clone();
+        let task = run_async(move || {
+            let how = How {
+                is_agreed,
+                is_waited_for,
+                ..How::new(&who)
+            };
+            let over = this.applied(changes, how, &by);
+            this.0.requests.end(&by.plugin, &number, over);
+        });
+        let problem = task.err()?;
+        let refused = Refused::new(Reason::Closed, format!("it cannot be done now: {problem}"));
+        Some(over_of(refused.into()))
+    }
+
+    fn applied(&self, changes: Vec<Change>, how: How<'_>, caller: &Caller) -> Over {
+        let whole = match self.all(changes, how) {
+            Ok(whole) => whole,
+            Err(Not::No(no)) => return over_of(no),
+            Err(Not::Unclear) => {
+                let answer = Outcome::<Data>::Unclear.into_data();
+                let mut over = Over::new(answer, End::Failed);
+                over.text = Some("a part could not be taken back".to_owned());
+                return over;
+            }
+        };
+        self.tell(&whole.done, how.who, caller);
+        let mut over = Over::new(Data::Null, End::Done);
+        (over.passes, over.unsaved) = (whole.passes, whole.unsaved);
+        let is_written = over.passes.is_empty();
+        if is_written {
+            over.settle();
+        }
+        let is_saved = is_written && over.end == End::Done;
+        over.answer = Outcome::done(whole.done, is_saved).into_data();
+        over
+    }
+
+    /// Tells what has changed, and who it was.
+    fn tell(&self, done: &[Changed], who: &Asker, caller: &Caller) {
+        let by = who.by();
+        for one in done {
+            let mut news = News::new(&*one.page);
+            news.object.clone_from(&one.object);
+            // An object that is new or gone has changed as a whole.
+            let is_part = !one.before.is_empty() || !one.values.is_empty();
+            news.paths = is_part.then(|| one.values.keys().cloned().collect());
+            news.by = Some(by.clone());
+            if caller.gate.as_ref().is_some_and(Gate::logs_changes) {
+                let object = one.object.as_deref().unwrap_or_default();
+                let paths = news.paths.as_deref().unwrap_or_default().join(", ");
+                let (plugin, page) = (&caller.plugin, &one.page);
+                let person = who.person.name.as_deref().unwrap_or(who.person.kind.word());
+                info!(
+                    "the plugin {plugin} has changed the page {page} for {person}: {object:?} {paths}"
+                );
+            }
+            self.changed(news);
+        }
+    }
+
+    fn check(&self, changes: Vec<Change>, how: How<'_>) -> Result<Checked, Refused> {
+        let is_file = |change: &Change| self.page(&change.page).is_ok_and(Page::touches_files);
+        if how.is_on_tick && changes.iter().any(is_file) {
+            let text = "it would have to look into files: ask in the background";
+            return Err(Refused::new(Reason::Busy, text));
+        }
+        let how = How {
+            is_dry: true,
+            ..how
+        };
+        let whole = match self.all(changes, how) {
+            Ok(whole) => whole,
+            Err(Not::No(No::Refused(refused))) => return Err(refused),
+            Err(Not::No(No::Ask(text))) => return Ok(Checked::Ask(text)),
+            Err(Not::Unclear) => return Ok(Checked::Unknown),
+        };
+        let mut counts = whole.counts.into_iter();
+        let would = whole.done.into_iter().map(|one| {
+            let mut would = Would::new(one.page, one.object);
+            would.counts = counts.next().unwrap_or_default();
+            would
+        });
+        Ok(Checked::Fine(would.collect()))
+    }
+
+    /// Does the changes on all their pages, or none.
+    fn all(&self, changes: Vec<Change>, how: How<'_>) -> Result<Whole, Not> {
+        let most = Limits::new().most().changes;
+        let count = changes.len();
+        if count > most {
+            let text = format!("a request has at most {most} changes");
+            return Err(Refused::new(Reason::Limit, text)
+                .with("limit", count_of(most))
+                .into());
+        }
+        let mut parts: Vec<Part<'_>> = Vec::new();
+        for (index, change) in changes.into_iter().enumerate() {
+            change.verify().map_err(|wrong| not_understood(&wrong))?;
+            let place = || vec![At::new(index)];
+            let page = self.page(&change.page);
+            let page = page.map_err(|refused| refused.at_places(place()))?;
+            let is_change = change.make.is_none() && change.remove.is_none();
+            if is_change && !page.info().allows(&Verb::Change) {
+                let refused = Refused::new(Reason::Invalid, "this page cannot be changed");
+                return Err(refused.at_places(place()).into());
+            }
+            // Each page sees what those before it have done, so only neighbours belong together.
+            // Settings see nothing of the others, and are changed all at once.
+            let is_same = |of: &dyn Page| of.info().id == page.info().id;
+            let known = if page.touches_files() {
+                parts.iter_mut().find(|(of, _)| is_same(*of))
+            } else {
+                parts.last_mut().filter(|(of, _)| is_same(*of))
+            };
+            match known {
+                Some((_, part)) => part.push((index, change)),
+                None => parts.push((page, vec![(index, change)])),
+            }
+        }
+        // What can fail at the disk comes first, while there is little to take back.
+        parts.sort_by_key(|(page, _)| !page.touches_files());
+        if how.is_dry || parts.len() > 1 {
+            let dry = How {
+                is_dry: true,
+                ..how
+            };
+            let whole = Self::looked_at(&parts, count, dry)?;
+            if how.is_dry {
+                return Ok(whole);
+            }
+        }
+        let mut all = Collected::new(count);
+        let mut undo = Vec::new();
+        for (page, part) in parts {
+            let places: Vec<_> = part.iter().map(|(index, _)| *index).collect();
+            match page.apply(part, how) {
+                Ok(mut applied) => {
+                    undo.extend(applied.undo.take().map(|undo| (&page.info().id, undo)));
+                    all.add(&places, applied);
+                }
+                Err(no) => {
+                    let mut is_back = true;
+                    for (page, undo) in undo.into_iter().rev() {
+                        if !undo() {
+                            is_back = false;
+                            let what = "taking back a change of a panel";
+                            trouble::note(what, &"not all of it");
+                            error!("a request has failed, and the page {page} was not taken back");
+                        }
+                    }
+                    return Err(if is_back { no.into() } else { Not::Unclear });
+                }
+            }
+        }
+        Ok(all.end())
+    }
+
+    /// Whether each part would work. What is wrong and what is asked for is put together.
+    fn looked_at(parts: &[Part<'_>], count: usize, how: How<'_>) -> Result<Whole, No> {
+        let mut all = Collected::new(count);
+        let mut asks = Vec::new();
+        let mut wrongs = Wrongs::default();
+        let mut first = None;
+        let mut earlier = Earlier::default();
+        for (page, part) in parts {
+            let places: Vec<_> = part.iter().map(|(index, _)| *index).collect();
+            let how = How {
+                earlier: Some(&earlier),
+                ..how
+            };
+            match page.apply(part.clone(), how) {
+                Ok(mut applied) => {
+                    let planned = applied.planned.take();
+                    all.add(&places, applied);
+                    if let Some(planned) = planned {
+                        earlier.put(&page.info().id, planned);
+                    }
+                }
+                Err(No::Ask(text)) => asks.push(text),
+                Err(No::Refused(refused)) => {
+                    wrongs.take(&refused);
+                    first.get_or_insert(refused);
+                }
+            }
+        }
+        if let Some(first) = first {
+            // Both of the kinds that name places; any other one stands for itself.
+            let is_placed = matches!(first.reason, Reason::Conflict | Reason::Invalid);
+            wrongs
+                .end()
+                .map_err(|all| if is_placed { all } else { first.clone() })?;
+            return Err(first.into());
+        }
+        if !asks.is_empty() {
+            return Err(No::Ask(asks.join("\n")));
+        }
+        Ok(all.end())
+    }
+
+    fn press(&self, press: &Press, caller: &Caller) -> Over {
+        let page = self.page(&press.page).map_err(No::from);
+        match page.and_then(|page| page.press(press)) {
+            Err(no) => over_of(no),
+            Ok((pressed, passes)) => {
+                if caller.gate.as_ref().is_some_and(Gate::logs_changes) {
+                    let (plugin, page, button) = (&caller.plugin, &press.page, &press.button);
+                    info!("the plugin {plugin} has pressed {button} on the page {page}");
+                }
+                let answer = Outcome::done(pressed, passes.is_empty()).into_data();
+                let mut over = Over::new(answer, End::Done);
+                over.passes = passes;
+                over
+            }
+        }
+    }
+}
+
+fn count_of(most: usize) -> u32 {
+    u32::try_from(most).unwrap_or(u32::MAX)
+}
+
+fn over_of(no: No) -> Over {
+    let answer = match no {
+        No::Refused(why) => refused(why),
+        No::Ask(text) => Outcome::<Data>::Ask(text).into_data(),
+    };
+    Over::new(answer, End::Refused)
+}
+
+/// The answers of all pages, back in the order of the request.
+struct Collected {
+    done: Vec<Option<(Changed, BTreeMap<String, soulkit_api::panel::Counts>)>>,
+    whole: Whole,
+}
+
+impl Collected {
+    fn new(count: usize) -> Self {
+        Self {
+            done: (0..count).map(|_| None).collect(),
+            whole: Whole::default(),
+        }
+    }
+
+    fn add(&mut self, places: &[usize], applied: Applied) {
+        let mut counts = applied.counts.into_iter();
+        for (index, changed) in places.iter().zip(applied.done) {
+            if let Some(place) = self.done.get_mut(*index) {
+                *place = Some((changed, counts.next().unwrap_or_default()));
+            }
+        }
+        self.whole.passes.extend(applied.passes);
+        self.whole.unsaved.extend(applied.unsaved);
+    }
+
+    fn end(self) -> Whole {
+        let (done, counts) = self.done.into_iter().flatten().unzip();
+        Whole {
+            done,
+            counts,
+            ..self.whole
+        }
+    }
+}

@@ -2,6 +2,7 @@ use soulkit::arguments;
 use soulkit::command::Required;
 use soulkit::command::kind::Word;
 use soulkit::message::Message;
+use soulkit_server::api::by;
 
 use crate::state::{Place, uuid};
 use crate::{Command, Warps};
@@ -44,7 +45,7 @@ pub const COMMAND: Command = Command::new(&["setwarp"], "warps.set", |given, cal
         places.insert(name.clone(), place);
     }
     drop(places);
-    state.saving.ask();
+    state.changed(&name, by(call.caller().sender()));
     Ok(Message::new("setwarp.done").arg(name).into())
 })
 .text("setwarp")

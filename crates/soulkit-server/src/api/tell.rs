@@ -54,10 +54,16 @@ impl<E: Value + Send + 'static> Tell<E> {
         Self(Arc::new(Shared { event, kind, queue }))
     }
 
+    /// Whether anybody would hear it. An event that is told in any case counts as heard.
+    pub fn is_heard(&self) -> bool {
+        self.0
+            .kind
+            .is_none_or(|kind| has_handlers(kind).unwrap_or(false))
+    }
+
     /// Tells it a moment later. From any thread.
     pub fn add(&self, says: E) {
-        let is_heard = |kind| has_handlers(kind).unwrap_or(false);
-        if !self.0.kind.is_none_or(is_heard) || !self.0.queue().add(says) {
+        if !self.is_heard() || !self.0.queue().add(says) {
             return;
         }
         let this = Arc::downgrade(&self.0);

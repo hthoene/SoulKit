@@ -140,7 +140,7 @@ impl<T: Copy + PartialOrd + Display + TryFrom<i64>> Rule for Whole<T> {
 
     fn shape(&self) -> Shape {
         match (end(&self.0), end(&self.1)) {
-            (Some(from), Some(to)) => Shape::Whole { from, to },
+            (Some(from), Some(to)) => Shape::whole(from, to),
             _ => Shape::Checked,
         }
     }
@@ -176,10 +176,7 @@ impl Rule for Decimal {
     }
 
     fn shape(&self) -> Shape {
-        Shape::Decimal {
-            from: self.0,
-            to: self.1,
-        }
+        Shape::decimal(self.0, self.1)
     }
 }
 
@@ -212,7 +209,7 @@ impl<T: Copy + PartialEq> Rule for Choice<T> {
     }
 
     fn shape(&self) -> Shape {
-        Shape::Word(self.0.iter().map(|&(word, _)| word).collect())
+        Shape::words(self.0.iter().map(|&(word, _)| word))
     }
 }
 
@@ -234,6 +231,27 @@ impl Rule for Text {
 
     fn shape(&self) -> Shape {
         Shape::TEXT
+    }
+}
+
+/// Any text, with colours in `MiniMessage` if it has some: `<gold>Name</gold>`. A program that shows
+/// the setting can show what it looks like.
+#[derive(Clone, Copy, Debug)]
+pub struct MiniText;
+
+impl Rule for MiniText {
+    type Value = String;
+
+    fn read(&self, value: &Value<'_>) -> Result<String, Message> {
+        Text.read(value)
+    }
+
+    fn write(&self, value: &String) -> String {
+        Text.write(value)
+    }
+
+    fn shape(&self) -> Shape {
+        Shape::markup("minimessage")
     }
 }
 
@@ -346,10 +364,7 @@ impl<R: Rule> Rule for List<R> {
     }
 
     fn shape(&self) -> Shape {
-        Shape::List {
-            of: Box::new(self.0.shape()),
-            most: self.1,
-        }
+        Shape::list(self.0.shape(), self.1)
     }
 }
 
@@ -378,10 +393,7 @@ impl<R: Rule> Rule for Table<R> {
     }
 
     fn shape(&self) -> Shape {
-        Shape::Table {
-            of: Box::new(self.0.shape()),
-            most: self.1,
-        }
+        Shape::table(self.0.shape(), self.1)
     }
 
     fn take(&self, reader: &mut Reader<'_>, key: &str, into: &mut Self::Value) {
@@ -413,7 +425,7 @@ pub(crate) fn bare_or_quoted(key: &str) -> String {
 }
 
 /// A text as TOML.
-fn quoted(text: &str) -> String {
+pub(super) fn quoted(text: &str) -> String {
     let mut out = String::from('"');
     for c in text.chars() {
         match c {
@@ -473,17 +485,14 @@ mod tests {
         has_true_shape(&Decimal(-0.5, 9.0), &0.0);
         has_true_shape(&Choice(&[("a", 1), ("b\"", 2)]), &1);
         has_true_shape(&Text, &String::new());
+        has_true_shape(&MiniText, &String::new());
         has_true_shape(&Id, &String::new());
         has_true_shape(&ChatColor, &None);
         has_true_shape(&ChatStyle, &Style::NONE);
         has_true_shape(&List(Whole(1_u8, 9), 2), &vec![]);
         has_true_shape(&List(Text, 0), &vec![]);
         has_true_shape(&Table(Whole(1_u8, 9), 2), &BTreeMap::new());
-        let largest = Shape::Whole {
-            from: 0,
-            to: i64::MAX,
-        };
-        assert_eq!(Whole(0, u64::MAX).shape(), largest);
+        assert_eq!(Whole(0, u64::MAX).shape(), Shape::whole(0, i64::MAX));
     }
 
     #[test]
@@ -504,7 +513,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(rules, 14);
+        assert_eq!(rules, 15);
     }
 
     #[test]

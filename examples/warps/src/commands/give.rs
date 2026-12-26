@@ -3,6 +3,7 @@ use soulkit::command::confirm::Question;
 use soulkit::command::kind::OnePlayer;
 use soulkit::command::{Before, OnlinePlayer, Required};
 use soulkit::message::Message;
+use soulkit_server::api::by;
 
 use super::{EDIT, WarpName, chosen};
 use crate::state::uuid;
@@ -26,7 +27,7 @@ pub const COMMAND: Command = Command::new(&["give"], "warps.set", |given, call| 
     if let Some(place) = state.places().get_mut(&name) {
         place.owner = Some(uuid(to.id));
     }
-    state.saving.ask();
+    state.changed(&name, by(call.caller().sender()));
     Ok(Message::new("give.done").arg(name).arg(to.name).into())
 })
 .within(&EDIT)

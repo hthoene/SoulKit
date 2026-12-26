@@ -1,0 +1,87 @@
+{
+  "blocks": [
+    {
+      "columns": [
+        {
+          "path": "kind",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "title": "LION",
+                "value": "lion"
+              },
+              {
+                "title": "APE",
+                "value": "ape"
+              }
+            ]
+          },
+          "sort": true,
+          "title": "Kind"
+        },
+        {
+          "path": "weight",
+          "shape": {
+            "from": 1,
+            "kind": "whole",
+            "to": 9000
+          },
+          "sort": true,
+          "title": "Weight",
+          "unit": "kg"
+        }
+      ],
+      "empty": "No animals yet.",
+      "filters": [
+        "kind"
+      ],
+      "id": "all",
+      "kind": "table",
+      "noun": {
+        "many": "animals",
+        "one": "animal"
+      },
+      "order": {
+        "path": "weight",
+        "within": "kind"
+      }
+    }
+  ],
+  "object": [
+    {
+      "id": "kind",
+      "kind": "field",
+      "mark": "normal",
+      "options": true,
+      "path": "kind",
+      "shape": {
+        "kind": "word",
+        "words": [
+          {
+            "title": "LION",
+            "value": "lion"
+          },
+          {
+            "title": "APE",
+            "value": "ape"
+          }
+        ]
+      },
+      "title": "Kind"
+    },
+    {
+      "id": "weight",
+      "kind": "field",
+      "mark": "normal",
+      "path": "weight",
+      "shape": {
+        "from": 1,
+        "kind": "whole",
+        "to": 9000
+      },
+      "title": "Weight",
+      "unit": "kg"
+    }
+  ]
+}

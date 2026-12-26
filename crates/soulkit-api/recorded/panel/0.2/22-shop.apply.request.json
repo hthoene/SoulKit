@@ -1,0 +1,27 @@
+{
+  "_by": {
+    "kind": "player",
+    "name": "Alex",
+    "player": "00000000-0000-0000-0000-000000000007"
+  },
+  "_can": [
+    "later-1"
+  ],
+  "_limits": {},
+  "changes": [
+    {
+      "make": {
+        "kind": "ape",
+        "weight": 55
+      },
+      "object": "ada",
+      "page": "animals"
+    },
+    {
+      "object": "max",
+      "page": "animals",
+      "remove": "3"
+    }
+  ],
+  "id": "save-4"
+}

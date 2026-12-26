@@ -1,0 +1,28 @@
+{
+  "done": [
+    {
+      "before": {},
+      "object": "ada",
+      "page": "animals",
+      "values": {
+        "kind": {
+          "value": "ape",
+          "version": "6"
+        },
+        "weight": {
+          "value": 55,
+          "version": "6"
+        }
+      },
+      "version": "6"
+    },
+    {
+      "before": {},
+      "object": "max",
+      "page": "animals",
+      "values": {},
+      "version": "none"
+    }
+  ],
+  "saved": true
+}

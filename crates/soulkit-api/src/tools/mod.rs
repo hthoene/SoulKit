@@ -7,7 +7,8 @@
 //! | | For |
 //! |---|---|
 //! | [`Tools`], [`Tool`], [`Instead`], [`Caller`], [`Progress`] | the plugin that offers functions |
-//! | [`Offered`], [`call_later`], [`follow_later`], [`Answer`], [`By`] | the one that reads and calls them |
+//! | [`Resource`], [`Prompt`], [`Kind`], [`Feed`] | what it can offer beside them: things to read, ready-made tasks, events |
+//! | [`Offered`], [`call_later`], [`follow_later`], [`news_later`], [`Answer`], [`By`] | the one that reads and calls them |
 //! | [`Schema`], [`json`] | what a function takes and answers, and the way from JSON and back |
 //!
 //! ```no_run
@@ -46,15 +47,17 @@
 //! ```
 
 use soulshale_plugin::calls::Data;
-use soulshale_plugin::{Ctx, Error, ErrorCode, Owner, Result as SdkResult};
+use soulshale_plugin::{BlockPos, Ctx, Error, ErrorCode, Owner, Result as SdkResult, Uuid};
 
 use crate::api::Api;
 use crate::function::Access;
 use crate::refused::{Fault, Refused};
 use crate::value::{Fields, Unknown, Value, Wrong};
+use more::HAPPENED;
 use order::ORDER;
 
 pub mod json;
+mod more;
 mod offer;
 mod offered;
 mod order;
@@ -62,16 +65,20 @@ mod schema;
 #[cfg(test)]
 mod tests;
 
+pub use more::{
+    Blank, Feed, Happened, Kind, MOST_BLANKS, MOST_EVENT, MOST_MORE, MOST_PROMPT, News, Prompt,
+    Resource, news_later,
+};
 pub use offer::Tools;
 pub use offered::{LeftOut, Offered};
 pub use order::{End, Follow, MOST_ORDER, Progress, follow_later};
-pub use schema::Schema;
+pub use schema::{Schema, WorldName};
 
 /// What stands behind the `:` in the name of the interface.
 pub const NAME: &str = "tools";
 
 /// The version of the agreement, which is that of the interface.
-pub const VERSION: (u32, u32) = (1, 1);
+pub const VERSION: (u32, u32) = (1, 4);
 
 /// How many functions a plugin can have.
 pub const MOST_TOOLS: usize = 128;
@@ -93,6 +100,8 @@ pub const MOST_GUIDE: usize = 4000;
 
 /// The field of a request that says who asks.
 const BY: &str = "_by";
+/// The field in which readers let an agent say for which player it asks.
+pub const FOR: &str = "for";
 /// The field by which a question is known, and what stands in it.
 const ASK: (&str, &str) = ("ask", "confirm");
 const TEXT: &str = "text";
@@ -106,6 +115,18 @@ crate::words! {
         Change = "change",
         /// It destroys something, stops something or gives power.
         Danger = "danger",
+    }
+}
+
+crate::words! {
+    /// Something a call can be bound to, by the field of `_by` that says it.
+    pub enum Bound {
+        /// The rights of a player.
+        Player = "player",
+        /// An area.
+        Area = "area",
+        /// A number of blocks.
+        Blocks = "blocks",
     }
 }
 
@@ -150,6 +171,9 @@ crate::record! {
         undo: bool = false,
         /// Whether it can say what it would do without doing it.
         preview: bool = false,
+        /// What it keeps to if a call is bound to it. Whoever binds a call has to look here first: a
+        /// function that does not know a bound passes over it.
+        heeds: Vec<Bound> = Vec::new(),
     }
 }
 
@@ -183,6 +207,7 @@ impl Tool {
             long: false,
             undo: false,
             preview: false,
+            heeds: Vec::new(),
         }
     }
 
@@ -243,6 +268,15 @@ impl Tool {
         self
     }
 
+    /// Keeps to these bounds, which [`Caller::player`], [`Caller::area`] and [`Caller::blocks`] say.
+    /// It has to look at each of them, so it is added with [`Tools::add_by`]. A call with another
+    /// bound is refused by itself.
+    #[must_use]
+    pub fn heeds(mut self, bounds: impl IntoIterator<Item = Bound>) -> Self {
+        self.heeds.extend(bounds);
+        self
+    }
+
     /// Who may call it, which follows from what it does.
     pub fn access(&self) -> Access {
         match (&self.class, self.private) {
@@ -264,6 +298,10 @@ impl Tool {
             let what = "names with _ in front belong to the agreement";
             return Err(Wrong::new(what).within(&name).within("input"));
         }
+        if self.heeds.contains(&Bound::Player) && self.input.names().any(|name| name == FOR) {
+            let what = "readers use this name to let an agent say for which player it asks";
+            return Err(Wrong::new(what).within(FOR).within("input"));
+        }
         if let Some(name) = has(&self.output, &|name| {
             ["refused", ASK.0, ORDER].contains(&name)
         }) {
@@ -274,21 +312,10 @@ impl Tool {
     }
 
     fn verify_texts(&self) -> Result<(), Wrong> {
-        let is_letter =
-            |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-' | '_');
-        let name = self.name.as_str();
-        let is_name = name.starts_with(|c: char| c.is_ascii_lowercase())
-            && name.len() <= MOST_NAME
-            && name.chars().all(is_letter);
-        if !is_name {
-            let what = format!(
-                "it has at most {MOST_NAME} lower-case letters, digits, dots, - and _, and begins \
-                 with a letter"
-            );
-            return Err(Wrong::new(what).within("name"));
-        }
-        if [crate::extension::DESCRIBE, ORDER].contains(&name) {
-            let what = "the functions of the agreement itself are called describe and order";
+        is_name(&self.name).map_err(|w| w.within("name"))?;
+        if [crate::extension::DESCRIBE, ORDER, HAPPENED].contains(&self.name.as_str()) {
+            let what =
+                "the functions of the agreement itself are called describe, order and happened";
             return Err(Wrong::new(what).within("name"));
         }
         is_text(&self.text, MOST_TEXT).map_err(|w| w.within("text"))?;
@@ -298,10 +325,29 @@ impl Tool {
         })
     }
 
-    /// The name as agents see it, for whom `.`, `-` and `_` are the same.
     fn plain_name(&self) -> String {
-        self.name.replace(['.', '-'], "_")
+        plain_name(&self.name)
     }
+}
+
+/// Whether functions and what stands beside them can be called like this.
+fn is_name(name: &str) -> Result<(), Wrong> {
+    let is_letter =
+        |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-' | '_');
+    let is_name = name.starts_with(|c: char| c.is_ascii_lowercase())
+        && name.len() <= MOST_NAME
+        && name.chars().all(is_letter);
+    is_name.then_some(()).ok_or_else(|| {
+        Wrong::new(format!(
+            "it has at most {MOST_NAME} lower-case letters, digits, dots, - and _, and begins with a \
+             letter"
+        ))
+    })
+}
+
+/// A name as agents see it, for whom `.`, `-` and `_` are the same.
+fn plain_name(name: &str) -> String {
+    name.replace(['.', '-'], "_")
 }
 
 /// Whether there is a text, and not too much of it.
@@ -324,11 +370,29 @@ crate::record! {
         tools: Vec<Tool>,
         /// How they work together, at most 4000 letters.
         guide: Option<String>,
+        /// What can be read by an address, at most 32.
+        resources: Vec<Resource> = Vec::new(),
+        /// Ready-made tasks, at most 32.
+        prompts: Vec<Prompt> = Vec::new(),
+        /// The kinds of events, at most 32.
+        events: Vec<Kind> = Vec::new(),
     }
 }
 
 crate::record! {
-    /// Who has asked for a call: the field `_by` of a request.
+    /// A box of blocks in a world.
+    pub struct Area {
+        /// The id of the world.
+        world: String,
+        /// One corner.
+        from: BlockPos,
+        /// The opposite corner. Both belong to it.
+        to: BlockPos,
+    }
+}
+
+crate::record! {
+    /// Who has asked for a call, and what it is bound to: the field `_by` of a request.
     pub struct By {
         /// The agent, by the name people know it by.
         agent: Option<String>,
@@ -336,11 +400,32 @@ crate::record! {
         confirmed: bool = false,
         /// Whether the function shall only say what it would do.
         preview: bool = false,
+        /// The player for whom the agent asks. They are in the game and have allowed it. Only for a
+        /// function that [heeds](Tool::heeds) it, as the next two.
+        player: Option<Uuid>,
+        /// Nothing outside of this may change.
+        area: Option<Area>,
+        /// No more blocks may change.
+        blocks: Option<u64>,
+    }
+}
+
+impl By {
+    /// This agent, bound to nothing.
+    pub const fn agent(name: Option<String>) -> Self {
+        Self {
+            agent: name,
+            confirmed: false,
+            preview: false,
+            player: None,
+            area: None,
+            blocks: None,
+        }
     }
 }
 
 /// Who calls a function, for [`Tools::add_by`].
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct Caller<'a> {
     /// The id of the plugin that calls, for which the server vouches.
@@ -352,6 +437,15 @@ pub struct Caller<'a> {
     /// Whether the function shall only say what it would do. Never set for a function without
     /// [`Tool::preview`], which refuses such a call by itself.
     pub preview: bool,
+    /// The player for whom the agent asks, by the word of that plugin: they are in the game and have
+    /// allowed it. The call may do what they may do themself and nothing more, and nothing that only
+    /// a right of an operator lets them do. Never set for a function that does not
+    /// [heed](Tool::heeds) it, as the next two.
+    pub player: Option<Uuid>,
+    /// Nothing outside of this may change.
+    pub area: Option<Area>,
+    /// No more blocks may change. [`Progress::blocks`] says how many have.
+    pub blocks: Option<u64>,
 }
 
 /// What a function says instead of its answer. All faults of a call become one with `?` and `into`.

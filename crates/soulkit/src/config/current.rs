@@ -39,10 +39,10 @@ use crate::message::{Message, Tone};
 /// ```
 #[derive(Debug)]
 pub struct Current<S> {
-    path: PathBuf,
+    pub(super) path: PathBuf,
     now: RwLock<Now<S>>,
     /// Held while the file is read or changed, so that no change is lost.
-    file: Mutex<()>,
+    pub(super) file: Mutex<()>,
 }
 
 /// The settings twice. As long as nothing waits for the next start, both are the same.
@@ -234,7 +234,7 @@ impl<S: Section> Current<S> {
         }
     }
 
-    fn set(&self, settings: S) {
+    pub(super) fn set(&self, settings: S) {
         let mut now = Now::both(settings);
         let mut live = S::clone(&now.stored);
         if live.hold(&self.get()) {
@@ -243,7 +243,7 @@ impl<S: Section> Current<S> {
         *self.now.write().unwrap_or_else(PoisonError::into_inner) = now;
     }
 
-    fn name(&self) -> String {
+    pub(super) fn name(&self) -> String {
         let name = self.path.file_name().unwrap_or_default();
         name.to_string_lossy().into_owned()
     }
@@ -438,10 +438,20 @@ pub fn change<S: Section>(path: &Path, from: &S, to: &S) -> io::Result<Vec<Strin
         Err(error) if error.kind() == ErrorKind::NotFound => None,
         Err(error) => return Err(error),
     };
-    let text = old.as_deref().unwrap_or_default();
+    change_text(path, old.as_deref(), from, to)
+}
+
+/// The same for a file with this text; if it has another one by now, that is an error.
+pub(super) fn change_text<S: Section>(
+    path: &Path,
+    old: Option<&str>,
+    from: &S,
+    to: &S,
+) -> io::Result<Vec<String>> {
+    let text = old.unwrap_or_default();
     let new = changed(text, &from.parts(""), &to.parts(""));
     let new = new.ok_or(ErrorKind::InvalidData)?;
-    match &old {
+    match old {
         _ if new.text == text => {}
         Some(old) => add(path, old, &new.text)?,
         None => files::write(path, new.text.as_bytes())?,

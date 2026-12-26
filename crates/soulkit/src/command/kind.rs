@@ -675,7 +675,7 @@ mod presets {
 
         fn shape(&self) -> Shape {
             let names = self.0.iter().filter_map(|(names, _)| names.first());
-            Shape::Word(names.copied().collect())
+            Shape::words(names.copied())
         }
     }
 

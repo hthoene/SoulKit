@@ -119,7 +119,7 @@ macro_rules! message_settings {
                 /// a whole beginning with colours of its own, such as "<gold>Name</gold> <gray>:". "":
                 /// none.
                 prefix: ::std::string::String = ::std::borrow::ToOwned::to_owned($plugin)
-                    => $crate::config::Text; mark(normal),
+                    => $crate::config::MiniText; mark(normal),
                 $($more)*
             }
         }

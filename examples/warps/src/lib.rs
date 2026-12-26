@@ -3,12 +3,13 @@
 //!
 //! A plugin has one type that says what its commands may use ([`Warps`]), one file per command
 //! below `commands`, its data and settings in `state`, what it offers to other plugins in `api`,
-//! and this file, which connects them to the server.
+//! its pages for a panel in `panel`, and this file, which connects them to the server.
 
 #![deny(unsafe_code)]
 
 mod api;
 mod commands;
+mod panel;
 mod state;
 
 use std::sync::Arc;
@@ -55,6 +56,9 @@ impl ConcurrentPlugin for WarpsPlugin {
             }
         });
         let interface = Interface::load(load, &state)?;
+        let pages = panel::pages(&state);
+        pages.offer(load, interface.gate())?;
+        state.pages.get_or_init(|| pages);
         Ok(Self { state, interface })
     }
 

@@ -16,6 +16,7 @@
 //! | [`Orders`] | what takes longer than a call |
 //! | [`extension`] | adding something to another plugin |
 //! | [`tools`] | functions for AI agents and other programs, with a description they can read |
+//! | [`panel`] | pages by which people change a plugin in the browser, a draft |
 //! | [`Event`] | events, with fields or with lines of `key=value` |
 //! | `testing` | the page that describes an interface, with the feature `testing` |
 //!
@@ -33,6 +34,7 @@ mod function;
 mod offer;
 pub mod orders;
 mod pages;
+pub mod panel;
 #[doc(hidden)]
 pub mod record;
 mod refused;

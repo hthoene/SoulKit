@@ -38,6 +38,17 @@ crate::words! {
         Off = "off",
         /// The plugin is about to stop.
         Stopping = "stopping",
+        /// There is something in the request this version does not know or cannot read; `field`
+        /// names it.
+        NotUnderstood = "not-understood",
+        /// A value is not allowed.
+        Invalid = "invalid",
+        /// Whoever asks may not do this.
+        NotAllowed = "not-allowed",
+        /// It is at work on something else. The same can be asked for again.
+        Busy = "busy",
+        /// It could not be written to the disk, and so it was not done.
+        NotSaved = "not-saved",
     }
 }
 

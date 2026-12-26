@@ -144,6 +144,7 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 | `soulkit` | Commands, settings, messages, positions, files, data per player; knows no server and is tested without one. Features: `commands` and `config` (on), `testing` for `dev-dependencies` |
 | `soulkit-server` | The connection to Soulshale, and its SDK as `soulkit_server::sdk` |
 | `soulkit-api` | For plugins that call others or are called: requests, answers, refusals, events and orders as types, the same on both sides |
+| `soulkit-web` | Only for native builds: fetches files from the web and sends them there, without reaching what only the server can reach |
 | `soulkit-protect` | Only for plugins that protect places: what is done there, by whom, and the question whether it may be; without a server |
 | `soulkit-protect-server` | Asks such a plugin before something happens on the server, and prevents what it refuses |
 
@@ -156,6 +157,7 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 | [Chat design](docs/chat-design.md) | One look for all messages |
 | [README design](docs/readme-design.md) | One look for the front pages of our repositories |
 | [Functions for agents](docs/tools.md) | The agreement by which a plugin offers functions to AI agents, in any language |
+| [Pages for a panel](docs/panel.md) | The agreement by which a plugin shows and changes its settings and contents in a panel, in any language. A draft |
 | [Changelog](CHANGELOG.md) | What each version has brought |
 
 These pages describe `main`. Functions for agents whose work goes on after the answer come after 0.7.0.
@@ -167,6 +169,7 @@ These pages describe `main`. Functions for agents whose work goes on after the a
 | <img src="https://raw.githubusercontent.com/hthoene/SoulEdit/main/docs/assets/logo.svg" width="32" alt=""> | [SoulEdit](https://github.com/hthoene/SoulEdit) | World editing: selections, brushes, schematics and undo |
 | <img src="https://raw.githubusercontent.com/hthoene/SoulGuard/main/docs/assets/logo.svg" width="32" alt=""> | [SoulGuard](https://github.com/hthoene/SoulGuard) | Region protection: who may build, use and fight where |
 | <img src="https://raw.githubusercontent.com/hthoene/SoulPlots/main/docs/assets/logo.svg" width="32" alt=""> | [SoulPlots](https://github.com/hthoene/SoulPlots) | Plots: worlds in which every player gets a place of their own |
+| <img src="https://raw.githubusercontent.com/hthoene/SoulMCP/main/docs/assets/logo.svg" width="32" alt=""> | [SoulMCP](https://github.com/hthoene/SoulMCP) | AI agents such as Claude Code and Codex look after your server, on your terms |
 
 ## Help
 

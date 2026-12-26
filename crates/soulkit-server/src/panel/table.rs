@@ -1,0 +1,571 @@
+//! A page with objects of a plugin.
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::sync::{Arc, PoisonError, RwLock};
+
+use soulkit_api::panel::{
+    Block, Change, Choice, Column, List, Mark, Noun, Options, PageInfo, PageText, Press, Pressed,
+    Proposals, Read, Row, Rows, Sequence, Shape, Stamped, Values, Verb,
+};
+use soulkit_api::{Fields, Reason, Refused};
+use soulshale_plugin::calls::Data;
+
+use super::find::{Ask, Found};
+use super::step::{Ready, Rules, Step, held};
+use super::values::{Extras, FULL, Shared, cut, help, shorten, title};
+use super::{Applied, Asker, How, No, Page};
+use crate::soon::{Pass, Passed, Soon};
+
+/// Things of a plugin that come and go, such as warps. The plugin keeps them as it likes; here it
+/// says how they are listed, read and changed.
+pub trait Objects: Send + Sync + 'static {
+    /// One of them, a [`record!`](soulkit_api::record) with the values a page shows. Its fields are
+    /// the paths, for ever. It holds everything that must not get lost: a removal that has to be
+    /// taken back makes the object again from it. What nobody shall change gets
+    /// [`Mark::Locked`].
+    type Object: Fields + Clone + Send + Sync + 'static;
+
+    /// Those that are asked for. Usually `ask.find(…)` with all of them, from the state in memory.
+    /// Whoever does without heeds everything in [`Ask::list`], also `skip`.
+    fn list(&self, ask: &Ask) -> Found<Self::Object>;
+
+    /// The one with this name.
+    fn get(&self, name: &str) -> Option<Self::Object>;
+
+    /// Changes them, all or nothing; see [`Step`] for how. Before a request with several pages is
+    /// carried out, each is asked whether it would work. Then nothing has changed yet: a rule that
+    /// looks at objects of another page, such as whether a category exists, asks
+    /// [`Step::earlier`] as well.
+    fn apply(&self, step: &mut Step<Self::Object>) -> Result<(), No>;
+
+    /// What writes them. It is asked after each change, and the answer says "saved" once it has
+    /// done its work.
+    fn saving(&self) -> &Soon;
+
+    /// Whether somebody may look at them at all. Without this it is the panel that decides, which
+    /// asks its people for that in any case.
+    fn may_see(&self, who: &Asker) -> bool {
+        let _ = who;
+        true
+    }
+
+    /// Why an object that was changed is not on the disk although [`saving`](Self::saving) has done
+    /// its work, such as when somebody has edited the file by hand and it is left alone. Asked once
+    /// for each change; the answer is then `unsaved` and not "saved".
+    fn unsaved(&self, name: &str) -> Option<String> {
+        let _ = name;
+        None
+    }
+
+    /// The name for people, if that is another one.
+    fn title(&self, name: &str, object: &Self::Object) -> Option<String> {
+        let _ = (name, object);
+        None
+    }
+
+    /// More about it for people, such as where it is.
+    fn help(&self, name: &str, object: &Self::Object) -> Option<String> {
+        let _ = (name, object);
+        None
+    }
+}
+
+/// How the page of an object is made while the plugin runs.
+struct Build {
+    state: Box<dyn Fn() -> u64 + Send + Sync>,
+    blocks: Box<dyn Fn() -> Vec<Block> + Send + Sync>,
+}
+
+/// A page with the objects of a plugin: a table of all, and the values of each. What a value may
+/// be, its name and explanation come from the fields of the [`record!`](soulkit_api::record).
+///
+/// ```no_run
+/// # fn table<Z: soulkit_server::panel::Objects>(zoo: std::sync::Arc<Z>) {
+/// use soulkit_api::panel::{Mark, Noun, Shape};
+/// use soulkit_server::panel::Table;
+///
+/// Table::new("animals", "Animals", zoo)
+///     .noun(Noun::new("animal", "animals"), "No animals yet.")
+///     .columns(["kind", "weight"])
+///     .mark(&Mark::Normal, ["kind", "weight"])
+///     .field("weight", |block| block.with("shape", Shape::whole(1, 9000)).unit("kg"))
+///     .can_make(Mark::Careful)
+///     .can_remove("It leaves the zoo for ever.");
+/// # }
+/// ```
+#[must_use = "a table belongs into a `Panel`"]
+pub struct Table<T: Objects> {
+    objects: Arc<T>,
+    info: PageInfo,
+    fields: Vec<Block>,
+    build: Option<Build>,
+    columns: Vec<String>,
+    searched: Vec<String>,
+    filters: Vec<String>,
+    order: Option<Sequence>,
+    noun: Option<(Noun, String)>,
+    removal: Option<String>,
+    extras: Extras,
+}
+
+impl<T: Objects> fmt::Debug for Table<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Table").field(&self.info).finish()
+    }
+}
+
+impl<T: Objects> Table<T> {
+    /// A page with this name for ever, and this title for people.
+    pub fn new(id: &str, title: &str, objects: Arc<T>) -> Self {
+        Self {
+            objects,
+            info: PageInfo::objects(id, title),
+            fields: fields::<T::Object>(),
+            build: None,
+            columns: Vec::new(),
+            searched: Vec::new(),
+            filters: Vec::new(),
+            order: None,
+            noun: None,
+            removal: None,
+            extras: Extras::default(),
+        }
+    }
+
+    /// Makes the page of an object by hand: with sections, with paths that have dots, and with values
+    /// that are only known while the plugin runs, such as those other plugins add. The object is then
+    /// no [`record!`](soulkit_api::record) but a type with a [`Value`](soulkit_api::Value) of its own,
+    /// whose fields are the paths; it reads what the blocks have checked. `state` is a cheap number
+    /// that is another one when `blocks` would answer something else.
+    ///
+    /// What belongs to a value is said in its block, also that it has [`options`](Block::options);
+    /// [`mark`](Self::mark) and [`field`](Self::field) are for a record.
+    pub fn object(
+        mut self,
+        state: impl Fn() -> u64 + Send + Sync + 'static,
+        blocks: impl Fn() -> Vec<Block> + Send + Sync + 'static,
+    ) -> Self {
+        self.build = Some(Build {
+            state: Box::new(state),
+            blocks: Box::new(blocks),
+        });
+        self
+    }
+
+    /// Changes what the menu says of the page.
+    pub fn info(mut self, change: impl FnOnce(&mut PageInfo)) -> Self {
+        change(&mut self.info);
+        self
+    }
+
+    /// How much power these values give. One without a mark counts as [`Mark::Power`].
+    pub fn mark(self, mark: &Mark, paths: impl IntoIterator<Item = &'static str>) -> Self {
+        let marked = |this: Self, path| this.field(path, |block| block.mark(mark.clone()));
+        paths.into_iter().fold(self, marked)
+    }
+
+    /// Says more about a value: a unit, another shape or title. A name that is none of the values
+    /// is reported in the log.
+    pub fn field(mut self, path: &str, more: impl FnOnce(Block) -> Block) -> Self {
+        let mut fields = self.fields.iter_mut();
+        if let Some(block) = fields.find(|block| block.path() == Some(path)) {
+            *block = more(block.clone());
+        } else {
+            let page = &self.info.id;
+            soulshale_plugin::error!("the objects of the page {page} have no value {path}");
+        }
+        self
+    }
+
+    /// The values the table shows, in this order; it can be sorted by each. Without this all.
+    pub fn columns(mut self, paths: impl IntoIterator<Item = &'static str>) -> Self {
+        self.columns = paths.into_iter().map(str::to_owned).collect();
+        self
+    }
+
+    /// The values the search looks into, besides the name.
+    pub fn searched(mut self, paths: impl IntoIterator<Item = &'static str>) -> Self {
+        self.searched = paths.into_iter().map(str::to_owned).collect();
+        self
+    }
+
+    /// The values the table can be filtered by.
+    pub fn filters(mut self, paths: impl IntoIterator<Item = &'static str>) -> Self {
+        self.filters = paths.into_iter().map(str::to_owned).collect();
+        self
+    }
+
+    /// The objects have an order: by this number, the lowest first, and if `within` names a value,
+    /// with an order of its own for each of these, such as a category. A panel can let people move
+    /// them then, which changes both values. Without another wish [`Ask::find`] lists them so.
+    pub fn order(mut self, path: &str, within: Option<&str>) -> Self {
+        let order = Sequence::by(path);
+        self.order = Some(match within {
+            Some(within) => order.within(within),
+            None => order,
+        });
+        self
+    }
+
+    /// What the objects are called, and what stands there without any.
+    pub fn noun(mut self, noun: Noun, empty: &str) -> Self {
+        self.noun = Some((noun, empty.to_owned()));
+        self
+    }
+
+    /// New ones can be made; how much power that gives, which holds for removing as well.
+    pub fn can_make(mut self, mark: Mark) -> Self {
+        self.info.verbs.push(Verb::Make);
+        self.info.mark = mark;
+        self
+    }
+
+    /// They can be removed, and what that means.
+    pub fn can_remove(mut self, meaning: &str) -> Self {
+        self.info.verbs.push(Verb::Remove);
+        self.removal = Some(meaning.to_owned());
+        self
+    }
+
+    /// Proposes values. Off the tick or on it, so from memory.
+    pub fn options(
+        mut self,
+        path: &str,
+        propose: impl Fn(&Options) -> Vec<Choice> + Send + Sync + 'static,
+    ) -> Self {
+        self.extras
+            .options
+            .insert(path.to_owned(), Box::new(propose));
+        if self.build.is_some() {
+            return self;
+        }
+        self.field(path, Block::options)
+    }
+
+    /// Adds something beside the table that has no value, such as a text.
+    pub fn block(mut self, block: Block) -> Self {
+        self.extras.blocks.push(block);
+        self
+    }
+
+    /// Adds a [button](Block::button). `run` answers at once, off the tick or on it; the object is
+    /// in the request if one is open.
+    pub fn button(
+        mut self,
+        block: Block,
+        run: impl Fn(&Press) -> Result<Pressed, No> + Send + Sync + 'static,
+    ) -> Self {
+        self.extras.button(block, Box::new(run));
+        self
+    }
+
+    pub(super) fn page(self, shared: Shared) -> Box<dyn Page> {
+        let state = self.build.as_ref().map_or(0, |build| (build.state)());
+        let blocks = match &self.build {
+            Some(build) => (build.blocks)(),
+            None => self.fields.clone(),
+        };
+        let made = Arc::new(self.made(shared, state, blocks));
+        Box::new(TablePage {
+            made: RwLock::new(made),
+            table: self,
+        })
+    }
+
+    /// The page with these blocks for an object.
+    fn made(&self, shared: Shared, state: u64, object: Vec<Block>) -> Made {
+        let all: Vec<_> = object.iter().flat_map(Block::values).collect();
+        let mut columns = self.columns.clone();
+        if columns.is_empty() {
+            let shown = all.iter().filter(|block| !block.is_secret());
+            columns = shown
+                .filter_map(|block| Some(block.path()?.to_owned()))
+                .collect();
+        }
+        let named = all
+            .into_iter()
+            .filter_map(|block| Some((block.path()?.to_owned(), block)));
+        let fields: BTreeMap<_, _> = named.collect();
+        let column = |path: &String| {
+            let block = fields.get(path)?;
+            let title = block.get("title").unwrap_or_else(|| title(path));
+            let mut column = Column::new(&**path, title, block.shape()?);
+            column.sort = true;
+            column.search = self.searched.contains(path);
+            column.unit = block.get("unit");
+            Some(column)
+        };
+        let mut table = Block::table("all", columns.iter().filter_map(column));
+        if !self.filters.is_empty() {
+            table = table.filters(self.filters.clone());
+        }
+        if let Some(order) = &self.order {
+            table = table.order(order.clone());
+        }
+        if let Some((noun, empty)) = &self.noun {
+            table = table.noun(noun.clone(), &**empty);
+        }
+        // Who moves objects needs these of each row, also if they are no columns.
+        let order = self.order.iter();
+        let order = order.flat_map(|order| order.within.iter().chain([&order.path]));
+        for path in order.filter(|path| fields.contains_key(*path)) {
+            if !columns.contains(path) {
+                columns.push(path.clone());
+            }
+        }
+        let mut blocks = self.extras.blocks.clone();
+        blocks.push(table);
+        let mut text = PageText::new(blocks);
+        (text.object, text.removal) = (Some(object), self.removal.clone());
+        let rules = Rules {
+            info: self.info.clone(),
+            fields,
+            shared,
+        };
+        Made {
+            state,
+            rules: Arc::new(rules),
+            text,
+            columns,
+        }
+    }
+}
+
+/// A block for each field of a record, in their order.
+fn fields<O: Fields>() -> Vec<Block> {
+    let schema = O::schema();
+    let of = |name: &str| schema.field("properties").and_then(|all| all.field(name));
+    let Some(Data::Fields(shapes)) = schema.field("properties") else {
+        return Vec::new();
+    };
+    let whole = Shape::of::<O>();
+    let soulkit_api::panel::Kind::Record { fields: parts, .. } = whole.kind() else {
+        return Vec::new();
+    };
+    let mut names: Vec<_> = O::form()
+        .fields
+        .1
+        .into_iter()
+        .map(|field| field.name.to_owned())
+        .collect();
+    // A record written by hand may say less in its form.
+    names.extend(
+        shapes
+            .keys()
+            .filter(|name| !O::form().fields.1.iter().any(|f| f.name == **name))
+            .cloned(),
+    );
+    let block = |name: String| {
+        let part = parts.iter().find(|part| part.name == name)?;
+        let mut block = Block::field(&*name, title(&name), part.shape.clone());
+        if let Some(Data::Text(about)) = of(&name).and_then(|schema| schema.field("description")) {
+            block = block.help(help(about));
+        }
+        match &part.default {
+            Some(Data::Null) => block = block.optional(),
+            Some(default) => block = block.default(default.clone()),
+            None if part.optional => block = block.optional(),
+            None => {}
+        }
+        Some(block)
+    };
+    names.into_iter().filter_map(block).collect()
+}
+
+/// What a page says and holds, as long as its values are the same ones.
+struct Made {
+    state: u64,
+    rules: Arc<Rules>,
+    text: PageText,
+    columns: Vec<String>,
+}
+
+struct TablePage<T: Objects> {
+    table: Table<T>,
+    made: RwLock<Arc<Made>>,
+}
+
+impl<T: Objects> TablePage<T> {
+    fn made(&self) -> Arc<Made> {
+        let made = Arc::clone(&self.made.read().unwrap_or_else(PoisonError::into_inner));
+        let Some(build) = &self.table.build else {
+            return made;
+        };
+        let state = (build.state)();
+        if state == made.state {
+            return made;
+        }
+        let shared = made.rules.shared.clone();
+        let made = Arc::new(self.table.made(shared, state, (build.blocks)()));
+        *self.made.write().unwrap_or_else(PoisonError::into_inner) = Arc::clone(&made);
+        made
+    }
+
+    fn verify(&self, who: &Asker) -> Result<(), Refused> {
+        let text = "whoever asks may not see this";
+        let refused = || Refused::new(Reason::NotAllowed, text);
+        self.table
+            .objects
+            .may_see(who)
+            .then_some(())
+            .ok_or_else(refused)
+    }
+}
+
+impl Made {
+    /// These values of an object, or all of them.
+    fn stamped<O: Fields>(
+        &self,
+        object: O,
+        paths: Option<&[String]>,
+    ) -> (BTreeMap<String, Stamped>, soulkit_api::Version) {
+        let held = held(object);
+        let fields = self.rules.fields.iter();
+        let fields = fields.filter(|(path, _)| paths.is_none_or(|paths| paths.contains(path)));
+        let values = fields
+            .map(|(path, block)| (path.clone(), self.rules.shared.stamp(block, held.get(path))));
+        (values.collect(), self.rules.whole(&held))
+    }
+}
+
+impl<T: Objects> Page for TablePage<T> {
+    fn info(&self) -> &PageInfo {
+        &self.table.info
+    }
+
+    fn text(&self) -> PageText {
+        self.made().text.clone()
+    }
+
+    fn has(&self, function: &str) -> bool {
+        match function {
+            "list" => true,
+            "options" => !self.table.extras.options.is_empty(),
+            _ => self.table.extras.has_buttons(),
+        }
+    }
+
+    fn touches_files(&self) -> bool {
+        false
+    }
+
+    fn read(&self, read: &Read, how: How<'_>) -> Result<Values, Refused> {
+        self.verify(how.who)?;
+        let objects = &self.table.objects;
+        let name = read.object.as_deref();
+        let name =
+            name.ok_or_else(|| Refused::new(Reason::Invalid, "it does not say which object"))?;
+        let object = objects.get(name);
+        let object = object.ok_or_else(|| Refused::not_found(&format!("object {name}")))?;
+        let (title, help) = (objects.title(name, &object), objects.help(name, &object));
+        let (values, version) = self.made().stamped(object, None);
+        let mut values = cut(values, read.paths.as_deref(), read.after.as_deref())?;
+        (values.version, values.title, values.help) = (Some(version), title, help);
+        Ok(values)
+    }
+
+    fn list(&self, list: List, most: usize, who: &Asker) -> Result<Rows, Refused> {
+        self.verify(who)?;
+        let (made, objects) = (self.made(), &self.table.objects);
+        let paths = list.paths.clone().unwrap_or_else(|| made.columns.clone());
+        if let Some(path) = paths
+            .iter()
+            .find(|path| !made.rules.fields.contains_key(*path))
+        {
+            return Err(Refused::not_found(&format!("value {path}")));
+        }
+        let most = list
+            .count
+            .map_or(most, |count| (count as usize).clamp(1, most));
+        let ask = Ask {
+            list,
+            most,
+            searched: self.table.searched.clone(),
+            order: self.table.order.clone(),
+            rules: Arc::clone(&made.rules),
+        };
+        ask.verify()?;
+        let Found {
+            objects: found,
+            next,
+            total,
+        } = objects.list(&ask);
+        // All of them have to fit into one answer.
+        let share = FULL / (found.len() * paths.len()).max(1);
+        let row = |(name, object): (String, T::Object)| {
+            let (title, help) = (objects.title(&name, &object), objects.help(&name, &object));
+            let (mut values, version) = made.stamped(object, Some(&paths));
+            for value in values.values_mut() {
+                shorten(value, share);
+            }
+            let mut row = Row::new(name, values);
+            (row.title, row.help, row.version) = (title, help, Some(version));
+            row
+        };
+        let mut rows = Rows::new(found.into_iter().map(row).collect());
+        (rows.next, rows.total) = (next, total);
+        Ok(rows)
+    }
+
+    fn options(&self, options: &Options, who: &Asker) -> Result<Proposals, Refused> {
+        self.verify(who)?;
+        self.table.extras.propose(options)
+    }
+
+    fn press(&self, press: &Press) -> Result<(Pressed, Vec<Pass>), No> {
+        let pressed = self.table.extras.press(press)?;
+        // Only if the button, or somebody else a moment ago, has asked for it.
+        Ok((
+            pressed,
+            self.table.objects.saving().pending().into_iter().collect(),
+        ))
+    }
+
+    fn apply(&self, changes: Vec<(usize, Change)>, how: How<'_>) -> Result<Applied, No> {
+        self.verify(how.who)?;
+        let objects = &self.table.objects;
+        let rules = Arc::clone(&self.made().rules);
+        let mut step = Step::new(changes, Arc::clone(&rules), how);
+        let mut ready: Vec<Ready<T::Object>> = Vec::new();
+        objects.apply(&mut step)?;
+        if !how.is_dry {
+            // The step is over; what it was is needed for the way back.
+            ready.append(&mut step.taken());
+        }
+        let planned = step.planned();
+        let Some(done) = step.end() else {
+            let id = &self.table.info.id;
+            soulshale_plugin::error!("the page {id} has not carried out what it was asked for");
+            return Err(Refused::new(Reason::Closed, "the plugin has a mistake here").into());
+        };
+        if how.is_dry {
+            let mut applied = Applied::new(done);
+            applied.planned = Some(planned);
+            return Ok(applied);
+        }
+        let pass = objects.saving().after();
+        if how.is_waited_for {
+            objects.saving().hurry();
+        }
+        let names = done.iter().filter_map(|one| one.object.clone());
+        let mut names: Vec<_> = names.collect();
+        names.dedup();
+        let asked = Arc::clone(objects);
+        let unsaved = move || names.iter().find_map(|name| asked.unsaved(name));
+        let (objects, who) = (Arc::clone(objects), how.who.clone());
+        let undo = move || {
+            let mut back = Step::back(ready, rules, &who);
+            let is_back = objects.apply(&mut back).is_ok() && back.end().is_some();
+            objects.saving().ask();
+            is_back
+        };
+        let mut applied = Applied::new(done);
+        applied.undo = Some(Box::new(undo));
+        applied.unsaved.push(Box::new(unsaved));
+        if pass.state() != Passed::Done {
+            applied.passes.push(pass);
+        }
+        Ok(applied)
+    }
+}

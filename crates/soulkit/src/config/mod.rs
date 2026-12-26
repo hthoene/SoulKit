@@ -66,10 +66,10 @@
 //!
 //! let parts = Zoo::default().parts("");
 //! let [animals, memory, password] = &parts[0].entries[..] else { panic!() };
-//! assert_eq!(animals.shape, Shape::Whole { from: -1, to: i64::MAX });
+//! assert_eq!(animals.shape, Shape::whole(-1, i64::MAX));
 //! assert_eq!((animals.none(), animals.marks.mark), (Some("-1"), Some(Mark::Normal)));
 //! assert_eq!((memory.marks.unit, memory.marks.counts), (Some("MB"), Counts::Restart));
-//! assert_eq!(password.shown(), Shown::Secret { is_set: true });
+//! assert!(matches!(password.shown(), Shown::Secret { is_set: true, .. }));
 //! ```
 //!
 //! [`Marks`] has all of them. A `restart` setting keeps its value in [`Current`] until the next
@@ -127,10 +127,12 @@
 //! ```
 
 mod api;
+mod apply;
 mod current;
 mod look;
 mod missing;
 mod named;
+mod plain;
 mod reader;
 mod renewed;
 mod rule;
@@ -139,17 +141,20 @@ mod shape;
 
 pub use crate::files::Problem;
 pub use api::{Api, ApiSettings};
+pub use apply::{Applied, NotApplied, Setting};
 pub use current::{Current, Difference, change, load, load_part, reloaded};
 pub use look::Colors;
 #[doc(hidden)]
 pub use look::look;
 pub use named::Named;
+pub use plain::Plain;
 pub use reader::{Reader, mistake};
 pub use renewed::{Former, Renewed};
 #[cfg(feature = "testing")]
 pub(crate) use rule::bare_or_quoted;
 pub use rule::{
-    ChatColor, ChatStyle, Choice, Decimal, Id, List, Rule, Switch, Table, Text, Value, Whole,
+    ChatColor, ChatStyle, Choice, Decimal, Id, List, MiniText, Rule, Switch, Table, Text, Value,
+    Whole,
 };
 pub use section::{Entry, Part, Section};
 #[doc(hidden)]

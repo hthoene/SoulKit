@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""The interface <plugin>:panel only grows: compares crates/soulkit-api/recorded/panel/interface.lock,
+which a test writes from the code, with the one on main and with that of the last release. Recorded
+messages of a released version must not change either. `scripts/interface-lock --test` tries the
+rules themselves. Prints every violation."""
+
+import os
+import re
+import subprocess
+import sys
+
+FOLDER = "crates/soulkit-api/recorded/panel"
+LOCK = f"{FOLDER}/interface.lock"
+# What a plugin or a panel is sent. A new line here has to be one the other side can do without.
+SENT = re.compile(r"(request|answer|done|refused|checked|event|hint|block|shape|column|sequence|address|noun|choice|part)\b")
+
+
+def git(*command):
+    done = subprocess.run(["git", *command], capture_output=True, text=True)
+    return done.stdout if done.returncode == 0 else None
+
+
+def version(lines):
+    found = re.fullmatch(r"version (\d+)\.(\d+)", next((l for l in lines if l.startswith("version ")), ""))
+    return tuple(map(int, found.groups())) if found else (0, 0)
+
+
+def field(line):
+    """What the line is about: `request list skip`, without form and mark."""
+    return re.split(r": | = ", line, maxsplit=1)[0]
+
+
+def wrong(old, new):
+    """Every change that is no addition."""
+    old = [line for line in old.splitlines() if line and not line.startswith("#")]
+    new = [line for line in new.splitlines() if line and not line.startswith("#")]
+    before, now = version(old), version(new)
+    if now < before:
+        return [f"version {before} became {now}"]
+    # A draft may change with its number; from 1.0 on a break would be a second interface.
+    if before[0] == 0 and now != before:
+        return []
+    there, known = set(new), {field(line) for line in old}
+    found = [f"gone or changed: {line}" for line in old if line not in there and not line.startswith("version ")]
+    fresh = [line for line in new if line not in set(old) and field(line) not in known]
+    names = {field(line) for line in fresh}
+
+    def is_inside_new(line):
+        about = field(line)
+        head = about.split(" ")
+        within = any(about.startswith((name + ".", name + "[", name + " ")) for name in names)
+        # Everything of a new function.
+        return within or f"function {head[1] if len(head) > 1 else ''}" in names
+
+    for line in fresh:
+        if is_inside_new(line):
+            continue
+        has_ability = re.search(r" \[[a-z0-9-]+-\d+\]$", line)
+        if line.startswith(("request ", "outcome ")) and " = " not in line and not has_ability:
+            found.append(f"new, and no ability is named for it: {line}")
+        if SENT.match(line) and re.search(r", always\b", line):
+            found.append(f"new, and yet always needed: {line}")
+    return found
+
+
+def compare(name, commit):
+    old = git("show", f"{commit}:{LOCK}")
+    if old is None:
+        return []
+    with open(LOCK, encoding="utf-8") as file:
+        now = file.read()
+    return [f"{LOCK}, since {name}: {what}" for what in wrong(old, now)]
+
+
+def recorded(tag):
+    """Messages that were released are for ever."""
+    lines = (git("diff", "--name-status", "--no-renames", tag, "--", FOLDER) or "").splitlines()
+    pairs = [line.split("\t", 1) for line in lines]
+    return [
+        f"{path}: a recorded message of {tag} was changed or deleted"
+        for status, path in pairs
+        if status != "A" and path.endswith(".json")
+    ]
+
+
+def test():
+    old = "version 1.0\nfunction list: open\nrequest list page: a text, always\nanswer list rows: a list, always\nmark = power"
+    cases = [
+        (old, 0),
+        (old + "\nanswer list total: a number, optional\nmark = later", 0),
+        (old + "\nrequest list skip: a number, optional [jump-1]", 0),
+        (old + "\nrequest list skip: a number, optional", 1),
+        (old + "\nrequest list skip: a number, always [jump-1]", 1),
+        (old + "\nrequest list hold: fields, optional [hold-1]\nrequest list hold.id: a text, always", 0),
+        (old + "\nfunction file: open\nrequest file id: a text, always", 0),
+        (old + "\noutcome planned", 1),
+        (old + "\noutcome planned [plan-1]", 0),
+        (old + "\nanswer list next: a text, always", 1),
+        (old.replace("\nmark = power", ""), 1),
+        (old.replace("page: a text", "page: a number"), 1),
+        (old.replace("a list, always", "a list, optional"), 1),
+        (old.replace("1.0", "0.9"), 1),
+        (old.replace("1.0", "1.1").replace("mark = power", "mark = might"), 1),
+    ]
+    failed = [f"{len(wrong(old, new))} instead of {count}: {new}" for new, count in cases if len(wrong(old, new)) != count]
+    draft = old.replace("1.0", "0.1")
+    if wrong(draft, "version 0.2\n") or not wrong(draft, "version 0.1\n"):
+        failed.append("a draft may change with its number, and only then")
+    return failed
+
+
+def main():
+    found = test()
+    if sys.argv[1:] != ["--test"]:
+        base = (git("merge-base", "HEAD", "origin/main") or "").strip()
+        tag = (git("describe", "--tags", "--abbrev=0", "--match", "v*") or "").strip()
+        found += compare("main", base) if base else []
+        found += compare(tag, tag) + recorded(tag) if tag else []
+    print("\n".join(found), end="\n" if found else "")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    sys.exit(main())

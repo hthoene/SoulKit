@@ -58,6 +58,16 @@ fn price() -> Tool {
     Tool::read("price", "What an item costs.").of::<Ware, ()>()
 }
 
+fn described(tools: Vec<Tool>) -> Description {
+    Description {
+        tools,
+        guide: None,
+        resources: Vec::new(),
+        prompts: Vec::new(),
+        events: Vec::new(),
+    }
+}
+
 /// What a plugin answers to `describe`, read by another one.
 fn offered(tools: Vec<Data>) -> Offered {
     Offered::read(&data!({ "tools": tools }), Unknown::Skipped).unwrap()
@@ -268,7 +278,7 @@ fn one_mistake_costs_one_function() {
         assert!(left_out.why.starts_with(why), "{}", left_out.why);
     }
     // For the author the same is an error.
-    let ours = |tools| offer::verify(&Description { tools, guide: None });
+    let ours = |tools| offer::verify(&described(tools));
     let wrong = ours(vec![price(), Tool::read("no name", "x")]).unwrap_err();
     assert!(
         wrong.to_string().starts_with("the field no name.name: "),
@@ -295,13 +305,7 @@ fn names_twice_and_too_much_are_left_out() {
     };
     let read = offered(many(130).into_iter().map(Tool::into_data).collect());
     assert_eq!((read.tools.len(), read.left_out.len()), (128, 2));
-    assert!(
-        offer::verify(&Description {
-            tools: many(129),
-            guide: None
-        })
-        .is_err()
-    );
+    assert!(offer::verify(&described(many(129))).is_err());
 
     let huge = data!({ "tools": Data::List(Vec::new()), "guide": "x".repeat(MOST_BYTES) });
     let wrong = Offered::read(&huge, Unknown::Skipped).unwrap_err();
@@ -345,13 +349,19 @@ fn whatever_changes_something_is_restricted() {
 #[test]
 fn who_asks_is_believed_only_if_the_server_vouches_for_it() {
     let by = By {
-        agent: Some("builder".to_owned()),
         confirmed: true,
         preview: true,
+        ..By::agent(Some("builder".to_owned()))
     };
     let request = signed(ware().into_data(), by.clone()).unwrap();
-    let read = |request: &Data, is_trusted, has_preview| {
-        let read = offer::read::<Ware>(request, is_trusted, has_preview);
+    let read = |request: &Data, is_trusted, preview| {
+        let (access, heeds) = (Access::Change, Vec::new());
+        let knows = offer::Knows {
+            access,
+            preview,
+            heeds,
+        };
+        let read = offer::read::<Ware>(request, is_trusted, &knows);
         read.map(|(by, ware)| {
             assert_eq!(ware.item, "minecraft:diamond");
             (by.agent, by.confirmed, by.preview)
@@ -371,6 +381,77 @@ fn who_asks_is_believed_only_if_the_server_vouches_for_it() {
         Ok((None, false, false))
     );
     assert!(signed(data!(5), by).is_err());
+}
+
+#[test]
+fn what_binds_a_call_is_kept_or_refused_but_never_passed_over() {
+    let area = Area {
+        world: "minecraft:overworld".to_owned(),
+        from: BlockPos { x: 0, y: 60, z: 0 },
+        to: BlockPos {
+            x: 15,
+            y: 90,
+            z: 15,
+        },
+    };
+    let free = || By::agent(Some("builder".to_owned()));
+    let bound = By {
+        player: Some(Uuid::from_u128(7)),
+        area: Some(area),
+        blocks: Some(500),
+        ..free()
+    };
+    let read = |by: &By, is_trusted, heeds: &[Bound]| {
+        let knows = offer::Knows {
+            access: Access::Change,
+            preview: false,
+            heeds: heeds.to_vec(),
+        };
+        let request = signed(ware().into_data(), by.clone()).unwrap();
+        match offer::read::<Ware>(&request, is_trusted, &knows) {
+            Ok((by, _)) => Ok(by.into_data()),
+            Err(Instead::Fault(Fault::Refused(no))) => Err(no.reason),
+            Err(other) => panic!("{other:?}"),
+        }
+    };
+    let all = [Bound::Player, Bound::Area, Bound::Blocks];
+    assert_eq!(read(&bound, true, &all), Ok(bound.clone().into_data()));
+    assert_eq!(read(&free(), true, &[]), Ok(free().into_data()));
+    for left_out in 0..all.len() {
+        let mut heeds = all.to_vec();
+        heeds.remove(left_out);
+        let no = Err(Reason::from("not-heeded"));
+        assert_eq!(read(&bound, true, &heeds), no);
+        assert_eq!(read(&bound, false, &heeds), no);
+    }
+    // Nobody can name a player for whom the server does not vouch, but everybody can be careful.
+    let anybody = By {
+        agent: None,
+        player: None,
+        ..bound.clone()
+    };
+    assert_eq!(read(&bound, false, &all), Ok(anybody.into_data()));
+}
+
+#[test]
+fn a_function_for_players_leaves_a_name_to_the_reader() {
+    crate::record! {
+        /// A field that readers add.
+        struct Taken {
+            /// For whom.
+            r#for: Option<String>,
+        }
+    }
+    let tool = |bound| {
+        let mut tool = Tool::change("sell", "Sells.").heeds([bound]);
+        tool.input = Schema::of::<Taken>();
+        tool
+    };
+    assert!(tool(Bound::Player).verify().is_err());
+    assert_eq!(tool(Bound::Area).verify(), Ok(()));
+    // A bound of a later version is no mistake.
+    let later = tool("money".into()).into_data();
+    assert_eq!(offered(vec![later]).tools.len(), 1);
 }
 
 #[test]
@@ -404,4 +485,58 @@ fn an_order_says_how_far_it_is_and_how_it_has_ended() {
     let more = data!({ "end": "failed", "text": "no room", "speed": 5 });
     let failed = Progress::failed("no room").into_data();
     assert_eq!(read(more), Ok(failed));
+}
+
+#[test]
+fn what_stands_beside_the_functions_leans_on_them() {
+    let ours = Description {
+        resources: vec![Resource::new("diamond", "Its price.", "price").with(ware())],
+        prompts: vec![Prompt::new("sell", "Sells it.", "Sell {item}.").needs("sell")],
+        events: vec![Kind::new("sold", "Something was sold.", "price").of::<Ware>()],
+        ..described(vec![price(), Tool::change("sell", "Sells.")])
+    };
+    assert_eq!(offer::verify(&ours), Ok(()));
+    let read = |data: Data| Offered::read(&data, Unknown::Skipped).unwrap();
+    let count = |read: &Offered| (read.resources.len(), read.prompts.len(), read.events.len());
+    let sent = ours.clone().into_data();
+    assert_eq!(count(&read(sent.clone())), (1, 1, 1));
+    // An older plugin knows nothing of all this.
+    let older = read(described(vec![price()]).into_data());
+    assert_eq!((count(&older), older.left_out.len()), ((0, 0, 0), 0));
+
+    // Whoever may not have the function shall not have it in another way.
+    let mut gone = read(sent.clone());
+    gone.keep(|name| (name != "price").then_some(false));
+    assert_eq!((count(&gone), gone.left_out.len()), ((0, 1, 0), 3));
+    // Events that everybody could read, or nobody.
+    for is_open in [Some(true), None] {
+        let mut wrong = read(sent.clone());
+        let access = |name: &str| {
+            if name == "happened" {
+                is_open
+            } else {
+                Some(false)
+            }
+        };
+        wrong.keep(access);
+        assert_eq!((count(&wrong), wrong.left_out.len()), ((1, 1, 0), 1));
+    }
+    let wrong = [
+        Description {
+            resources: vec![Resource::new("a", "It changes something.", "sell")],
+            ..ours.clone()
+        },
+        Description {
+            events: vec![Kind::new("a", "Nobody tells it.", "steal")],
+            ..ours.clone()
+        },
+        Description {
+            prompts: vec![Prompt::new("a", "b", "c").blank("x", "d").blank("x", "d")],
+            ..ours
+        },
+    ];
+    for wrong in wrong {
+        assert!(offer::verify(&wrong).is_err(), "{wrong:?}");
+        assert_eq!(read(wrong.into_data()).left_out.len(), 1);
+    }
 }

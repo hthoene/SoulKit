@@ -1,0 +1,170 @@
+//! Messages of every version there was. A file is never changed again once its version is out.
+
+use std::path::Path;
+
+use soulshale_plugin::calls::Data;
+
+use super::shop::{Flaw, Shop};
+use crate::panel::{
+    Apply, Asked, Block, Changed, Check, Checked, Description, List, News, Options, Order, Outcome,
+    Owner, PageAsk, PageText, Press, Pressed, Progress, Proposals, Read, Rows, Values,
+};
+use crate::tools::json;
+use crate::{Unknown, Value};
+
+/// Reads a message and writes it again. What is new for the type gets lost there, and only there: so
+/// the words of the message have to be found in what comes out.
+fn answer<T: Value>(data: &Data) -> Data {
+    T::read(data, Unknown::Skipped).unwrap().into_data()
+}
+
+fn request<T: Value>(data: &Data) -> Data {
+    let (asked, request) = Asked::read::<T>(data).unwrap();
+    asked.sign(request)
+}
+
+fn again(kind: &str, data: &Data) -> Data {
+    match kind {
+        "describe.answer" => answer::<Description>(data),
+        "page.request" => request::<PageAsk>(data),
+        "page.answer" => answer::<PageText>(data),
+        "read.request" => request::<Read>(data),
+        "read.answer" => answer::<Values>(data),
+        "list.request" => request::<List>(data),
+        "list.answer" => answer::<Rows>(data),
+        "options.request" => request::<Options>(data),
+        "options.answer" => answer::<Proposals>(data),
+        "check.request" => request::<Check>(data),
+        "check.answer" => Checked::read(Ok(data.clone())).unwrap().into_data(),
+        "apply.request" => request::<Apply>(data),
+        "apply.answer" => Outcome::<Vec<Changed>>::read(Ok(data.clone()))
+            .unwrap()
+            .into_data(),
+        "order.request" => request::<Order>(data),
+        "order.answer" => answer::<Progress>(data),
+        "do.request" => request::<Press>(data),
+        "do.answer" => Outcome::<Pressed>::read(Ok(data.clone()))
+            .unwrap()
+            .into_data(),
+        "refused.answer" => {
+            let refused = crate::Refused::find(data).unwrap();
+            assert_eq!(refused.places().len(), 1);
+            refused.into_data()
+        }
+        "event" => answer::<News>(data),
+        "block" => answer::<Block>(data),
+        kind => panic!("{kind}?"),
+    }
+}
+
+/// Everything of the message is still there; what comes besides are defaults.
+fn holds(new: &Data, old: &Data) -> bool {
+    match (new, old) {
+        (Data::Fields(new), Data::Fields(old)) => old
+            .iter()
+            .all(|(name, old)| new.get(name).is_some_and(|new| holds(new, old))),
+        (Data::List(new), Data::List(old)) => {
+            new.len() == old.len() && new.iter().zip(old).all(|(new, old)| holds(new, old))
+        }
+        _ => new == old,
+    }
+}
+
+#[test]
+fn messages_of_every_version_can_be_read() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("recorded/panel");
+    if std::env::var_os("UPDATE_REFERENCE").is_some() {
+        record(&folder.join("0.2"));
+    }
+    let mut count = 0;
+    for version in std::fs::read_dir(folder)
+        .unwrap()
+        .map(|version| version.unwrap().path())
+    {
+        if !version.is_dir() {
+            continue;
+        }
+        for file in std::fs::read_dir(version).unwrap() {
+            let path = file.unwrap().path();
+            let text = std::fs::read_to_string(&path).unwrap();
+            let data = json::to_data(serde_json::from_str(&text).unwrap()).unwrap();
+            // `<number>-<owner>.<kind>.json`
+            let name = path.file_stem().unwrap().to_str().unwrap();
+            let kind = name.split_once('.').unwrap().1;
+            let again = again(kind, &data);
+            assert!(
+                holds(&again, &data),
+                "{}:\n{again:?}\n{data:?}",
+                path.display()
+            );
+            count += 1;
+        }
+    }
+    assert!(count >= 20, "{count}");
+}
+
+/// Writes down a talk with the owner of these tests. Only new files: those that are there stay.
+fn record(folder: &Path) {
+    use crate::panel::{Change, Person, Reader, Sort, Where};
+
+    std::fs::create_dir_all(folder).unwrap();
+    let count = std::cell::Cell::new(0);
+    let write = |kind: &str, data: Data| {
+        count.set(count.get() + 1);
+        let file = folder.join(format!("{:02}-shop.{kind}.json", count.get()));
+        if !file.exists() {
+            let text = serde_json::to_string_pretty(&json::from_data(data)).unwrap();
+            std::fs::write(file, text + "\n").unwrap();
+        }
+    };
+    let shop = Shop::new(Flaw::None);
+    let ask = |function: &str, request: Data| {
+        let answer = shop.answer(function, &request);
+        if function != "describe" {
+            write(&format!("{function}.request"), request);
+        }
+        let kind = if answer.field("refused").is_some() {
+            "refused"
+        } else {
+            function
+        };
+        write(&format!("{kind}.answer"), answer.clone());
+        Ok(answer)
+    };
+    let asked = Asked::by(Person::player(soulshale_plugin::Uuid::from_u128(7), "Alex"));
+    let reader = Reader::new(ask, asked.and_can("later-1"));
+    reader.describe().unwrap();
+    reader.page("shop").unwrap();
+    reader.page("animals").unwrap();
+    let seen = reader.read(Read::new("shop", None)).unwrap().values["price"]
+        .version
+        .clone();
+    let mut list = List::new("animals");
+    (list.sort, list.r#where) = (
+        vec![Sort::by("kind"), Sort::by("weight")],
+        vec![Where::is("kind", "lion")],
+    );
+    reader.list(list).unwrap();
+    reader.options(Options::new("animals", "kind")).unwrap();
+    let change = Change::on("shop", None).set("price", 11, seen);
+    reader.check(vec![change.clone()]).unwrap();
+    reader
+        .apply(Apply::new("save-1", vec![change.clone()]))
+        .unwrap();
+    reader
+        .apply(Apply::new("save-2", vec![change]))
+        .unwrap_err();
+    reader.order(Order::new("save-1")).unwrap();
+    let max = reader.read(Read::new("animals", Some("max"))).unwrap();
+    let new = [("kind", "ape".into()), ("weight", 55.into())];
+    let new = new.map(|(path, value): (&str, Data)| (path.to_owned(), value));
+    let both = vec![
+        Change::on("animals", Some("ada")).make(new.into()),
+        Change::on("animals", Some("max")).remove(max.version.unwrap()),
+    ];
+    reader.apply(Apply::new("save-4", both)).unwrap();
+    reader.press(Press::new("save-3", "shop", "ring")).unwrap();
+    let mut news = News::new("animals");
+    (news.object, news.paths) = (Some("leo".to_owned()), Some(vec!["weight".to_owned()]));
+    write("event", news.into_data());
+}

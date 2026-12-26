@@ -8,9 +8,9 @@ use soulshale_plugin::calls::Data;
 
 use super::answer::plain;
 use super::{
-    ABILITIES, Apply, Asked, Block, Change, Changed, Check, Checked, Description, List, Options,
-    Order, Outcome, PageAsk, PageText, Press, Pressed, Progress, Proposals, Read, Rows, Stamped,
-    Values, not_understood,
+    ABILITIES, Apply, Asked, Block, Change, Changed, Check, Checked, Description, Export, Given,
+    Import, List, Options, Order, Outcome, PageAsk, PageText, Press, Pressed, Progress, Proposals,
+    Read, Rows, Stamped, Taken, Values, not_understood,
 };
 use crate::api::Api;
 use crate::record::short;
@@ -139,6 +139,16 @@ impl<'a> Reader<'a> {
     /// Presses a button.
     pub fn press(&self, press: Press) -> Result<Outcome<Pressed>, Fault> {
         Outcome::read(self.call("do", press))
+    }
+
+    /// Hands over a part of a file, or asks what it would do.
+    pub fn import(&self, import: Import) -> Result<Taken, Fault> {
+        plain(self.call("import", import))
+    }
+
+    /// Fetches a part of a file.
+    pub fn export(&self, export: Export) -> Result<Given, Fault> {
+        plain(self.call("export", export))
     }
 
     /// Whether a change is one the page allows, as far as this version can tell, before it is

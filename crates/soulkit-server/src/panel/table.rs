@@ -11,6 +11,7 @@ use soulkit_api::panel::{
 use soulkit_api::{Fields, Reason, Refused};
 use soulshale_plugin::calls::Data;
 
+use super::files::{Buttons, Export, Import};
 use super::find::{Ask, Found};
 use super::step::{Ready, Rules, Step, held};
 use super::values::{Extras, FULL, Shared, cut, help, shorten, title};
@@ -301,6 +302,24 @@ impl<T: Objects> Table<T> {
         self
     }
 
+    /// Adds a button that takes a [file](Import).
+    pub fn import(mut self, import: Import) -> Self {
+        self.extras.import(import);
+        self
+    }
+
+    /// Adds a button that gives a [file](Export).
+    pub fn export(mut self, export: Export) -> Self {
+        self.extras.export(export);
+        self
+    }
+
+    /// The buttons for files and the page they are on.
+    pub(super) fn files(&mut self) -> (String, Buttons) {
+        let files = std::mem::take(&mut self.extras.files);
+        (self.info.id.clone(), files)
+    }
+
     pub(super) fn page(self, shared: Shared) -> Box<dyn Page> {
         let state = self.build.as_ref().map_or(0, |build| (build.state)());
         let blocks = match &self.build {
@@ -589,18 +608,12 @@ impl<T: Objects> Page for TablePage<T> {
         self.table.extras.propose(options)
     }
 
-    fn press(&self, press: &Press) -> Result<(Pressed, Vec<Pass>), No> {
-        let pressed = self.table.extras.press(press)?;
-        // Only if the button, or somebody else a moment ago, has asked for it.
-        Ok((
-            pressed,
-            self.table
-                .objects
-                .saving()
-                .and_then(Soon::pending)
-                .into_iter()
-                .collect(),
-        ))
+    fn press(&self, press: &Press) -> Result<Pressed, No> {
+        self.table.extras.press(press)
+    }
+
+    fn pending(&self) -> Option<Pass> {
+        self.table.objects.saving().and_then(Soon::pending)
     }
 
     fn apply(&self, mut changes: Vec<(usize, Change)>, how: How<'_>) -> Result<Applied, No> {

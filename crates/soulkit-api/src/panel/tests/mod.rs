@@ -471,18 +471,20 @@ fn a_later_field_goes_only_to_an_owner_that_knows_it() {
         *asked.lock().unwrap() += 1;
         Ok(shop.answer(name, &request))
     };
-    for (function, field, ability) in ABILITIES {
-        assert_eq!((function, field), ("list", "skip"));
-        let mut list = List::new("animals");
-        list.skip = Some(1);
-        let old = Reader::new(ask, Asked::default());
-        let refused = old.list(list.clone()).unwrap_err();
+    let old = Reader::new(ask, Asked::default());
+    let not_sent = |refused: Fault| {
         assert_eq!(refused.refused().unwrap().reason, Reason::NotUnderstood);
         assert_eq!(*asked.lock().unwrap(), 0);
-        let new = Reader::new(ask, Asked::default()).owner_can(vec![ability.to_owned()]);
-        // By kind and weight, as the table says.
-        assert_eq!(new.list(list).unwrap().rows[0].object, "leo");
-    }
+    };
+    let mut list = List::new("animals");
+    list.skip = Some(1);
+    not_sent(old.list(list.clone()).unwrap_err());
+    let press = Press::new("1", "shop", "prices").file("file-1");
+    not_sent(old.press(press).unwrap_err());
+    let can = ABILITIES.map(|(.., ability)| ability.to_owned()).to_vec();
+    let new = Reader::new(ask, Asked::default()).owner_can(can);
+    // By kind and weight, as the table says.
+    assert_eq!(new.list(list).unwrap().rows[0].object, "leo");
 }
 
 #[test]

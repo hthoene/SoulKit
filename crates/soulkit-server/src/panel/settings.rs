@@ -12,9 +12,9 @@ use soulkit_api::panel::{
 use soulkit_api::{Reason, Refused, Version};
 use soulshale_plugin::calls::Data;
 
+use super::files::{Buttons, Export, Import};
 use super::values::{Extras, Shared, Wrongs, cut, help, title};
 use super::{Applied, Asker, How, No, Page};
-use crate::soon::Pass;
 
 /// Id, title, and the sections in it with their titles.
 type Group = (String, String, Vec<(String, String)>);
@@ -132,6 +132,24 @@ impl<S: Section> Settings<S> {
     ) -> Self {
         self.extras.button(block, Box::new(run));
         self
+    }
+
+    /// Adds a button that takes a [file](Import).
+    pub fn import(mut self, import: Import) -> Self {
+        self.extras.import(import);
+        self
+    }
+
+    /// Adds a button that gives a [file](Export).
+    pub fn export(mut self, export: Export) -> Self {
+        self.extras.export(export);
+        self
+    }
+
+    /// The buttons for files and the page they are on.
+    pub(super) fn files(&mut self) -> (String, Buttons) {
+        let files = std::mem::take(&mut self.extras.files);
+        (self.info.id.clone(), files)
     }
 
     pub(super) fn page(self, shared: Shared) -> Box<dyn Page> {
@@ -577,8 +595,8 @@ impl<S: Section> Page for SettingsPage<S> {
         self.extras.propose(options)
     }
 
-    fn press(&self, press: &Press) -> Result<(Pressed, Vec<Pass>), No> {
-        Ok((self.extras.press(press)?, Vec::new()))
+    fn press(&self, press: &Press) -> Result<Pressed, No> {
+        self.extras.press(press)
     }
 
     fn apply(&self, changes: Vec<(usize, Change)>, how: How<'_>) -> Result<Applied, No> {

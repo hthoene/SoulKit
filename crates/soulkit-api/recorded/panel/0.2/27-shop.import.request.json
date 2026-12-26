@@ -1,0 +1,14 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "begin": {
+    "block": "prices",
+    "bytes": 9,
+    "name": "../prices.csv",
+    "page": "shop"
+  },
+  "id": "file-1"
+}

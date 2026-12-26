@@ -8,6 +8,7 @@
 //! | [`Sections`] | a page with settings under names an admin chooses, such as limits for each group |
 //! | [`Table`], [`Objects`], [`Step`] | a page with things that come and go |
 //! | [`OwnValues`] | settings that fall back on others, as such things |
+//! | [`Import`], [`Export`], [`Bounds`] | buttons for files, and what is needed to read hostile ones |
 //! | [`Pages`] | what is offered to other plugins, and to a test |
 //!
 //! Versions, conflicts, all or nothing, repeated requests, secrets, "saved" only once it is on the
@@ -52,6 +53,7 @@
 //! ```
 
 use std::fmt;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use soulkit::config::Section;
@@ -67,6 +69,7 @@ use soulshale_plugin::calls::PluginKind;
 use crate::soon::Pass;
 
 mod earlier;
+mod files;
 mod find;
 mod own;
 mod pages;
@@ -79,6 +82,9 @@ mod table;
 mod tests;
 mod values;
 
+pub use files::{
+    Bounded, Bounds, Buttons, Download, Export, Files, Import, Plan, Upload, plain_name,
+};
 pub use find::{Ask, Found};
 pub use own::OwnValues;
 pub use pages::Pages;
@@ -143,6 +149,8 @@ pub struct Panel {
     shared: Shared,
     plugin: Plugin,
     pages: Vec<Box<dyn Page>>,
+    files: Vec<(String, Buttons)>,
+    folder: Option<PathBuf>,
 }
 
 impl fmt::Debug for Panel {
@@ -160,6 +168,8 @@ impl Panel {
             shared: Shared::default(),
             plugin: Plugin::default(),
             pages: Vec::new(),
+            files: Vec::new(),
+            folder: None,
         }
     }
 
@@ -178,21 +188,31 @@ impl Panel {
     }
 
     /// Adds a page with settings.
-    pub fn settings<S: Section>(mut self, page: Settings<S>) -> Self {
+    pub fn settings<S: Section>(mut self, mut page: Settings<S>) -> Self {
+        self.files.push(page.files());
         self.pages.push(page.page(self.shared.clone()));
         self
     }
 
     /// Adds a page with objects.
-    pub fn table<T: Objects>(mut self, page: Table<T>) -> Self {
+    pub fn table<T: Objects>(mut self, mut page: Table<T>) -> Self {
+        self.files.push(page.files());
         self.pages.push(page.page(self.shared.clone()));
+        self
+    }
+
+    /// Where [files](Import) lie that are on their way, for a test. Otherwise that is `.files` in the
+    /// folder of the plugin.
+    pub fn folder(mut self, folder: impl Into<PathBuf>) -> Self {
+        self.folder = Some(folder.into());
         self
     }
 
     /// The pages, ready to be offered.
     pub fn pages(self) -> Pages {
         let _ = self.shared.plugin.set(self.plugin);
-        Pages::new(self.id, self.shared, self.pages)
+        let files = Files::new(self.files, self.folder);
+        Pages::new(self.id, self.shared, self.pages, files)
     }
 }
 
@@ -278,8 +298,11 @@ trait Page: Send + Sync {
     /// At most `most` rows.
     fn list(&self, list: List, most: usize, who: &Asker) -> Result<Rows, Refused>;
     fn options(&self, options: &Options, who: &Asker) -> Result<Proposals, Refused>;
-    /// Also answers what has to be written yet.
-    fn press(&self, press: &Press) -> Result<(Pressed, Vec<Pass>), No>;
+    fn press(&self, press: &Press) -> Result<Pressed, No>;
+    /// What has to be written yet, if a button, or somebody else a moment ago, has asked for it.
+    fn pending(&self) -> Option<Pass> {
+        None
+    }
     /// All of the changes or none, each with its place in the request.
     fn apply(&self, changes: Vec<(usize, Change)>, how: How<'_>) -> Result<Applied, No>;
 }

@@ -24,6 +24,7 @@ answer describe pages[].mark = private
 answer describe pages[].mark = locked
 answer describe pages[].needs-to-see: a list, each a text, optional, then []
 answer describe pages[].needs-to-change: a list, each a text, optional, then []
+answer describe pages[].settings: `true` or `false`, optional, then false
 answer describe pages[].was: a list, each a text, optional, then []
 answer describe can: a list, each a text, optional, then []
 answer describe limits: fields, optional
@@ -167,6 +168,43 @@ request do object: a text, optional
 request do button: a text, always
 request do values: fields with names of any kind, each anything, optional, then { }
 request do asked: `true` or `false`, optional, then false
+request do file: a text, optional [file-1]
+function import: restricted, changes something
+request import id: a text, always
+request import begin: fields, optional
+request import begin.page: a text, always
+request import begin.object: a text, optional
+request import begin.block: a text, always
+request import begin.name: a text, always
+request import begin.bytes: a whole number, always
+request import piece: fields, optional
+request import piece.at: a whole number, always
+request import piece.bytes: bytes, always
+request import checksum: a text, optional
+request import cancel: `true` or `false`, optional, then false
+answer import at: a whole number, always
+answer import preview: fields, optional
+answer import preview.text: a text, always
+answer import preview.blocks: a list, each a block, optional
+answer import preview.mark: a word, optional
+answer import preview.mark = normal
+answer import preview.mark = careful
+answer import preview.mark = power
+answer import preview.mark = private
+answer import preview.mark = locked
+function export: restricted
+request export id: a text, always
+request export begin: fields, optional
+request export begin.page: a text, always
+request export begin.object: a text, optional
+request export begin.block: a text, always
+request export at: a whole number, optional
+request export cancel: `true` or `false`, optional, then false
+answer export file: fields, optional
+answer export file.name: a text, always
+answer export file.bytes: a whole number, always
+answer export file.checksum: a text, always
+answer export piece: bytes, optional
 outcome refused
 outcome ask
 outcome order
@@ -332,6 +370,11 @@ block table noun: a noun, optional
 block table empty: a text, optional
 block button
 block button blocks: a list of fields that are asked for first, optional
+block import
+block import kinds: a list of endings, always
+block import most: a number of bytes, always
+block import several: `true` or `false`, optional
+block export
 block text
 block text text: a text, always
 block notice

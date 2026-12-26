@@ -43,8 +43,8 @@
 //! **Items** leave the inventory and are noted in the player's own data in one go. The server saves
 //! both together, so after a crash they are either still there or noted, and what is noted goes
 //! back. **Money** lies with another plugin: the [`Ledger`] writes each payment down before it
-//! moves. What it was for is noted in the player's data, and the payment is over once that is on
-//! the disk.
+//! moves, with a number of its own if that plugin takes one. What it was for is noted in the
+//! player's data, and the payment is over once both are on the disk.
 //!
 //! For what is not kept in the player's data, such as a plot that is bought, there are
 //! [`Till::pay`] and what belongs to it.
@@ -57,14 +57,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use soulkit::command::Sender;
 use soulkit::message::Message;
-use soulkit::price::{Bank, FILE, Ledger, OPEN, Payment, Price, Unpaid, take};
+use soulkit::price::{Bank, FILE, Ledger, OPEN, Once, Payment, PaymentState, Price, Unpaid, take};
 use soulshale_plugin::abi::item_stack;
-use soulshale_plugin::event::{PlayerJoin, PlayerRespawn};
+use soulshale_plugin::event::{PlayerJoin, PlayerRespawn, PlayersSaved};
 use soulshale_plugin::nbt::{Compound, Nbt};
-use soulshale_plugin::services::{Economy, Refusal};
+use soulshale_plugin::services::{self, Economy, Outcome, Refusal};
 use soulshale_plugin::{
-    Ctx, DataHolder as _, ItemStack, Key, Load, Mode, OfflinePlayer, Owner, Result, Uuid, error,
-    raw, scheduler,
+    Ctx, DataHolder as _, ErrorCode, ItemStack, Key, Load, Mode, OfflinePlayer, Owner, Player,
+    Result, Uuid, error, raw, scheduler,
 };
 
 use crate::{Texts, trouble, who};
@@ -81,7 +81,7 @@ const VALUES: &str = "BukkitValues";
 /// The slots of an inventory without the armour: what a player pays from, and the other hand.
 const SLOTS: u32 = 36;
 const OTHER_HAND: &str = "weapon.offhand";
-/// Between two looks at whether something is on the disk.
+/// Between two looks at whether something is on the disk that nobody tells us about.
 const LOOK_TICKS: u64 = 15 * 20;
 
 /// Takes prices, and gives back what was paid for nothing. Clones share it.
@@ -102,10 +102,22 @@ struct State {
     under_way: BTreeSet<u64>,
     /// Those that are done, but still noted with a player.
     over: BTreeSet<u64>,
-    /// Payments in money that wait until their purpose is on the disk, with who has paid.
-    waiting: Vec<(u64, u128)>,
+    /// Payments in money that wait until their purpose is on the disk.
+    waiting: Vec<Waiting>,
+    /// The last save of the players that the server has told us about.
+    saved: u64,
+    /// The payments from before the start that are settled or under way to it.
+    settled: BTreeSet<u64>,
     is_looking: bool,
     last_number: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Waiting {
+    number: u64,
+    player: u128,
+    /// The save that has it on the disk. `None` if the server cannot say, so that we look.
+    save: Option<u64>,
 }
 
 impl fmt::Debug for Till {
@@ -203,14 +215,35 @@ impl Till {
             shared.look_after(event.player());
             Ok(())
         })?;
-        Ok(())
+        let shared = Arc::clone(&self.0);
+        let saved = load.on::<PlayersSaved>().handle(move |_, _, event| {
+            shared.saved(event.upto());
+            Ok(())
+        });
+        match saved {
+            // An older server: then we look ourselves.
+            Err(e) if e.code() == ErrorCode::Unsupported => Ok(()),
+            saved => saved.map(drop),
+        }
     }
 
     /// Settles what was under way when the server stopped. Belongs into `enable`, before anybody
     /// can spend money. What nobody can decide is named on the console and kept in
-    /// `payments-open.log`.
+    /// `payments-open.log`. The plugin with the money may start after this one, so what is still
+    /// open is asked about once more with the first tick.
     pub fn enable(&self) {
-        self.0.settle();
+        if self.0.settle(false) {
+            let shared = Arc::clone(&self.0);
+            let later = scheduler::run_on(Owner::Global, 1, move |_| {
+                scheduler::run_async(move || {
+                    shared.settle(true);
+                })?;
+                Ok(())
+            });
+            if let Err(e) = later {
+                error!("the payments that were open wait for the next start: {e}");
+            }
+        }
         for player in who::online() {
             self.0.look_after(Uuid::from_u128(player.id));
         }
@@ -291,9 +324,10 @@ impl Till {
     }
 
     /// Takes money for something the plugin keeps itself, and answers with the number of the
-    /// payment. Only off the tick, as all that follows. As soon as what it is for is on the disk,
-    /// the plugin calls [`done`](Self::done), and if nothing comes of it [`back`](Self::back).
-    /// After a start it decides about each in [`pending`](Self::pending).
+    /// payment. Only off the tick, as all that follows. The plugin saves this number together with
+    /// what it is for. As soon as that is on the disk, it calls [`done`](Self::done), and if nothing
+    /// comes of it [`back`](Self::back). After a start it decides about each in
+    /// [`pending`](Self::pending): `done` if it finds the number in its file, else `back`.
     pub fn pay(&self, payment: Payment) -> std::result::Result<u64, Unpaid> {
         self.0.pay(payment)
     }
@@ -306,17 +340,22 @@ impl Till {
 
     /// What a payment is for is on the disk. Whoever has not got their money yet gets it now.
     pub fn done(&self, number: u64) -> std::result::Result<(), Unpaid> {
-        self.0.ledger()?.done(&Purses, number)
+        self.0.ledger()?.done(&Purses, number)?;
+        self.0.look_soon();
+        Ok(())
     }
 
     /// Nothing has come of what a payment is for: the money goes back. If that fails, it stays
     /// [pending](Self::pending) after the next start.
     pub fn back(&self, number: u64) -> std::result::Result<(), Unpaid> {
-        self.0.ledger()?.back(&Purses, number)
+        self.0.ledger()?.back(&Purses, number)?;
+        self.0.look_soon();
+        Ok(())
     }
 
-    /// The plugin's own payments that were open when the server stopped. After
-    /// [`enable`](Self::enable).
+    /// The plugin's own payments that were open when the server stopped. Those whose economy
+    /// started after this plugin are there only after the first tick, so ask in a task of
+    /// [`enable`](Self::enable) two ticks later.
     pub fn pending(&self) -> Vec<(u64, Payment)> {
         let ledger = self.0.ledger.as_ref();
         let mut pending = ledger.map_or(Vec::new(), Ledger::pending);
@@ -454,17 +493,19 @@ impl Shared {
         let _ = scheduler::run_async(move || shared.give_back(number));
     }
 
-    fn give_back(&self, number: u64) {
+    fn give_back(self: &Arc<Self>, number: u64) {
         let back = |ledger: &Ledger| ledger.back(&Purses, number);
         if let Err(why) = self.ledger().and_then(back) {
             error!(
                 "payment {number} does not go back, which is tried again at the next start: {why:?}"
             );
         }
+        self.look_soon();
     }
 
     /// Notes with the player that they have got what they paid for, and waits until it is saved.
     fn money_done(self: &Arc<Self>, player: u128, number: u64) {
+        self.wait_for(player, number);
         let shared = Arc::clone(self);
         // If they have left, what they have got was saved with them.
         let noted = scheduler::run_on(owner(player), 0, move |ctx| {
@@ -472,23 +513,89 @@ impl Shared {
             let mut paid: Vec<i64> = entity.get_data(PAID)?.unwrap_or_default();
             {
                 let state = shared.state();
-                paid.retain(|paid| state.waiting.iter().any(|(open, _)| signed(*open) == *paid));
+                paid.retain(|paid| state.waiting.iter().any(|one| signed(one.number) == *paid));
             }
             paid.push(signed(number));
-            entity.put_data(PAID, paid)
+            entity.put_data(PAID, paid)?;
+            shared.save_soon(player, number);
+            Ok(())
         });
-        if noted.is_ok() {
-            self.wait_for(player, number);
+        if noted.is_err() {
+            // The plugin stops, and it is settled at the next start.
+            self.state().waiting.retain(|one| one.number != number);
+        }
+    }
+
+    /// Asks the server to save a player who has a payment noted, and to tell when it has.
+    fn save_soon(self: &Arc<Self>, player: u128, number: u64) {
+        // Without an answer, as from an older server, we look ourselves.
+        let Ok(save) = Player::new(Uuid::from_u128(player)).save_soon() else {
+            return;
+        };
+        let is_saved = {
+            let mut state = self.state();
+            let one = state.waiting.iter_mut().find(|one| one.number == number);
+            if let Some(one) = one {
+                one.save = Some(save);
+            }
+            // The event may have been quicker.
+            state.saved >= save
+        };
+        if is_saved {
+            self.saved(save);
+        }
+    }
+
+    /// Every save up to this one is on the disk.
+    fn saved(self: &Arc<Self>, upto: u64) {
+        let is_ready = {
+            let mut state = self.state();
+            state.saved = state.saved.max(upto);
+            let upto = state.saved;
+            let is_ready = |one: &Waiting| one.save.is_some_and(|save| save <= upto);
+            state.waiting.iter().any(is_ready)
+        };
+        if is_ready {
+            let shared = Arc::clone(self);
+            // If the plugin stops, it is settled at the next start.
+            let _ = scheduler::run_async(move || shared.end_saved());
+        }
+    }
+
+    /// Ends the payments whose purpose the server has saved.
+    fn end_saved(self: &Arc<Self>) {
+        let safe: Vec<_> = {
+            let mut state = self.state();
+            let upto = state.saved;
+            let is_safe = |one: &mut Waiting| one.save.is_some_and(|save| save <= upto);
+            state.waiting.extract_if(.., is_safe).collect()
+        };
+        for one in safe {
+            self.end(one.number);
+        }
+        self.look_soon();
+    }
+
+    /// The purpose of a payment is on the disk.
+    fn end(&self, number: u64) {
+        let done = |ledger: &Ledger| ledger.done(&Purses, number);
+        if let Err(why) = self.ledger().and_then(done) {
+            error!("the end of payment {number} is not written to {FILE}: {why:?}");
         }
     }
 
     fn wait_for(self: &Arc<Self>, player: u128, number: u64) {
-        let is_first = {
-            let mut state = self.state();
-            state.waiting.push((number, player));
-            !std::mem::replace(&mut state.is_looking, true)
-        };
-        if is_first {
+        self.state().waiting.push(Waiting {
+            number,
+            player,
+            save: None,
+        });
+        self.look_soon();
+    }
+
+    /// Looks from now on, until nothing waits any more.
+    fn look_soon(self: &Arc<Self>) {
+        if !std::mem::replace(&mut self.state().is_looking, true) {
             self.look_later();
         }
     }
@@ -504,10 +611,13 @@ impl Shared {
         }
     }
 
-    /// Ends the payments whose purpose is on the disk.
+    /// Ends the payments whose purpose is on the disk, and forgets those the economy has saved.
     fn look(self: &Arc<Self>) {
-        let waiting = self.state().waiting.clone();
-        let is_safe = |&(number, player): &(u64, u128)| {
+        let mut waiting = self.state().waiting.clone();
+        // The server tells about the others.
+        waiting.retain(|one| one.save.is_none());
+        let is_safe = |one: &Waiting| {
+            let (number, player) = (one.number, one.player);
             let id = OfflinePlayer::of(Uuid::from_u128(player));
             let is_gone = id.online().is_ok_and(|online| online.is_none());
             // First what was saved, then whether that is on the disk.
@@ -515,15 +625,16 @@ impl Shared {
                 && id.data_on_disk().unwrap_or(false)
         };
         let safe: Vec<_> = waiting.into_iter().filter(is_safe).collect();
-        for &(number, _) in &safe {
-            let done = |ledger: &Ledger| ledger.done(&Purses, number);
-            if let Err(why) = self.ledger().and_then(done) {
-                error!("the end of payment {number} is not written to {FILE}: {why:?}");
-            }
+        for one in &safe {
+            self.end(one.number);
         }
+        let ledger = self.ledger.as_ref();
+        let is_unsaved = ledger.is_some_and(|ledger| ledger.look(&Purses));
         let mut state = self.state();
-        state.waiting.retain(|one| !safe.contains(one));
-        state.is_looking = !state.waiting.is_empty();
+        let is_safe = |one: &Waiting| safe.iter().any(|safe| safe.number == one.number);
+        state.waiting.retain(|one| !is_safe(one));
+        let is_left = state.waiting.iter().any(|one| one.save.is_none());
+        state.is_looking = is_unsaved || is_left;
         let goes_on = state.is_looking;
         drop(state);
         if goes_on {
@@ -531,17 +642,25 @@ impl Shared {
         }
     }
 
-    /// Settles what was open when the server stopped, or the plugin was loaded anew.
-    fn settle(self: &Arc<Self>) {
-        let Some(ledger) = &self.ledger else { return };
+    /// Settles what was open when the server stopped, or the plugin was loaded anew. Answers
+    /// whether to ask once more after the start; the `last` time it says what still waits.
+    fn settle(self: &Arc<Self>, last: bool) -> bool {
+        let Some(ledger) = &self.ledger else {
+            return false;
+        };
         // Without an economy it waits for a start with one.
-        if !Economy::available() {
-            return;
+        if !Economy::available() && !last {
+            return true;
         }
+        let mut is_open = false;
         match ledger.resolve(&Purses) {
-            Ok(unclear) => {
-                let lines = unclear.iter().map(|(_, payment)| unclear_line(payment));
-                let lines: Vec<_> = lines.collect();
+            Ok(found) => {
+                is_open = !found.waiting.is_empty();
+                let unclear = found.unclear.iter();
+                let unclear = unclear.map(|(_, payment)| unclear_line(payment));
+                let waiting = found.waiting.iter().filter(|_| last);
+                let waiting = waiting.map(|(_, payment, economy)| waiting_line(payment, economy));
+                let lines: Vec<_> = unclear.chain(waiting).collect();
                 if !lines.is_empty() {
                     self.texts.send(Sender::Console, lines);
                 }
@@ -552,6 +671,9 @@ impl Shared {
             }
         }
         for (number, payment) in ledger.pending() {
+            if !self.state().settled.insert(number) {
+                continue;
+            }
             let Some(player) = payment.from.filter(|_| payment.is_with_player) else {
                 continue;
             };
@@ -561,11 +683,7 @@ impl Shared {
                 continue;
             }
             match is_noted(self.id, player, number) {
-                Ok(true) => {
-                    if let Err(why) = ledger.done(&Purses, number) {
-                        error!("the end of payment {number} is not written to {FILE}: {why:?}");
-                    }
-                }
+                Ok(true) => self.end(number),
                 Ok(false) => self.give_back(number),
                 Err(e) => {
                     trouble::note("reading a player's data", &e);
@@ -573,6 +691,8 @@ impl Shared {
                 }
             }
         }
+        self.look_soon();
+        is_open
     }
 
     /// The same for somebody who has stayed while the plugin was loaded anew.
@@ -584,6 +704,7 @@ impl Shared {
             let paid: Option<Vec<i64>> = entity.get_data(PAID)?;
             if paid.is_some_and(|paid| paid.contains(&signed(number))) {
                 shared.wait_for(player, number);
+                shared.save_soon(player, number);
             } else {
                 shared.money_back(number);
             }
@@ -606,25 +727,102 @@ impl Bank for Purses {
         to: Option<u128>,
         amount: f64,
     ) -> std::result::Result<(), Unpaid> {
-        let [from, to] = [from, to].map(|player| player.map(Uuid::from_u128));
-        if let Some(to) = to
-            && !Economy::has_account(to).unwrap_or(true)
-        {
-            // If this fails, so does the payment.
-            let _ = Economy::create_account(to);
-        }
+        let [from, to] = accounts(from, to);
         let outcome = match (from, to) {
             (Some(from), Some(to)) => Economy::transfer(from, to, CURRENCY, amount),
             (Some(from), None) => Economy::withdraw(from, CURRENCY, amount),
             (None, Some(to)) => Economy::deposit(to, CURRENCY, amount),
             (None, None) => return Ok(()),
         };
-        match outcome.map_err(|e| failed(&e))?.refused {
-            None => Ok(()),
-            Some(Refusal::InsufficientFunds) => Err(Unpaid::Poor),
-            Some(_) => Err(Unpaid::Failed),
+        refused(&outcome.map_err(|e| failed(&e))?).map_or(Ok(()), Err)
+    }
+
+    fn economy(&self, from: Option<u128>, to: Option<u128>) -> Option<String> {
+        let economy = Economy::plugin().ok()?;
+        let kind = [from.is_some(), to.is_some()];
+        let without = WITHOUT_NUMBERS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let takes_none = without
+            .iter()
+            .any(|(id, one)| *id == economy && *one == kind);
+        (!takes_none).then_some(economy)
+    }
+
+    fn pay_once(
+        &self,
+        economy: &str,
+        id: u128,
+        (from, to): (Option<u128>, Option<u128>),
+        amount: f64,
+    ) -> Once {
+        let id = Uuid::from_u128(id);
+        let kind = [from.is_some(), to.is_some()];
+        let outcome = match accounts(from, to) {
+            [Some(from), Some(to)] => {
+                Economy::transfer_once(economy, id, from, to, CURRENCY, amount)
+            }
+            [Some(from), None] => Economy::withdraw_once(economy, id, from, CURRENCY, amount),
+            [None, Some(to)] => Economy::deposit_once(economy, id, to, CURRENCY, amount),
+            [None, None] => return Once::Paid,
+        };
+        match outcome {
+            Ok(outcome) => match refused(&outcome) {
+                Some(_) if outcome.refused == Some(Refusal::AlreadyDone) => Once::Paid,
+                Some(why) => Once::Refused(why),
+                None => Once::Paid,
+            },
+            Err(e) => match e.code() {
+                ErrorCode::Unsupported => {
+                    let without = WITHOUT_NUMBERS.lock();
+                    let mut without = without.unwrap_or_else(PoisonError::into_inner);
+                    without.push((economy.to_owned(), kind));
+                    Once::Unsupported
+                }
+                // The server says for these that nothing was paid.
+                ErrorCode::NotFound
+                | ErrorCode::InvalidArgument
+                | ErrorCode::Busy
+                | ErrorCode::Disabled => Once::Refused(failed(&e)),
+                _ => {
+                    failed(&e);
+                    Once::Unclear
+                }
+            },
         }
     }
+
+    fn state(&self, economy: &str, id: u128) -> PaymentState {
+        match Economy::payment(economy, Uuid::from_u128(id)) {
+            Ok(services::PaymentState::Saved) => PaymentState::Saved,
+            Ok(services::PaymentState::Pending) => PaymentState::Pending,
+            Ok(services::PaymentState::No) => PaymentState::No,
+            Ok(services::PaymentState::Unknown) | Err(_) => PaymentState::Unknown,
+        }
+    }
+}
+
+/// The economies, by the id of their plugin, that take no payments of a kind with a number: of one
+/// that somebody pays and of one that somebody gets. So each is asked only once.
+static WITHOUT_NUMBERS: Mutex<Vec<(String, [bool; 2])>> = Mutex::new(Vec::new());
+
+/// The accounts of a payment. Whoever gets money has one afterwards.
+fn accounts(from: Option<u128>, to: Option<u128>) -> [Option<Uuid>; 2] {
+    let [from, to] = [from, to].map(|player| player.map(Uuid::from_u128));
+    if let Some(to) = to
+        && !Economy::has_account(to).unwrap_or(true)
+    {
+        // If this fails, so does the payment.
+        let _ = Economy::create_account(to);
+    }
+    [from, to]
+}
+
+fn refused(outcome: &Outcome) -> Option<Unpaid> {
+    outcome.refused.map(|why| match why {
+        Refusal::InsufficientFunds => Unpaid::Poor,
+        _ => Unpaid::Failed,
+    })
 }
 
 /// Items noted with a player.
@@ -765,16 +963,22 @@ fn shown(amount: f64) -> String {
 }
 
 fn unclear_line(payment: &Payment) -> Message {
+    described(Message::new("common.price.unclear"), payment).arg(OPEN)
+}
+
+fn waiting_line(payment: &Payment, economy: &str) -> Message {
+    described(Message::new("common.price.waiting").arg(economy), payment)
+}
+
+fn described(line: Message, payment: &Payment) -> Message {
     let name = |player: Option<u128>| match player {
         None => Message::new("common.price.nobody"),
         Some(id) => Message::text(who::name(id).unwrap_or_else(|| soulkit::uuid::write(id))),
     };
-    Message::new("common.price.unclear")
-        .arg(shown(payment.amount))
+    line.arg(shown(payment.amount))
         .arg(name(payment.from))
         .arg(name(payment.to))
         .arg(payment.what.as_str())
-        .arg(OPEN)
 }
 
 fn now_ms() -> u64 {

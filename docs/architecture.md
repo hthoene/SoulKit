@@ -658,11 +658,30 @@ Whoever pays gets what they have paid for, or keeps what they had, also when the
 | Items | `Till::charge`: taken and noted in the player's data in one callback, so that no save comes between. After a crash both are as they were, or the note gives the items back | not offered, no user |
 | Money | `Till::charge`: written into the ledger first. `Paid::done` puts the number of the payment into the player's data, and the entry ends once that is on the disk | `Till::pay` or `begin`; then `done` once the plugin has saved, or `back`. `pending` names after a start what the plugin has to decide |
 
-**After a crash** nobody knows whether the plugin with the money has saved. The ledger has, for each open payment, what the accounts held before it. The payments of an account follow one another, so its balance fits after exactly one of them: all before it have taken place, none after it. What has moved without need goes back, and nobody is charged a second time. If the balance fits nowhere, or in several places with different results, nothing moves; the payment is named on the console and kept in `payments-open.log` for an admin.
+**Payments with a number:** if the plugin with the money takes them (`soulshale.services` 1.4), each payment and each payback has a UUID of its own. The ledger has it on the disk, with the id of that plugin, before the money moves. After a crash the plugin says what became of each number, and only that plugin is asked:
 
-- **Where it cannot tell:** another plugin changes the same balance between the payment and the crash. Usually that fits nowhere and goes to the admin; if the sums happen to match, the result can be wrong. Only a number of the payment in the economy contract would rule that out.
+| Payment | What it was for is on the disk | What happens |
+|---|---|---|
+| made | yes | nothing; the entry ends once the plugin has saved the payment |
+| made | no | the money goes back, with a number of its own |
+| not made | yes | it is paid now, with a new number. Whoever has spent the money since keeps what they got, and a seller gets theirs from the server |
+| not made | no | nothing |
+| nobody can say | either | nothing is repeated. The console names the payment and the plugin, and it is asked again at the next start; after 30 days the payment goes to `payments-open.log` |
+
+An entry that is decided stays until the plugin has saved the money too, so a crash in between is put right as well. The plugin may start after ours: what it does not say in `enable` is asked once more with the first tick.
+
+**Without numbers**, as with Vault, nobody knows after a crash whether the plugin with the money has saved. The ledger has, for each open payment, what the accounts held before it. The payments of an account follow one another, so its balance fits after exactly one of them: all before it have taken place, none after it. What has moved without need goes back, and nobody is charged a second time. If the balance fits nowhere, or in several places with different results, nothing moves; the payment is named on the console and kept in `payments-open.log` for an admin.
+
+- **Where it cannot tell:** another plugin changes the same balance between the payment and the crash. Usually that fits nowhere and goes to the admin; if the sums happen to match, the result can be wrong. Payments with a number rule that out.
 - **Items** count only without anything of their own, such as a name. They are taken from the inventory and the other hand, never from the armour. Who is dead or gone gets them back when they are there again.
-- **Threads:** items at the player's place, money and the file off the tick. The plugin looks every 15 seconds whether open payments are on the disk, and only while there are any.
+- **Threads:** items at the player's place, money and the file off the tick. For what is in a player's data `Paid::done` asks the server to save soon (`Player::save_soon`), and `PlayersSaved` ends the payment. The plugin looks every 15 seconds only while the economy has not saved a payment, or if the server cannot tell.
+
+**What a plugin does:**
+
+- **For something in the player's data** (SoulWorlds: a journey, an entrance fee): `Till::open` and `Till::load` in `load`, `Till::enable` in `enable`, then `charge` and `Paid::done` or `back`. Numbers, saving and the start need no line of the plugin. If the server is killed on the way, the money is back after the start, unless the arrival was noted.
+- **For something in a file of its own** (SoulPlots: a plot): off the tick, `Till::pay` gives a number. The plugin writes it into the same file as the goods, in the same write. Once that is on the disk, `Till::done`; if nothing comes of it, `Till::back`. After a start it asks `Till::pending`, in a task two ticks after `enable`: `done` for each number that is in its file, `back` for the others. The number may leave the file once `done` has answered.
+- **Money a player gets for something they give** (a plot that is sold): `Till::begin` before, then the goods, then `done`, which pays.
+- Nobody calls `Economy` for a payment beside the `Till`: it would have no number.
 
 ---
 

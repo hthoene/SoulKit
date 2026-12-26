@@ -2,8 +2,9 @@
 //!
 //! Items and what they are for can be kept in one place, the player's own data. Money lies with
 //! another plugin, which saves it whenever it wants, so the [`Ledger`] writes each payment down
-//! before the money moves, and once more when what it was for is safe. `soulkit-server` does both
-//! for players: `soulkit_server::Till`.
+//! before the money moves, and once more when what it was for is safe. If that plugin takes payments
+//! with a number, each has one, and after a crash the plugin says what became of it; otherwise the
+//! balances have to tell. `soulkit-server` does all of it for players: `soulkit_server::Till`.
 //!
 //! ```
 //! use soulkit::price::{Bank, Ledger, Payment, Unpaid};
@@ -33,7 +34,7 @@ mod ledger;
 #[cfg(test)]
 mod tests;
 
-pub use ledger::{FILE, Ledger, OPEN};
+pub use ledger::{FILE, Ledger, OPEN, Resolved};
 
 use crate::message::{Message, Tone};
 
@@ -136,6 +137,58 @@ pub trait Bank {
 
     /// Moves money. Without `from` or `to` the server pays or gets it.
     fn pay(&self, from: Option<u128>, to: Option<u128>, amount: f64) -> Result<(), Unpaid>;
+
+    /// The id of the plugin that keeps the money now, if it takes payments of this kind with a
+    /// number: each at most once, and it still knows of them after a crash. `None` for one that
+    /// does not; then [`pay`](Self::pay) is called, and after a crash the balances have to tell.
+    fn economy(&self, from: Option<u128>, to: Option<u128>) -> Option<String> {
+        let _ = (from, to);
+        None
+    }
+
+    /// Moves money with a number, a UUID that is on the disk already. Only this economy is asked.
+    fn pay_once(
+        &self,
+        economy: &str,
+        id: u128,
+        (from, to): (Option<u128>, Option<u128>),
+        amount: f64,
+    ) -> Once {
+        let _ = (economy, id, from, to, amount);
+        Once::Unsupported
+    }
+
+    /// What became of a payment with a number.
+    fn state(&self, economy: &str, id: u128) -> PaymentState {
+        let _ = (economy, id);
+        PaymentState::Unknown
+    }
+}
+
+/// How a payment with a number ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Once {
+    /// It is made, now or before with the same number.
+    Paid,
+    /// It is not made, for certain.
+    Refused(Unpaid),
+    /// The economy takes no such payment with a number. Nothing was paid.
+    Unsupported,
+    /// The economy has failed, maybe after it has paid.
+    Unclear,
+}
+
+/// What became of a payment with a number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PaymentState {
+    /// It is made and on the disk.
+    Saved,
+    /// It is made, and a crash could still undo it.
+    Pending,
+    /// It is not made, for certain.
+    No,
+    /// Nobody can say, such as because the economy is not there.
+    Unknown,
 }
 
 /// Takes `count` things from stacks of these sizes, the first ones first: which stacks change, and

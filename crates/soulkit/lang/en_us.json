@@ -102,6 +102,7 @@
   "common.price.not-noted": "The payment cannot be written down, so it does not take place.",
   "common.price.poor": "This costs %s, and you do not have that much.",
   "common.price.unclear": "Nobody can say whether this payment had moved any money when the server stopped: %s from %s to %s, %s. It is in %s now.",
+  "common.price.waiting": "The plugin %s does not say whether this payment was made, so it stays open until the next start: %s from %s to %s, %s.",
   "common.record.damaged": "The file cannot be read: %s. It is now called %s, and the plugin starts without it.",
   "common.record.kept": "The file cannot be read: %s. What counted before still does, and nothing is saved until the file is right and has been read again.",
   "common.record.lost": "The latest changes are lost. The file cannot be written: %s",

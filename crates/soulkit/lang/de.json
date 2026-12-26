@@ -102,6 +102,7 @@
   "common.price.not-noted": "Die Zahlung lässt sich nicht aufschreiben, deshalb findet sie nicht statt.",
   "common.price.poor": "Das kostet %s, und so viel hast du nicht.",
   "common.price.unclear": "Ob bei dieser Zahlung schon Geld geflossen war, als der Server anhielt, ist unklar: %s, Zahler: %s, Empfänger: %s, %s. Sie steht jetzt in %s.",
+  "common.price.waiting": "Das Plugin %s sagt nicht, ob diese Zahlung stattgefunden hat, deshalb bleibt sie bis zum nächsten Start offen: %s, Zahler: %s, Empfänger: %s, %s.",
   "common.record.damaged": "Die Datei ist nicht lesbar: %s. Sie heißt jetzt %s, und das Plugin startet ohne sie.",
   "common.record.kept": "Die Datei ist nicht lesbar: %s. Es gilt weiter, was vorher galt, und gespeichert wird erst wieder, wenn die Datei stimmt und neu eingelesen ist.",
   "common.record.lost": "Die letzten Änderungen sind verloren. Die Datei lässt sich nicht schreiben: %s",

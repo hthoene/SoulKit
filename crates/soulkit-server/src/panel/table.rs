@@ -573,7 +573,7 @@ impl<T: Objects> TablePage<T> {
     }
 
     fn verify(&self, who: &Asker) -> Result<(), Refused> {
-        let text = "whoever asks may not see this";
+        let text = "you may not see this: the plugin has permissions of its own for it";
         let refused = || Refused::new(Reason::NotAllowed, text);
         self.table
             .objects

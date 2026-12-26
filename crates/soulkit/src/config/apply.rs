@@ -345,7 +345,7 @@ impl<S: Section> Current<S> {
 }
 
 /// All settings with their whole keys.
-fn entries<S: Section>(settings: &S) -> Vec<(String, Entry)> {
+pub(super) fn entries<S: Section>(settings: &S) -> Vec<(String, Entry)> {
     let of = |part: Part| {
         let keys: Vec<_> = part.entries.iter().map(|entry| part.key(entry)).collect();
         keys.into_iter().zip(part.entries)

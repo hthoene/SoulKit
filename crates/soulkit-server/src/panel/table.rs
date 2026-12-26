@@ -5,10 +5,10 @@ use std::fmt;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use soulkit_api::panel::{
-    Block, Change, Changed, Choice, Column, Counts, List, Mark, Noun, Options, Origin, PageInfo,
+    Block, Change, Changed, Choice, Column, Counts, List, Making, Mark, Noun, Options, PageInfo,
     PageText, Press, Pressed, Proposals, Read, Row, Rows, Sequence, Shape, Stamped, Values, Verb,
 };
-use soulkit_api::{Fields, Reason, Refused, Version};
+use soulkit_api::{Fields, Reason, Refused};
 use soulshale_plugin::calls::Data;
 
 use super::find::{Ask, Found};
@@ -40,8 +40,27 @@ pub trait Objects: Send + Sync + 'static {
     fn apply(&self, step: &mut Step<Self::Object>) -> Result<(), No>;
 
     /// What writes them. It is asked after each change, and the answer says "saved" once it has
-    /// done its work.
-    fn saving(&self) -> &Soon;
+    /// done its work. `None`: each change is on the disk as soon as [`apply`](Self::apply) is over.
+    fn saving(&self) -> Option<&Soon>;
+
+    /// Whether looking at them and changing them reads or writes files. Then neither ever happens on
+    /// a tick.
+    fn touches_files(&self) -> bool {
+        false
+    }
+
+    /// The name of a new object, if it is not simply the one somebody has typed, such as one with
+    /// the world in front. `None`: it is.
+    fn name_new(&self, typed: &str, values: &BTreeMap<String, Data>) -> Option<String> {
+        let _ = (typed, values);
+        None
+    }
+
+    /// What there is to say of an object beside its own values.
+    fn beside(&self, name: &str) -> Beside {
+        let _ = name;
+        Beside::default()
+    }
 
     /// Whether somebody may look at them at all. Without this it is the panel that decides, which
     /// asks its people for that in any case.
@@ -58,28 +77,6 @@ pub trait Objects: Send + Sync + 'static {
         None
     }
 
-    /// Everything an object falls back on where it says nothing itself, such as the settings of the
-    /// server for those of a world. A page shows these values as taken from above; whoever sets one
-    /// lets the object say it itself, and [`optional`](Block::optional) ones can be taken from above
-    /// again.
-    fn above(&self, name: &str) -> Option<Self::Object> {
-        let _ = name;
-        None
-    }
-
-    /// The object as it is in force, if [`get`](Self::get) answers what a file has and that may be
-    /// something else, such as after an edit by hand. `None`: it is the same.
-    fn in_force(&self, name: &str) -> Option<Self::Object> {
-        let _ = name;
-        None
-    }
-
-    /// Whether [`get`](Self::get) looks into files and [`apply`](Self::apply) writes them before it
-    /// answers. Then neither happens on a tick, and nobody asks [`saving`](Self::saving).
-    fn touches_files(&self) -> bool {
-        false
-    }
-
     /// The name for people, if that is another one.
     fn title(&self, name: &str, object: &Self::Object) -> Option<String> {
         let _ = (name, object);
@@ -91,6 +88,20 @@ pub trait Objects: Send + Sync + 'static {
         let _ = (name, object);
         None
     }
+}
+
+/// What there is to say of an object beside the values it has itself.
+#[derive(Clone, Debug, Default)]
+pub struct Beside {
+    /// What holds where it has no value of its own: that [comes from above](soulkit_api::panel::Origin::Above).
+    pub above: BTreeMap<String, Data>,
+    /// Values that are in force although the object has others, or none, because somebody has edited
+    /// the file: these count after a reload. `None`: nothing of its own is in force there.
+    pub live: BTreeMap<String, Option<Data>>,
+    /// What follows from other values, such as a size. A list can still be sorted by it. It has a
+    /// block with [`Mark::Locked`], and is no part of the object, or taking back a change would not
+    /// find the object as it was.
+    pub derived: BTreeMap<String, Data>,
 }
 
 /// How the page of an object is made while the plugin runs.
@@ -128,6 +139,7 @@ pub struct Table<T: Objects> {
     order: Option<Sequence>,
     noun: Option<(Noun, String)>,
     removal: Option<String>,
+    making: Option<Making>,
     extras: Extras,
 }
 
@@ -140,15 +152,10 @@ impl<T: Objects> fmt::Debug for Table<T> {
 impl<T: Objects> Table<T> {
     /// A page with this name for ever, and this title for people.
     pub fn new(id: &str, title: &str, objects: Arc<T>) -> Self {
-        Self::of(id, title, objects, fields::<T::Object>())
-    }
-
-    /// With these blocks for an object.
-    pub(super) fn of(id: &str, title: &str, objects: Arc<T>, fields: Vec<Block>) -> Self {
         Self {
             objects,
             info: PageInfo::objects(id, title),
-            fields,
+            fields: fields::<T::Object>(),
             build: None,
             columns: Vec::new(),
             searched: Vec::new(),
@@ -156,6 +163,7 @@ impl<T: Objects> Table<T> {
             order: None,
             noun: None,
             removal: None,
+            making: None,
             extras: Extras::default(),
         }
     }
@@ -245,6 +253,12 @@ impl<T: Objects> Table<T> {
     pub fn can_make(mut self, mark: Mark) -> Self {
         self.info.verbs.push(Verb::Make);
         self.info.mark = mark;
+        self
+    }
+
+    /// What somebody has to know who makes one: how the name is called, and what it may be.
+    pub fn making(mut self, making: Making) -> Self {
+        self.making = Some(making);
         self
     }
 
@@ -345,6 +359,7 @@ impl<T: Objects> Table<T> {
         blocks.push(table);
         let mut text = PageText::new(blocks);
         (text.object, text.removal) = (Some(object), self.removal.clone());
+        text.making.clone_from(&self.making);
         let rules = Rules {
             info: self.info.clone(),
             fields,
@@ -420,38 +435,6 @@ struct TablePage<T: Objects> {
 }
 
 impl<T: Objects> TablePage<T> {
-    /// Adds to the values an object says itself what it takes from above, and what is in force if that
-    /// is something else.
-    fn complete(&self, rules: &Rules, name: &str, values: &mut BTreeMap<String, Stamped>) {
-        let objects = &self.table.objects;
-        let above = objects.above(name).map(held);
-        let live = objects.in_force(name).map(held);
-        if above.is_none() && live.is_none() {
-            return;
-        }
-        for (path, stamped) in values {
-            let Some(block) = rules.fields.get(path) else {
-                continue;
-            };
-            let above = above.as_ref().and_then(|above| above.get(path));
-            if stamped.version == Version::none()
-                && let Some(above) = above
-            {
-                *stamped = rules.shared.stamp(block, Some(above));
-                stamped.version = rules.above(above, block.is_secret());
-                stamped.from = Some(Origin::Above);
-            }
-            let Some(live) = &live else { continue };
-            let live = live.get(path).or(above);
-            if block.is_secret() || stamped.long.is_some() || live == stamped.value.as_ref() {
-                continue;
-            }
-            stamped.stored = std::mem::replace(&mut stamped.value, live.cloned());
-            // Written by hand: as soon as it is read.
-            stamped.counts = Some(counts(block).unwrap_or(Counts::Reload));
-        }
-    }
-
     fn made(&self) -> Arc<Made> {
         let made = Arc::clone(&self.made.read().unwrap_or_else(PoisonError::into_inner));
         let Some(build) = &self.table.build else {
@@ -479,17 +462,40 @@ impl<T: Objects> TablePage<T> {
 }
 
 impl Made {
+    fn stamp(&self, path: &str, block: &Block, own: Option<&Data>, beside: &Beside) -> Stamped {
+        let own = own.or_else(|| beside.derived.get(path));
+        let mut stamped = self.rules.shared.stamp(block, own);
+        if block.is_secret() {
+            return stamped;
+        }
+        let above = beside.above.get(path);
+        if let (None, Some(above)) = (own, above) {
+            stamped = Stamped::above(above.clone());
+        }
+        if let Some(live) = beside.live.get(path) {
+            stamped.stored = stamped.value.take();
+            stamped.value = live.as_ref().or(above).cloned();
+            stamped.counts = Some(counts(block).unwrap_or(Counts::Reload));
+        }
+        stamped
+    }
+
     /// These values of an object, or all of them.
     fn stamped<O: Fields>(
         &self,
         object: O,
+        beside: &Beside,
         paths: Option<&[String]>,
-    ) -> (BTreeMap<String, Stamped>, Version) {
+    ) -> (BTreeMap<String, Stamped>, soulkit_api::Version) {
         let held = held(object);
         let fields = self.rules.fields.iter();
         let fields = fields.filter(|(path, _)| paths.is_none_or(|paths| paths.contains(path)));
-        let values = fields
-            .map(|(path, block)| (path.clone(), self.rules.shared.stamp(block, held.get(path))));
+        let values = fields.map(|(path, block)| {
+            (
+                path.clone(),
+                self.stamp(path, block, held.get(path), beside),
+            )
+        });
         (values.collect(), self.rules.whole(&held))
     }
 }
@@ -515,22 +521,20 @@ impl<T: Objects> Page for TablePage<T> {
         self.table.objects.touches_files()
     }
 
+    fn only_from_files(&self) -> bool {
+        self.touches_files()
+    }
+
     fn read(&self, read: &Read, how: How<'_>) -> Result<Values, Refused> {
         self.verify(how.who)?;
         let objects = &self.table.objects;
         let name = read.object.as_deref();
         let name =
             name.ok_or_else(|| Refused::new(Reason::Invalid, "it does not say which object"))?;
-        if how.is_on_tick && objects.touches_files() {
-            let text = "it would have to look into files: ask in the background";
-            return Err(Refused::new(Reason::Busy, text));
-        }
         let object = objects.get(name);
         let object = object.ok_or_else(|| Refused::not_found(&format!("object {name}")))?;
         let (title, help) = (objects.title(name, &object), objects.help(name, &object));
-        let made = self.made();
-        let (mut values, version) = made.stamped(object, None);
-        self.complete(&made.rules, name, &mut values);
+        let (values, version) = self.made().stamped(object, &objects.beside(name), None);
         let mut values = cut(values, read.paths.as_deref(), read.after.as_deref())?;
         (values.version, values.title, values.help) = (Some(version), title, help);
         Ok(values)
@@ -566,8 +570,8 @@ impl<T: Objects> Page for TablePage<T> {
         let share = FULL / (found.len() * paths.len()).max(1);
         let row = |(name, object): (String, T::Object)| {
             let (title, help) = (objects.title(&name, &object), objects.help(&name, &object));
-            let (mut values, version) = made.stamped(object, Some(&paths));
-            self.complete(&made.rules, &name, &mut values);
+            let beside = objects.beside(&name);
+            let (mut values, version) = made.stamped(object, &beside, Some(&paths));
             for value in values.values_mut() {
                 shorten(value, share);
             }
@@ -590,16 +594,28 @@ impl<T: Objects> Page for TablePage<T> {
         // Only if the button, or somebody else a moment ago, has asked for it.
         Ok((
             pressed,
-            self.table.objects.saving().pending().into_iter().collect(),
+            self.table
+                .objects
+                .saving()
+                .and_then(Soon::pending)
+                .into_iter()
+                .collect(),
         ))
     }
 
-    fn apply(&self, changes: Vec<(usize, Change)>, how: How<'_>) -> Result<Applied, No> {
+    fn apply(&self, mut changes: Vec<(usize, Change)>, how: How<'_>) -> Result<Applied, No> {
         self.verify(how.who)?;
         let objects = &self.table.objects;
-        let rules = Arc::clone(&self.made().rules);
-        let above = |name: &str| objects.above(name).map(held);
-        let mut step = Step::new(changes, Arc::clone(&rules), how).over(above);
+        for (_, change) in &mut changes {
+            if let Some(values) = &change.make {
+                let typed = change.object.as_deref().unwrap_or_default();
+                let name = objects.name_new(typed, values);
+                change.object = name.or_else(|| change.object.take());
+            }
+        }
+        let made = self.made();
+        let rules = Arc::clone(&made.rules);
+        let mut step = Step::new(changes, Arc::clone(&rules), how);
         let mut ready: Vec<Ready<T::Object>> = Vec::new();
         objects.apply(&mut step)?;
         if !how.is_dry {
@@ -612,29 +628,42 @@ impl<T: Objects> Page for TablePage<T> {
             soulshale_plugin::error!("the page {id} has not carried out what it was asked for");
             return Err(Refused::new(Reason::Closed, "the plugin has a mistake here").into());
         };
-        let later = |one: &Changed| {
-            let paths = one.values.keys();
-            let later = paths.filter_map(|path| {
-                let counts = counts(rules.fields.get(path)?)?;
-                Some((path.clone(), counts))
-            });
-            later.collect()
-        };
-        let later = done.iter().map(later).collect();
         if how.is_dry {
             let mut applied = Applied::new(done);
-            (applied.planned, applied.counts) = (Some(planned), later);
+            applied.planned = Some(planned);
+            let later = |one: &Changed| {
+                let block = |path: &String| Some((path.clone(), counts(rules.fields.get(path)?)?));
+                one.values.keys().filter_map(block).collect()
+            };
+            applied.counts = applied.done.iter().map(later).collect();
             return Ok(applied);
         }
         for one in &mut done {
-            if let Some(name) = &one.object {
-                self.complete(&rules, name, &mut one.values);
+            // What has gone comes from above now, if there is anything, and some count later.
+            let is_later = |path| {
+                rules
+                    .fields
+                    .get(path)
+                    .is_some_and(|block| counts(block).is_some())
+            };
+            let mut values = one.values.iter_mut();
+            let gone = values
+                .by_ref()
+                .filter(|(path, now)| now.value.is_none() || is_later(*path));
+            let mut gone = gone.peekable();
+            if let (Some(name), Some(_)) = (&one.object, gone.peek()) {
+                let beside = objects.beside(name);
+                for (path, now) in gone {
+                    if let Some(block) = rules.fields.get(path).filter(|block| !block.is_secret()) {
+                        let own = now.value.take();
+                        *now = made.stamp(path, block, own.as_ref(), &beside);
+                    }
+                }
             }
         }
-        let writes = !objects.touches_files();
-        let pass = writes.then(|| objects.saving().after());
-        if writes && how.is_waited_for {
-            objects.saving().hurry();
+        let pass = objects.saving().map(Soon::after);
+        if let Some(saving) = objects.saving().filter(|_| how.is_waited_for) {
+            saving.hurry();
         }
         let names = done.iter().filter_map(|one| one.object.clone());
         let mut names: Vec<_> = names.collect();
@@ -645,16 +674,17 @@ impl<T: Objects> Page for TablePage<T> {
         let undo = move || {
             let mut back = Step::back(ready, rules, &who);
             let is_back = objects.apply(&mut back).is_ok() && back.end().is_some();
-            if writes {
-                objects.saving().ask();
+            if let Some(saving) = objects.saving() {
+                saving.ask();
             }
             is_back
         };
         let mut applied = Applied::new(done);
         applied.undo = Some(Box::new(undo));
         applied.unsaved.push(Box::new(unsaved));
-        let pass = pass.filter(|pass| pass.state() != Passed::Done);
-        applied.passes.extend(pass);
+        applied
+            .passes
+            .extend(pass.filter(|pass| pass.state() != Passed::Done));
         Ok(applied)
     }
 }

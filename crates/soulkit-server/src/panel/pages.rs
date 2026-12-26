@@ -189,6 +189,14 @@ impl Pages {
         Ok(&**page)
     }
 
+    /// Whether a page can be looked at from here.
+    fn can_look(&self, page: &str, caller: &Caller) -> Result<(), Refused> {
+        if caller.is_on_tick && self.page(page)?.only_from_files() {
+            return Err(in_files());
+        }
+        Ok(())
+    }
+
     fn answered(&self, function: &str, request: &Data, caller: &Caller) -> Data {
         self.answer(function, request, caller)
             .unwrap_or_else(refused)
@@ -209,6 +217,7 @@ impl Pages {
             }
             "read" => {
                 let (asked, read): (_, Read) = Asked::read(request)?;
+                self.can_look(&read.page, caller)?;
                 let who = caller.asker(&asked);
                 let how = How {
                     is_on_tick: caller.is_on_tick,
@@ -218,6 +227,7 @@ impl Pages {
             }
             "list" => {
                 let (asked, list): (_, List) = Asked::read(request)?;
+                self.can_look(&list.page, caller)?;
                 let most = asked.limits.most().rows.min(Limits::new().most().rows);
                 self.page(&list.page)?
                     .list(list, most, &caller.asker(&asked))?
@@ -382,8 +392,7 @@ impl Pages {
     fn check(&self, changes: Vec<Change>, how: How<'_>) -> Result<Checked, Refused> {
         let is_file = |change: &Change| self.page(&change.page).is_ok_and(Page::touches_files);
         if how.is_on_tick && changes.iter().any(is_file) {
-            let text = "it would have to look into files: ask in the background";
-            return Err(Refused::new(Reason::Busy, text));
+            return Err(in_files());
         }
         let how = How {
             is_dry: true,
@@ -534,6 +543,11 @@ impl Pages {
             }
         }
     }
+}
+
+fn in_files() -> Refused {
+    let text = "it would have to look into files: ask in the background";
+    Refused::new(Reason::Busy, text)
 }
 
 fn count_of(most: usize) -> u32 {

@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::apply::with;
+use super::own::Own;
 use super::reader::Reader;
 use super::rule::bare_or_quoted;
 use super::section::{Part, Section, below, is_within};
@@ -90,6 +91,13 @@ impl<S: Section> Named<S> {
     pub fn says(&self, name: &str, key: &str) -> bool {
         let one = self.sections.get(name);
         one.is_some_and(|one| one.own.iter().any(|own| is_within(own, key)))
+    }
+
+    /// What a section says itself; `None` if there is none with this name.
+    pub fn own(&self, name: &str) -> Option<Own> {
+        let one = self.sections.get(name)?;
+        let all = values(&one.value).into_iter();
+        Some(all.filter(|(key, _)| one.own.contains(key)).collect())
     }
 
     /// All sections by name.

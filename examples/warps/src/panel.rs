@@ -104,8 +104,8 @@ impl Objects for State {
         Ok(())
     }
 
-    fn saving(&self) -> &Soon {
-        &self.saving
+    fn saving(&self) -> Option<&Soon> {
+        Some(&self.saving)
     }
 }
 

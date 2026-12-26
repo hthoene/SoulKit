@@ -4,24 +4,25 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use soulkit::config::{Current, Entry, NotApplied, Part, Section, Setting, Shown};
+use soulkit::config::{self, Current, Entry, NotApplied, Part, Plain, Section, Setting, Shown};
 use soulkit_api::panel::{
     At, Block, Change, Changed, Choice, Counts, List, Mark, Options, Origin, PageInfo, PageText,
-    Press, Pressed, Proposals, Read, Rows, Stamped, Values,
+    Press, Pressed, Proposals, Read, Rows, Shape, Stamped, Values,
 };
 use soulkit_api::{Reason, Refused, Version};
 use soulshale_plugin::calls::Data;
 
-use super::plain::{self, counts, from_toml, keys, to_toml};
-use super::values::{Extras, Shared, Wrongs, cut, help};
+use super::values::{Extras, Shared, Wrongs, cut, help, title};
 use super::{Applied, Asker, How, No, Page};
 use crate::soon::Pass;
 
+/// Id, title, and the sections in it with their titles.
+type Group = (String, String, Vec<(String, String)>);
 type Custom = Box<dyn Fn(Block) -> Block + Send + Sync>;
 
 /// A page with all settings of a plugin. Names, ranges, explanations, defaults and marks come from
 /// [`settings!`](soulkit::settings), so there is nothing more to write. Sections of a
-/// [`Named`](soulkit::config::Named) are not on it; they have a page of their own, [`Sections`](super::Sections).
+/// [`Named`](config::Named) are not on it; they have a page of their own, [`Sections`](super::Sections).
 ///
 /// ```
 /// # let folder = soulkit::testing::folder("panel-settings-example");
@@ -48,6 +49,7 @@ type Custom = Box<dyn Fn(Block) -> Block + Send + Sync>;
 pub struct Settings<S> {
     info: PageInfo,
     current: Arc<Current<S>>,
+    groups: Vec<Group>,
     custom: Vec<(String, Custom)>,
     extras: Extras,
 }
@@ -66,6 +68,7 @@ impl<S: Section> Settings<S> {
         Self {
             info,
             current: Arc::clone(current),
+            groups: Vec::new(),
             custom: Vec::new(),
             extras: Extras::default(),
         }
@@ -74,6 +77,22 @@ impl<S: Section> Settings<S> {
     /// Changes what the menu says of the page.
     pub fn info(mut self, change: impl FnOnce(&mut PageInfo)) -> Self {
         change(&mut self.info);
+        self
+    }
+
+    /// Puts sections that belong together under one title, so that people find them among many. Each
+    /// is named by its key, with its own title. They stand in the order of the file, and sections in no
+    /// group behind all groups. `id` is for ever.
+    pub fn group<'t>(
+        mut self,
+        id: &str,
+        title: &str,
+        sections: impl IntoIterator<Item = (&'t str, &'t str)>,
+    ) -> Self {
+        let own = |(path, title): (&str, &str)| (path.to_owned(), title.to_owned());
+        let sections = sections.into_iter().map(own).collect();
+        self.groups
+            .push((id.to_owned(), title.to_owned(), sections));
         self
     }
 
@@ -122,6 +141,7 @@ impl<S: Section> Settings<S> {
             defaults: defaults.collect(),
             info: self.info,
             current: self.current,
+            groups: self.groups,
             custom: self.custom,
             extras: self.extras,
             shared,
@@ -129,14 +149,28 @@ impl<S: Section> Settings<S> {
     }
 }
 
+/// All settings with their whole keys.
+pub(super) fn keys(parts: &[Part]) -> Vec<(String, Entry)> {
+    let of = |part: &Part| -> Vec<_> {
+        let entries = part.entries.iter();
+        entries
+            .map(|entry| (part.key(entry), entry.clone()))
+            .collect()
+    };
+    parts.iter().flat_map(of).collect()
+}
+
 /// Whether this belongs to a section whose name an admin has chosen, which is an object of a page
 /// of [`Sections`](super::Sections).
 fn is_named(key: &str, parts: &[Part]) -> bool {
     let mut named = parts.iter().filter(|part| part.is_listed);
-    named.any(|part| {
-        let below = key.strip_prefix(&*part.path);
-        below.is_some_and(|below| below.is_empty() || below.starts_with('.'))
-    })
+    named.any(|part| is_within(key, &part.path))
+}
+
+/// Whether a key is that of a table or stands below it.
+fn is_within(key: &str, table: &str) -> bool {
+    let below = key.strip_prefix(table);
+    below.is_some_and(|below| below.is_empty() || below.starts_with('.'))
 }
 
 struct SettingsPage<S> {
@@ -144,15 +178,135 @@ struct SettingsPage<S> {
     current: Arc<Current<S>>,
     /// As TOML.
     defaults: BTreeMap<String, String>,
+    groups: Vec<Group>,
     custom: Vec<(String, Custom)>,
     extras: Extras,
     shared: Shared,
 }
 
+fn shape(of: &config::Shape) -> Shape {
+    match of {
+        config::Shape::Switch => Shape::yes_no(),
+        config::Shape::Whole { from, to, .. } => Shape::whole(*from, *to),
+        config::Shape::Decimal { from, to, .. } => Shape::decimal(*from, *to),
+        config::Shape::Text {
+            least,
+            most,
+            markup,
+            ..
+        } => {
+            let text = Shape::text(*least, *most);
+            markup.map_or_else(|| text.clone(), |markup| text.clone().markup(markup))
+        }
+        config::Shape::Word { words, .. } => {
+            Shape::word(words.iter().map(|word| Choice::new(&**word)))
+        }
+        config::Shape::Id => Shape::id(None),
+        config::Shape::Color => Shape::color(false),
+        config::Shape::Style => Shape::color(true),
+        config::Shape::List { of, most, .. } => Shape::list(shape(of), *most),
+        config::Shape::Table { of, most, .. } => Shape::map(shape(of), *most),
+        // Also what a later version of the settings knows.
+        _ => Shape::checked(),
+    }
+}
+
+fn is_checked(shape: &config::Shape) -> bool {
+    match shape {
+        config::Shape::List { of, .. } | config::Shape::Table { of, .. } => is_checked(of),
+        shape => self::shape(shape).name() == "checked",
+    }
+}
+
+fn data(plain: Plain) -> Option<Data> {
+    Some(match plain {
+        Plain::Switch(is) => is.into(),
+        Plain::Whole(number) => Data::Int(number),
+        Plain::Decimal(number) => number.into(),
+        Plain::Text(text) => text.into(),
+        Plain::List(all) => Data::List(all.into_iter().map(data).collect::<Option<_>>()?),
+        Plain::Table(all) => {
+            let one = |(name, one)| Some((name, data(one)?));
+            Data::Fields(all.into_iter().map(one).collect::<Option<_>>()?)
+        }
+        _ => return None,
+    })
+}
+
+/// A value of the file as the page has it. What only its rule knows stays as it stands there.
+pub(super) fn from_toml(shape: &config::Shape, toml: &str) -> Data {
+    let known = if is_checked(shape) {
+        None
+    } else {
+        Plain::read(toml).and_then(data)
+    };
+    known.unwrap_or_else(|| toml.into())
+}
+
+fn plain(value: &Data) -> Option<Plain> {
+    Some(match value {
+        Data::Bool(is) => Plain::Switch(*is),
+        Data::Int(number) => Plain::Whole(*number),
+        Data::Float(number) => Plain::Decimal(*number),
+        Data::Text(text) => Plain::Text(text.clone()),
+        Data::List(all) => Plain::List(all.iter().map(plain).collect::<Option<_>>()?),
+        Data::Fields(all) => {
+            let one = |(name, one): (&String, &Data)| Some((name.clone(), plain(one)?));
+            Plain::Table(all.iter().map(one).collect::<Option<_>>()?)
+        }
+        _ => return None,
+    })
+}
+
+pub(super) fn to_toml(shape: &config::Shape, value: &Data) -> Option<String> {
+    match value {
+        // As it was sent, and so that no value can be more than one.
+        Data::Text(toml) if is_checked(shape) => Some(toml.clone()),
+        value => plain(value).map(|plain| plain.write()),
+    }
+}
+
+/// What a setting says of itself, without its default.
+pub(super) fn block(key: &str, entry: &Entry) -> Block {
+    let marks = &entry.marks;
+    let name = marks
+        .title
+        .map_or_else(|| title(&entry.name), str::to_owned);
+    let shape = if is_checked(&entry.shape) {
+        Shape::checked()
+    } else {
+        shape(&entry.shape)
+    };
+    let mut block = Block::field(key, name, shape).help(help(entry.about));
+    // Without one it stays without one, and counts as power.
+    block = match marks.mark {
+        Some(config::Mark::Normal) => block.mark(Mark::Normal),
+        Some(config::Mark::Careful) => block.mark(Mark::Careful),
+        Some(config::Mark::Private) => block.mark(Mark::Private),
+        Some(config::Mark::Locked) => block.mark(Mark::Locked),
+        _ => block,
+    };
+    if let Some(unit) = marks.unit {
+        block = block.unit(unit);
+    }
+    if let Some(none) = entry.none() {
+        block = block.none(from_toml(&entry.shape, none));
+    }
+    if let Some(counts) = counts(entry) {
+        block = block.counts(counts);
+    }
+    if marks.is_secret {
+        block = block.secret();
+    }
+    block
+}
+
 impl<S: Section> SettingsPage<S> {
     fn block(&self, key: &str, entry: &Entry) -> Block {
-        let mut block = plain::block(key, entry);
-        if let Some(default) = self.defaults.get(key).filter(|_| !entry.marks.is_secret) {
+        let mut block = block(key, entry);
+        if !entry.marks.is_secret
+            && let Some(default) = self.defaults.get(key)
+        {
             block = block.default(from_toml(&entry.shape, default));
         }
         let custom = self.custom.iter().filter(|(of, _)| of == key);
@@ -325,6 +479,15 @@ struct Seen {
     key: String,
 }
 
+/// When a new value counts, if not at once.
+const fn counts(entry: &Entry) -> Option<Counts> {
+    match entry.marks.counts {
+        config::Counts::Reload => Some(Counts::Reload),
+        config::Counts::Restart => Some(Counts::Restart),
+        _ => None,
+    }
+}
+
 impl<S: Section> Page for SettingsPage<S> {
     fn info(&self) -> &PageInfo {
         &self.info
@@ -333,8 +496,47 @@ impl<S: Section> Page for SettingsPage<S> {
     fn text(&self) -> PageText {
         let mut blocks = self.extras.blocks.clone();
         let parts = self.current.get().parts("");
-        let own = parts.iter().filter(|part| !is_named(&part.path, &parts));
-        blocks.extend(plain::blocks(own, |key, entry| self.block(key, entry)));
+        let mut groups: Vec<Vec<Block>> = self.groups.iter().map(|_| Vec::new()).collect();
+        for part in parts.iter().filter(|part| !is_named(&part.path, &parts)) {
+            let entries = part.entries.iter();
+            let fields = entries.map(|entry| self.block(&part.key(entry), entry));
+            if part.path.is_empty() {
+                blocks.extend(fields);
+                continue;
+            }
+            if part.entries.is_empty() {
+                continue;
+            }
+            let mut place = None;
+            let mut name = title(part.path.rsplit('.').next().unwrap_or_default());
+            for (group, (.., sections)) in groups.iter_mut().zip(&self.groups) {
+                let mut sections = sections.iter();
+                let is_in = |(path, _): &&(String, String)| is_within(&part.path, path);
+                if let Some((path, title)) = sections.find(is_in) {
+                    if *path == part.path {
+                        name.clone_from(title);
+                    }
+                    place = Some(group);
+                    break;
+                }
+            }
+            let section = Block::section(&*part.path, name, fields).help(help(part.about));
+            place.unwrap_or(&mut blocks).push(section);
+        }
+        let groups = self.groups.iter().zip(groups);
+        let filled = groups.filter(|(_, sections)| !sections.is_empty());
+        let group = filled.map(|((id, title, _), sections)| {
+            Block::section(format!("group-{id}"), &**title, sections)
+        });
+        let group: Vec<_> = group.collect();
+        // What nobody has put into a group stands behind them.
+        let first = self.extras.blocks.len()
+            + parts
+                .iter()
+                .filter(|part| part.path.is_empty())
+                .map(|part| part.entries.len())
+                .sum::<usize>();
+        blocks.splice(first..first, group);
         PageText::new(blocks)
     }
 

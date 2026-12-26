@@ -87,6 +87,20 @@ impl Ask {
         all: impl IntoIterator<Item = (String, T)>,
         value: impl Fn(&T, &str) -> Option<Data>,
     ) -> Found<T> {
+        self.find_with(all, &value, |name, object, text| {
+            let value = |path: &String| value(object, path).is_some_and(|value| has(&value, text));
+            name.to_lowercase().contains(text) || self.searched.iter().any(value)
+        })
+    }
+
+    /// The same with a search of the plugin's own, such as for names that hold more than people
+    /// look for: `is_meant` gets the name, the object and what was typed, in small letters.
+    pub fn find_with<T>(
+        &self,
+        all: impl IntoIterator<Item = (String, T)>,
+        value: impl Fn(&T, &str) -> Option<Data>,
+        is_meant: impl Fn(&str, &T, &str) -> bool,
+    ) -> Found<T> {
         let List {
             r#where,
             sort,
@@ -95,18 +109,14 @@ impl Ask {
         } = &self.list;
         let search = search
             .as_deref()
-            .map(str::to_lowercase)
+            .map(|text| text.trim().to_lowercase())
             .filter(|text| !text.is_empty());
         let order = self.order.as_ref().filter(|_| sort.is_empty());
         let mut groups = HashMap::new();
         let mut found = Vec::new();
         for (name, object) in all {
             let holds = |one: &Where| holds(one, value(&object, &one.path).as_ref());
-            let has = |text: &str| {
-                let value =
-                    |path: &String| value(&object, path).is_some_and(|value| has(&value, text));
-                name.to_lowercase().contains(text) || self.searched.iter().any(value)
-            };
+            let has = |text: &str| is_meant(&name, &object, text);
             if r#where.iter().all(holds) && search.as_deref().is_none_or(has) {
                 let key = |path: &String| Key::of(value(&object, path));
                 // Mostly there is one, which needs no memory of its own.

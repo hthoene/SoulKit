@@ -3,24 +3,19 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
 
-use soulkit::config::{Current, Named, NotApplied, Section};
+use soulkit::config::{Current, Named, NotApplied, Own, Section};
 use soulkit::files::Problem;
 use soulkit_api::panel::At;
 use soulkit_api::{Reason, Refused};
-use soulshale_plugin::calls::Data;
 
-use super::No;
 use super::find::{Ask, Found};
-use super::plain::{self, from_toml, keys, to_toml};
 use super::step::{Ready, Step};
-use super::table::{Objects, Table};
+use super::table::{Beside, Objects, Table};
 use super::values::Wrongs;
-use crate::soon::{Soon, Wait};
+use super::{No, OwnValues};
+use crate::soon::Soon;
 
-/// What a section says itself, by the keys of the settings.
-type Own = BTreeMap<String, Data>;
 type Get<S, T> = fn(&S) -> &Named<T>;
 type GetMut<S, T> = fn(&mut S) -> &mut Named<T>;
 type Rule = Box<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
@@ -60,7 +55,7 @@ type Help = Box<dyn Fn(&str) -> String + Send + Sync>;
 /// std::fs::write(&path, "[groups.keepers]\nanimals = 50")?;
 /// let settings = Arc::new(Current::<Zoo>::open(path).0);
 /// let groups = Sections::new(&settings, |zoo| &zoo.groups, |zoo| &mut zoo.groups)
-///     .page("groups", "Groups")
+///     .page("groups", "Groups", "everybody")
 ///     .noun(Noun::new("group", "groups"), "No group differs.")
 ///     .can_make(Mark::Careful)
 ///     .can_remove("The group has the settings of everybody then.");
@@ -75,8 +70,6 @@ pub struct Sections<S, T> {
     get_mut: GetMut<S, T>,
     rule: Rule,
     help: Option<Help>,
-    /// Everything is written before a change is over, so this never has anything to do.
-    saving: Soon,
     /// Why the file does not have the last change of a section.
     unsaved: Mutex<BTreeMap<String, String>>,
 }
@@ -115,17 +108,12 @@ impl Edit {
 impl<S: Section, T: Section> Sections<S, T> {
     /// The sections, with the way to them among the settings.
     pub fn new(current: &Arc<Current<S>>, get: Get<S, T>, get_mut: GetMut<S, T>) -> Self {
-        let wait = Wait {
-            quiet: Duration::ZERO,
-            most: Duration::ZERO,
-        };
         Self {
             current: Arc::clone(current),
             get,
             get_mut,
             rule: Box::new(|_| Ok(())),
             help: None,
-            saving: Soon::new("The settings", wait, || Ok::<_, String>(())),
             unsaved: Mutex::default(),
         }
     }
@@ -147,24 +135,30 @@ impl<S: Section, T: Section> Sections<S, T> {
         self
     }
 
-    /// The page, with this name for ever, and this title for people.
-    pub fn page(self, id: &str, title: &str) -> Table<Self> {
-        let blocks = plain::blocks(&T::default().parts(""), |key, entry| {
-            plain::block(key, entry).optional()
+    /// The page, with this name for ever, and this title for people. `above` is what is said of
+    /// whatever the sections fall back on, such as "everybody".
+    pub fn page(self, id: &str, title: &str, above: &str) -> Table<Self> {
+        let blocks = OwnValues::<T>::blocks(above, &[]);
+        Table::new(id, title, Arc::new(self)).object(|| 0, move || blocks.clone())
+    }
+
+    fn own(&self, all: &S, name: &str) -> Option<Own> {
+        (self.get)(all).own(name)
+    }
+
+    /// Something of the file as it is now.
+    fn in_file<R>(&self, look: impl Fn(&S) -> R) -> R {
+        let mut found = None;
+        let _ = self.current.plan(true, |file| {
+            found = Some(look(file));
+            Err::<fn(&mut S) -> _, _>(())
         });
-        Table::of(id, title, Arc::new(self), blocks)
+        // A file nobody can read holds nothing new.
+        found.unwrap_or_else(|| look(&self.current.stored()))
     }
 
-    /// What this section says itself.
-    fn own(all: &Named<T>, name: &str) -> Option<Own> {
-        let mut entries = keys(&all.get(name)?.parts(""));
-        entries.retain(|(key, _)| all.says(name, key));
-        Some(values(entries))
-    }
-
-    /// What is to be done, or what cannot be written into a file.
-    fn edits(&self, step: &Step<Own>) -> Result<Vec<Edit>, Refused> {
-        let shapes: BTreeMap<_, _> = keys(&T::default().parts("")).into_iter().collect();
+    /// What is to be done.
+    fn edits(&self, step: &Step<OwnValues<T>>) -> Result<Vec<Edit>, Refused> {
         let mut edits = Vec::new();
         for one in step.wanted() {
             let name = &one.name;
@@ -176,24 +170,27 @@ impl<S: Section, T: Section> Sections<S, T> {
                 (self.rule)(name).map_err(|text| step.refuse_whole(one, text))?;
                 edits.push(Edit::Make(name.clone()));
             }
-            let before = one.before.iter().flatten();
-            let gone = before.filter(|(key, _)| !after.contains_key(*key));
-            edits.extend(gone.map(|(key, _)| Edit::Unset(name.clone(), key.clone())));
-            for (key, value) in after {
-                if one.before.as_ref().and_then(|before| before.get(key)) == Some(value) {
-                    continue;
-                }
-                let entry = shapes.get(key);
-                let toml = entry.and_then(|entry| to_toml(&entry.shape, value));
-                let toml = toml.ok_or_else(|| step.refuse(one, key, "a file cannot hold this"))?;
-                edits.push(Edit::Set(name.clone(), key.clone(), toml));
-            }
+            let before = one.before.as_ref().map(OwnValues::own).unwrap_or_default();
+            let after = after.own();
+            let gone = before.iter().filter(|(key, _)| after.get(key).is_none());
+            edits.extend(gone.map(|(key, _)| Edit::Unset(name.clone(), key.to_owned())));
+            let new = after
+                .iter()
+                .filter(|(key, value)| before.get(key) != Some(*value));
+            let set = |(key, value): (&str, &str)| {
+                Edit::Set(name.clone(), key.to_owned(), value.to_owned())
+            };
+            edits.extend(new.map(set));
         }
         Ok(edits)
     }
 
     /// The refusal for whoever has asked. The keys of problems with a value count from the section.
-    fn refused(step: &Step<Own>, wanted: &[Ready<Own>], why: NotApplied<Refused>) -> Refused {
+    fn refused(
+        step: &Step<OwnValues<T>>,
+        wanted: &[Ready<OwnValues<T>>],
+        why: NotApplied<Refused>,
+    ) -> Refused {
         let shared = step.shared();
         match why {
             NotApplied::Refused(refused) => refused,
@@ -201,10 +198,10 @@ impl<S: Section, T: Section> Sections<S, T> {
             NotApplied::Wrong(problems) => {
                 let mut wrongs = Wrongs::default();
                 for problem in &problems {
-                    let has = |one: &&Ready<Own>| {
+                    let has = |one: &&Ready<OwnValues<T>>| {
                         one.after
                             .as_ref()
-                            .is_some_and(|after| after.contains_key(&problem.key))
+                            .is_some_and(|after| after.get(&problem.key).is_some())
                     };
                     let text = shared.text(problem);
                     let one = wanted.iter().find(has).or_else(|| wanted.first());
@@ -222,64 +219,43 @@ impl<S: Section, T: Section> Sections<S, T> {
     }
 }
 
-fn values(entries: Vec<(String, soulkit::config::Entry)>) -> Own {
-    let value = |(key, entry): (String, soulkit::config::Entry)| {
-        let value = from_toml(&entry.shape, &entry.value);
-        (key, value)
-    };
-    entries.into_iter().map(value).collect()
-}
-
 impl<S: Section, T: Section> Objects for Sections<S, T> {
-    type Object = Own;
+    type Object = OwnValues<T>;
 
-    fn list(&self, ask: &Ask) -> Found<Own> {
-        let (all, base) = (self.current.stored(), self.above("").unwrap_or_default());
-        let all = (self.get)(&all);
-        let own = |(name, _): (&str, &T)| Some((name.to_owned(), Self::own(all, name)?));
-        // Sorted and filtered by what holds, wherever that comes from.
-        let found = ask.find_by(all.iter().filter_map(own), |own, path| {
-            own.get(path).or_else(|| base.get(path)).cloned()
-        });
-        Found {
-            objects: found.objects,
-            next: found.next,
-            total: found.total,
-        }
-    }
-
-    fn get(&self, name: &str) -> Option<Own> {
-        let mut found = None;
-        let look = |file: &S| {
-            found = Self::own((self.get)(file), name);
-            Err::<fn(&mut S) -> _, _>(())
+    fn list(&self, ask: &Ask) -> Found<Self::Object> {
+        let named = self.in_file(|file| (self.get)(file).clone());
+        let above = OwnValues::beside(named.base(), &Own::default(), &Own::default()).above;
+        let own = |(name, _): (&str, &T)| {
+            let own = OwnValues::<T>::new(&named.own(name)?);
+            Some((name.to_owned(), own))
         };
-        match self.current.plan(true, look) {
-            // A file nobody can read holds nothing new.
-            Err(NotApplied::File(_)) => Self::own((self.get)(&self.current.stored()), name),
-            _ => found,
-        }
+        // Sorted and filtered by what holds, wherever that comes from.
+        let value =
+            |own: &OwnValues<T>, path: &str| own.get(path).or_else(|| above.get(path)).cloned();
+        ask.find_by(named.iter().filter_map(own), value)
     }
 
-    fn above(&self, _: &str) -> Option<Own> {
-        Some(values(keys(
-            &(self.get)(&self.current.get()).base().parts(""),
-        )))
+    fn get(&self, name: &str) -> Option<Self::Object> {
+        let own = self.in_file(|file| self.own(file, name));
+        own.as_ref().map(OwnValues::new)
     }
 
-    fn in_force(&self, name: &str) -> Option<Own> {
-        Self::own((self.get)(&self.current.get()), name)
+    fn beside(&self, name: &str) -> Beside {
+        let live = self.current.get();
+        let own = self.own(&live, name).unwrap_or_default();
+        let file = self.in_file(|file| self.own(file, name));
+        OwnValues::beside((self.get)(&live).base(), &own, &file.unwrap_or_default())
     }
 
     fn touches_files(&self) -> bool {
         true
     }
 
-    fn apply(&self, step: &mut Step<Own>) -> Result<(), No> {
+    fn apply(&self, step: &mut Step<OwnValues<T>>) -> Result<(), No> {
         let mut wanted = Vec::new();
         let done = self.current.plan(step.is_dry(), |file| {
             let all = (self.get)(file);
-            step.compare(|name| Self::own(all, name))?;
+            step.compare(|name| all.own(name).as_ref().map(OwnValues::new))?;
             wanted = step.wanted().to_vec();
             let edits = self.edits(step)?;
             Ok(move |settings: &mut S| {
@@ -303,8 +279,8 @@ impl<S: Section, T: Section> Objects for Sections<S, T> {
         Ok(())
     }
 
-    fn saving(&self) -> &Soon {
-        &self.saving
+    fn saving(&self) -> Option<&Soon> {
+        None
     }
 
     fn unsaved(&self, name: &str) -> Option<String> {
@@ -312,7 +288,7 @@ impl<S: Section, T: Section> Objects for Sections<S, T> {
         all.remove(name)
     }
 
-    fn help(&self, name: &str, _: &Own) -> Option<String> {
+    fn help(&self, name: &str, _: &Self::Object) -> Option<String> {
         self.help.as_ref().map(|help| help(name))
     }
 }
@@ -327,6 +303,8 @@ mod tests {
     use soulkit_api::panel::{
         Apply, Asked, Asks, Change, Counts, Mark, Noun, Origin, Outcome, Person, Reader,
     };
+
+    use soulshale_plugin::calls::Data;
 
     use super::super::{Panel, Settings};
     use super::*;
@@ -372,12 +350,16 @@ mod tests {
         let groups = Sections::new(&settings, |zoo| &zoo.groups, |zoo| &mut zoo.groups)
             .names(rule)
             .help(|name| format!("The right zoo.{name}."))
-            .page("groups", "Groups")
+            .page("groups", "Groups", "everybody")
             .noun(Noun::new("group", "groups"), "No group differs.")
             .can_make(Mark::Careful)
             .can_remove("The group has the settings of everybody then.");
         let pages = Panel::new("zoo")
-            .settings(Settings::new("settings", "Settings", &settings))
+            .settings(Settings::new("settings", "Settings", &settings).group(
+                "people",
+                "People",
+                [("everybody", "Everybody else")],
+            ))
             .table(groups)
             .pages();
         (path, settings, pages)
@@ -431,7 +413,13 @@ mod tests {
             reader.apply(Apply::new(id, changes))
         };
         // The settings do not name them.
-        let own = reader.page("settings").unwrap().values();
+        let page = reader.page("settings").unwrap();
+        let sections = page.blocks[0].blocks();
+        let titles = sections
+            .iter()
+            .map(|block| block.get::<String>("title").unwrap());
+        assert_eq!(titles.collect::<Vec<_>>(), ["Everybody else", "Rest"]);
+        let own = page.values();
         assert!(
             own.contains_key("everybody.animals") && !own.keys().any(|key| key.contains("keepers"))
         );

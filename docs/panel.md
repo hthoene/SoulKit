@@ -40,7 +40,7 @@ Data are fields with names, lists, texts, numbers, `true` and `false`; here they
 | Function | | Request | Answer |
 |---|---|---|---|
 | `describe` | needed | nothing | [`pages`, `can?`, `limits?`, `gone?`](#which-pages-there-are) |
-| `page` | needed | `page` | [`blocks`, `object?`, `removal?`, `gone?`](#what-a-page-is-made-of) |
+| `page` | needed | `page` | [`blocks`, `object?`, `removal?`, `making?`, `gone?`](#what-a-page-is-made-of) |
 | `read` | needed | `page`, `object?`, `paths?`, `after?` | [`values`, `version?`, `title?`, `help?`, `next?`](#values) |
 | `apply` | needed | `id`, `changes`, `asked?` | [an outcome](#changing-something) |
 | `order` | if something goes on after an answer | `id`, `cancel?` | [how far it is](#what-became-of-it) |
@@ -145,6 +145,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `blocks` | what the page is made of. On a page with objects: a `table`, and what stands around it |
 | `object?` | on a page with objects: the blocks of one of them |
 | `removal?` | what it means to remove an object, for the question before it |
+| `making?` | what somebody has to know who makes one: `{title?, help?, options?}`. `title` is what its name is called, such as "World", `help` what it may be. `options` is the path of a value of the objects, also of a locked one: its [proposals](#proposals), asked for without an `object`, are the names there can be |
 | `gone?` | values that no longer exist: `{"<path>": "why"}` |
 
 **Every block can say:**
@@ -172,6 +173,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `none`, `none-title` | | the value that means "none", which may lie outside of the shape, and what that is called |
 | `secret` | `false` | the value is never sent, only whether there is one |
 | `optional` | `false` | it can be taken away with `unset` |
+| `above-title` | | without a value of its own it [comes from above](#values), and this is what that is called, such as "the server" |
 | `options` | `false` | the function `options` has proposals |
 
 **Kinds of blocks:**
@@ -233,13 +235,12 @@ A shape can have an `else` as well: a simpler shape **that every value of it fit
 | `version` | 1 to 64 letters. Only the owner knows what they mean; everybody else compares them. `none` is that of a value that is not there |
 | `stored?` | what the file has, if that is something else |
 | `counts?` | when that counts: `reload`, `restart` |
-| `from?` | `default`: nobody has set it. `above`: it is as in what this falls back on |
+| `from?` | `default`: nobody has set it. `above`: it is as in what this falls back on. `value` is that then, and `version` is `none`, because nothing of its own is there: `set` gives it one, `unset` takes it away again |
 | `state?` | `saving`: it will be on the disk in a moment. `not-saved`: it could not be written. `text?` says more |
 | `set?` | of a secret, instead of the value: whether there is one |
 | `long?` | of a value that is too long for the answer: its bytes. It is only shown as that, and never sent back |
 
 - **A version is another one after every change that makes a difference.** It can be made of the content or be a counter. If file and value in force differ, it has to change with either of them, so that nobody writes over an edit by hand unseen.
-- **What comes from `above` is shown with its value,** and its version is another one than if the object said the same itself. `set` lets the object say it itself from then on; if the value is `optional`, `unset` lets it come from above again, and the answer has what it is then. A new object is made with only what it says itself.
 - **The version of a secret must not help to guess it.** A plain checksum of a weak password does. A counter is fine.
 - With `paths` only these are answered. `version` is that of a whole object, which `remove` names. `title` and `help` are the object's.
 - An answer that would be longer than 1 MiB ends earlier and has `next`; the next request names that as `after`. Places to go on have 1 to 256 letters and belong to the owner.
@@ -890,14 +891,14 @@ let pages = Panel::new("warps")
 pages.offer(load, &gate)?; // in `load`; the gate is the section `[api]`
 ```
 
-A setting gets its mark there: `most_warps: u32 = 100 => Whole(1, 10_000); mark(normal) unit "warps"`. Without one it counts as `power`. `Panel::then` runs after each change what the plugin does after a reload, and `Panel::words` gives the texts for rules of its own; both hold for all pages with settings.
+A setting gets its mark there: `most_warps: u32 = 100 => Whole(1, 10_000); mark(normal) unit "warps"`. Without one it counts as `power`. `Panel::then` runs after each change what the plugin does after a reload, and `Panel::words` gives the texts for rules of its own; both hold for all pages with settings. `Settings::group` puts sections that belong together under one title.
 
 **Sections with names an admin chooses,** `groups: Named<Group> => everybody`, are objects of a page of their own. What a section does not say itself is shown as taken `from` above:
 
 ```rust
 let groups = Sections::new(&settings, |all| &all.groups, |all| &mut all.groups)
     .names(|name| if name == "everybody" { Err("that is no group".to_owned()) } else { Ok(()) })
-    .page("groups", "Groups")
+    .page("groups", "Groups", "everybody")
     .can_make(Mark::Careful)
     .can_remove("The group has the settings of everybody then.");
 Panel::new("zoo").settings(page).table(groups)
@@ -932,8 +933,8 @@ impl Objects for State {
         Ok(())
     }
 
-    fn saving(&self) -> &Soon {
-        &self.saving
+    fn saving(&self) -> Option<&Soon> {
+        Some(&self.saving)
     }
 }
 
@@ -950,11 +951,11 @@ Search, order, filters, versions, conflicts, repeated requests, several pages in
 - **An order by hand** is `.order("place", Some("category"))`, and `ask.find` lists by it.
 - **Paths, titles and shapes come from the record** and stay as they are while the plugin runs. `Table::object` makes the page by hand instead: with sections, and with values that come and go, such as flags of other plugins. Its object can be a `BTreeMap<String, Data>`.
 - **Every rule of a shape is checked** before `apply` sees the values, also in what the plugin sets with `field(…)`, such as `Shape::decimal(0.01, 1e6).decimals(2)`.
-- **A page for tens of thousands** answers `list` with `ask.find_by(…)`, which reads only the values the request is about.
+- **A page for tens of thousands** answers `list` with `ask.find_by(…)`, which reads only the values the request is about. `ask.find_with(…)` searches in a way of the plugin's own.
+- **Settings over others,** such as those of a world over those of the server, are a table as well: `OwnValues` makes its objects from what each file says itself (`soulkit::config::Own`), its blocks from the rules of the settings, and `Objects::beside` says what comes from above.
 - **Who asks** is in `step.who()`, for a plugin whose own rules say who may do what; `step.forbid(…)` refuses it. `may_see` closes the whole page to somebody.
 - **A refusal of the whole object** is `step.refuse_whole(object, "it is not empty")`.
 - **Contents in a file of their own:** settings stand in `config.toml`, objects in a file of the plugin. A `record!` needs no serde for that: `into_data` and `read` with `soulkit_api::tools::json` make JSON of it and back.
-- **Objects that fall back on something,** such as a plot on its area, answer that in `Objects::above`.
 - **A file edited by hand** is not written over if the plugin reads and writes it with `soulkit::files::Kept`. Then a change is in force, `order` says why it is not on the disk, and the command that reads the files again takes over the edit. `Objects::unsaved` is for a plugin that does more about it.
 - **The plugin should be a concurrent one:** `impl ConcurrentPlugin for Shop`, `load: &mut Load<Self, Concurrent>` and `export_plugin!(concurrent Shop)`. Without the word in the last one the compiler only says that `Shop` is no `Plugin`.
 - **What is wrong in `config.toml`** comes from `Current::open` as a list of `Problem`. `Kit` writes it into the log; without it `Texts::new("shop").plain(&problem.message())` is the sentence.

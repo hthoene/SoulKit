@@ -79,6 +79,11 @@ similar_names = "allow"
 [profile.dev]
 debug = "line-tables-only"
 
+# The tests spend part of their time in dependencies. Those are compiled once and come from the
+# compiler cache then. Overflow checks and debug assertions stay on.
+[profile.dev.package."*"]
+opt-level = 1
+
 [profile.release]
 lto = "fat"
 codegen-units = 1
@@ -86,9 +91,11 @@ codegen-units = 1
 panic = "unwind"
 strip = "debuginfo"
 
-# The packages of scripts/check.sh, never for a release: a fat LTO takes several times as long.
+# The packages of scripts/check.sh, never for a release: nobody runs them, they show that the code of a
+# release compiles, links and packs. Optimizing it takes three times as long and shows nothing more.
 [profile.checks]
 inherits = "release"
+opt-level = 0
 lto = "thin"
 
 # For trying a package out: after an edit it is ready in a fraction of the time.

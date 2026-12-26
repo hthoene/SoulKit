@@ -83,7 +83,7 @@ impl Over {
                 || "it is in force and will be on the disk in a moment".to_owned(),
                 |why| format!("it is in force, but cannot be written yet: {why}"),
             );
-            return Progress::going_on().text(text);
+            return Progress::going_on().text(text).can_stop(false);
         }
         self.settle();
         if let (End::Done, Data::Fields(answer)) = (&self.end, &mut self.answer) {
@@ -156,7 +156,7 @@ impl Requests {
     pub(super) fn progress(&self, by: &str, id: &str) -> Option<Progress> {
         let name = (by.to_owned(), id.to_owned());
         Some(match self.known().all.get_mut(&name)? {
-            State::Running => Progress::going_on().text("it is at work"),
+            State::Running => Progress::going_on().text("it is at work").can_stop(false),
             State::Over(over) => over.progress(),
         })
     }

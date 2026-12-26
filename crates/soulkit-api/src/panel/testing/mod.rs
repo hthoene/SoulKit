@@ -639,6 +639,9 @@ impl<'a> Trial<'a> {
             let order = self.reader().order(Order::new(id));
             let progress = order.map_err(|why| format!("order: {why}"))?;
             if progress.end.is_some() {
+                if progress.cancel == Some(true) {
+                    return Err("order: it is over, and says it could be stopped".to_owned());
+                }
                 return Ok(progress);
             }
             std::thread::sleep(std::time::Duration::from_millis(5));

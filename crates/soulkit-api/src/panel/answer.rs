@@ -586,6 +586,8 @@ crate::record! {
         end: Option<End>,
         /// What the request was answered, or would have been.
         answer: Option<Data>,
+        /// While it goes on, whether it would stop now if it were asked to. Missing: nobody knows.
+        cancel: Option<bool>,
     }
 }
 
@@ -597,6 +599,7 @@ impl Progress {
             text: None,
             end: None,
             answer: None,
+            cancel: None,
         }
     }
 
@@ -607,6 +610,7 @@ impl Progress {
             text: None,
             end: Some(end),
             answer,
+            cancel: None,
         }
     }
 
@@ -614,6 +618,14 @@ impl Progress {
     #[must_use]
     pub fn text(mut self, text: impl Into<String>) -> Self {
         self.text = Some(text.into());
+        self
+    }
+
+    /// Says whether it would stop now, with [`Order::cancel`](super::Order::cancel). That may be
+    /// another answer later. A panel offers no "stop" for what cannot be stopped.
+    #[must_use]
+    pub const fn can_stop(mut self, can: bool) -> Self {
+        self.cancel = Some(can);
         self
     }
 }

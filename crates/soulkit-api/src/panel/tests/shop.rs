@@ -40,9 +40,10 @@ pub enum Flaw {
     NamesNoObject,
     KeepsTyped,
     PassesOverTyped,
+    StopsWhatIsOver,
 }
 
-pub const FLAWS: [Flaw; 22] = [
+pub const FLAWS: [Flaw; 23] = [
     Flaw::IgnoresVersions,
     Flaw::NamesNoPlace,
     Flaw::HalfDone,
@@ -65,6 +66,7 @@ pub const FLAWS: [Flaw; 22] = [
     Flaw::NamesNoObject,
     Flaw::KeepsTyped,
     Flaw::PassesOverTyped,
+    Flaw::StopsWhatIsOver,
 ];
 
 type Held = BTreeMap<String, (Data, u64)>;
@@ -576,9 +578,16 @@ impl Shop {
             .filter(|_| self.flaw != Flaw::ForgetsOrders);
         let answer = answer.ok_or_else(|| Refused::not_found("order"))?;
         Ok(if inner.is_unsaved {
-            Progress::going_on().text("the disk is full")
+            Progress::going_on()
+                .text("the disk is full")
+                .can_stop(false)
         } else {
-            Progress::over(End::Done, Some(answer.clone()))
+            let over = Progress::over(End::Done, Some(answer.clone()));
+            if self.flaw == Flaw::StopsWhatIsOver {
+                over.can_stop(true)
+            } else {
+                over
+            }
         })
     }
 }

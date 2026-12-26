@@ -11,6 +11,7 @@ use soulkit_api::panel::{List, Sequence, Where};
 use soulkit_api::{Fields, Reason, Refused};
 use soulshale_plugin::calls::Data;
 
+use super::Asker;
 use super::step::{Rules, held};
 
 /// What is asked for. [`find`](Self::find) does everything for a plugin that can go through its
@@ -21,6 +22,8 @@ pub struct Ask {
     pub list: List,
     /// How many rows there are at most.
     pub most: usize,
+    /// Who asks, for a plugin that shows [not everybody](super::Objects::may_read) every object.
+    pub who: Asker,
     /// The paths the search looks into.
     pub(super) searched: Vec<String>,
     /// The order people give to the objects.

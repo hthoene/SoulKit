@@ -1,11 +1,12 @@
 //! A check over all settings of a plugin.
 
-use crate::config::{Section, Shape, bare_or_quoted};
+use crate::config::{Part, Plain, Section, Shape, bare_or_quoted};
 
 /// Checks that every setting is explained, whether or not its section is, that the file with the
 /// defaults, read again, gives the defaults, and that what a rule says about itself with
 /// [`Rule::shape`](crate::config::Rule::shape) is what it reads: at both ends of each range, and
-/// beyond them. A value behind the mark `none` has to be one the rule reads.
+/// beyond them. A rule may also take a value in another form than its shape has, such as `5` for the
+/// text `"5"`, if it writes it as the shape says. A value behind the mark `none` has to be one the rule reads.
 ///
 /// # Panics
 ///
@@ -28,10 +29,11 @@ pub fn check_settings<S: Section>() {
             let none = entry.none().map(|none| (none.to_owned(), true));
             for (value, is_allowed) in samples(&entry.shape).into_iter().chain(none) {
                 let text = format!("{table}{} = {value}", bare_or_quoted(name));
-                let (_, problems) = S::parse("", &text);
+                let (read, problems) = S::parse("", &text);
+                let is_read = problems.is_empty()
+                    && (is_allowed || is_as_given(&read.parts(""), (place, name), &value));
                 assert_eq!(
-                    problems.is_empty(),
-                    is_allowed,
+                    is_read, is_allowed,
                     "[{place}] {name} = {value} does not fit {:?}: {problems:?}",
                     entry.shape
                 );
@@ -41,6 +43,13 @@ pub fn check_settings<S: Section>() {
     let (read, problems) = S::parse("", &defaults.text());
     assert_eq!(problems, []);
     assert_eq!(read.parts(""), parts);
+}
+
+/// Whether a setting has just this value now, and not another form of it.
+fn is_as_given(read: &[Part], (place, name): (&str, &str), value: &str) -> bool {
+    let part = read.iter().find(|part| part.path == place);
+    let entry = part.and_then(|part| part.entries.iter().find(|entry| entry.name == name));
+    entry.is_none_or(|entry| Plain::read(&entry.value) == Plain::read(value))
 }
 
 /// Values as TOML at the edges of a shape, and whether they are allowed. None if only the rule

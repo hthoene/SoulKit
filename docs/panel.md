@@ -354,7 +354,7 @@ Things that have an order, such as the items of a shop, get a number for it, and
 | `refused` | nothing has changed |
 | `failed`, any other | it is over, and a part may have happened |
 
-With `cancel: true` in the request it shall stop, if it can. In the answer `cancel` says whether it would stop now: with `false` a panel offers no "stop". It may change while the work goes on, for instance once something has begun that cannot be left half done. A plugin that ignores the wish always says `false`; without the field a panel offers "stop" and cannot know whether it helps. An `id` nobody remembers is refused with `not-found`. An owner answers `order` only to the plugin that has made the request.
+With `cancel: true` in the request it shall stop, if it can. In the answer `cancel` says whether it would stop now: only with `true` a panel offers "stop", and without the field it says that the work cannot be stopped. It may change while the work goes on, for instance once something has begun that cannot be left half done. A plugin that ignores the wish leaves the field out. An `id` nobody remembers is refused with `not-found`. An owner answers `order` only to the plugin that has made the request.
 
 ### Trying it first
 
@@ -1019,7 +1019,7 @@ Search, order, filters, versions, conflicts, repeated requests, several pages in
 - **Buttons for several objects** are `.for_chosen(Block::button("feed", "Feed"), |picked| …)`. Under its lock the plugin calls `picked.compare(…)`, which hands out those that are as they were seen, and does it to these; `picked.refuse(name, …)` says why not to one. The rest of the answer comes by itself.
 - **Values that are worked out** are `.computed(block, &["price", "count"], |name, item| …)`, for `Settings` as well. The function gets the object as it is, or as it would be with what somebody is typing.
 - **How much room a value needs** is `.field("price", |block| block.sized(Size::Short))`.
-- **Work that goes on** answers `Did::Begun`. The plugin keeps it under `press.id` together with what it changes, so that a crash forgets neither or both, and `Panel::works` says how far it is, how it has ended, and with `Progress::can_stop` whether it can be stopped: `Progress::going_on().text("clearing").can_stop(false)`. The same request again finds it there and never begins twice.
+- **Work that goes on** answers `Did::Begun`. The plugin keeps it under `press.id` together with what it changes, so that a crash forgets neither or both, and `Panel::works` says how far it is and how it has ended: `Progress::going_on().text("clearing")`. Work that heeds `order.cancel` adds `.can_stop(true)`; without it a panel offers no "stop". The same request again finds it there and never begins twice.
 - **A refusal of the whole object** is `step.refuse_whole(object, "it is not empty")`.
 - **Contents in a file of their own:** settings stand in `config.toml`, objects in a file of the plugin. A `record!` needs no serde for that: `into_data` and `read` with `soulkit_api::tools::json` make JSON of it and back.
 - **A file edited by hand** is not written over if the plugin keeps its objects in `soulkit_server::PluginData`, or reads and writes the file with `soulkit::files::Kept`. Then a change is in force, `order` says why it is not on the disk, and the command that reads the files again takes over the edit. `Objects::unsaved` is for a plugin that does more about it.

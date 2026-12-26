@@ -586,7 +586,7 @@ crate::record! {
         end: Option<End>,
         /// What the request was answered, or would have been.
         answer: Option<Data>,
-        /// While it goes on, whether it would stop now if it were asked to. Missing: nobody knows.
+        /// While it goes on, whether it would stop now if it were asked to. Missing: it would not.
         cancel: Option<bool>,
     }
 }
@@ -622,7 +622,8 @@ impl Progress {
     }
 
     /// Says whether it would stop now, with [`Order::cancel`](super::Order::cancel). That may be
-    /// another answer later. A panel offers no "stop" for what cannot be stopped.
+    /// another answer later. A panel offers "stop" only after `true`: without this nothing can be
+    /// stopped.
     #[must_use]
     pub const fn can_stop(mut self, can: bool) -> Self {
         self.cancel = Some(can);

@@ -239,6 +239,7 @@ A shape can have an `else` as well: a simpler shape **that every value of it fit
 | `long?` | of a value that is too long for the answer: its bytes. It is only shown as that, and never sent back |
 
 - **A version is another one after every change that makes a difference.** It can be made of the content or be a counter. If file and value in force differ, it has to change with either of them, so that nobody writes over an edit by hand unseen.
+- **What comes from `above` is shown with its value,** and its version is another one than if the object said the same itself. `set` lets the object say it itself from then on; if the value is `optional`, `unset` lets it come from above again, and the answer has what it is then. A new object is made with only what it says itself.
 - **The version of a secret must not help to guess it.** A plain checksum of a weak password does. A counter is fine.
 - With `paths` only these are answered. `version` is that of a whole object, which `remove` names. `title` and `help` are the object's.
 - An answer that would be longer than 1 MiB ends earlier and has `next`; the next request names that as `after`. Places to go on have 1 to 256 letters and belong to the owner.
@@ -889,7 +890,20 @@ let pages = Panel::new("warps")
 pages.offer(load, &gate)?; // in `load`; the gate is the section `[api]`
 ```
 
-A setting gets its mark there: `most_warps: u32 = 100 => Whole(1, 10_000); mark(normal) unit "warps"`. Without one it counts as `power`. `.then(…)` runs after each change what the plugin does after a reload, and `.words(…)` gives the texts for rules of its own.
+A setting gets its mark there: `most_warps: u32 = 100 => Whole(1, 10_000); mark(normal) unit "warps"`. Without one it counts as `power`. `Panel::then` runs after each change what the plugin does after a reload, and `Panel::words` gives the texts for rules of its own; both hold for all pages with settings.
+
+**Sections with names an admin chooses,** `groups: Named<Group> => everybody`, are objects of a page of their own. What a section does not say itself is shown as taken `from` above:
+
+```rust
+let groups = Sections::new(&settings, |all| &all.groups, |all| &mut all.groups)
+    .names(|name| if name == "everybody" { Err("that is no group".to_owned()) } else { Ok(()) })
+    .page("groups", "Groups")
+    .can_make(Mark::Careful)
+    .can_remove("The group has the settings of everybody then.");
+Panel::new("zoo").settings(page).table(groups)
+```
+
+Another name for a section is a new one with the same values and the removal of the old one, in one request.
 
 **A table of contents** needs three things: a `record!` with the values of one object, the trait `Objects`, and what a panel cannot know from the types:
 
@@ -940,6 +954,7 @@ Search, order, filters, versions, conflicts, repeated requests, several pages in
 - **Who asks** is in `step.who()`, for a plugin whose own rules say who may do what; `step.forbid(…)` refuses it. `may_see` closes the whole page to somebody.
 - **A refusal of the whole object** is `step.refuse_whole(object, "it is not empty")`.
 - **Contents in a file of their own:** settings stand in `config.toml`, objects in a file of the plugin. A `record!` needs no serde for that: `into_data` and `read` with `soulkit_api::tools::json` make JSON of it and back.
+- **Objects that fall back on something,** such as a plot on its area, answer that in `Objects::above`.
 - **A file edited by hand** is not written over if the plugin reads and writes it with `soulkit::files::Kept`. Then a change is in force, `order` says why it is not on the disk, and the command that reads the files again takes over the edit. `Objects::unsaved` is for a plugin that does more about it.
 - **The plugin should be a concurrent one:** `impl ConcurrentPlugin for Shop`, `load: &mut Load<Self, Concurrent>` and `export_plugin!(concurrent Shop)`. Without the word in the last one the compiler only says that `Shop` is no `Plugin`.
 - **What is wrong in `config.toml`** comes from `Current::open` as a list of `Problem`. `Kit` writes it into the log; without it `Texts::new("shop").plain(&problem.message())` is the sentence.

@@ -42,8 +42,11 @@ pub(super) struct Changed {
     pub left: Vec<String>,
 }
 
-/// Brings the settings of `to` that differ from `from` into a file. `None` if it is no TOML.
+/// Brings the settings of `to` that differ from `from` into a file. What a section with a free name
+/// says in `from` and no longer in `to` goes, and so does a whole section. `None` if it is no TOML.
 pub(super) fn changed(text: &str, from: &[Part], to: &[Part]) -> Option<Changed> {
+    let (text, stays) = without(text, &gone(from, to))?;
+    let text = text.as_str();
     let before = |part: &Part, entry: &Entry| {
         let part = from.iter().find(|other| other.path == part.path)?;
         let entry = part.entries.iter().find(|other| other.name == entry.name)?;
@@ -96,8 +99,101 @@ pub(super) fn changed(text: &str, from: &[Part], to: &[Part]) -> Option<Changed>
     let tables = to.iter().filter(is_new_table);
     let tables = tables.filter(|part| !has_table(part));
     let left = left.map(|(key, _)| key.clone());
-    let left = left.chain(tables.map(|part| part.path.clone())).collect();
+    let left = left.chain(tables.map(|part| part.path.clone()));
+    let left = left.chain(stays).collect();
     Some(Changed { text: result, left })
+}
+
+/// What sections with free names no longer have.
+#[derive(Default)]
+struct Gone<'p> {
+    /// The sections that are gone as a whole.
+    sections: Vec<&'p str>,
+    /// Single settings of others, by their whole keys.
+    settings: Vec<(String, &'p Entry)>,
+}
+
+fn gone<'p>(from: &'p [Part], to: &[Part]) -> Gone<'p> {
+    let mut gone = Gone::default();
+    for section in from.iter().filter(|part| part.is_listed) {
+        if !to.iter().any(|part| part.path == section.path) {
+            gone.sections.push(&section.path);
+            continue;
+        }
+        for part in from
+            .iter()
+            .filter(|part| section.path.is_empty() || is_within(&part.path, &section.path))
+        {
+            let now = to.iter().find(|other| other.path == part.path);
+            let has = |entry: &Entry| {
+                now.is_some_and(|now| now.entries.iter().any(|other| other.name == entry.name))
+            };
+            let lost = part.entries.iter().filter(|entry| !has(entry));
+            gone.settings
+                .extend(lost.map(|entry| (part.key(entry), entry)));
+        }
+    }
+    gone
+}
+
+/// The file without these, and the keys of those that cannot be taken out of it, such as one of a
+/// table on one line. The comment the plugin has written above a setting goes with it, any other one
+/// stays; what stands above the header of a section belongs to that. `None` if it is no TOML.
+fn without(text: &str, gone: &Gone<'_>) -> Option<(String, Vec<String>)> {
+    if gone.sections.is_empty() && gone.settings.is_empty() {
+        return leaves(text).map(|_| (text.to_owned(), Vec::new()));
+    }
+    let file = Layout::of(text)?;
+    let is_gone = |key: &str| {
+        gone.sections.iter().any(|section| is_within(key, section))
+            || gone.settings.iter().any(|(own, _)| own == key)
+    };
+    let mut cuts = Vec::new();
+    for (at, block) in file.blocks.iter().enumerate().skip(1) {
+        let is_section = |section: &&str| is_within(&block.path, section);
+        if gone.sections.iter().any(is_section) {
+            cuts.push((file.blocks[at - 1].end, block.end));
+        }
+    }
+    for leaf in file.leaves.iter().filter(|leaf| is_gone(&leaf.key)) {
+        if cuts
+            .iter()
+            .any(|&(from, to)| (from..to).contains(&leaf.start))
+        {
+            continue;
+        }
+        let start = text[..leaf.start].rfind('\n').map_or(0, |at| at + 1);
+        let end = text[leaf.end..].find('\n');
+        let end = end.map_or(text.len(), |at| leaf.end + at + 1);
+        let mut entries = gone.settings.iter();
+        let entry = entries.find(|(key, _)| *key == leaf.key);
+        let above = entry.map_or(0, |(_, entry)| own_comment(&text[..start], entry));
+        cuts.push((start - above, end));
+    }
+    let mut new = text.to_owned();
+    cuts.sort_unstable();
+    for &(start, end) in cuts.iter().rev() {
+        new.replace_range(start..end, "");
+    }
+    // Only if everything else is as it was: several values can stand on one line.
+    let mut rest = values(text)?;
+    rest.retain(|key, _| !is_gone(key));
+    let is_right = values(&new).as_ref() == Some(&rest);
+    let keys = gone.settings.iter().map(|(key, _)| &**key);
+    let keys = keys.chain(gone.sections.iter().copied());
+    // What is still there stands within a table on one line.
+    let stays = keys.filter(|key| !is_right || rest.keys().any(|leaf| is_within(key, leaf)));
+    let stays = stays.map(str::to_owned).collect();
+    Some((if is_right { new } else { text.to_owned() }, stays))
+}
+
+/// How long the comment of the plugin at the end of this text is; 0 if it is another one.
+fn own_comment(above: &str, entry: &Entry) -> usize {
+    let mut comment = String::new();
+    entry.comment(&mut comment);
+    let ends = [comment.replace('\n', "\r\n"), comment];
+    let own = ends.iter().find(|own| above.ends_with(own.as_str()));
+    own.map_or(0, String::len)
 }
 
 /// All values of a file as they stand there, by their whole keys. `None` if it is no TOML.

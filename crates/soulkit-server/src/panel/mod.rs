@@ -5,6 +5,7 @@
 //! |---|---|
 //! | [`Panel`] | the pages of a plugin, tied together |
 //! | [`Settings`] | a page made of a [`settings!`](soulkit::settings) |
+//! | [`Sections`] | a page with settings under names an admin chooses, such as limits for each group |
 //! | [`Table`], [`Objects`], [`Step`] | a page with things that come and go |
 //! | [`Pages`] | what is offered to other plugins, and to a test |
 //!
@@ -53,6 +54,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use soulkit::config::Section;
+use soulkit::message::Message;
 use soulkit_api::panel::{
     Asks, Change, Changed, Counts, List, Options, PageInfo, PageText, Person, Press, Pressed,
     Proposals, Read, Rows, Values,
@@ -66,7 +68,9 @@ use crate::soon::Pass;
 mod earlier;
 mod find;
 mod pages;
+mod plain;
 mod requests;
+mod sections;
 mod settings;
 mod step;
 mod table;
@@ -76,12 +80,13 @@ mod values;
 
 pub use find::{Ask, Found};
 pub use pages::Pages;
+pub use sections::Sections;
 pub use settings::Settings;
 pub use step::{Ready, Step};
 pub use table::{Objects, Table};
 
 use earlier::Earlier;
-use values::Shared;
+use values::{Plugin, Shared};
 
 /// Why something is not done. Nothing has changed.
 #[derive(Clone, Debug, PartialEq)]
@@ -134,6 +139,7 @@ impl Asker {
 pub struct Panel {
     id: String,
     shared: Shared,
+    plugin: Plugin,
     pages: Vec<Box<dyn Page>>,
 }
 
@@ -150,8 +156,23 @@ impl Panel {
         Self {
             id: id.to_owned(),
             shared: Shared::default(),
+            plugin: Plugin::default(),
             pages: Vec::new(),
         }
+    }
+
+    /// Runs after each change of settings, beside the tick: what the plugin does after reading them
+    /// again.
+    pub fn then(mut self, then: impl Fn() + Send + Sync + 'static) -> Self {
+        self.plugin.then = Some(Box::new(then));
+        self
+    }
+
+    /// Writes messages as text, for rules of the plugin's own whose texts are its own:
+    /// `texts.plain(message)`. Without it only the texts of `SoulKit` are known.
+    pub fn words(mut self, words: impl Fn(&Message) -> String + Send + Sync + 'static) -> Self {
+        self.plugin.words = Some(Box::new(words));
+        self
     }
 
     /// Adds a page with settings.
@@ -168,6 +189,7 @@ impl Panel {
 
     /// The pages, ready to be offered.
     pub fn pages(self) -> Pages {
+        let _ = self.shared.plugin.set(self.plugin);
         Pages::new(self.id, self.shared, self.pages)
     }
 }

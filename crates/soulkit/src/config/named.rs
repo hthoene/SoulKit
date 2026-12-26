@@ -2,9 +2,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::apply::with;
 use super::reader::Reader;
 use super::rule::bare_or_quoted;
 use super::section::{Part, Section, below, is_within};
+use crate::files::Problem;
+use crate::message::Message;
 
 /// Sections of the same kind with names an admin chooses, such as `[worlds.arena]`. What a section
 /// does not say is as in the base: the defaults of `S`, or another section of the same settings if
@@ -43,8 +46,8 @@ use super::section::{Part, Section, below, is_within};
 /// [`load_part`](super::load_part), whose `base` is made with [`Named::over`].
 ///
 /// Only what a section says itself is written into a file. [`change`](Self::change) and
-/// [`pin`](Self::pin) add to that, and [`config::change`](super::change) brings it into the file.
-/// Nothing takes a section or a value out of a file.
+/// [`pin`](Self::pin) add to that, [`unset`](Self::unset) and [`remove`](Self::remove) take away, and
+/// [`config::change`](super::change) brings it into the file.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Named<S> {
     base: S,
@@ -105,6 +108,36 @@ impl<S: Section> Named<S> {
         one.own.extend(changed.map(|(key, _)| key));
     }
 
+    /// Sets one setting of a section that is there; the value is TOML. The section says it itself from
+    /// now on. The problems say what is wrong with the key or the value, and have the key.
+    pub fn set(&mut self, name: &str, key: &str, value: &str) -> Result<(), Vec<Problem>> {
+        let one = self.sections.get_mut(name).ok_or_else(|| absent(key))?;
+        one.value = with(&one.value, "", &[(key.to_owned(), value.to_owned())])?;
+        one.own.insert(key.to_owned());
+        Ok(())
+    }
+
+    /// Lets a section take this setting from the base again. Answers whether it said it itself.
+    pub fn unset(&mut self, name: &str, key: &str) -> bool {
+        let base = values(&self.base);
+        let Some(one) = self.sections.get_mut(name) else {
+            return false;
+        };
+        let Some(base) = base.get(key).filter(|_| one.own.contains(key)) else {
+            return false;
+        };
+        let Ok(value) = with(&one.value, "", &[(key.to_owned(), base.clone())]) else {
+            return false;
+        };
+        one.value = value;
+        one.own.remove(key)
+    }
+
+    /// Takes a section away. Answers whether it was there.
+    pub fn remove(&mut self, name: &str) -> bool {
+        self.sections.remove(name).is_some()
+    }
+
     /// Lets a section say these settings itself, with the values they have now, so that they stay
     /// when the base changes. A key counts from the section and can be a whole table: `road`.
     /// Answers the keys that do not exist.
@@ -120,6 +153,26 @@ impl<S: Section> Named<S> {
         unknown
     }
 
+    /// Reads the sections below `path`, for a [`Section`] written by hand that has something else with
+    /// a fixed name among them: `others` are those names, which are left to it.
+    pub fn read_beside(&mut self, reader: &mut Reader<'_>, path: &str, others: &[&str]) {
+        for name in reader.sections(path) {
+            if others.contains(&&*name) {
+                continue;
+            }
+            let table = below(path, &name);
+            let given = reader.below(&table).unwrap_or_default();
+            let one = self.section(&name);
+            one.value.read(reader, &table);
+            let is_given = |key: &String| {
+                let key = below(&table, key);
+                given.iter().any(|given| is_within(given, &key))
+            };
+            let own = values(&one.value).into_keys().filter(is_given);
+            one.own.extend(own);
+        }
+    }
+
     fn section(&mut self, name: &str) -> &mut One<S> {
         let base = &self.base;
         let section = self.sections.entry(name.to_owned());
@@ -129,8 +182,7 @@ impl<S: Section> Named<S> {
         })
     }
 
-    /// For [`settings!`](crate::settings), before the sections are read.
-    #[doc(hidden)]
+    /// Takes another base, before the sections are read. [`settings!`](crate::settings) does it.
     pub fn fall_back_on(&mut self, base: &S) {
         self.base = base.clone();
     }
@@ -142,6 +194,12 @@ impl<S: Section> Named<S> {
         parts.extend(self.parts(path));
         parts
     }
+}
+
+fn absent(key: &str) -> Vec<Problem> {
+    let mut problem = Problem::of("", Message::new("common.config.not-loaded"));
+    key.clone_into(&mut problem.key);
+    vec![problem]
 }
 
 /// All settings with their whole keys, as TOML.
@@ -159,18 +217,7 @@ impl<S: Section> Section for Named<S> {
     const ABOUT: &'static str = "";
 
     fn read(&mut self, reader: &mut Reader<'_>, path: &str) {
-        for name in reader.sections(path) {
-            let table = below(path, &name);
-            let given = reader.below(&table).unwrap_or_default();
-            let one = self.section(&name);
-            one.value.read(reader, &table);
-            let is_given = |key: &String| {
-                let key = below(&table, key);
-                given.iter().any(|given| is_within(given, &key))
-            };
-            let own = values(&one.value).into_keys().filter(is_given);
-            one.own.extend(own);
-        }
+        self.read_beside(reader, path, &[]);
     }
 
     fn hold(&mut self, live: &Self) -> bool {
@@ -362,6 +409,51 @@ mod tests {
             [areas.same]\n"
         );
         assert_eq!(Settings::parse("", &text), (to, vec![]));
+    }
+
+    #[test]
+    fn settings_and_sections_go_out_of_the_file_and_the_rest_stays() {
+        let path = folder("named-gone").join("config.toml");
+        let text = "area-defaults.size = 10\n\n# Of the king.\n[areas.castle]\nsize = 5\n\
+            [areas.castle.road]\nwall = false\n\n# Flat land.\n[areas.plains]\n\
+            # The height of the ground.\nheight = 3 # low\n# Mine: wide.\nroad.width = 4\n\
+            size = 7\n\n[area-defaults.road]\nwidth = 2\n";
+        fs::write(&path, text).unwrap();
+        let (current, _) = Current::<Settings>::open(path.clone());
+        let shipped = fs::read_to_string(&path).unwrap();
+        // Written by hand meanwhile.
+        fs::write(&path, shipped.replace("size = 7", "size = 8")).unwrap();
+        let done = current.plan(false, |file| {
+            assert_eq!(file.areas.get("plains").unwrap().size, 8);
+            Ok::<_, ()>(|settings: &mut Settings| {
+                assert!(settings.areas.remove("castle"));
+                assert!(settings.areas.unset("plains", "height"));
+                assert!(settings.areas.unset("plains", "road.width"));
+                assert!(!settings.areas.unset("plains", "road.wall"));
+                Ok(())
+            })
+        });
+        assert_eq!(done, Ok(vec![]));
+        let new = fs::read_to_string(&path).unwrap();
+        let start = "\n# Flat land.\n[areas.plains]\n# Mine: wide.\nsize = 8\n";
+        assert!(new.contains(start), "{new}");
+        assert!(!new.contains("castle") && !new.contains("king"), "{new}");
+        let now = current.get();
+        let plains = now.areas.get("plains").unwrap();
+        assert_eq!((plains.height, plains.road.width, plains.size), (62, 2, 7));
+        assert_eq!(current.reload(), []);
+        assert_eq!(current.get().areas.get("plains").unwrap().size, 8);
+
+        // One line cannot be cut in two.
+        fs::write(&path, "areas = { plains = { size = 5 } }").unwrap();
+        current.reload();
+        let done = current.plan(false, |_| {
+            Ok::<_, ()>(|settings: &mut Settings| {
+                settings.areas.unset("plains", "size");
+                Ok(())
+            })
+        });
+        assert_eq!(done, Ok(vec!["areas.plains.size".to_owned()]));
     }
 
     #[test]

@@ -4,25 +4,24 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use soulkit::config::{self, Current, Entry, NotApplied, Part, Plain, Section, Setting, Shown};
-use soulkit::files::Problem;
-use soulkit::message::Message;
-use soulkit::texts;
+use soulkit::config::{Current, Entry, NotApplied, Part, Section, Setting, Shown};
 use soulkit_api::panel::{
     At, Block, Change, Changed, Choice, Counts, List, Mark, Options, Origin, PageInfo, PageText,
-    Press, Pressed, Proposals, Read, Rows, Shape, Stamped, Values,
+    Press, Pressed, Proposals, Read, Rows, Stamped, Values,
 };
 use soulkit_api::{Reason, Refused, Version};
 use soulshale_plugin::calls::Data;
 
-use super::values::{Extras, Shared, Wrongs, cut, help, title};
+use super::plain::{self, counts, from_toml, keys, to_toml};
+use super::values::{Extras, Shared, Wrongs, cut, help};
 use super::{Applied, Asker, How, No, Page};
 use crate::soon::Pass;
 
 type Custom = Box<dyn Fn(Block) -> Block + Send + Sync>;
 
 /// A page with all settings of a plugin. Names, ranges, explanations, defaults and marks come from
-/// [`settings!`](soulkit::settings), so there is nothing more to write.
+/// [`settings!`](soulkit::settings), so there is nothing more to write. Sections of a
+/// [`Named`](soulkit::config::Named) are not on it; they have a page of their own, [`Sections`](super::Sections).
 ///
 /// ```
 /// # let folder = soulkit::testing::folder("panel-settings-example");
@@ -49,8 +48,6 @@ type Custom = Box<dyn Fn(Block) -> Block + Send + Sync>;
 pub struct Settings<S> {
     info: PageInfo,
     current: Arc<Current<S>>,
-    then: Option<Box<dyn Fn() + Send + Sync>>,
-    words: Box<dyn Fn(&Message) -> String + Send + Sync>,
     custom: Vec<(String, Custom)>,
     extras: Extras,
 }
@@ -69,8 +66,6 @@ impl<S: Section> Settings<S> {
         Self {
             info,
             current: Arc::clone(current),
-            then: None,
-            words: Box::new(|message| message.render(&|key| texts::own(key).map(str::to_owned))),
             custom: Vec::new(),
             extras: Extras::default(),
         }
@@ -79,20 +74,6 @@ impl<S: Section> Settings<S> {
     /// Changes what the menu says of the page.
     pub fn info(mut self, change: impl FnOnce(&mut PageInfo)) -> Self {
         change(&mut self.info);
-        self
-    }
-
-    /// Runs after each change, beside the tick: what the plugin does after reading its settings
-    /// again.
-    pub fn then(mut self, then: impl Fn() + Send + Sync + 'static) -> Self {
-        self.then = Some(Box::new(then));
-        self
-    }
-
-    /// Writes messages as text, for rules of the plugin's own whose texts are its own:
-    /// `texts.plain(message)`. Without it only the texts of `SoulKit` are known.
-    pub fn words(mut self, words: impl Fn(&Message) -> String + Send + Sync + 'static) -> Self {
-        self.words = Box::new(words);
         self
     }
 
@@ -141,8 +122,6 @@ impl<S: Section> Settings<S> {
             defaults: defaults.collect(),
             info: self.info,
             current: self.current,
-            then: self.then.map(Arc::from),
-            words: self.words,
             custom: self.custom,
             extras: self.extras,
             shared,
@@ -150,15 +129,14 @@ impl<S: Section> Settings<S> {
     }
 }
 
-/// All settings with their whole keys.
-fn keys(parts: &[Part]) -> Vec<(String, Entry)> {
-    let of = |part: &Part| -> Vec<_> {
-        let entries = part.entries.iter();
-        entries
-            .map(|entry| (part.key(entry), entry.clone()))
-            .collect()
-    };
-    parts.iter().flat_map(of).collect()
+/// Whether this belongs to a section whose name an admin has chosen, which is an object of a page
+/// of [`Sections`](super::Sections).
+fn is_named(key: &str, parts: &[Part]) -> bool {
+    let mut named = parts.iter().filter(|part| part.is_listed);
+    named.any(|part| {
+        let below = key.strip_prefix(&*part.path);
+        below.is_some_and(|below| below.is_empty() || below.starts_with('.'))
+    })
 }
 
 struct SettingsPage<S> {
@@ -166,131 +144,26 @@ struct SettingsPage<S> {
     current: Arc<Current<S>>,
     /// As TOML.
     defaults: BTreeMap<String, String>,
-    then: Option<Arc<dyn Fn() + Send + Sync>>,
-    words: Box<dyn Fn(&Message) -> String + Send + Sync>,
     custom: Vec<(String, Custom)>,
     extras: Extras,
     shared: Shared,
 }
 
-fn shape(of: &config::Shape) -> Shape {
-    match of {
-        config::Shape::Switch => Shape::yes_no(),
-        config::Shape::Whole { from, to, .. } => Shape::whole(*from, *to),
-        config::Shape::Decimal { from, to, .. } => Shape::decimal(*from, *to),
-        config::Shape::Text {
-            least,
-            most,
-            markup,
-            ..
-        } => {
-            let text = Shape::text(*least, *most);
-            markup.map_or_else(|| text.clone(), |markup| text.clone().markup(markup))
-        }
-        config::Shape::Word { words, .. } => {
-            Shape::word(words.iter().map(|word| Choice::new(&**word)))
-        }
-        config::Shape::Id => Shape::id(None),
-        config::Shape::Color => Shape::color(false),
-        config::Shape::Style => Shape::color(true),
-        config::Shape::List { of, most, .. } => Shape::list(shape(of), *most),
-        config::Shape::Table { of, most, .. } => Shape::map(shape(of), *most),
-        // Also what a later version of the settings knows.
-        _ => Shape::checked(),
-    }
-}
-
-fn is_checked(shape: &config::Shape) -> bool {
-    match shape {
-        config::Shape::List { of, .. } | config::Shape::Table { of, .. } => is_checked(of),
-        shape => self::shape(shape).name() == "checked",
-    }
-}
-
-fn data(plain: Plain) -> Option<Data> {
-    Some(match plain {
-        Plain::Switch(is) => is.into(),
-        Plain::Whole(number) => Data::Int(number),
-        Plain::Decimal(number) => number.into(),
-        Plain::Text(text) => text.into(),
-        Plain::List(all) => Data::List(all.into_iter().map(data).collect::<Option<_>>()?),
-        Plain::Table(all) => {
-            let one = |(name, one)| Some((name, data(one)?));
-            Data::Fields(all.into_iter().map(one).collect::<Option<_>>()?)
-        }
-        _ => return None,
-    })
-}
-
-/// A value of the file as the page has it. What only its rule knows stays as it stands there.
-fn from_toml(shape: &config::Shape, toml: &str) -> Data {
-    let known = if is_checked(shape) {
-        None
-    } else {
-        Plain::read(toml).and_then(data)
-    };
-    known.unwrap_or_else(|| toml.into())
-}
-
-fn plain(value: &Data) -> Option<Plain> {
-    Some(match value {
-        Data::Bool(is) => Plain::Switch(*is),
-        Data::Int(number) => Plain::Whole(*number),
-        Data::Float(number) => Plain::Decimal(*number),
-        Data::Text(text) => Plain::Text(text.clone()),
-        Data::List(all) => Plain::List(all.iter().map(plain).collect::<Option<_>>()?),
-        Data::Fields(all) => {
-            let one = |(name, one): (&String, &Data)| Some((name.clone(), plain(one)?));
-            Plain::Table(all.iter().map(one).collect::<Option<_>>()?)
-        }
-        _ => return None,
-    })
-}
-
-fn to_toml(shape: &config::Shape, value: &Data) -> Option<String> {
-    match value {
-        // As it was sent, and so that no value can be more than one.
-        Data::Text(toml) if is_checked(shape) => Some(toml.clone()),
-        value => plain(value).map(|plain| plain.write()),
-    }
-}
-
 impl<S: Section> SettingsPage<S> {
     fn block(&self, key: &str, entry: &Entry) -> Block {
-        let marks = &entry.marks;
-        let name = marks
-            .title
-            .map_or_else(|| title(&entry.name), str::to_owned);
-        let shape = if is_checked(&entry.shape) {
-            Shape::checked()
-        } else {
-            shape(&entry.shape)
-        };
-        let mut block = Block::field(key, name, shape).help(help(entry.about));
-        // Without one it stays without one, and counts as power.
-        block = match marks.mark {
-            Some(config::Mark::Normal) => block.mark(Mark::Normal),
-            Some(config::Mark::Careful) => block.mark(Mark::Careful),
-            Some(config::Mark::Private) => block.mark(Mark::Private),
-            Some(config::Mark::Locked) => block.mark(Mark::Locked),
-            _ => block,
-        };
-        if let Some(unit) = marks.unit {
-            block = block.unit(unit);
-        }
-        if let Some(none) = entry.none() {
-            block = block.none(from_toml(&entry.shape, none));
-        }
-        if let Some(counts) = counts(entry) {
-            block = block.counts(counts);
-        }
-        if marks.is_secret {
-            block = block.secret();
-        } else if let Some(default) = self.defaults.get(key) {
+        let mut block = plain::block(key, entry);
+        if let Some(default) = self.defaults.get(key).filter(|_| !entry.marks.is_secret) {
             block = block.default(from_toml(&entry.shape, default));
         }
         let custom = self.custom.iter().filter(|(of, _)| of == key);
         custom.fold(block, |block, (_, more)| more(block))
+    }
+
+    /// Without those of sections whose names an admin chooses.
+    fn own(&self, mut all: Vec<Setting>) -> Vec<Setting> {
+        let parts = self.current.get().parts("");
+        all.retain(|one| !is_named(&one.key, &parts));
+        all
     }
 
     fn data(entry: &Entry) -> Data {
@@ -332,10 +205,6 @@ impl<S: Section> SettingsPage<S> {
         stamped
     }
 
-    fn text(&self, problem: &Problem) -> String {
-        (self.words)(&problem.what)
-    }
-
     /// Which of these values are others by now than whoever names them has seen.
     fn compare<'w>(
         &self,
@@ -358,7 +227,7 @@ impl<S: Section> SettingsPage<S> {
 
     /// The settings a request names, as TOML, each with its place in it.
     fn wanted(&self, changes: &[(usize, Change)]) -> Result<Vec<Wanted>, Refused> {
-        let known = self.current.settings_in_memory().into_iter();
+        let known = self.own(self.current.settings_in_memory()).into_iter();
         let known: BTreeMap<_, _> = known.filter_map(|one| Some((one.key, one.live?))).collect();
         let mut wanted: Vec<Wanted> = Vec::new();
         let mut wrongs = Wrongs::default();
@@ -431,18 +300,12 @@ impl<S: Section> SettingsPage<S> {
                 let mut wrongs = Wrongs::default();
                 for problem in &problems {
                     let at = At::new(index(&problem.key)).path(&*problem.key);
-                    wrongs.invalid(at.text(self.text(problem)));
+                    wrongs.invalid(at.text(self.shared.text(problem)));
                 }
                 let none = || Refused::new(Reason::Invalid, "a value is not allowed");
                 wrongs.end().err().unwrap_or_else(none)
             }
-            NotApplied::File(problems) => {
-                let texts: Vec<_> = problems.iter().map(|one| self.text(one)).collect();
-                Refused::new(
-                    Reason::NotSaved,
-                    format!("the settings: {}", texts.join("; ")),
-                )
-            }
+            NotApplied::File(problems) => self.shared.unwritten(&problems),
             _ => Refused::new(Reason::NotSaved, "the settings cannot be changed"),
         }
     }
@@ -462,15 +325,6 @@ struct Seen {
     key: String,
 }
 
-/// When a new value counts, if not at once.
-const fn counts(entry: &Entry) -> Option<Counts> {
-    match entry.marks.counts {
-        config::Counts::Reload => Some(Counts::Reload),
-        config::Counts::Restart => Some(Counts::Restart),
-        _ => None,
-    }
-}
-
 impl<S: Section> Page for SettingsPage<S> {
     fn info(&self) -> &PageInfo {
         &self.info
@@ -478,19 +332,9 @@ impl<S: Section> Page for SettingsPage<S> {
 
     fn text(&self) -> PageText {
         let mut blocks = self.extras.blocks.clone();
-        for part in self.current.get().parts("") {
-            let fields = part
-                .entries
-                .iter()
-                .map(|entry| self.block(&part.key(entry), entry));
-            if part.path.is_empty() {
-                blocks.extend(fields);
-            } else if !part.entries.is_empty() {
-                let name = part.path.rsplit('.').next().unwrap_or_default();
-                let section = Block::section(&*part.path, title(name), fields);
-                blocks.push(section.help(help(part.about)));
-            }
-        }
+        let parts = self.current.get().parts("");
+        let own = parts.iter().filter(|part| !is_named(&part.path, &parts));
+        blocks.extend(plain::blocks(own, |key, entry| self.block(key, entry)));
         PageText::new(blocks)
     }
 
@@ -517,6 +361,7 @@ impl<S: Section> Page for SettingsPage<S> {
             let read = self.current.settings();
             read.map_or_else(|_| self.current.settings_in_memory(), |(all, _)| all)
         };
+        let all = self.own(all);
         let live = all.iter().filter(|one| one.live.is_some());
         let values = live.map(|one| (one.key.clone(), self.stamp(one))).collect();
         cut(values, read.paths.as_deref(), read.after.as_deref())
@@ -585,22 +430,18 @@ impl<S: Section> Page for SettingsPage<S> {
             let text = format!("the file has no place for {keys}");
             answer.unsaved.push(Box::new(move || Some(text)));
         }
-        if let Some(then) = &self.then {
-            then();
-        }
+        self.shared.then();
         let old = applied.before.into_iter().filter_map(|one| {
             let entry = one.stored.or(one.live)?;
             Some((one.key, entry.value))
         });
         let old: Vec<_> = old.collect();
-        let (current, then) = (Arc::clone(&self.current), self.then.clone());
+        let (current, shared) = (Arc::clone(&self.current), self.shared.clone());
         let ours = applied.after;
         answer.undo = Some(Box::new(move || {
             let is_ours = |now: &[Setting]| if *now == *ours { Ok(()) } else { Err(()) };
             let is_back = current.apply(&old, is_ours).is_ok();
-            if let Some(then) = then {
-                then();
-            }
+            shared.then();
             is_back
         }));
         Ok(answer)

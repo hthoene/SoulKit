@@ -24,6 +24,13 @@ pub(super) struct Rules {
 }
 
 impl Rules {
+    /// The version of a value an object takes from above, which is another one than if it said the
+    /// same itself.
+    pub(super) fn above(&self, value: &Data, is_secret: bool) -> Version {
+        let value = Data::List(vec![value.clone()]);
+        self.shared.version(Some(&value), is_secret)
+    }
+
     pub(super) fn whole(&self, held: &Held) -> Version {
         let is_secret = |path: &String| self.fields.get(path).is_some_and(Block::is_secret);
         // As that of a secret, if there is one in it.
@@ -75,6 +82,8 @@ pub struct Ready<O> {
 pub struct Step<O> {
     wanted: Wanted<O>,
     rules: Arc<Rules>,
+    /// What the objects of the request take from above.
+    above: BTreeMap<String, Held>,
     who: Asker,
     /// Empty once changes are carried out.
     earlier: Earlier,
@@ -106,6 +115,7 @@ impl<O: Fields + Clone + Send + Sync + 'static> Step<O> {
         Self {
             wanted: Wanted::Changes(changes),
             rules,
+            above: BTreeMap::new(),
             who: how.who.clone(),
             earlier: how.earlier.cloned().unwrap_or_default(),
             is_dry: how.is_dry,
@@ -115,6 +125,18 @@ impl<O: Fields + Clone + Send + Sync + 'static> Step<O> {
             taken: Vec::new(),
             done: Vec::new(),
         }
+    }
+
+    /// With what these objects fall back on, asked before the plugin takes its lock.
+    pub(super) fn over(mut self, above: impl Fn(&str) -> Option<Held>) -> Self {
+        if let Wanted::Changes(changes) = &self.wanted {
+            let names = changes
+                .iter()
+                .filter_map(|(_, change)| change.object.as_ref());
+            let above = names.filter_map(|name| Some((name.clone(), above(name)?)));
+            self.above = above.collect();
+        }
+        self
     }
 
     /// The way back from what was ready.
@@ -134,6 +156,15 @@ impl<O: Fields + Clone + Send + Sync + 'static> Step<O> {
     /// Whether the plugin has done its part, and what the answer says then.
     pub(super) fn end(self) -> Option<Vec<Changed>> {
         (self.is_compared && (self.is_dry || self.ready.is_empty())).then_some(self.done)
+    }
+
+    pub(super) fn shared(&self) -> &Shared {
+        &self.rules.shared
+    }
+
+    /// Whether it is only to be checked.
+    pub(super) const fn is_dry(&self) -> bool {
+        self.is_dry
     }
 
     /// Who wants it, for a plugin whose own rules say who may do what. It is another plugin that
@@ -212,6 +243,7 @@ impl<O: Fields + Clone + Send + Sync + 'static> Step<O> {
             Wanted::Changes(changes) => {
                 let mut work = Work {
                     rules: &self.rules,
+                    above: &self.above,
                     now: &now,
                     objects: BTreeMap::new(),
                     wrongs: Wrongs::default(),
@@ -297,6 +329,7 @@ struct Named {
 
 struct Work<'a, O> {
     rules: &'a Rules,
+    above: &'a BTreeMap<String, Held>,
     now: &'a dyn Fn(&str) -> Option<O>,
     objects: BTreeMap<String, Object>,
     wrongs: Wrongs,
@@ -414,7 +447,12 @@ impl<O: Fields + Clone> Work<'_, O> {
             let block = rules.fields.get(path);
             let is_secret = block.is_some_and(Block::is_secret);
             let old = now.get(path);
-            let version = rules.shared.version(old, is_secret);
+            let above = self.above.get(name).and_then(|above| above.get(path));
+            let version = match (old, above) {
+                (None, Some(above)) => rules.above(above, is_secret),
+                _ => rules.shared.version(old, is_secret),
+            };
+            let old = old.or(above);
             if block.is_some() && seen != Some(&version) {
                 let shown = old.filter(|_| !is_secret).cloned();
                 let by = rules.shared.last(page, Some(name), Some(path));

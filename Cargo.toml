@@ -8,19 +8,24 @@ edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
 repository = "https://github.com/hthoene/SoulKit"
+homepage = "https://soulshale.org"
 publish = false
 
 [workspace.dependencies]
+# The crates on crates.io are released together and name each other by the exact version, so Cargo
+# refuses a number that was forgotten here.
 # Without its features, so that a crate that needs the positions alone does not bring them along.
-soulkit = { path = "crates/soulkit", default-features = false }
-soulkit-api = { path = "crates/soulkit-api" }
-soulkit-server = { path = "crates/soulkit-server" }
+soulkit = { version = "=0.8.0", path = "crates/soulkit", default-features = false }
+soulkit-api = { version = "=0.8.0", path = "crates/soulkit-api" }
+soulkit-server = { version = "=0.8.0", path = "crates/soulkit-server" }
 soulkit-protect = { path = "crates/soulkit-protect" }
 soulkit-protect-server = { path = "crates/soulkit-protect-server" }
 soulkit-web = { path = "crates/soulkit-web" }
 # The SDK and the WASM guest name the same Soulshale commit; `scripts/lint.py` checks it.
-soulshale-plugin = { git = "https://github.com/hthoene/soulshale", rev = "94404bcf4ba84fd554df71f837e9e504718a1742" }
-soulshale-wasm-guest = { git = "https://github.com/hthoene/soulshale-wasm", rev = "5089b0cf0e0b8dcb54a7cb9244668f7f037d8e25" }
+# Builds from here take the commit, those from crates.io the version: any later one that is compatible,
+# so that a plugin and its libraries agree on one SDK. SDK and guest each name one ABI exactly.
+soulshale-plugin = { version = "2.2.0", git = "https://github.com/hthoene/soulshale", rev = "2b49b4b63fed23201784f8d417e56c9f8d2bf973" }
+soulshale-wasm-guest = { version = "0.1.5", git = "https://github.com/hthoene/soulshale-wasm", rev = "40aad38801728f7f68ec1702b4d999143385c3b1" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 # Settings: the parser alone, since values are read with their line.
@@ -74,6 +79,11 @@ similar_names = "allow"
 [profile.dev]
 debug = "line-tables-only"
 
+# The tests spend part of their time in dependencies. Those are compiled once and come from the
+# compiler cache then. Overflow checks and debug assertions stay on.
+[profile.dev.package."*"]
+opt-level = 1
+
 [profile.release]
 lto = "fat"
 codegen-units = 1
@@ -81,9 +91,11 @@ codegen-units = 1
 panic = "unwind"
 strip = "debuginfo"
 
-# The packages of scripts/check.sh, never for a release: a fat LTO takes several times as long.
+# The packages of scripts/check.sh, never for a release: nobody runs them, they show that the code of a
+# release compiles, links and packs. Optimizing it takes three times as long and shows nothing more.
 [profile.checks]
 inherits = "release"
+opt-level = 0
 lto = "thin"
 
 # For trying a package out: after an edit it is ready in a fraction of the time.

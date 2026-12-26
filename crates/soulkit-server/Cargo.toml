@@ -1,12 +1,15 @@
 [package]
 name = "soulkit-server"
-description = "Connects plugins built with SoulKit to a Soulshale server."
+description = "Connects plugins built with SoulKit to a Soulshale server, natively and as WASM."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+homepage.workspace = true
+keywords = ["soulshale", "minecraft", "plugin", "server", "wasm"]
+categories = ["game-development"]
+include = ["/src", "/README.md", "/LICENSE"]
 
 [dependencies]
 serde_json.workspace = true

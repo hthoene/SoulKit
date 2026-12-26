@@ -211,6 +211,7 @@ scripts/server.py run         # a server with the example
 scripts/server.py test        # the example on a real server
 scripts/interface.py          # two plugins that use each other
 scripts/bench.sh              # the hot paths
+scripts/packed.sh             # the packages for crates.io, and a plugin built with them
 ```
 
 The rules are in the [conventions](docs/CONVENTIONS.md).

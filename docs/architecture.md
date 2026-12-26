@@ -756,7 +756,9 @@ soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
 - A plugin updates when it wants to. The library is linked into each plugin, so plugins with different versions run side by side on one server.
-- Not on crates.io for now: a crate there may not depend on a git repository, and the SDK published there is not complete yet (gap 1 in section 11).
+- **Meant for crates.io, not there yet:** `soulkit`, `soulkit-api` and `soulkit-server`, what every author can use. `scripts/packed.sh` tries their packages, `scripts/release.sh --crates` publishes them. A version there can be yanked, but not changed or deleted.
+- **Only from git:** `soulkit-protect` and `soulkit-protect-server`, since few write such a plugin and each new action breaks them (8.3), and `soulkit-web`, since it has nothing of Soulshale in it and works beside the others from git just as well.
+- **A plugin takes all crates that need `soulkit` from the same place.** One from git and one from crates.io are two different crates for Cargo.
 
 ### 8.2 The SDK
 
@@ -764,6 +766,7 @@ soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
 
 - **The SDK decides the oldest server a plugin runs on.** SoulKit therefore stays on the oldest release it can use and moves on only when a plugin needs something newer. README and changelog say which server each version needs.
 - **A plugin needs a newer SDK:** the library gets a new version with it, a change of two lines and a run of the checks. Other plugins stay where they are.
+- **On crates.io the SDK is a range:** 2.2.0 or a later 2.x, and the guest 0.1.5 or a later 0.1.x. With an exact version two libraries that ask for different ones could not be in one plugin. SDK and guest each name one ABI exactly, so Cargo only finds pairs that fit. A new project gets the newest SDK, and with it the need for a newer server; the plugin's `Cargo.lock` keeps what it has.
 - `soulkit` does not depend on the SDK. Crates without a server are not affected by such a change.
 
 ### 8.3 What counts as breaking
@@ -773,7 +776,7 @@ Versions follow SemVer. Below 1.0 a breaking change raises the middle number, ev
 | Breaking | Not breaking |
 |---|---|
 | removing or renaming something public, changing a signature | new modules, functions, argument types, rules |
-| another Soulshale commit in `soulkit-server` | a new variant of an enum marked `#[non_exhaustive]` |
+| another Soulshale commit in `soulkit-server`, for those who take it from git; on crates.io only another major version of the SDK | a new variant of an enum marked `#[non_exhaustive]` |
 | **a text key** under `common.` removed or with other arguments, because admins change texts by key | other wording of a text |
 | a line, a setting or a file that was accepted before and is now refused or means something else | a clearer message, a mistake found earlier in a line that was wrong anyway |
 | a newer minimum version of Rust | a new version of an outside crate, since none is visible |
@@ -888,7 +891,7 @@ Tried and found to work **[T]**: flushing and swapping files in the WASM sandbox
 
 | | Today | Use case | Proposal |
 |---|---|---|---|
-| **1** The SDK on crates.io lags behind | `soulshale-plugin` 1.0.1 and `soulshale-abi` 0.1.0-beta.26 are there, both from 2026-12-11; `soulshale-keys`, which the current SDK needs, is only a placeholder (0.0.0) and the WASM guest is missing. The current SDK can therefore only be named by a git commit, and Cargo treats two commits as two different crates. | Until then a library and a plugin must name exactly the same commit, and a library for Soulshale plugins cannot be published on crates.io itself. | Soulshale has begun to publish; the current versions of all four crates with each release would close the gap. Cargo then chooses one SDK that suits both, since minor versions only add. Checked again before K1 starts. |
+| **1** The SDK on crates.io | **There** since Beta 40, with ABI, keys, WASM guest and its generator, from the same source as our commits. The next ones follow with each release of the server. | A library for plugins can be published there (8.1). | none |
 | **2** Suggestions that find a word in the middle | The server keeps a suggestion of a command only if the typed text begins it or a part behind `.`, `_` or `/`. | `stone` finds `minecraft:stone`, as with the server's own arguments, so native plugins answer from `TabComplete` instead. | A colon counts as well, or a provider can say that its suggestions are chosen already. |
 
 ---
@@ -1360,7 +1363,7 @@ flowchart TD
 - **Light:** no feature, no outside crate beyond those of `soulkit` without features. What an author does not call is not in the plugin.
 - **Native and WASM alike:** `calls` of the SDK is the same source for both. No crate asks for the target.
 - **Versions:** the crate has the version of the interface (`soulguard-api` 1.2 speaks interface 1.2) and not that of the plugin.
-- **Where from:** a git tag is not enough for others. Two crates that name different commits of the SDK have two sets of the same types, and Cargo cannot tell. So they go to **crates.io** as soon as the SDK 2 is there (gap 1 in section 11 and 13.14); until then a tag, for trials.
+- **Where from:** a git tag is not enough for others. Two crates that name different commits of the SDK have two sets of the same types, and Cargo cannot tell. So they go to **crates.io** once `soulkit-api` is there (8.1); until then a tag, for trials.
 
 **Where practice differs from the first plan:**
 
@@ -1425,7 +1428,7 @@ None stops the work.
 | | Today | Proposal |
 |---|---|---|
 | **1** `soulshale.interop`, `has_handlers`, `may_area` | **there** since beta.39, which brings WASM layer 0.1.4 and Open Bukkit Layer 0.1.54 along | none |
-| **2** SDK on crates.io | `soulshale-plugin` 1.0.1, `soulshale-keys` an empty placeholder, the WASM guest missing | SDK 2, ABI, keys and guest with each release |
+| **2** SDK on crates.io | **there** since Beta 40: SDK 2.1.0, ABI, keys and WASM guest | none |
 | **3** One right for a whole plugin | **there** since WASM layer 0.1.5: `plugins.call.soulguard:read` allows only the API of this name. Nothing of ours is divided into several yet | none |
 | **4** Costs between two WASM plugins | "not measured" | measure them |
 | **5** Comparing values | **there** since SDK 2.1.0: `Uuid`, `BlockPos` and `WorldHandle` have `==` and a hash | none |

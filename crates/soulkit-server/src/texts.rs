@@ -404,7 +404,10 @@ impl Texts {
         }
     }
 
-    fn spoken_in(&self, message: &Message, locale: &str) -> String {
+    /// The message without colours in a language, named as its file is, `de`; what that lacks in
+    /// English. For whoever reads it outside of the game and is not answered by a page of the
+    /// plugin.
+    pub fn spoken_in(&self, message: &Message, locale: &str) -> String {
         let files = self.files();
         let reader = Reader {
             player: None,

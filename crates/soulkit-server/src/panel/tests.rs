@@ -1057,7 +1057,7 @@ fn a_button_of_an_object_begins_work_once_even_after_a_crash() {
                 Some(if is_over {
                     Progress::over(End::Done, None).text("It is empty.")
                 } else {
-                    Progress::going_on().text("it digs")
+                    Progress::going_on().text("it digs").can_stop(false)
                 })
             })
             .pages()
@@ -1110,7 +1110,11 @@ fn a_button_of_an_object_begins_work_once_even_after_a_crash() {
         let reader = Reader::new(request, Asked::by(Person::new(Asks::Console)));
         reader.order(Order::new("5")).unwrap()
     };
-    assert_eq!(far(&pages).text.as_deref(), Some("it digs"));
+    let digs = far(&pages);
+    assert_eq!(
+        (digs.text.as_deref(), digs.cancel),
+        (Some("it digs"), Some(false))
+    );
     works.lock().unwrap().insert("5".to_owned(), true);
     let over = far(&pages);
     assert_eq!(over.end, Some(End::Done));

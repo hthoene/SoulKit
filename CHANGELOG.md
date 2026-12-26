@@ -96,6 +96,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - New module `soulkit::place`: the nearest place somebody can arrive at, with room for the body and something to stand on. The blocks come from a trait, so it is tested without a server; `travel::Land` reads those of a world.
 - New crate `soulkit-web`, for native builds: `Client` fetches a file from the web and sends one there, over https only, within a size and a time, and never to an address that is not public, also behind a redirect. `Address` reads what somebody has typed, and `Stop` ends a transfer at once.
 - `soulkit_server::worlds::identity` is the UUID in the folder of a loaded world. Data of a world that are kept under its name can tell by it whether the world is still the same one.
+- `scripts/check.sh` checks the types of what is shipped for Windows, so a change that no longer builds there fails before it lands and not in the release build. `scripts/windows.sh` is a new shared file, which `scripts/release.sh` uses too; a plugin takes both over and adds the step to its `check.sh`.
 
 ## 0.7.0 (2026-12-25)
 

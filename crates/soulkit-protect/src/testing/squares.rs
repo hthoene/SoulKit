@@ -163,6 +163,7 @@ impl Squares {
             | Action::MoveItem
             | Action::TakeItem
             | Action::CarryItem
+            | Action::SwapDisc
             | Action::SoakUp
             | Action::Land
             | Action::BurstWind

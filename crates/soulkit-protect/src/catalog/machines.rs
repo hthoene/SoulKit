@@ -15,6 +15,8 @@ pub enum Machine {
     Hopper,
     /// Drops what it made, or puts it into a container.
     Crafter,
+    /// Swaps its disc for the next one in the chest above it.
+    Jukebox,
 }
 
 /// All states of such blocks, ascending, each with the step to the block in front.
@@ -29,6 +31,7 @@ impl Machines {
             "minecraft:dropper" => Machine::Dropper,
             "minecraft:hopper" => Machine::Hopper,
             "minecraft:crafter" => Machine::Crafter,
+            "minecraft:jukebox" => Machine::Jukebox,
             _ => return,
         };
         let front = property(properties, "facing").or_else(|| {
@@ -37,6 +40,7 @@ impl Machines {
         });
         let front = match front {
             Some("up") => [0, 1, 0],
+            None if machine == Machine::Jukebox => [0, 1, 0],
             Some("down") => [0, -1, 0],
             Some("north") => [0, 0, -1],
             Some("east") => [1, 0, 0],

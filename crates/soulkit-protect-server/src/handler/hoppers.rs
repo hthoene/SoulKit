@@ -1,18 +1,18 @@
-//! Items that go from one container to another: hoppers, droppers, crafters, copper golems.
+//! Items that go from one container to another: hoppers, droppers, crafters, copper golems, jukeboxes.
 
-use soulkit::pos::BlockBox;
-use soulkit_protect::catalog::Held;
+use soulkit::pos::{BlockBox, BlockPos};
+use soulkit_protect::catalog::{Held, Machine};
 use soulkit_protect::{Action, Case, Subject, What};
 use soulkit_server::sdk::event::{
-    ContainerPickupEvent, CrafterCraft, CrafterCraftEvent, InventoryMoveItem, InventoryPickupItem,
-    ItemMoveEvent,
+    ContainerPickupEvent, CrafterCraft, CrafterCraftEvent, Event as _, InventoryMoveItem,
+    InventoryPickupItem, ItemMoveEvent,
 };
-use soulkit_server::sdk::{Ctx, Result};
+use soulkit_server::sdk::{Ctx, Result, WorldHandle};
 use soulkit_server::worlds;
 
 use super::read::{block, state_at};
 use super::{Handlers, IsTopic, Topic};
-use crate::{Holds, Protects, refuse};
+use crate::{Holds, Protects, Refusal, refuse};
 
 pub(super) fn register<P, T, L>(handlers: &mut Handlers<'_, P, T, L>) -> Result<()>
 where
@@ -22,6 +22,7 @@ where
 {
     handlers.add::<InventoryMoveItem>(Topic::MoveItem, moves)?;
     handlers.add::<InventoryMoveItem>(Topic::CarryItem, carries)?;
+    handlers.add::<InventoryMoveItem>(Topic::SwapDisc, swaps)?;
     handlers.add::<InventoryPickupItem>(Topic::TakeItem, takes_up)?;
     handlers.add::<CrafterCraft>(Topic::MoveItem, crafts)
 }
@@ -52,6 +53,56 @@ fn moves<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ItemMoveEvent<'_>
     case.from = machine;
     let who = || machine.map_or(Subject::Unknown, Subject::Place);
     let places = protects.kept().catalog().halves(state, container);
+    let places = places.as_slice();
+    let Some(why) = refuse::check(protects, world, &mut case, places, who) else {
+        return;
+    };
+    // Looked at last, since nearly all items may go where they go.
+    if machine.is_some_and(|at| is_jukebox(protects, ctx, world, at)) {
+        return;
+    }
+    event.cancel();
+    let refusal = Refusal {
+        world,
+        case: &case,
+        places,
+        why,
+    };
+    refuse::report(protects, ctx, &refusal);
+}
+
+/// Whether `swaps` is about it.
+fn is_jukebox<P: Protects>(protects: &P, ctx: &Ctx<'_>, world: WorldHandle, at: BlockPos) -> bool {
+    let machine =
+        state_at(ctx, world, at).and_then(|state| protects.kept().catalog().machine(state));
+    matches!(machine, Some((Machine::Jukebox, _)))
+}
+
+/// A jukebox moves two discs, one in each direction. Refusing one of them stops both.
+fn swaps<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ItemMoveEvent<'_>) {
+    if !event.entity().is_nil() || !event.minecart().is_nil() {
+        return;
+    }
+    let world = event.world();
+    let (chest, jukebox) = if event.pushed() {
+        (event.to(), event.from())
+    } else {
+        (event.from(), event.to())
+    };
+    let (chest, jukebox) = (worlds::block(chest), worlds::block(jukebox));
+    if jukebox.offset([0, 1, 0]) != chest {
+        return;
+    }
+    let around = BlockBox::new(chest, chest).grown(1);
+    if !refuse::is_asked(protects, world, Action::SwapDisc, around)
+        || !is_jukebox(protects, ctx, world, jukebox)
+    {
+        return;
+    }
+    let state = state_at(ctx, world, chest).unwrap_or_default();
+    let case = Case::new(Action::SwapDisc, What::Block(state)).from(jukebox);
+    let places = protects.kept().catalog().halves(state, chest);
+    let who = || Subject::Place(jukebox);
     refuse::all(protects, ctx, event, world, case, places.as_slice(), who);
 }
 

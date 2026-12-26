@@ -674,12 +674,15 @@ mod tests {
             "stone",
             "crafter[crafting=false,orientation=down_east,triggered=false]",
             "hopper[enabled=true,facing=west]",
+            "jukebox[has_record=false]",
         ]))
         .0;
-        let [stone, crafter, hopper] = [0, 1, 2].map(|state| catalog.machine(BlockState(state)));
+        let [stone, crafter, hopper, jukebox] =
+            [0, 1, 2, 3].map(|state| catalog.machine(BlockState(state)));
         assert_eq!(stone, None);
         assert_eq!(crafter, Some((Machine::Crafter, [0, -1, 0])));
         assert_eq!(hopper, Some((Machine::Hopper, [-1, 0, 0])));
+        assert_eq!(jukebox, Some((Machine::Jukebox, [0, 1, 0])));
     }
 
     #[test]

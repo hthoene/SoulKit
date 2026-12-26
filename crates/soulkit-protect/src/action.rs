@@ -138,6 +138,8 @@ pub enum Action {
     TakeItem,
     /// A copper golem puts something into a container or takes it out.
     CarryItem,
+    /// A jukebox swaps its disc for one in the chest above it; asked at the chest.
+    SwapDisc,
     /// A sponge soaks up water; asked for each block of it.
     SoakUp,
     /// A falling block becomes a block again.

@@ -1,0 +1,14 @@
+{
+  "at": 9,
+  "preview": {
+    "blocks": [
+      {
+        "id": "unknown",
+        "kind": "text",
+        "text": "Nobody knows \"dragon\"."
+      }
+    ],
+    "mark": "careful",
+    "text": "2 prices, 1 changes"
+  }
+}

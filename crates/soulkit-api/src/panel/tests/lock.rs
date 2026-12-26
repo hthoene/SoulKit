@@ -7,9 +7,9 @@ use crate::panel::block::{EVERY, KINDS as BLOCKS};
 use crate::panel::shape::{KINDS as SHAPES, Property};
 use crate::panel::{
     ABILITIES, APPLY, Address, CHANGED, CHECK, Change, Changed, Choice, Column, Counts, DESCRIBE,
-    DO, Description, End, FUNCTIONS, LIST, Limits, MOST_LEVELS, MOST_NAME, MOST_PATH, Mark, Most,
-    News, Noun, OPTIONS, ORDER, Origin, PAGE, PageText, Part, Person, Pressed, Progress, Proposals,
-    READ, Rows, Sequence, State, VERSION, Values, Would,
+    DO, Description, EXPORT, End, FUNCTIONS, IMPORT, LIST, Limits, MOST_LEVELS, MOST_NAME,
+    MOST_PATH, Mark, Most, News, Noun, OPTIONS, ORDER, Origin, PAGE, PageText, Part, Person,
+    Pressed, Progress, Proposals, READ, Rows, Sequence, State, VERSION, Values, Would,
 };
 use crate::{Access, Form, Function, Reason, Value};
 
@@ -97,6 +97,8 @@ fn lock() -> String {
     lock.function(&APPLY);
     lock.function(&ORDER);
     lock.function(&DO);
+    lock.function(&IMPORT);
+    lock.function(&EXPORT);
     for kind in ["refused", "ask", "order", "done", "checked"] {
         lock.line(&format!("outcome {kind}"));
     }

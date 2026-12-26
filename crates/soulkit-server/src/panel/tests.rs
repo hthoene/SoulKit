@@ -8,16 +8,17 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::Duration;
 
 use soulkit::config::{Current, Switch, Text, Whole};
+use soulkit::files::Problem;
 use soulkit::testing::folder;
 use soulkit_api::panel::testing::Trial;
 use soulkit_api::panel::{
-    Apply, Asked, Asks, Block, Change, Checked, Choice, Mark, News, Noun, Order, Outcome, Owner,
-    Person, Pressed, Progress, Reader, Shape,
+    Apply, Asked, Asks, Block, Change, Checked, Choice, End, Mark, News, Noun, Order, Outcome,
+    Owner, Person, Press, Pressed, Progress, Reader, Shape,
 };
 use soulkit_api::{Form, Reason, Refused, Unknown, Value, Wrong};
 use soulshale_plugin::calls::Data;
 
-use super::{Ask, Asker, Found, No, Objects, Pages, Panel, Settings, Step, Table};
+use super::{Ask, Asker, Did, Found, No, Objects, Pages, Panel, Settings, Step, Table};
 use crate::soon::{Soon, Wait};
 
 soulkit::settings! {
@@ -167,8 +168,8 @@ impl Objects for Animals {
         Ok(())
     }
 
-    fn saving(&self) -> &Soon {
-        &self.saving
+    fn saving(&self) -> Option<&Soon> {
+        Some(&self.saving)
     }
 
     fn title(&self, name: &str, _: &Animal) -> Option<String> {
@@ -410,8 +411,8 @@ fn a_failure_on_one_page_takes_back_the_other() {
             }
             Err(Refused::new(Reason::Stopping, "not any more").into())
         }
-        fn saving(&self) -> &Soon {
-            &self.0
+        fn saving(&self) -> Option<&Soon> {
+            Some(&self.0)
         }
     }
     let folder = folder("panel-back");
@@ -620,12 +621,16 @@ impl Objects for Lands {
         Ok(())
     }
 
-    fn saving(&self) -> &Soon {
-        &self.saving
+    fn saving(&self) -> Option<&Soon> {
+        Some(&self.saving)
     }
 
     fn may_see(&self, who: &Asker) -> bool {
         who.person.kind != Asks::Agent
+    }
+
+    fn may_read(&self, who: &Asker, name: &str) -> bool {
+        name != "west" || who.person.name.as_deref() != Some("Ben")
     }
 
     fn unsaved(&self, _: &str) -> Option<String> {
@@ -712,6 +717,12 @@ fn a_page_made_by_hand_has_values_that_come_later() {
     let player = Reader::new(send, Asked::by(Person::player(max, "Max")));
     let refused = refusal(player.apply(set("2", "Re")));
     assert_eq!(refused.reason, Reason::NotAllowed);
+    let ben = Reader::new(send, Asked::by(Person::player(max, "Ben")));
+    assert!(ben.read_all("lands", Some("east")).is_ok());
+    let hidden = refusal(ben.read_all("lands", Some("west")));
+    assert_eq!(hidden.reason, Reason::NotFound);
+    let hidden = refusal(ben.apply(set("ben", "Re")));
+    assert_eq!(hidden.reason, Reason::NotFound);
     let agent = Reader::new(send, Asked::by(Person::new(Asks::Agent)));
     let refused = refusal(agent.read_all("lands", Some("west")));
     assert_eq!(refused.reason, Reason::NotAllowed);
@@ -791,8 +802,8 @@ impl Objects for Shelves {
         Ok(())
     }
 
-    fn saving(&self) -> &Soon {
-        &self.1
+    fn saving(&self) -> Option<&Soon> {
+        Some(&self.1)
     }
 }
 
@@ -834,8 +845,8 @@ impl Objects for Things {
         Ok(())
     }
 
-    fn saving(&self) -> &Soon {
-        &self.1
+    fn saving(&self) -> Option<&Soon> {
+        Some(&self.1)
     }
 }
 
@@ -942,4 +953,132 @@ fn each_page_sees_the_changes_before_it() {
     assert_eq!(names(Vec::new()), ["bow", "cup"]);
     let stock = stock.lock().unwrap();
     assert!(!stock.shelves.contains_key("old") && stock.things["cup"].shelf == "new");
+}
+
+#[test]
+fn settings_that_do_not_go_with_other_files_are_refused_before_anything_is_written() {
+    let path = folder("panel-check").join("config.toml");
+    let settings = Arc::new(Current::<Zoo>::open(path.clone()).0);
+    let before = fs::read_to_string(&path).unwrap();
+    let check = |zoo: &Zoo| {
+        let mut problem = Problem::of("houses.toml", soulkit::message::Message::text("no room"));
+        problem.key = "most-animals.of-all".to_owned();
+        let is_wrong = zoo.most_animals > 50;
+        is_wrong.then_some(problem).into_iter().collect()
+    };
+    let pages = Panel::new("zoo")
+        .settings(Settings::new("settings", "Settings", &settings).check(check))
+        .pages();
+    let send = |function: &str, request: Data| Ok(pages.answer(function, &request));
+    let reader = Reader::new(send, Asked::by(Person::new(Asks::Console)));
+    let seen = reader.read_all("settings", None).unwrap().values;
+    let most = |number: u32| {
+        let version = seen["most-animals"].version.clone();
+        vec![Change::on("settings", None).set("most-animals", number, version)]
+    };
+    let refused = refusal(reader.check(most(60)));
+    assert_eq!(refused.places()[0].path.as_deref(), Some("most-animals"));
+    let refused = refusal(reader.apply(Apply::new("1", most(60))));
+    assert_eq!(refused.reason, Reason::Invalid);
+    assert_eq!(fs::read_to_string(&path).unwrap(), before);
+    let done = reader.apply(Apply::new("2", most(50)));
+    assert!(matches!(done, Ok(Outcome::Done { .. })), "{done:?}");
+    assert_eq!(settings.get().most_animals, 50);
+}
+
+#[test]
+fn a_button_of_an_object_begins_work_once_even_after_a_crash() {
+    // What the plugin keeps of its work: the numbers, and whether it is over.
+    let works = Arc::new(Mutex::new(BTreeMap::<String, bool>::new()));
+    let start = || {
+        let lands = Arc::new(Lands {
+            all: Mutex::new([("west".to_owned(), Land::default())].into()),
+            saving: Soon::new("lands", WAIT, || Ok::<_, String>(())),
+            is_kept: AtomicBool::new(false),
+        });
+        let blocks = || {
+            let deep = Block::field("deep", "Depth", Shape::whole(1, 9));
+            let clear = Block::button("clear", "Clear").with("blocks", vec![deep]);
+            vec![Block::section("work", "Work", [clear])]
+        };
+        let (begun, asked) = (Arc::clone(&works), Arc::clone(&works));
+        let table = Table::new("lands", "Lands", lands)
+            .object(|| 0, blocks)
+            .does("clear", move |press, who| {
+                if who.person.kind == Asks::Player {
+                    return Err(Refused::new(Reason::NotAllowed, "not you").into());
+                }
+                if !press.asked {
+                    return Err(No::Ask("All of the west?".to_owned()));
+                }
+                begun.lock().unwrap().insert(press.id.clone(), false);
+                Ok(Did::Begun)
+            });
+        Panel::new("zoo")
+            .table(table)
+            .works(move |plugin, order| {
+                assert_eq!(plugin, "trial");
+                let is_over = *asked.lock().unwrap().get(&order.id)?;
+                Some(if is_over {
+                    Progress::over(End::Done, None).text("It is empty.")
+                } else {
+                    Progress::going_on().text("it digs")
+                })
+            })
+            .pages()
+    };
+    let mut pages = start();
+    let send = |pages: &Pages, function: &str, press: &Press| {
+        let request = |function: &str, data: Data| Ok(pages.answer(function, &data));
+        let kind = if function == "player" {
+            Asks::Player
+        } else {
+            Asks::Console
+        };
+        Reader::new(request, Asked::by(Person::new(kind))).press(press.clone())
+    };
+    let press = |id: &str, asked: bool| {
+        let mut press = Press::new(id, "lands", "clear");
+        press.object = Some("west".to_owned());
+        press.values = [("deep".to_owned(), 3.into())].into();
+        press.asked = asked;
+        press
+    };
+    let asked = send(&pages, "", &press("1", false));
+    assert!(matches!(asked, Ok(Outcome::Ask(text)) if text == "All of the west?"));
+    let refused = refusal(send(&pages, "player", &press("2", true)));
+    assert_eq!(refused.reason, Reason::NotAllowed);
+    let mut wrong = press("3", true);
+    wrong.values.insert("deep".to_owned(), 10.into());
+    let refused = refusal(send(&pages, "", &wrong));
+    assert_eq!(refused.places()[0].path.as_deref(), Some("deep"));
+    wrong.object = Some("south".to_owned());
+    assert_eq!(refusal(send(&pages, "", &wrong)).reason, Reason::Invalid);
+    let mut gone = press("4", true);
+    gone.object = Some("south".to_owned());
+    assert_eq!(refusal(send(&pages, "", &gone)).reason, Reason::NotFound);
+    assert!(works.lock().unwrap().is_empty());
+
+    let begins = |pages: &Pages| {
+        let answer = send(pages, "", &press("5", true));
+        assert!(
+            matches!(&answer, Ok(Outcome::Order(id)) if id == "5"),
+            "{answer:?}"
+        );
+    };
+    begins(&pages);
+    // The answer has got lost, and the plugin remembers nothing but its work.
+    pages = start();
+    begins(&pages);
+    let far = |pages: &Pages| {
+        let request = |function: &str, data: Data| Ok(pages.answer(function, &data));
+        let reader = Reader::new(request, Asked::by(Person::new(Asks::Console)));
+        reader.order(Order::new("5")).unwrap()
+    };
+    assert_eq!(far(&pages).text.as_deref(), Some("it digs"));
+    works.lock().unwrap().insert("5".to_owned(), true);
+    let over = far(&pages);
+    assert_eq!(over.end, Some(End::Done));
+    let done = Outcome::done(Pressed::text("It is empty."), true).into_data();
+    assert_eq!(over.answer, Some(done));
 }

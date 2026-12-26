@@ -293,7 +293,12 @@ const fn flush(_folder: &Path) -> io::Result<()> {
 /// Puts a damaged file aside, so that a new one can take its place and nothing is lost. Answers
 /// where it is now. Files put aside earlier stay.
 pub fn put_aside(path: &Path) -> io::Result<PathBuf> {
-    let to = free(path, ".damaged")?;
+    aside(path, "damaged")
+}
+
+/// The same with another word behind the name.
+pub(crate) fn aside(path: &Path, word: &str) -> io::Result<PathBuf> {
+    let to = free(path, &format!(".{word}"))?;
     fs::rename(path, &to)?;
     Ok(to)
 }

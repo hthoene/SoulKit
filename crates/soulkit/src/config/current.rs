@@ -171,8 +171,18 @@ impl<S: Section> Current<S> {
     /// may be editing it just now. What is marked `restart` stays as it is, and a notice names what
     /// waits for the next start. Touches files.
     pub fn reload(&self) -> Vec<Problem> {
+        self.reload_with(|_| Vec::new())
+    }
+
+    /// The same for settings that hold only together with other files, such as those of single
+    /// worlds: `rest` gets the new ones as they will be in force and reads the others. What is wrong
+    /// there counts like something wrong here. It must not ask for these settings again.
+    pub fn reload_with(&self, rest: impl FnOnce(&S) -> Vec<Problem>) -> Vec<Problem> {
         let _file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
-        let (settings, mut problems) = read(&self.path, &self.name());
+        let (settings, mut problems): (S, _) = read(&self.path, &self.name());
+        let mut live = settings.clone();
+        live.hold(&self.get());
+        problems.extend(rest(&live));
         if problems.iter().all(Problem::is_notice) {
             self.set(settings);
             let waiting: Vec<_> = self.waiting().into_iter().map(|one| one.key).collect();
@@ -367,7 +377,7 @@ fn renewed<S: Section>(path: &Path, name: &str, text: String) -> (String, Vec<Pr
 }
 
 /// Puts the new text in the place of the old one, unless somebody has changed the file meanwhile.
-fn add(path: &Path, old: &str, new: &str) -> io::Result<()> {
+pub(super) fn add(path: &Path, old: &str, new: &str) -> io::Result<()> {
     // Otherwise a link would be replaced instead of the file it leads to.
     let path = fs::canonicalize(path)?;
     let mut file = NewFile::beside(&path)?;
@@ -441,7 +451,14 @@ pub fn change<S: Section>(path: &Path, from: &S, to: &S) -> io::Result<Vec<Strin
     change_text(path, old.as_deref(), from, to)
 }
 
-/// The same for a file with this text; if it has another one by now, that is an error.
+/// What [`change`] would make of a file with this text, and the keys that have no place in it.
+/// `None` if it is no TOML.
+pub fn changed_text<S: Section>(text: &str, from: &S, to: &S) -> Option<(String, Vec<String>)> {
+    let new = changed(text, &from.parts(""), &to.parts(""))?;
+    Some((new.text, new.left))
+}
+
+/// [`change`] for a file with this text; if it has another one by now, that is an error.
 pub(super) fn change_text<S: Section>(
     path: &Path,
     old: Option<&str>,

@@ -129,6 +129,11 @@ impl Requests {
         Ok(None)
     }
 
+    /// Somebody else knows about this one from now on.
+    pub(super) fn leave(&self, by: &str, id: &str) {
+        self.known().all.remove(&(by.to_owned(), id.to_owned()));
+    }
+
     /// Notes how it has ended, and gives the answer back.
     pub(super) fn end(&self, by: &str, id: &str, over: Over) -> Data {
         let answer = over.answer.clone();

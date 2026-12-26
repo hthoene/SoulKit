@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use soulshale_plugin::calls::Data;
 
-use super::block::{BUTTON, FIELD, SECTION, TABLE};
+use super::block::{BUTTON, EXPORT, FIELD, IMPORT, SECTION, TABLE};
 use super::{
     Block, Column, Kind, Limits, MOST_LEVELS, MOST_PATH, Mark, Most, Sequence, Shape, is_name,
 };
@@ -60,6 +60,9 @@ crate::record! {
         needs_to_see: Vec<String> = Vec::new(),
         /// Whoever does not fulfil all these words changes nothing on it.
         needs_to_change: Vec<String> = Vec::new(),
+        /// Of a page with objects: they are settings as well, such as limits for each group, so that
+        /// whoever saves all settings of a plugin has them, too.
+        settings: bool = false,
         /// What it was called before.
         was: Vec<String> = Vec::new(),
     }
@@ -80,6 +83,7 @@ impl PageInfo {
             mark: Mark::Power,
             needs_to_see: Vec::new(),
             needs_to_change: Vec::new(),
+            settings: false,
             was: Vec::new(),
         }
     }
@@ -126,6 +130,45 @@ impl Description {
 }
 
 crate::record! {
+    /// What a new object of a page begins with: its name.
+    #[non_exhaustive]
+    pub struct Making {
+        /// What the name is called, such as `World`.
+        title: Option<String>,
+        /// What it may be.
+        help: Option<String>,
+        /// A value of the objects whose proposals are the names there can be, by its path. It may be
+        /// one that cannot be changed.
+        options: Option<String>,
+    }
+}
+
+impl Making {
+    /// Says what the name may be.
+    pub fn new(help: impl Into<String>) -> Self {
+        Self {
+            title: None,
+            help: Some(help.into()),
+            options: None,
+        }
+    }
+
+    /// Calls the name something else than a name.
+    #[must_use]
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// Names come from the proposals for this value.
+    #[must_use]
+    pub fn options(mut self, path: impl Into<String>) -> Self {
+        self.options = Some(path.into());
+        self
+    }
+}
+
+crate::record! {
     /// The answer of `page`.
     #[non_exhaustive]
     pub struct PageText {
@@ -135,6 +178,8 @@ crate::record! {
         object: Option<Vec<Block>>,
         /// On a page with objects: what it means to remove one.
         removal: Option<String>,
+        /// On a page with objects: what somebody has to know who makes one.
+        making: Option<Making>,
         /// The page before without one of its values: its path, and why it is gone.
         gone: BTreeMap<String, String> = BTreeMap::new(),
     }
@@ -147,6 +192,7 @@ impl PageText {
             blocks,
             object: None,
             removal: None,
+            making: None,
             gone: BTreeMap::new(),
         }
     }
@@ -292,8 +338,19 @@ impl Seen {
                     verify_shape(&column.shape, 1).map_err(|w| w.within(&short(&column.path)))?;
                 }
             }
-            BUTTON if block.fields().get("title").is_none() => {
+            BUTTON | IMPORT | EXPORT if block.fields().get("title").is_none() => {
                 return Err(Wrong::new("a button has a title, which says what happens"));
+            }
+            IMPORT => {
+                let kinds: Vec<String> = block.get("kinds").unwrap_or_default();
+                if kinds.is_empty() || !kinds.iter().all(|kind| is_name(kind)) {
+                    let what = "it says which kinds of files it takes, such as csv";
+                    return Err(Wrong::new(what).within("kinds"));
+                }
+                if block.get::<u64>("most").is_none_or(|most| most == 0) {
+                    let what = "it says how many bytes a file has at most";
+                    return Err(Wrong::new(what).within("most"));
+                }
             }
             _ => {}
         }

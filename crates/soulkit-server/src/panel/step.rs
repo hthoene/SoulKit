@@ -136,6 +136,15 @@ impl<O: Fields + Clone + Send + Sync + 'static> Step<O> {
         (self.is_compared && (self.is_dry || self.ready.is_empty())).then_some(self.done)
     }
 
+    pub(super) fn shared(&self) -> &Shared {
+        &self.rules.shared
+    }
+
+    /// Whether it is only to be checked.
+    pub const fn is_dry(&self) -> bool {
+        self.is_dry
+    }
+
     /// Who wants it, for a plugin whose own rules say who may do what. It is another plugin that
     /// vouches for the person.
     pub const fn who(&self) -> &Asker {

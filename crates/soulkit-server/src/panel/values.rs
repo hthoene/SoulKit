@@ -3,13 +3,17 @@
 use std::collections::BTreeMap;
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher as _, Hasher as _};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
+use soulkit::files::Problem;
+use soulkit::message::Message;
+use soulkit::texts;
 use soulkit_api::panel::{At, Block, Choice, Options, Press, Pressed, Proposals, Stamped, Values};
 use soulkit_api::{By, Reason, Refused, Value, Version};
 use soulshale_plugin::calls::Data;
 
 use super::No;
+use super::files::{Buttons, Export, Import};
 use crate::api::{Changers, version};
 
 /// A longer value is only named with its length.
@@ -26,9 +30,43 @@ pub(super) struct Shared {
     /// Mixed into the versions of secrets. A checksum alone would let anybody guess at leisure.
     key: Arc<RandomState>,
     pub(super) changers: Changers<Spot>,
+    pub(super) plugin: Arc<OnceLock<Plugin>>,
+}
+
+type Words = Box<dyn Fn(&Message) -> String + Send + Sync>;
+
+/// What the plugin itself does and says, for all pages with settings.
+#[derive(Default)]
+pub(super) struct Plugin {
+    pub(super) then: Option<Box<dyn Fn() + Send + Sync>>,
+    pub(super) words: Option<Words>,
 }
 
 impl Shared {
+    /// Does what the plugin does after reading its settings again.
+    pub(super) fn then(&self) {
+        if let Some(then) = self.plugin.get().and_then(|plugin| plugin.then.as_ref()) {
+            then();
+        }
+    }
+
+    /// What is wrong with a setting, as text.
+    pub(super) fn text(&self, problem: &Problem) -> String {
+        match self.plugin.get().and_then(|plugin| plugin.words.as_ref()) {
+            Some(words) => words(&problem.what),
+            None => problem
+                .what
+                .render(&|key| texts::own(key).map(str::to_owned)),
+        }
+    }
+
+    /// Why the settings could not be written.
+    pub(super) fn unwritten(&self, problems: &[Problem]) -> Refused {
+        let texts: Vec<_> = problems.iter().map(|one| self.text(one)).collect();
+        let text = format!("the settings: {}", texts.join("; "));
+        Refused::new(Reason::NotSaved, text)
+    }
+
     /// The version of a value.
     pub(super) fn version(&self, value: Option<&Data>, is_secret: bool) -> Version {
         let Some(value) = value.filter(|_| is_secret) else {
@@ -156,6 +194,7 @@ pub(super) struct Extras {
     pub(super) blocks: Vec<Block>,
     pub(super) options: BTreeMap<String, Propose>,
     buttons: BTreeMap<String, (Block, Run)>,
+    pub(super) files: Buttons,
 }
 
 /// So many proposals come without a wish.
@@ -165,6 +204,14 @@ impl Extras {
     pub(super) fn button(&mut self, block: Block, run: Run) {
         self.blocks.push(block.clone());
         self.buttons.insert(block.id().to_owned(), (block, run));
+    }
+
+    pub(super) fn import(&mut self, import: Import) {
+        self.blocks.push(self.files.import(import));
+    }
+
+    pub(super) fn export(&mut self, export: Export) {
+        self.blocks.push(self.files.export(export));
     }
 
     pub(super) fn has_buttons(&self) -> bool {
@@ -193,21 +240,26 @@ impl Extras {
     pub(super) fn press(&self, press: &Press) -> Result<Pressed, No> {
         let button = self.buttons.get(&press.button);
         let (block, run) = button.ok_or_else(|| Refused::not_found("such button"))?;
-        let fields = block.blocks();
-        let mut wrongs = Wrongs::default();
-        for (path, value) in &press.values {
-            let field = fields.iter().find(|field| field.path() == Some(path));
-            let checked = match field {
-                Some(field) => field.check_own(value).map_err(|wrong| wrong.to_string()),
-                None => Err("the button does not ask for it".to_owned()),
-            };
-            if let Err(text) = checked {
-                wrongs.invalid(At::new(0).path(path).text(text));
-            }
-        }
-        wrongs.end()?;
+        typed(block, press)?;
         run(press)
     }
+}
+
+/// Whether what was typed fits the fields of a button.
+pub(super) fn typed(button: &Block, press: &Press) -> Result<(), Refused> {
+    let fields = button.blocks();
+    let mut wrongs = Wrongs::default();
+    for (path, value) in &press.values {
+        let field = fields.iter().find(|field| field.path() == Some(path));
+        let checked = match field {
+            Some(field) => field.check_own(value).map_err(|wrong| wrong.to_string()),
+            None => Err("the button does not ask for it".to_owned()),
+        };
+        if let Err(text) = checked {
+            wrongs.invalid(At::new(0).path(path).text(text));
+        }
+    }
+    wrongs.end()
 }
 
 /// `delay-seconds` as people read it.

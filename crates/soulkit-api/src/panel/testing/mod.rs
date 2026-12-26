@@ -21,13 +21,14 @@ use soulshale_plugin::calls::Data;
 use super::answer::refusal;
 use super::{
     Apply, Asked, Asks, Block, Change, Changed, Checked, Description, FUNCTIONS, Limits, Mark,
-    Order, Outcome, Owner, PageInfo, PageText, Person, Progress, Read, Reader, Stamped, Values,
-    Verb, verify, verify_page,
+    Order, Origin, Outcome, Owner, PageInfo, PageText, Person, Progress, Read, Reader, Stamped,
+    Values, Verb, verify, verify_page,
 };
 use crate::refused::{Fault, Reason, Refused};
 use crate::value::{Shown, Value};
 use crate::versions::Version;
 
+mod files;
 mod objects;
 mod one;
 mod samples;
@@ -322,6 +323,7 @@ impl<'a> Trial<'a> {
             .map_err(|why| format!("page: {why}"))?;
         let limits = Limits::default();
         verify_page(&text, &limits).map_err(|wrong| format!("page: {wrong}"))?;
+        self.files(description, &info.id, &text);
         if text.object.is_some() {
             let objects = Objects {
                 trial: self,
@@ -690,8 +692,12 @@ impl<'a> Trial<'a> {
     }
 }
 
-/// What a change replaces: the value of the file, if that is another one.
+/// What a change replaces: the value of the file, if that is another one. What comes from above is
+/// not there itself.
 fn stands(value: &Stamped) -> Option<&Data> {
+    if value.from == Some(Origin::Above) {
+        return None;
+    }
     value.stored.as_ref().or(value.value.as_ref())
 }
 
@@ -729,7 +735,8 @@ fn check_values(values: &BTreeMap<String, Stamped>, fields: &BTreeMap<String, Bl
             let checked = block.check(value);
             checked.map_err(|wrong| format!("{path} = {}: {wrong}", Shown(value)))?;
         }
-        if value.value.is_some() && value.version == Version::none() {
+        let is_above = value.from == Some(Origin::Above);
+        if value.value.is_some() && !is_above && value.version == Version::none() {
             return Err(format!("{path} is there, and its version is `none`"));
         }
     }

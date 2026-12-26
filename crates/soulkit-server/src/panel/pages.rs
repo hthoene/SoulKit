@@ -5,9 +5,9 @@ use std::fmt;
 use std::sync::{Arc, OnceLock};
 
 use soulkit_api::panel::{
-    Apply, Asked, Asks, At, Change, Changed, Check, Checked, Description, End, JUMP, Limits, List,
-    MOST_NAME, NAME, News, Options, Order, Outcome, PageAsk, Press, Read, VERSION, Verb, Would,
-    not_understood, offer, refused,
+    Apply, Asked, Asks, At, Change, Changed, Check, Checked, Description, End, FILES, JUMP, Limits,
+    List, MOST_NAME, NAME, News, Options, Order, Outcome, PageAsk, Press, Pressed, Progress, Read,
+    VERSION, Verb, Would, not_understood, offer, refused,
 };
 use soulkit_api::{Called, Event, Offer, Reason, Refused, Threading, Value, Watch};
 use soulshale_plugin::calls::{ApiHandle, Data, PluginKind};
@@ -15,9 +15,10 @@ use soulshale_plugin::scheduler::run_async;
 use soulshale_plugin::{Load, Owner, Result as SdkResult, error, info};
 
 use super::earlier::Earlier;
+use super::files::{Files, spawn};
 use super::requests::{Over, Requests};
 use super::values::{Shared, Wrongs};
-use super::{All, Applied, Asker, How, No, Page, Unsaved};
+use super::{All, Applied, Asker, Did, How, No, Page, Unsaved, Works};
 use crate::api::{Gate, Tell, version};
 use crate::soon::Pass;
 use crate::trouble;
@@ -32,6 +33,8 @@ struct Inner {
     pages: All,
     shared: Shared,
     requests: Requests,
+    works: Option<Works>,
+    files: Files,
     /// Empty without a server.
     tell: OnceLock<Tell<News>>,
 }
@@ -105,20 +108,35 @@ impl soulkit_api::panel::Owner for Pages {
     }
 
     fn has(&self, function: &str) -> bool {
-        let is_extra = matches!(function, "list" | "options" | "do");
-        !is_extra || self.0.pages.iter().any(|page| page.has(function))
+        let is_extra = matches!(function, "list" | "options" | "do" | "import" | "export");
+        !is_extra
+            || self.0.files.has(function)
+            || self.0.pages.iter().any(|page| page.has(function))
     }
 }
 
 impl Pages {
-    pub(super) fn new(id: String, shared: Shared, pages: Vec<Box<dyn Page>>) -> Self {
+    pub(super) fn new(
+        id: String,
+        shared: Shared,
+        pages: Vec<Box<dyn Page>>,
+        works: Option<Works>,
+        files: Files,
+    ) -> Self {
         Self(Arc::new(Inner {
             id,
             pages: pages.into(),
             shared,
             requests: Requests::default(),
+            works,
+            files,
             tell: OnceLock::new(),
         }))
+    }
+
+    #[cfg(test)]
+    pub(super) fn files(&self) -> &Files {
+        &self.0.files
     }
 
     /// Offers `<id>:panel` to the plugins the gate lets in. In `load`.
@@ -135,6 +153,7 @@ impl Pages {
             self.0.tell.get_or_init(|| tell);
         }
         let name = format!("{}:{NAME}", self.0.id);
+        self.0.files.clean();
         let functions = Offer::new(load, &name, VERSION)
             .watched(Door(gate.clone()))
             .in_background();
@@ -189,6 +208,14 @@ impl Pages {
         Ok(&**page)
     }
 
+    /// Whether a page can be looked at from here.
+    fn can_look(&self, page: &str, caller: &Caller) -> Result<(), Refused> {
+        if caller.is_on_tick && self.page(page)?.only_from_files() {
+            return Err(in_background());
+        }
+        Ok(())
+    }
+
     fn answered(&self, function: &str, request: &Data, caller: &Caller) -> Data {
         self.answer(function, request, caller)
             .unwrap_or_else(refused)
@@ -209,6 +236,7 @@ impl Pages {
             }
             "read" => {
                 let (asked, read): (_, Read) = Asked::read(request)?;
+                self.can_look(&read.page, caller)?;
                 let who = caller.asker(&asked);
                 let how = How {
                     is_on_tick: caller.is_on_tick,
@@ -218,6 +246,7 @@ impl Pages {
             }
             "list" => {
                 let (asked, list): (_, List) = Asked::read(request)?;
+                self.can_look(&list.page, caller)?;
                 let most = asked.limits.most().rows.min(Limits::new().most().rows);
                 self.page(&list.page)?
                     .list(list, most, &caller.asker(&asked))?
@@ -241,6 +270,7 @@ impl Pages {
             "order" => {
                 let (_, order): (_, Order) = Asked::read(request)?;
                 let progress = self.0.requests.progress(&caller.plugin, &order.id);
+                let progress = progress.or_else(|| self.work(&caller.plugin, &order));
                 let progress = progress.ok_or_else(|| Refused::not_found("such request"))?;
                 progress.into_data()
             }
@@ -249,9 +279,15 @@ impl Pages {
                 self.once(request, caller, apply)?
             }
             "do" => {
-                let press = |_: &Asked, press: Press, _: &str| Some(self.press(&press, caller));
+                let press = |asked: &Asked, press: Press, id: &str| match &press.file {
+                    Some(file) => self.press_file(&press, file, id, asked, caller),
+                    None => self.press(asked, &press, caller),
+                };
                 self.once(request, caller, press)?
             }
+            "import" | "export" if caller.is_on_tick => return Err(in_background()),
+            "import" => self.0.files.import(request, &caller.plugin, caller.kind)?,
+            "export" => self.0.files.export(request, &caller.plugin, caller.kind)?,
             _ => return Err(Refused::not_found(&format!("function {function}"))),
         })
     }
@@ -267,6 +303,12 @@ impl Pages {
         let mut description = Description::new(pages.collect());
         if self.0.pages.iter().any(|page| page.has("list")) {
             description.can.push(JUMP.to_owned());
+        }
+        if ["import", "export"]
+            .iter()
+            .any(|function| self.0.files.has(function))
+        {
+            description.can.push(FILES.to_owned());
         }
         description
     }
@@ -285,6 +327,12 @@ impl Pages {
         {
             return Ok(answer);
         }
+        // What goes on is known to the plugin alone, also after a crash.
+        if let Some(Data::Text(id)) = request.field("id")
+            && self.work(&caller.plugin, &Order::new(&**id)).is_some()
+        {
+            return Ok(Outcome::<Data>::Order(id.clone()).into_data());
+        }
         let (asked, wanted) = Asked::read::<Q>(request)?;
         let id = match request.field("id") {
             Some(Data::Text(id)) if (1..=MOST_NAME).contains(&id.chars().count()) => id,
@@ -298,7 +346,10 @@ impl Pages {
         }
         Ok(match run(&asked, wanted, id) {
             Some(over) => requests.end(&caller.plugin, id, over),
-            None => Outcome::<Data>::Order(id.clone()).into_data(),
+            // It may have ended by now.
+            None => requests
+                .answer(&caller.plugin, id)
+                .unwrap_or_else(|| Outcome::<Data>::Order(id.clone()).into_data()),
         })
     }
 
@@ -382,8 +433,7 @@ impl Pages {
     fn check(&self, changes: Vec<Change>, how: How<'_>) -> Result<Checked, Refused> {
         let is_file = |change: &Change| self.page(&change.page).is_ok_and(Page::touches_files);
         if how.is_on_tick && changes.iter().any(is_file) {
-            let text = "it would have to look into files: ask in the background";
-            return Err(Refused::new(Reason::Busy, text));
+            return Err(in_background());
         }
         let how = How {
             is_dry: true,
@@ -518,22 +568,120 @@ impl Pages {
         Ok(all.end())
     }
 
-    fn press(&self, press: &Press, caller: &Caller) -> Over {
-        let page = self.page(&press.page).map_err(No::from);
-        match page.and_then(|page| page.press(press)) {
-            Err(no) => over_of(no),
-            Ok((pressed, passes)) => {
-                if caller.gate.as_ref().is_some_and(Gate::logs_changes) {
-                    let (plugin, page, button) = (&caller.plugin, &press.page, &press.button);
-                    info!("the plugin {plugin} has pressed {button} on the page {page}");
-                }
-                let answer = Outcome::done(pressed, passes.is_empty()).into_data();
-                let mut over = Over::new(answer, End::Done);
-                over.passes = passes;
-                over
-            }
+    /// How far work is that goes on by itself.
+    fn work(&self, plugin: &str, order: &Order) -> Option<Progress> {
+        let mut progress = self.0.works.as_ref()?(plugin, order)?;
+        if let (Some(end), None) = (&progress.end, &progress.answer) {
+            let text = progress.text.clone().unwrap_or_default();
+            progress.answer = Some(match end {
+                End::Done => Outcome::done(Pressed::text(text), true).into_data(),
+                End::Unsaved => Outcome::done(Pressed::text(text), false).into_data(),
+                _ => refused(Refused::new(Reason::Other("failed".to_owned()), text)),
+            });
         }
+        Some(progress)
     }
+
+    /// `None`: it goes on.
+    fn press(&self, asked: &Asked, press: &Press, caller: &Caller) -> Option<Over> {
+        let who = caller.asker(asked);
+        let how = How {
+            is_agreed: press.asked,
+            is_on_tick: caller.is_on_tick,
+            ..How::new(&who)
+        };
+        let page = self.page(&press.page).map_err(No::from);
+        self.pressed(press, page.and_then(|page| page.press(press, how)), caller)
+    }
+
+    /// `None`: it goes on, and from here on the plugin says how far it is.
+    fn pressed(&self, press: &Press, did: Result<Did, No>, caller: &Caller) -> Option<Over> {
+        let did = match did {
+            Ok(did) => did,
+            Err(no) => return Some(over_of(no)),
+        };
+        if caller.gate.as_ref().is_some_and(Gate::logs_changes) {
+            let (plugin, page, button) = (&caller.plugin, &press.page, &press.button);
+            info!("the plugin {plugin} has pressed {button} on the page {page}");
+        }
+        let Did::Done(pressed) = did else {
+            self.0.requests.leave(&caller.plugin, &press.id);
+            return None;
+        };
+        let page = self.page(&press.page);
+        let passes: Vec<_> = page.into_iter().filter_map(Page::pending).collect();
+        let answer = Outcome::done(pressed, passes.is_empty()).into_data();
+        let mut over = Over::new(answer, End::Done);
+        over.passes = passes;
+        Some(over)
+    }
+
+    /// Does what a file would do, now that somebody has agreed. `None`: it goes on in the background.
+    fn press_file(
+        &self,
+        press: &Press,
+        file: &str,
+        id: &str,
+        asked: &Asked,
+        caller: &Caller,
+    ) -> Option<Over> {
+        if caller.is_on_tick {
+            return Some(over_of(in_background().into()));
+        }
+        let agreed = match self.0.files.agreed(&caller.plugin, press, file) {
+            Ok(agreed) => agreed,
+            Err(refused) => return Some(over_of(refused.into())),
+        };
+        let (this, press, id) = (self.clone(), press.clone(), id.to_owned());
+        let (caller, by) = (caller.clone(), caller.asker(asked).by());
+        let (ended, end) = std::sync::mpsc::channel();
+        let mut ending = Ending {
+            pages: self.clone(),
+            plugin: caller.plugin.clone(),
+            id,
+            over: None,
+        };
+        spawn(move || {
+            let pressed = agreed.run().map(Did::Done).map_err(No::from);
+            if pressed.is_ok() {
+                let mut news = News::new(&*press.page);
+                news.by = Some(by);
+                this.changed(news);
+            }
+            ending.over = this.pressed(&press, pressed, &caller);
+            drop(ending);
+            // Nobody may wait any more.
+            let _ = ended.send(());
+        });
+        // Most are done in a moment, and whoever waits for it would have to ask again.
+        let _ = end.recv_timeout(super::files::PATIENCE);
+        None
+    }
+}
+
+/// Notes in any case how a request has ended, also if the plugin stumbles in it.
+struct Ending {
+    pages: Pages,
+    plugin: String,
+    id: String,
+    over: Option<Over>,
+}
+
+impl Drop for Ending {
+    fn drop(&mut self) {
+        let stumbled = || {
+            let mut over = Over::new(Outcome::<Data>::Unclear.into_data(), End::Failed);
+            over.text = Some("the plugin has a mistake here".to_owned());
+            over
+        };
+        let over = self.over.take().unwrap_or_else(stumbled);
+        self.pages.0.requests.end(&self.plugin, &self.id, over);
+    }
+}
+
+pub(super) fn in_background() -> Refused {
+    let text = "it can take a while: ask in the background";
+    Refused::new(Reason::Busy, text)
 }
 
 fn count_of(most: usize) -> u32 {

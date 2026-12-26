@@ -10,6 +10,7 @@
 //! |---|---|
 //! | [`Description`], [`PageInfo`], [`PageText`], [`Block`], [`Shape`] | what there is |
 //! | [`Change`], [`Outcome`], [`Progress`], [`At`] | changing it |
+//! | [`Import`], [`Export`], [`Preview`] | files into the plugin and out of it |
 //! | [`Reader`] | the side that reads and changes: a panel, or a program for agents |
 //! | [`Owner`], [`offer`] | the side that has the values. `soulkit-server::panel` does nearly all of it |
 //! | `testing` | a panel that tries out an owner, with the feature `testing` |
@@ -39,6 +40,7 @@ use crate::refused::Refused;
 
 mod answer;
 mod block;
+mod file;
 mod page;
 mod reader;
 mod request;
@@ -53,7 +55,8 @@ pub use answer::{
     State, Values, Would,
 };
 pub use block::{Address, Block, Column, Noun, Sequence, When};
-pub use page::{Description, Holds, PageInfo, PageText, Verb, verify, verify_page};
+pub use file::{Export, Given, Import, Incoming, Outgoing, Piece, Preview, Taken, Whole};
+pub use page::{Description, Holds, Making, PageInfo, PageText, Verb, verify, verify_page};
 pub use reader::Reader;
 pub use request::{
     Apply, Asked, Asks, Change, Check, Limits, List, Most, Options, Order, PageAsk, Person, Press,
@@ -79,9 +82,16 @@ pub const MOST_PATH: usize = 256;
 /// The ability of an owner to pass over rows of a list, with [`List::skip`].
 pub const JUMP: &str = "jump-1";
 
+/// The ability to take files with [`IMPORT`] and to give some with [`EXPORT`].
+pub const FILES: &str = "file-1";
+
+/// How many bytes a part of a file has at most.
+pub const MOST_PIECE: usize = 64 << 10;
+
 /// What a request can have that not every owner understands: the function, the field, and the
 /// ability the owner has to name for it.
-pub(crate) const ABILITIES: [(&str, &str, &str); 1] = [("list", "skip", JUMP)];
+pub(crate) const ABILITIES: [(&str, &str, &str); 2] =
+    [("list", "skip", JUMP), ("do", "file", FILES)];
 
 /// Says which pages there are.
 pub const DESCRIBE: Function<(), Description> =
@@ -108,6 +118,15 @@ pub const ORDER: Function<Order, Progress> =
     Function::change("order", "What became of apply or do, by its number.");
 /// Presses a button. The answer is an [`Outcome`] with a [`Pressed`].
 pub const DO: Function<Press, ()> = Function::change("do", "Presses a button.");
+
+/// Takes a file piece by piece, and says what it would do.
+pub const IMPORT: Function<Import, Taken> = Function::change(
+    "import",
+    "Takes a file piece by piece, and says what it would do.",
+);
+/// Gives a file piece by piece.
+pub const EXPORT: Function<Export, Given> =
+    Function::restricted("export", "Gives a file piece by piece.");
 
 /// What the event `<plugin>:panel-changed` is called behind the `:`.
 pub const CHANGED: &str = "panel-changed";
@@ -231,7 +250,7 @@ pub trait Owner: Send + Sync {
 }
 
 /// Everything that is offered, with who may call it.
-pub(crate) const FUNCTIONS: [(&str, Access); 9] = [
+pub(crate) const FUNCTIONS: [(&str, Access); 11] = [
     (DESCRIBE.name(), DESCRIBE.access()),
     (PAGE.name(), PAGE.access()),
     (READ.name(), READ.access()),
@@ -241,6 +260,8 @@ pub(crate) const FUNCTIONS: [(&str, Access); 9] = [
     (APPLY.name(), APPLY.access()),
     (ORDER.name(), ORDER.access()),
     (DO.name(), DO.access()),
+    (IMPORT.name(), IMPORT.access()),
+    (EXPORT.name(), EXPORT.access()),
 ];
 
 /// Adds the functions of the interface to an offer named `<plugin>:panel` in version [`VERSION`].

@@ -8,13 +8,13 @@ use serde::{Deserialize, Serialize};
 use soulkit::config::{Api, Current, Named, Whole};
 use soulkit::files::Problem;
 use soulkit::pos::BlockPos;
-use soulkit::{record, settings};
+use soulkit::{message_settings, record, settings};
 use soulkit_api::By;
 use soulkit_api::panel::News;
 use soulkit_server::api::Extensions;
 use soulkit_server::panel::Pages;
 use soulkit_server::travel::Travel as Journeys;
-use soulkit_server::{PlayerData, PluginData, players};
+use soulkit_server::{PlayerData, PluginData, Texts, players};
 use warps_api::Kinds;
 
 use crate::api::KnownKinds;
@@ -27,6 +27,11 @@ settings! {
     }
 }
 
+message_settings! {
+    /// Messages to players.
+    pub struct Messages for "Warps" {}
+}
+
 settings! {
     /// Settings of Warps. `/warps reload` reads them again.
     pub struct Settings {
@@ -36,6 +41,7 @@ settings! {
         /// A section for each warp that differs from [defaults], such as [warps.home].
         /// `/editwarp home delay 3` writes one.
         warps: Named<Travel> => defaults,
+        messages: Messages,
         api: Api,
     }
 }
@@ -109,6 +115,8 @@ pub struct State {
     pub added: OnceLock<Extensions<Kinds>>,
     /// Hears of changes by commands. Empty without a server.
     pub pages: OnceLock<Pages>,
+    /// Shows messages as the settings say. Empty without a server.
+    pub texts: OnceLock<Arc<Texts>>,
 }
 
 impl State {
@@ -123,6 +131,7 @@ impl State {
             kinds: Arc::default(),
             added: OnceLock::new(),
             pages: OnceLock::new(),
+            texts: OnceLock::new(),
         };
         (state, problems)
     }
@@ -134,8 +143,18 @@ impl State {
         self.tell(news, by);
     }
 
-    /// Tells a panel that the settings may be others.
+    /// Takes over what the settings say about messages.
+    pub fn use_messages(&self) {
+        if let Some(texts) = self.texts.get() {
+            let settings = self.settings.get();
+            texts.use_name(&settings.messages.prefix);
+            texts.use_default_language(&settings.messages.default_language);
+        }
+    }
+
+    /// Uses settings that may be others now, and tells a panel.
     pub fn settings_changed(&self, by: By) {
+        self.use_messages();
         self.tell(News::new("settings"), by);
     }
 

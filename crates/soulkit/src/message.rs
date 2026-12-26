@@ -13,6 +13,11 @@
 //!   It is gold, and a click puts it into the chat field if it begins with a slash. The console
 //!   shows no backticks.
 //!
+//! A text that counts something has a key for each [form](crate::language::Form), `zoo.fed_one` and
+//! `zoo.fed_other`; code names it `fed` and gives the number with [`Message::count`]. Numbers of
+//! [`count`](Message::count) and [`decimal`](Message::decimal) look as the player's language
+//! writes them. Ids, coordinates and what can be typed again are plain arguments: `.arg(1204)`.
+//!
 //! ```
 //! use soulkit::message::{Message, Tone};
 //!
@@ -22,7 +27,9 @@
 //! ```
 
 use std::borrow::Cow;
+use std::time::Duration;
 
+use crate::language::{Form, Language};
 use crate::marks;
 
 /// A text of the language files with what stands for its `%s`, for errors of crates that show
@@ -63,6 +70,12 @@ pub enum Content {
     Key(Cow<'static, str>, Vec<Message>),
     /// Several messages in a row.
     Parts(Vec<Message>),
+    /// How many there are of something, see [`Message::count`].
+    Count(u64),
+    /// Another number, as Rust writes it, see [`Message::decimal`].
+    Decimal(String),
+    /// The id of a block or an item, see [`Message::item`].
+    Item(String),
 }
 
 /// What kind of message it is, or a part of one. The plugin's
@@ -149,6 +162,78 @@ impl Message {
         Self::of(Content::Colored(text.into()))
     }
 
+    /// How many there are of something, as the player's language writes it: `1,204` or `1.204`. A
+    /// text takes the form of the first count among its arguments, so a sentence with two of them
+    /// gets the second one in a text of its own, as an argument. Less than none is none.
+    ///
+    /// ```
+    /// use soulkit::message::Message;
+    ///
+    /// let english = |key: &str| match key {
+    ///     "fed_one" => Some("Fed %s animal.".to_owned()),
+    ///     "fed_other" => Some("Fed %s animals.".to_owned()),
+    ///     _ => None,
+    /// };
+    /// let fed = |count: usize| Message::new("fed").arg(Message::count(count)).render(&english);
+    /// assert_eq!([fed(1), fed(1204)], ["Fed 1 animal.", "Fed 1,204 animals."]);
+    /// ```
+    pub fn count(number: impl TryInto<u64>) -> Self {
+        Self::of(Content::Count(number.try_into().unwrap_or(0)))
+    }
+
+    /// A number with this many digits behind the point, as the player's language writes it. A text
+    /// does not take its form from it.
+    pub fn decimal(number: f64, digits: usize) -> Self {
+        Self::of(Content::Decimal(format!("{number:.digits$}")))
+    }
+
+    /// A length of time in its two largest units, `3 d 4 h`. Their signs look the same in every
+    /// sentence, which words such as "days" do not in many languages.
+    pub fn span(length: Duration) -> Self {
+        let seconds = length.as_secs();
+        let units = [
+            (seconds / 31_536_000, "common.span.years"),
+            (seconds / 86_400 % 365, "common.span.days"),
+            (seconds / 3600 % 24, "common.span.hours"),
+            (seconds / 60 % 60, "common.span.minutes"),
+            (seconds % 60, "common.span.seconds"),
+        ];
+        let largest = units.iter().position(|(number, _)| *number > 0);
+        let shown = units.iter().skip(largest.unwrap_or(4)).take(2).enumerate();
+        let shown = shown.filter(|(at, (number, _))| *at == 0 || *number > 0);
+        let mut parts = Vec::new();
+        for (at, &(number, key)) in shown {
+            if at > 0 {
+                parts.push(Self::text(" "));
+            }
+            parts.push(Self::new(key).arg(number));
+        }
+        Self::join(parts)
+    }
+
+    /// How long something is past, `3 d 4 h ago`.
+    pub fn ago(length: Duration) -> Self {
+        Self::new("common.ago").arg(Self::span(length))
+    }
+
+    /// The name of a block or an item, in the language of whoever reads it: the game translates
+    /// it. The console shows `oak log` for `minecraft:oak_log`. Where a player has to type an id,
+    /// use the id.
+    pub fn item(id: impl Into<String>) -> Self {
+        Self::of(Content::Item(id.into()))
+    }
+
+    /// The number a text takes its form from.
+    pub fn counted(&self) -> Option<u64> {
+        let Content::Key(_, args) = &self.content else {
+            return None;
+        };
+        args.iter().find_map(|arg| match arg.content {
+            Content::Count(number) => Some(number),
+            _ => None,
+        })
+    }
+
     /// Several messages in a row.
     pub fn join(parts: impl IntoIterator<Item = Message>) -> Self {
         Self::of(Content::Parts(parts.into_iter().collect()))
@@ -213,7 +298,7 @@ impl Message {
     pub fn arg(mut self, arg: impl Into<Message>) -> Self {
         match &mut self.content {
             Content::Key(_, args) | Content::Parts(args) => args.push(arg.into()),
-            Content::Text(_) | Content::Markup(_) | Content::Colored(_) => {}
+            _ => {}
         }
         self
     }
@@ -253,8 +338,8 @@ impl Message {
         own.or_else(|| Some(Cow::Owned(self.click.as_ref()?.explain())))
     }
 
-    /// The message without colours, for the console. `pattern` gives the text of a key; a key
-    /// without one stands for itself, and so does markup.
+    /// The message in English and without colours, for the console. `pattern` gives the text of a
+    /// key; a key without one stands for itself, and so does markup.
     pub fn render(&self, pattern: &dyn Fn(&str) -> Option<String>) -> String {
         let mut out = String::new();
         self.write(pattern, &mut out);
@@ -266,8 +351,14 @@ impl Message {
             Content::Text(text) | Content::Markup(text) | Content::Colored(text) => {
                 out.push_str(text);
             }
+            Content::Count(number) => out.push_str(&Language::ENGLISH.whole(*number)),
+            Content::Decimal(number) => out.push_str(&Language::ENGLISH.decimal(number)),
+            Content::Item(id) => {
+                let name = id.split_once(':').map_or(&**id, |(_, name)| name);
+                out.push_str(&name.replace('_', " "));
+            }
             Content::Parts(parts) => parts.iter().for_each(|part| part.write(pattern, out)),
-            Content::Key(key, args) => match pattern(key) {
+            Content::Key(key, args) => match pattern(key).or_else(|| self.in_form(key, pattern)) {
                 Some(text) => fill(&marks::without(&text), out, &mut |index, out| {
                     if let Some(arg) = args.get(index) {
                         arg.write(pattern, out);
@@ -276,6 +367,13 @@ impl Message {
                 None => out.push_str(key),
             },
         }
+    }
+
+    /// The English pattern of a text that counts.
+    fn in_form(&self, key: &str, pattern: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+        let form = self.counted().map(|count| Language::ENGLISH.form(count));
+        let mut forms = form.into_iter().chain([Form::Other]);
+        forms.find_map(|form| pattern(&format!("{key}{}", form.suffix())))
     }
 }
 
@@ -376,6 +474,32 @@ mod tests {
         assert_eq!(click("all"), None);
         let dotted = Message::dotted(["a".into(), "b".into()]);
         assert_eq!(dotted.render(&pattern), "a · b");
+    }
+
+    #[test]
+    fn lengths_of_time_have_their_two_largest_units() {
+        let own = |key: &str| crate::texts::own(key).map(str::to_owned);
+        let shown = |seconds| Message::span(Duration::from_secs(seconds)).render(&own);
+        let day = 86_400;
+        assert_eq!([0, 59, 60].map(shown), ["0 s", "59 s", "1 min"]);
+        assert_eq!(shown(3 * day + 4 * 3600 + 59), "3 d 4 h");
+        // The unit below the largest one, or none.
+        assert_eq!([3605, 5400].map(shown), ["1 h", "1 h 30 min"]);
+        assert_eq!(shown(400 * day), "1 y 35 d");
+        let ago = Message::ago(Duration::from_secs(90)).render(&own);
+        assert_eq!(ago, "1 min 30 s ago");
+    }
+
+    #[test]
+    fn numbers_and_names_in_english() {
+        let nothing = |_: &str| None;
+        let shown = |message: Message| message.render(&nothing);
+        assert_eq!(shown(Message::decimal(1204.25, 1)), "1,204.2");
+        assert_eq!(shown(Message::count(-3)), "0");
+        assert_eq!(shown(Message::item("minecraft:oak_log")), "oak log");
+        // A plain argument is no count, and the text takes its general form.
+        let forms = |key: &str| (key == "fed_other").then(|| "Fed %s.".to_owned());
+        assert_eq!(Message::new("fed").arg(1204).render(&forms), "Fed 1204.");
     }
 
     #[test]

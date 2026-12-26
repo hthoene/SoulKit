@@ -236,13 +236,14 @@ impl Till {
 
     /// A price as players read it: `5 emerald`, or as the plugin with the money writes it.
     pub fn shown(&self, price: &Price) -> Message {
-        Message::text(match price {
-            Price::Items { item, count } => {
-                let name = item.strip_prefix("minecraft:").unwrap_or(item);
-                format!("{count} {}", name.replace('_', " "))
-            }
-            Price::Money(amount) => shown(*amount),
-        })
+        match price {
+            Price::Items { item, count } => Message::join([
+                Message::count(*count),
+                Message::text(" "),
+                Message::item(item.as_str()),
+            ]),
+            Price::Money(amount) => Message::text(shown(*amount)),
+        }
     }
 
     /// Takes a price from a player, for something that will be in their own data, and goes on with

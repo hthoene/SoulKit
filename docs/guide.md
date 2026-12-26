@@ -200,10 +200,12 @@ All plugins with SoulKit look alike in the chat: your plugin's name in gold in f
 | `Ok(Message::new("roll.done").arg(4).into())` | an answer; what you put in with `arg` is white |
 | `Err(Message::new("roll.wait").arg(5).into())` | a refusal: the first sentence red, what comes after it grey |
 | `` Type `/roll` to try again. `` in the language file | the command in gold; a click writes it into the chat field |
+| `.arg(Message::count(3))`, with the texts `roll.left_one` and `roll.left_other` | `1 roll left`, `3 rolls left`; from 1,000 on with separators |
+| `.arg(Message::span(time))`, `Message::ago(time)`, `Message::item("stone")` | `3 d 4 h`, `3 d 4 h ago`, the name of the item in the player's language |
 
 Write short sentences, without colours, frames and capitals. Say why something does not work first, and then what helps. All rules: [chat design](chat-design.md).
 
-An operator can change every text in `plugins/dice/lang/en_us.json`. Another language is a further file in your `lang` folder, such as `de.json`; each player sees their own.
+An operator can change every text in `plugins/dice/lang/en_us.json`. Another language is a further file in your `lang` folder, such as `de.json`; each player sees their own, and English where a text is missing. `testing::check_languages("lang")` in a test finds mistakes in it. A language can need more endings than `_one` and `_other`; the check names them.
 
 ## 7. Tests
 

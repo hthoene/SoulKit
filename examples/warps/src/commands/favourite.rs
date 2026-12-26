@@ -28,7 +28,7 @@ pub const COMMAND: Command = Command::new(&["favourite"], "warps.set", |given, c
                 let changed = state.travellers.change_any(player.id, change);
                 changed.map_err(|e| Message::new("favourite.failed").arg(e.to_string()))?;
             }
-            let count = players.known.len();
+            let count = Message::count(players.known.len());
             Ok(Message::new("favourite.done").arg(count).arg(name).into())
         })
     }))

@@ -7,6 +7,7 @@ use toml::de::DeValue;
 
 use super::reader::Reader;
 use super::shape::Shape;
+use crate::language;
 use crate::message::Message;
 use crate::palette::{Color, NotColor, Style};
 
@@ -252,6 +253,27 @@ impl Rule for MiniText {
 
     fn shape(&self) -> Shape {
         Shape::markup("minimessage")
+    }
+}
+
+/// The name of a language as its file has it: `en_us`, `de`.
+#[derive(Clone, Copy, Debug)]
+pub struct LanguageName;
+
+impl Rule for LanguageName {
+    type Value = String;
+
+    fn read(&self, value: &Value<'_>) -> Result<String, Message> {
+        let name = value.as_str().and_then(language::name);
+        name.ok_or_else(|| Message::new("common.config.not-language"))
+    }
+
+    fn write(&self, value: &String) -> String {
+        quoted(value)
+    }
+
+    fn shape(&self) -> Shape {
+        Shape::Checked
     }
 }
 
@@ -513,7 +535,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(rules, 15);
+        assert_eq!(rules, 16);
     }
 
     #[test]

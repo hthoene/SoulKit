@@ -55,8 +55,8 @@ mod tests {
     use std::sync::Arc;
 
     use soulkit::testing::{
-        English, Reference, Somebody, agree, check_commands, check_random_lines, check_settings,
-        complete_line, folder, type_line,
+        English, Reference, Somebody, agree, check_commands, check_languages, check_random_lines,
+        check_settings, complete_line, folder, type_line,
     };
 
     use super::*;
@@ -82,7 +82,7 @@ mod tests {
         assert_eq!(anna.own.places().0["home"].at, [10.5, 64.0, -4.5]);
         assert_eq!(complete_line(ALL, "/warp h", &anna), ["/warp home"]);
         assert!(typed("/warp home").effect.is_some());
-        assert_eq!(typed("/warps").lines[1], "Warps: home");
+        assert_eq!(typed("/warps").lines[1], "1 warp: home");
         assert_eq!(typed("/delwarp home").lines[0], "Delete the warp home?");
         assert_eq!(typed("/editwarp confirm").lines, ["The warp home is gone."]);
         let answer = type_line(ALL, "/warp home", &anna, &english).lines;
@@ -118,7 +118,7 @@ mod tests {
         typed("/setwarp home");
         assert_eq!(
             typed("/editwarp home set delay 3"),
-            ["Travelling to home takes 3 seconds now."]
+            ["Travelling to home takes 3 s now."]
         );
         let settings = std::fs::read_to_string(folder.join("config.toml")).unwrap();
         assert!(settings.contains("[warps.home]\n"), "{settings}");
@@ -206,6 +206,7 @@ mod tests {
         check_commands(ALL, &anna, &english(), source);
         check_random_lines(ALL, &anna, &["home", "reload", "Cleo"]);
         check_settings::<Settings>();
+        check_languages(concat!(env!("CARGO_MANIFEST_DIR"), "/lang"));
     }
 
     #[test]

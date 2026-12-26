@@ -14,6 +14,16 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **A guide for new plugins:** [docs/guide.md](docs/guide.md) goes from an empty folder to a published plugin, with a cooldown as a recipe. `examples/start` is the template it begins with, for `soulshale-wasm new --template`, and `examples/dice` the plugin it ends with.
 - `examples/warps` takes players to a warp with `Travel`: the chunks are loaded first, and somebody who has to wait has to stand still.
 - `testing::check_commands` allows `_` in permissions, as ids of plugins do.
+- **Languages:** players read numbers, plural forms and names of items as their language has them. [Section 5.1 of the design](docs/architecture.md#51-languages) says how.
+  - `Message::count` gives a text the form its language has for the number, from the keys `…_one`, `…_other` and so on, and writes `1,204` or `1.204`. `Message::decimal` does the latter for other numbers. New module `soulkit::language` with the rules.
+  - `Message::span` shows a length of time, `3 d 4 h`, `Message::ago` how long something is past, and `Message::item` the name of a block or an item.
+  - `Texts::rendered` gives a finished text for names and descriptions of items, which the server does not translate.
+  - `lang/<language>.json` of a package has the same colours and commands to click as English. Until now only the texts an operator had changed did.
+  - `testing::check_languages` checks all translations of a plugin.
+  - Texts of an operator go on counting when a text gets forms. Those that cannot be filled in are named, and the original holds.
+  - `Till::shown` names items in the player's language.
+- **New setting `default-language` in `message_settings!`:** what players read whose own language has no texts. A plugin hands it to `Texts::use_default_language` where it calls `Texts::use_name`, and its reference has to be written again. A plugin that does without `Kit` calls `Texts::load`, for which its `Texts` are in an `Arc`.
+- An operator's text that was in use and then taken back no longer leaves its colours behind.
 - New module `soulkit_server::normal`: `Normal` sets the game mode a player has normally and whether they can fly, for a plugin that says so for whole worlds. Where a region or plot of another plugin has set its own, that stays, and the player gets the normal one on leaving. Whoever loses their flight in the air lands softly.
 - `Word::FlightBase` tells plugins with places whether a player flies normally, as `Word::ModeBase` does for the game mode. Plugins built with an earlier version do not know it: they give back what the player had when they came.
 - `GameMode` has moved from `soulkit-protect` to `soulkit::game_mode`, with its number and whether everybody flies in it. The old name stays.

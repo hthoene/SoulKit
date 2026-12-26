@@ -13,6 +13,7 @@
 //! ```
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use crate::message::fill;
@@ -112,6 +113,27 @@ pub fn has_typed_arguments(pattern: &str) -> bool {
         && pieces(pattern).any(|piece| matches!(piece, Piece::Typed(typed) if has_some(typed)))
 }
 
+/// Which arguments a pattern takes, the first one as 0. `None` if a `%` in it stands for nothing:
+/// then Minecraft shows the pattern as it is written.
+pub fn arguments(pattern: &str) -> Option<BTreeSet<usize>> {
+    let mut found = BTreeSet::new();
+    let (mut rest, mut next) = (pattern, 0);
+    while let Some((_, after)) = rest.split_once('%') {
+        rest = if let Some(tail) = after.strip_prefix('%') {
+            tail
+        } else if let Some(tail) = after.strip_prefix('s') {
+            found.insert(next);
+            next += 1;
+            tail
+        } else {
+            let (number, tail) = after.split_once("$s")?;
+            found.insert(number.parse::<usize>().ok()?.checked_sub(1)?);
+            tail
+        };
+    }
+    Some(found)
+}
+
 /// The pattern with a number for each argument.
 pub fn numbered(pattern: &str) -> String {
     let mut out = String::with_capacity(pattern.len());
@@ -138,6 +160,14 @@ mod tests {
             ("At most 5%% of %2$s.", " `%1$s` is 100%%.")
         );
         assert!(reason("这里没有。请输入").is_some());
+    }
+
+    #[test]
+    fn a_pattern_says_which_arguments_it_takes() {
+        assert_eq!(arguments("%s of %3$s, 5 %%"), Some(BTreeSet::from([0, 2])));
+        for wrong in ["100 % of %s", "%", "%0$s", "%d"] {
+            assert_eq!(arguments(wrong), None, "{wrong}");
+        }
     }
 
     #[test]

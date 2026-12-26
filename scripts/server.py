@@ -380,7 +380,7 @@ def test_player(server, bot, build):
         say("/setwarp home", "home is a warp now")
         say("!tab /warp h", "suggestions .*home")
         say("!tab /editwarp home s", "suggestions .*set")
-        say("/editwarp home set delay 1", "to home takes 1 seconds now")
+        say("/editwarp home set delay 1", "to home takes 1 s now")
         say("/setwarp away", "away is a warp now")
         say("/delwarp away", "Delete the warp away")
         say("/editwarp confirm", "The warp away is gone")

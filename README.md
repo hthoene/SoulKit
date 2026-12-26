@@ -133,7 +133,7 @@ You describe each command and each setting once. The rest follows from that:
 
 - **Commands:** reading what was typed, mistakes with their place, suggestions, help and registration at the server.
 - **Settings:** a `config.toml` with explanations, checked, and carried over when defaults change.
-- **Messages:** one look for all plugins, and texts an operator can change or translate.
+- **Messages:** one look for all plugins, in the language of each player, with the right plural form and numbers as usual there. An operator can change or translate every text.
 - **Files and data per player** that survive a crash.
 - **Functions for other plugins,** and for AI agents, as types both sides share.
 - **Protection of places,** for plugins that need it.

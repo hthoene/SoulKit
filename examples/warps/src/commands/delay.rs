@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use soulkit::arguments;
 use soulkit::command::kind::Whole;
@@ -30,7 +31,8 @@ pub const COMMAND: Command = Command::new(&["delay", "set delay"], "warps.set", 
         });
         if problems.is_empty() {
             state.settings_changed(by);
-            return Ok(Message::new("delay.done").arg(name).arg(seconds).into());
+            let delay = Message::span(Duration::from_secs(seconds.into()));
+            return Ok(Message::new("delay.done").arg(name).arg(delay).into());
         }
         let problems: Vec<_> = problems.iter().map(Problem::message).collect();
         Ok(problems.into())

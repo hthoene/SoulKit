@@ -6,29 +6,39 @@
 //!
 //! The look is the same in all plugins: the name in front of an answer, further lines indented,
 //! colours by [`Tone`]. A plugin does nothing for it.
+//!
+//! What the server cannot know is how a language counts, so that is done here: [`Message::count`]
+//! gets the form and the look of the language its text is shown in. For this the texts know what
+//! each player reads. A client says so when its player joins; after the plugin has been loaded
+//! again with players in the game, their numbers and forms are English ones until their client
+//! says it once more.
 
 use std::borrow::Cow;
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
-use std::collections::btree_map::Entry;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
+use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 use soulkit::command::Sender;
 use soulkit::files::Problem;
+use soulkit::language::Language;
 use soulkit::message::{Click, Content, Message, Tone};
 use soulkit::palette::{Palette, Style};
 use soulkit::texts::{self, Overrides};
-use soulshale_plugin::{Player, Result, Text, Uuid, info, services, translations, warn};
+use soulshale_plugin::event::{PlayerClientOptions, PlayerLeave};
+use soulshale_plugin::{
+    BlockState, Key, Load, Mode, Player, Result, Text, Uuid, block_type, info, item_type, services,
+    translations, warn,
+};
 
-use crate::fillers::{self, Filler, Fillers, Taken};
+use crate::fillers::{self, Files, Filler, Fillers, Patterns, Taken};
+use crate::locales::{ENGLISH, Spoken};
+use crate::rendered;
 use crate::repeats::Repeats;
 use crate::trouble;
-
-/// The language of the console and of players whose language has no texts.
-const LOCALE: &str = "en_us";
 
 /// What stands before each line of an answer but the first one.
 const INDENT: &str = "  ";
@@ -59,9 +69,7 @@ pub struct Texts {
     /// What players were told last.
     repeats: Repeats,
     renamed: OnceLock<Renamed>,
-    /// The texts of the package that an admin has changed, by language and key.
-    originals: Mutex<BTreeMap<(String, String), String>>,
-    /// The placeholders of other plugins in those texts.
+    /// What the server gets in place of the texts of the package, and who reads which language.
     fillers: Fillers,
 }
 
@@ -75,9 +83,36 @@ impl Texts {
             name: RwLock::new(None),
             repeats: Repeats::new(),
             renamed: OnceLock::new(),
-            originals: Mutex::new(BTreeMap::new()),
             fillers: Fillers::new(),
         }
+    }
+
+    /// Learns from now on which language each player reads. Belongs into `load`;
+    /// [`Kit::load`](crate::Kit::load) does it.
+    pub fn load<P: Send + 'static, M: Mode<P>>(
+        self: &Arc<Self>,
+        load: &mut Load<P, M>,
+    ) -> Result<()> {
+        let texts = Arc::clone(self);
+        load.on::<PlayerClientOptions>()
+            .handle(move |_, _, event| {
+                texts
+                    .fillers
+                    .arrive(event.player(), event.locale(), &texts.files());
+                Ok(())
+            })?;
+        let texts = Arc::clone(self);
+        load.on::<PlayerLeave>().handle(move |_, _, event| {
+            texts.fillers.leave(event.player());
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    /// Sets what players read whose own language has no texts, as its file is called, `de`; at any
+    /// time, `en_us` until then. The console stays English.
+    pub fn use_default_language(&self, language: &str) {
+        self.fillers.use_default(language, &self.files());
     }
 
     /// Sets how [`Message::markup`] is read, at any time; [`Markup::Mini`] until then.
@@ -118,21 +153,40 @@ impl Texts {
         Text::json(self.shown(message, player).to_string())
     }
 
+    /// The message with its words in place of keys, in the language of the player, for the names
+    /// and descriptions of items: the server leaves those as they are. Not slanted, as clients show
+    /// them otherwise. The words stay as they are if the player changes the language.
+    pub fn rendered(&self, message: &Message, player: Uuid) -> Text {
+        let mut component = self.shown(message, Some(player));
+        let (files, locale) = (self.files(), self.fillers.locale(player));
+        rendered::finish(&mut component, &|key| files.pattern(key, &locale));
+        if let Value::Object(fields) = &mut component {
+            fields.entry("italic").or_insert_with(|| false.into());
+        }
+        Text::json(component.to_string())
+    }
+
     fn shown(&self, message: &Message, player: Option<Uuid>) -> Value {
         let palette = *self.palette.read().unwrap_or_else(PoisonError::into_inner);
-        self.whole(message, player, &palette.unwrap_or_default())
+        let reader = Reader {
+            player,
+            palette: palette.unwrap_or_default(),
+            spoken: OnceCell::new(),
+        };
+        self.whole(message, &reader)
     }
 
     /// A message with nothing around it.
-    fn whole(&self, message: &Message, player: Option<Uuid>, palette: &Palette) -> Value {
+    fn whole(&self, message: &Message, reader: &Reader) -> Value {
         // An admin's own markup alone decides how it looks.
         let is_text = message.tone == Tone::Plain && !matches!(message.content, Content::Markup(_));
-        let text = palette.style(Tone::Plain);
+        let text = reader.palette.style(Tone::Plain);
         let around = Around {
             tone: Tone::Plain,
             is_bold: is_text && text.is_bold,
+            text: None,
         };
-        let mut component = self.component(message, message.tone, player, palette, around);
+        let mut component = self.component(message, message.tone, reader, around);
         if is_text {
             paint(&mut component, text, false);
         }
@@ -144,13 +198,12 @@ impl Texts {
         &self,
         message: &Message,
         tone: Tone,
-        player: Option<Uuid>,
-        palette: &Palette,
-        around: Around,
+        reader: &Reader,
+        around: Around<'_>,
     ) -> Value {
         let style = match tone {
             Tone::Plain => Style::NONE,
-            tone => palette.style(tone),
+            tone => reader.palette.style(tone),
         };
         let inside = Around {
             tone: if tone == Tone::Plain {
@@ -163,16 +216,26 @@ impl Texts {
             } else {
                 style.is_bold
             },
+            text: around.text,
         };
         let mut component = match &message.content {
             Content::Text(text) => json!({ "text": text }),
-            Content::Markup(text) => self.markup(text, player),
+            Content::Markup(text) => self.markup(text, reader.player),
             Content::Colored(text) => colored(&parsed(&Text::mini(text))),
-            Content::Key(key, args) => self.translated(key, args, player, palette, inside),
+            Content::Key(key, args) => {
+                self.translated(key, args, message.counted(), reader, inside)
+            }
+            Content::Count(number) => {
+                json!({ "text": self.language(around, reader).whole(*number) })
+            }
+            Content::Decimal(number) => {
+                json!({ "text": self.language(around, reader).decimal(number) })
+            }
+            Content::Item(id) => item(id, message),
             Content::Parts(parts) if parts.is_empty() => json!({ "text": "" }),
             Content::Parts(parts) => {
                 let parts = parts.iter();
-                let parts = parts.map(|p| self.component(p, p.tone, player, palette, inside));
+                let parts = parts.map(|p| self.component(p, p.tone, reader, inside));
                 json!({ "text": "", "extra": parts.collect::<Vec<_>>() })
             }
             // Without a text rather than without an answer.
@@ -189,11 +252,27 @@ impl Texts {
             fields.extend(event(click));
         }
         if let Some(explanation) = message.explanation() {
-            let shown = self.whole(&explanation, player, palette);
+            let shown = self.whole(&explanation, reader);
             let hover = json!({ "action": "show_text", "value": shown });
             fields.insert("hover_event".to_owned(), hover);
         }
         component
+    }
+
+    /// How numbers are written in this place: as in the text they stand in.
+    fn language(&self, around: Around<'_>, reader: &Reader) -> Language {
+        let spoken = self.spoken(reader);
+        around.text.map_or_else(
+            || spoken.map_or(Language::ENGLISH, |spoken| spoken.language),
+            |text| text.language(spoken),
+        )
+    }
+
+    /// The language of the reader, asked for once and only if something counts.
+    fn spoken(&self, reader: &Reader) -> Option<Spoken> {
+        *reader
+            .spoken
+            .get_or_init(|| self.fillers.spoken(reader.player?))
     }
 
     /// A text of the language files. Of a mistake with several sentences only the first one is
@@ -202,24 +281,34 @@ impl Texts {
         &self,
         key: &str,
         args: &[Message],
-        player: Option<Uuid>,
-        palette: &Palette,
-        around: Around,
+        count: Option<u64>,
+        reader: &Reader,
+        around: Around<'_>,
     ) -> Value {
-        let full = self.full(key);
-        let taken = self.taken(key);
+        let mut full = self.full(key);
+        let taken = self.taken(&full);
+        if let Some(form) = taken.as_deref().and_then(|taken| {
+            let spoken = count.and_then(|_| self.spoken(reader));
+            taken.form(count, spoken)
+        }) {
+            full.push_str(form.suffix());
+        }
+        let around = Around {
+            text: taken.as_deref(),
+            ..around
+        };
         let filled = taken.as_deref().filter(|taken| !taken.fillers.is_empty());
-        let one = |key: String, around: Around| {
+        let one = |key: String, around: Around<'_>| {
             let each = args.iter().map(|arg| {
                 let tone = in_text(arg, around.tone);
-                self.component(arg, tone, player, palette, around)
+                self.component(arg, tone, reader, around)
             });
             let mut with: Vec<_> = each.collect();
             if let Some(taken) = filled {
                 with.resize(fillers::FIRST, json!({ "text": "" }));
                 with.extend(taken.fillers.iter().map(|filler| {
-                    let filler = self.filler(filler, args, player);
-                    self.component(&filler, filler.tone, player, palette, around)
+                    let filler = self.filler(filler, args, reader.player);
+                    self.component(&filler, filler.tone, reader, around)
                 }));
             }
             if with.is_empty() {
@@ -231,11 +320,12 @@ impl Texts {
         if around.tone != Tone::Error || !taken.as_ref().is_some_and(|taken| taken.is_split) {
             return one(full, around);
         }
-        let hint = palette.style(Tone::Quiet);
+        let hint = reader.palette.style(Tone::Quiet);
         let reason = one(format!("{full}{}", fillers::REASON), around);
         let behind = Around {
             tone: Tone::Quiet,
             is_bold: hint.is_bold,
+            ..around
         };
         let mut way_out = one(format!("{full}{}", fillers::WAY_OUT), behind);
         paint(&mut way_out, hint, around.is_bold);
@@ -247,7 +337,7 @@ impl Texts {
         match filler {
             Filler::Placeholder(name) => Message::text(fillers::value(name, player)),
             Filler::Typed(typed) if typed.contains('%') => {
-                let args = args.iter().map(|arg| Message::text(self.plain(arg)));
+                let args = args.iter().map(|arg| Message::text(self.typed(arg)));
                 let typed = args.fold(Message::new(typed.clone()), Message::arg);
                 Message::typed(typed.render(&|pattern| Some(pattern.to_owned())))
             }
@@ -256,20 +346,24 @@ impl Texts {
         }
     }
 
-    /// A text of the language files as it is sent; `None` without such a text.
-    fn taken(&self, key: &str) -> Option<Arc<Taken>> {
-        let full = self.full(key);
-        let package = || {
-            let own = translations::pattern(&full, LOCALE).ok();
-            own.or_else(|| texts::own(key).map(str::to_owned))
-        };
-        self.fillers
-            .text(&full, LOCALE, package, |locale, patterns| {
-                // Fails only if the server has no place for more texts; it shows the keys then.
-                if let Err(error) = translations::register(locale, &texts::json(patterns)) {
-                    trouble::note("registering texts", &error);
-                }
-            })
+    /// An argument within something to type: a number has no separators there.
+    fn typed(&self, arg: &Message) -> String {
+        match &arg.content {
+            Content::Count(number) => number.to_string(),
+            Content::Decimal(number) => number.clone(),
+            _ => self.plain(arg),
+        }
+    }
+
+    const fn files(&self) -> Package {
+        Package {
+            plugin: self.plugin,
+        }
+    }
+
+    /// A text of the language files as it is sent, by its whole key; `None` without such a text.
+    fn taken(&self, full: &str) -> Option<Arc<Taken>> {
+        self.fillers.text(full, &self.files())
     }
 
     /// The text an admin has written. Placeholders are filled in after the markup is read, so
@@ -295,11 +389,12 @@ impl Texts {
 
     /// The message for the console and the log, in English and without colours.
     pub fn plain(&self, message: &Message) -> String {
-        let english = |key: &str| self.taken(key).map(|taken| taken.english.clone());
-        self.filled_in(message).render(&english)
+        let pattern = |pattern: &str| Some(pattern.to_owned());
+        self.filled_in(message).render(&pattern)
     }
 
-    /// The message with all its markup read and the values of its fillers as arguments.
+    /// The message with all its markup read, English patterns in place of keys and the values of
+    /// their fillers as arguments.
     fn filled_in(&self, message: &Message) -> Message {
         let each =
             |parts: &[Message]| -> Vec<_> { parts.iter().map(|p| self.filled_in(p)).collect() };
@@ -312,14 +407,19 @@ impl Texts {
             Content::Parts(parts) => Message::join(each(parts)),
             Content::Key(key, args) => {
                 let mut with = each(args);
-                let taken = self.taken(key);
-                if let Some(taken) = taken.filter(|taken| !taken.fillers.is_empty()) {
+                let Some(taken) = self.taken(&self.full(key)) else {
+                    return Message::new(key.clone());
+                };
+                if !taken.fillers.is_empty() {
                     with.resize(fillers::FIRST, Message::text(""));
                     let fillers = taken.fillers.iter();
                     with.extend(fillers.map(|filler| self.filler(filler, args, None)));
                 }
-                with.into_iter()
-                    .fold(Message::new(key.clone()), Message::arg)
+                let pattern = taken.english(message.counted()).to_owned();
+                with.into_iter().fold(Message::new(pattern), Message::arg)
+            }
+            Content::Count(_) | Content::Decimal(_) | Content::Item(_) => {
+                Message::text(message.render(&|_| None))
             }
             _ => message.clone(),
         }
@@ -335,9 +435,9 @@ impl Texts {
         let own = texts::all_own().iter();
         let own = own.map(|(key, text)| (self.full(key), text.clone()));
         let missing: BTreeMap<_, _> = own
-            .filter(|(key, _)| translations::pattern(key, LOCALE).is_err())
+            .filter(|(key, _)| translations::pattern(key, ENGLISH).is_err())
             .collect();
-        translations::register(LOCALE, &texts::json(&missing))
+        translations::register(ENGLISH, &texts::json(&missing))
     }
 
     /// The first line of an answer to a player: the message with the [name](Self::use_name) in
@@ -431,62 +531,83 @@ impl Texts {
     /// Replaces texts by those of an admin; earlier changes that are gone are taken back.
     /// Placeholders of other plugins in them, `{luckperms_prefix}`, are filled in for each player
     /// who gets the text; what a message puts into it is never searched for them.
-    /// Answers with the texts that do not exist.
+    /// Answers with the texts that do not exist, those with arguments of their own, for which the
+    /// original one holds, and those that lack a form their language counts with.
     pub fn change(&self, changed: &Overrides) -> Result<Vec<Problem>> {
-        let changed = &self.by_present_keys(changed);
-        let mut problems = Vec::new();
-        let mut originals = self
-            .originals
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let mut texts: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
-        originals.retain(|(locale, key), original| {
-            let still = changed.get(locale).is_some_and(|c| c.contains_key(key));
-            if !still {
-                let texts = texts.entry(locale.clone()).or_default();
-                texts.insert(key.clone(), std::mem::take(original));
-            }
-            still
-        });
-        for (locale, changed) in changed {
-            for (key, text) in changed {
-                if let Entry::Vacant(entry) = originals.entry((locale.clone(), key.clone())) {
-                    let own = key
-                        .strip_prefix(self.plugin)
-                        .is_some_and(|key| key.starts_with('.'));
-                    match translations::pattern(key, locale) {
-                        Ok(now) if own => entry.insert(self.of_package(key, now)),
-                        _ => {
-                            problems.push(texts::unknown(locale, key));
-                            continue;
-                        }
-                    };
-                }
-                let texts = texts.entry(locale.clone()).or_default();
-                texts.insert(key.clone(), text.clone());
-            }
-        }
-        for (locale, texts) in texts {
-            translations::register(&locale, &soulkit::texts::json(&texts))?;
-        }
-        self.fillers.change(changed.clone());
-        Ok(problems)
+        let is_own = |key: &str| {
+            let key = key.strip_prefix(self.plugin);
+            key.is_some_and(|key| key.starts_with('.'))
+        };
+        self.fillers
+            .change(self.by_present_keys(changed), is_own, &self.files())
+    }
+}
+
+/// The language files of a plugin, as the server has them.
+struct Package {
+    plugin: &'static str,
+}
+
+impl Files for Package {
+    fn pattern(&self, key: &str, locale: &str) -> Option<String> {
+        let own = translations::pattern(key, locale).ok();
+        own.or_else(|| {
+            // Only without a server: there the library's texts are among those of the plugin.
+            let key = key.strip_prefix(self.plugin)?.strip_prefix('.')?;
+            let own = (locale == ENGLISH).then(|| texts::own(key))?;
+            own.map(str::to_owned)
+        })
     }
 
-    /// The text of the package behind the one the server has `now`.
-    fn of_package(&self, key: &str, now: String) -> String {
-        let is_english = translations::pattern(key, LOCALE).is_ok_and(|english| english == now);
-        let package = is_english.then(|| self.fillers.of_package(key)).flatten();
-        package.unwrap_or(now)
+    fn register(&self, locale: &str, patterns: &Patterns) -> Result<()> {
+        translations::register(locale, &texts::json(patterns))
     }
+
+    fn set_default(&self, locale: &str) -> Result<()> {
+        translations::set_default_locale(locale)
+    }
+
+    fn library(&self, locale: &str) -> Patterns {
+        let texts = texts::all_own_in(locale).into_iter().flatten();
+        let texts = texts.map(|(key, text)| (format!("{}.{key}", self.plugin), text.clone()));
+        texts.collect()
+    }
+}
+
+/// Who gets a message.
+struct Reader {
+    /// `None` for the console and for several.
+    player: Option<Uuid>,
+    palette: Palette,
+    spoken: OnceCell<Option<Spoken>>,
+}
+
+/// The name of an item or a block. The client translates it; one that does not know it shows the
+/// English name.
+fn item(id: &str, message: &Message) -> Value {
+    let (space, name) = id.split_once(':').unwrap_or(("minecraft", id));
+    let id = format!("{space}:{name}");
+    let is_block = Key::of(&id).and_then(block_type).is_ok();
+    // Wheat is an item and, as another thing, the block that grows.
+    let places = Key::of(&id).and_then(item_type);
+    let is_item = places.is_ok_and(|item| BlockState(item.block_state) == BlockState::NONE);
+    let kind = if is_block && !is_item {
+        "block"
+    } else {
+        "item"
+    };
+    let key = format!("{kind}.{space}.{}", name.replace('/', "."));
+    json!({ "translate": key, "fallback": message.render(&|_| None) })
 }
 
 /// What a part of a message stands in.
 #[derive(Clone, Copy)]
-struct Around {
+struct Around<'a> {
     /// Never that of the part itself; `Plain` is a text.
     tone: Tone,
     is_bold: bool,
+    /// The text of the language files around it.
+    text: Option<&'a Taken>,
 }
 
 /// How an argument looks: in a grey text what has no tone is a value, unless it is a text with

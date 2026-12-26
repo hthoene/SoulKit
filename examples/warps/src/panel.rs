@@ -134,9 +134,11 @@ pub fn pages(state: &Arc<State>) -> Pages {
         })
         .can_make(Mark::Normal)
         .can_remove("Nobody can travel there any more.");
+    let changed = Arc::clone(state);
+    let settings = Settings::new("settings", "Settings", &state.settings);
     Panel::new("warps")
         .table(warps)
-        .settings(Settings::new("settings", "Settings", &state.settings))
+        .settings(settings.then(move || changed.use_messages()))
         .pages()
 }
 

@@ -32,7 +32,7 @@ pub const COMMAND: Command = Command::new(&["setwarp"], "warps.set", |given, cal
     state.warps.change(|all| {
         let places = &mut all.0;
         if places.len() >= most as usize && !places.contains_key(&name) {
-            return Err(Message::new("setwarp.full").arg(most));
+            return Err(Message::new("setwarp.full").arg(Message::count(most)));
         }
         if let Some(old) = places.get_mut(&name) {
             // It has moved, but still belongs to the same player.

@@ -104,6 +104,15 @@ How players travel to a warp that does not say otherwise.
 
 A section for each warp that differs from [defaults], such as [warps.home]. `/editwarp home delay 3` writes one.
 
+### `[messages]`
+
+Messages to players.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `prefix` | `"Warps"` | The name in front of messages to players; its colours are in the section "colors". Or a whole beginning with colours of its own, such as "\<gold>Name\</gold> \<gray>:". "": none. |
+| `default-language` | `"en_us"` | What players read whose own language has no texts, as its file is called: "de". |
+
 ### `[api]`
 
 What other plugins may do with this one.

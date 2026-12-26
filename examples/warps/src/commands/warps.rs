@@ -69,7 +69,8 @@ pub const COMMAND: Command = Command::new(&["warps"], "warps.use", |given, call|
     let list = if places.0.is_empty() {
         Message::new("list.none")
     } else {
-        Message::new("list.names").arg(Message::listed(names))
+        let count = Message::count(names.len());
+        Message::new("list.names").arg(count).arg(Message::listed(names))
     };
     Ok(vec![about, list].into())
 })

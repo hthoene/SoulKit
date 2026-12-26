@@ -62,18 +62,19 @@ use soulkit::command::suggest::Suggestions;
 use soulkit::command::{App, Command, Group, Sender};
 use soulkit::pos::BlockPos;
 use soulshale_plugin::{
-    ArgType, Command as Node, Ctx, Error, Invocation, Load, Mode, PermissionDefault, Result,
-    SuggestRequest, Text, WorldHandle, event, taken_commands,
+    ArgType, Command as Node, Ctx, Error, Invocation, LaterReply, Load, Mode, PermissionDefault,
+    Result, SuggestRequest, Text, WorldHandle, event, taken_commands,
 };
 
 use crate::target::SUGGEST_BY_EVENT;
-use crate::worlds;
+use crate::{Reply, Texts, worlds};
 
 /// The name of the one argument the server knows: everything behind the command.
 const LINE: &str = "arguments";
 
-/// Who typed a line and where it runs.
-#[derive(Clone, Copy, Debug)]
+/// Who typed a line, where it runs and where its answers go. As long as a copy is there, an RCON
+/// client waits for more answers, at most 5 seconds.
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct Source {
     /// Who it is.
@@ -83,6 +84,8 @@ pub struct Source {
     /// Whether it was typed at the console of the server itself, see
     /// [`Caller::attended`](soulkit::command::Caller::attended).
     pub attended: Option<bool>,
+    /// Where answers to a sender that is no player go; `None` without a line of theirs.
+    pub(crate) answer: Option<Arc<LaterReply>>,
 }
 
 impl From<Sender> for Source {
@@ -99,6 +102,7 @@ impl From<Sender> for Source {
             sender,
             place,
             attended: None,
+            answer: None,
         }
     }
 }
@@ -110,10 +114,20 @@ impl Source {
             invocation.world(),
             invocation.position(),
         );
+        // Players are told as they are at any time.
+        let is_player = matches!(source.sender, Sender::Player(_));
+        let answer = (!is_player).then(|| Arc::new(invocation.later()));
         Self {
             attended: invocation.attended(),
+            answer,
             ..source
         }
+    }
+
+    /// Answers them, during the call or later and from any thread: a player in the chat, an RCON
+    /// client in the answer to its command, all others in the log.
+    pub fn reply(&self, texts: &Arc<Texts>) -> Reply {
+        Reply::to(self, texts)
     }
 
     fn new(
@@ -139,6 +153,7 @@ impl Source {
             sender,
             place,
             attended: None,
+            answer: None,
         }
     }
 }
@@ -312,9 +327,8 @@ impl<A: App, R: Sync> Names<A, R> {
         }
         let rest = line.get(start..).unwrap_or_default();
         let source = Source {
-            sender: Sender::Player(event.player().to_u128()),
-            place: None,
             attended: Some(false),
+            ..Source::from(Sender::Player(event.player().to_u128()))
         };
         let (found, start) = match (root, root.command(rest)) {
             (Root::Group(group, _), _) if root.takes_before() || root.has_long_names() => {

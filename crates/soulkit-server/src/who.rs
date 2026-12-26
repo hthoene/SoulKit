@@ -28,7 +28,7 @@ use crate::register::Source;
 use crate::{target, worlds};
 
 /// Whoever typed a command, and where they are asked about.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Who<'a> {
     source: Source,
     ctx: Option<&'a Ctx<'a>>,
@@ -45,8 +45,8 @@ impl<'a> Who<'a> {
     }
 
     /// The sender with what the server told about the line.
-    pub const fn source(&self) -> Source {
-        self.source
+    pub const fn source(&self) -> &Source {
+        &self.source
     }
 
     /// Who it is.

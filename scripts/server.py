@@ -23,6 +23,7 @@ import re
 import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -135,11 +136,14 @@ class Server:
                     shutil.copytree(source, self.folder / place / source.name)
                 else:
                     shutil.copy(source, self.folder / place)
-        with socket.socket() as free:
+        with socket.socket() as free, socket.socket() as other:
             free.bind(("127.0.0.1", 0))
+            other.bind(("127.0.0.1", 0))
             port = 25565 if console else free.getsockname()[1]
+            self.rcon_port = other.getsockname()[1]
+        rcon = "" if console else f"enable-rcon=true\nrcon.port={self.rcon_port}\nrcon.password=trial-trial\n"
         (self.folder / "eula.txt").write_text("eula=true\n")
-        (self.folder / "server.properties").write_text(f"server-port={port}\n{SETTINGS}")
+        (self.folder / "server.properties").write_text(f"server-port={port}\n{rcon}{SETTINGS}")
         self.run(console, wait)
 
     def claim(self):
@@ -209,6 +213,20 @@ class Server:
         self.process.stdin.flush()
         return self.wait_for(pattern, seconds, start)
 
+    def from_afar(self, *commands):
+        """What an RCON client reads after each command, and after how many seconds."""
+        with socket.create_connection(("127.0.0.1", self.rcon_port), 10) as line, line.makefile("rb") as answers:
+
+            def say(kind, text):
+                body = struct.pack("<ii", 1, kind) + text.encode() + b"\0\0"
+                line.sendall(struct.pack("<i", len(body)) + body)
+                return answers.read(struct.unpack("<i", answers.read(4))[0])[8:-2].decode()
+
+            say(3, "trial-trial")
+            for command in commands:
+                start = time.monotonic()
+                yield say(2, command), time.monotonic() - start
+
     def stop(self):
         self.process.stdin.write("stop\n")
         self.process.stdin.flush()
@@ -241,7 +259,7 @@ def test():
     def one(wasm):
         try:
             test_build(wasm)
-        except SystemExit as end:
+        except (SystemExit, OSError) as end:
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
@@ -283,6 +301,13 @@ def test_build(wasm):
     # Nobody has a value for it.
     ask("warps", r"Nothing here, \{nobody_knows\}\.")
     ask("delwarp home", "Like this: /delwarp <warp>")
+    if not wasm:
+        # The second one answers after its handler has returned.
+        wanted = ["Nothing here", "warps.x: There is no such text"]
+        for (said, seconds), text in zip(server.from_afar("warps", "warps reload"), wanted):
+            if text not in said or seconds > 2:
+                sys.exit(f"RCON reads {said!r} after {seconds:.1f} s, not {text!r}")
+            report("ok ", build, "over RCON:", said.strip().splitlines()[-1])
     if bot := os.environ.get("LOADBOT"):
         at = test_player(server, bot, build)
         saved = json.loads((settings.parent / "warps.json").read_text())

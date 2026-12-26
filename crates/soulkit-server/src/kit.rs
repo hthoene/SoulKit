@@ -22,7 +22,7 @@ use soulkit::message::{Message, Tone};
 use soulkit::pos::BlockPos;
 use soulkit_api::Value;
 use soulshale_plugin::{
-    Ctx, Error, Load, Mode, Owner, Result, Uuid, data_dir, error, raw, scheduler,
+    Ctx, Error, LaterReply, Load, Mode, Owner, Result, Text, Uuid, data_dir, error, raw, scheduler,
 };
 
 use crate::api::BothForms;
@@ -213,7 +213,7 @@ impl<A: App> Kit<A> {
 
     /// Tells somebody something; what is for no player goes to the log.
     pub fn send(&self, to: Sender, lines: Vec<Message>) {
-        self.shared.reply(to).send(lines);
+        self.shared.texts.send(to, lines);
     }
 
     /// Writes problems to the log.
@@ -223,13 +223,6 @@ impl<A: App> Kit<A> {
 }
 
 impl<A: App> Shared<A> {
-    fn reply(&self, to: Sender) -> Reply {
-        Reply {
-            to,
-            texts: Arc::clone(&self.texts),
-        }
-    }
-
     /// Reads the texts an admin has changed. Touches files.
     fn read_texts(&self) -> Vec<Problem> {
         match data_dir() {
@@ -244,7 +237,7 @@ impl<A: App> Shared<A> {
             Outcome::Reply(lines) => ask.later().send(lines),
             Outcome::Own(effect) => ask.later().send((self.perform)(effect, ask)?),
             Outcome::Later(job) => {
-                let (shared, source) = (Arc::clone(self), ask.who.source());
+                let (shared, source) = (Arc::clone(self), ask.who.source().clone());
                 scheduler::run_async(move || {
                     let ask = Ask::new(&shared, source, None);
                     shared.carry_out_alone(run::go_on(job, &ask), &ask);
@@ -295,7 +288,7 @@ impl<A: App> Shared<A> {
             None => ask.later().send(lines),
             Some(by) if is_open => {
                 ask.later().send(told.into_iter().collect());
-                self.reply(Sender::Player(by.id)).send(lines);
+                self.texts.send(Sender::Player(by.id), lines);
             }
             Some(by) => {
                 let busy = Message::new("common.confirm.busy").arg(by.name);
@@ -415,9 +408,10 @@ impl<'a, A: App> Ask<'a, A> {
         self.who.ctx()
     }
 
-    /// For answers that come after the call.
+    /// For answers that come after the call. An RCON client waits for them until the last copy is
+    /// dropped, at most 5 seconds.
     pub fn later(&self) -> Reply {
-        self.shared.reply(self.who.sender())
+        self.who.source().reply(&self.shared.texts)
     }
 
     fn here(&self) -> Here<'a> {
@@ -549,7 +543,8 @@ impl<'a> Here<'a> {
         self.reply.to
     }
 
-    /// For answers that come after the call, such as from a task.
+    /// For answers that come after the call, such as from a task. An RCON client waits for them
+    /// until the last copy is dropped, at most 5 seconds.
     pub fn later(&self) -> Reply {
         self.reply.clone()
     }
@@ -560,11 +555,27 @@ impl<'a> Here<'a> {
 pub struct Reply {
     to: Sender,
     texts: Arc<Texts>,
+    answer: Option<Arc<LaterReply>>,
 }
 
 impl Reply {
-    /// Shows them lines; what is for no player goes to the log.
+    pub(crate) fn to(source: &Source, texts: &Arc<Texts>) -> Self {
+        Self {
+            to: source.sender,
+            texts: Arc::clone(texts),
+            answer: source.answer.clone(),
+        }
+    }
+
+    /// Shows them lines. An RCON client gets them with the answer to its command, as long as that
+    /// waits; what is for nobody else goes to the log.
     pub fn send(&self, lines: Vec<Message>) {
-        self.texts.send(self.to, lines);
+        let Some(answer) = &self.answer else {
+            return self.texts.send(self.to, lines);
+        };
+        for line in self.texts.plain_lines(lines) {
+            // It logs by itself what it cannot send.
+            let _ = answer.reply(&Text::plain(line));
+        }
     }
 }

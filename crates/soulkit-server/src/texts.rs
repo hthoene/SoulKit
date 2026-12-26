@@ -462,21 +462,27 @@ impl Texts {
         {
             return;
         }
+        let Sender::Player(player) = to else {
+            return self.plain_lines(lines).for_each(|line| info!("{line}"));
+        };
+        let player = Uuid::from_u128(player);
         for (at, line) in lines.into_iter().enumerate() {
-            if let Sender::Player(uuid) = to {
-                let uuid = Uuid::from_u128(uuid);
-                let text = if at == 0 {
-                    self.answer(&line, Some(uuid))
-                } else {
-                    self.behind(&Message::text(INDENT), &line, Some(uuid))
-                };
-                // Fails only when the player has left.
-                let _ = Player::new(uuid).send(text);
+            let text = if at == 0 {
+                self.answer(&line, Some(player))
             } else {
-                let indent = if at == 0 { "" } else { INDENT };
-                info!("{indent}{}", self.plain(&line));
-            }
+                self.behind(&Message::text(INDENT), &line, Some(player))
+            };
+            // Fails only when the player has left.
+            let _ = Player::new(player).send(text);
         }
+    }
+
+    /// Lines without colours, for the console and those who read it from afar.
+    pub(crate) fn plain_lines(&self, lines: Vec<Message>) -> impl Iterator<Item = String> {
+        lines.into_iter().enumerate().map(|(at, line)| {
+            let indent = if at == 0 { "" } else { INDENT };
+            format!("{indent}{}", self.plain(&line))
+        })
     }
 
     /// Writes problems to the log.

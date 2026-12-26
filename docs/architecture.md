@@ -102,6 +102,7 @@ flowchart TD
 | `wake` | `Wake`: handlers that rest while nobody needs them, so that the server does not even build their events | `soulkit-protect-server`, which names it still |
 | `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
 | `grants` | what the WASM build may only with a grant, and the line that names what is missing | SoulGuard `grants`, for all plugins |
+| `permission_sets` | `PermissionSets`: one permission that brings a player many others | SoulEdit `builders`, for SoulPlots too |
 | `clock` | date and time of day where the server is, the same in both builds | new, for daily files |
 | `worlds` | loaded worlds by id or usual name; positions between SDK and library | SoulEdit `server` |
 | `api` | functions for other plugins with the settings `[api]`, their orders, what they add (section 13) | new |
@@ -554,6 +555,14 @@ saving.finish();    // in `disable`: does what is still open, and waits for it
 `Soon::after` answers whether what was asked for is done by now, so that nobody says "saved" too early; `Soon::hurry` puts it first when somebody waits.
 
 The work runs in the background, once `quiet` has passed without a new request, at the latest after `most`. If it fails, the console says once that the file cannot be written, and it runs again after `most`. Between requests there is no task.
+
+**`PermissionSets`: one permission that brings many.** The server checks the permission of each command itself, so what a set brings is granted, as one list for each player with all their sets. A plugin names its sets, calls `load`, `look_at_all` in `enable` and `finish` in `disable`.
+
+- **A denial always wins.** The server answers from grants before it asks the permission plugin, so only nodes that nobody has set go into the list, and asking leaves our own grant out (`permission_states` with `WITHOUT_OWN_GRANTS`).
+- **In the background,** a tick after something has changed. The new grant comes before the old one ends, so nobody is without their permissions in between; only on a change of world, or when asking fails, it ends at once.
+- **Grants are changes too:** `PERMISSIONS_CHANGED` with just the nodes given last is passed over.
+- **Costs:** whoever has no set costs one question on joining, on changing the world and when a permission of a set may have changed, and nothing is kept of them.
+- **Limits:** no wildcards, which the sandbox refuses to grant, and there 4096 granted nodes for all players together. Numbers that are limits, such as `plot.5`, do not belong into a set: it could raise what an operator has set lower. The plugin asks for the set where it asks for the number.
 
 **`PlayerData`: data for each player.** The plugin says what it keeps with `record!(Traveller);` behind a type with serde's derives, or by implementing `Record` itself; the library does the rest.
 

@@ -5,6 +5,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 ## Unreleased
 
 - Built with the SDK 2.2.0 of a commit after Soulshale 0.1.0-beta.40, which needs a server of the same state. There is no WebAssembly layer for it yet; the WASM build needs one newer than 0.1.5.
+- **One permission that brings many:** `PermissionSets` keeps what a set brings granted to whoever has its permission, in one world only if the permission plugin says so. What an operator denies stays denied. Players without a set cost next to nothing.
 - **Selectors with conditions:** `Caller::select` gives the players a selector such as `@a[distance=..5]` stands for, for commands that read their line themselves. In tests `Somebody::selectors` says whom. It needs Soulshale's `soulshale.commands` 1.18; before, and in the background, the answer is `NoSelection::NotHere`.
 - **Rights that an admin has to grant the WASM build:** `grants::has` says whether the plugin has one, `grants::tell_missing` names on the console what does not work without it. Name such rights under `[optional-permissions]` in `package/wasm-plugin.toml`, and the plugin runs without them. The native build has them all and pays nothing.
 - `target::plugins_folder` finds the folders of other plugins, for taking over their files: in the WASM build `/plugins`, with the grant `files.read.<folder>`.

@@ -11,6 +11,7 @@
 //! | [`panel`] | settings and objects as pages, for a panel in the browser and for programs |
 //! | [`clock`] | the date and the time of day where the server is |
 //! | [`grants`] | what the WASM build may only with a grant of the admin |
+//! | [`permission_sets`] | one permission that brings a player many others |
 //! | [`data`] | data of the whole plugin, in memory and as one file |
 //! | [`soon`] | saving once for many changes |
 //! | [`normal`] | the game mode somebody has normally, and whether they can fly |
@@ -72,6 +73,7 @@ pub mod kit;
 mod locales;
 pub mod normal;
 pub mod panel;
+pub mod permission_sets;
 pub mod players;
 pub mod price;
 pub mod register;
@@ -95,6 +97,7 @@ pub use background::Background;
 pub use data::PluginData;
 pub use kit::{Act, Ask, Here, Kit, Reply, act};
 pub use normal::Normal;
+pub use permission_sets::{PermissionSet, PermissionSets};
 pub use players::PlayerData;
 pub use price::{Paid, Till};
 pub use soon::{Soon, Wait};

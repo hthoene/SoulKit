@@ -981,11 +981,6 @@ version = "0.1.0-beta.40"
 source = "git+https://github.com/hthoene/soulshale?rev=94404bcf4ba84fd554df71f837e9e504718a1742#94404bcf4ba84fd554df71f837e9e504718a1742"
 
 [[package]]
-name = "soulshale-abi"
-version = "0.1.0-beta.40"
-source = "git+https://github.com/hthoene/soulshale?rev=9cda56bad16fedadb4d2e09cd859e817c6ad9283#9cda56bad16fedadb4d2e09cd859e817c6ad9283"
-
-[[package]]
 name = "soulshale-keys"
 version = "1.0.0"
 source = "git+https://github.com/hthoene/soulshale?rev=94404bcf4ba84fd554df71f837e9e504718a1742#94404bcf4ba84fd554df71f837e9e504718a1742"
@@ -995,25 +990,25 @@ name = "soulshale-plugin"
 version = "2.2.0"
 source = "git+https://github.com/hthoene/soulshale?rev=94404bcf4ba84fd554df71f837e9e504718a1742#94404bcf4ba84fd554df71f837e9e504718a1742"
 dependencies = [
- "soulshale-abi 0.1.0-beta.40 (git+https://github.com/hthoene/soulshale?rev=94404bcf4ba84fd554df71f837e9e504718a1742)",
+ "soulshale-abi",
  "soulshale-keys",
 ]
 
 [[package]]
 name = "soulshale-wasm-gen"
 version = "0.1.5"
-source = "git+https://github.com/hthoene/soulshale-wasm?rev=2303c75a57fdf856a52d3c3f33da196435a884f2#2303c75a57fdf856a52d3c3f33da196435a884f2"
+source = "git+https://github.com/hthoene/soulshale-wasm?rev=5089b0cf0e0b8dcb54a7cb9244668f7f037d8e25#5089b0cf0e0b8dcb54a7cb9244668f7f037d8e25"
 dependencies = [
- "soulshale-abi 0.1.0-beta.40 (git+https://github.com/hthoene/soulshale?rev=9cda56bad16fedadb4d2e09cd859e817c6ad9283)",
+ "soulshale-abi",
  "wit-parser 0.263.0",
 ]
 
 [[package]]
 name = "soulshale-wasm-guest"
 version = "0.1.5"
-source = "git+https://github.com/hthoene/soulshale-wasm?rev=2303c75a57fdf856a52d3c3f33da196435a884f2#2303c75a57fdf856a52d3c3f33da196435a884f2"
+source = "git+https://github.com/hthoene/soulshale-wasm?rev=5089b0cf0e0b8dcb54a7cb9244668f7f037d8e25#5089b0cf0e0b8dcb54a7cb9244668f7f037d8e25"
 dependencies = [
- "soulshale-abi 0.1.0-beta.40 (git+https://github.com/hthoene/soulshale?rev=9cda56bad16fedadb4d2e09cd859e817c6ad9283)",
+ "soulshale-abi",
  "soulshale-wasm-gen",
  "wit-bindgen",
 ]

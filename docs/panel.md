@@ -190,7 +190,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `section` | `blocks`, `folded?` | blocks that belong together |
 | `flags` | `blocks`, `noun?` | many `optional` values most of which are missing: those that are there are shown, the others can be searched and added |
 | `table` | `columns`, `sort?`, `order?`, `filters?`, `noun?`, `empty?`, `chosen?` | the objects of the page, by the function `list` |
-| `button` | `blocks?`: fields asked for first | an action. The title says what happens |
+| `button` | `blocks?`: fields asked for first; `asks?`: it [asks by itself](#buttons) | an action. The title says what happens |
 | `import` | `kinds`: endings such as `csv`, in small letters and without a dot; `most`: how many bytes; `several?`: more than one can be chosen, each for itself | a button that takes a [file](#files) |
 | `export` | | a button that gives a [file](#files) |
 | `text` | `text` | an explanation |
@@ -367,6 +367,8 @@ With `cancel: true` in the request it shall stop, if it can. In the answer `canc
 ### Buttons
 
 `do` presses one, with what was typed into its fields as `values`. It answers as `apply` does, but `done` is `{text?, values?, link?, blocks?}`: a sentence, values for fields of the page as proposals, an address to go to, blocks to show. Whoever wants to know more reads.
+
+**A button that asks by itself** says `asks: true`. It is a promise: without `asked` it never does anything, but always answers `ask`, with all that would happen in the `text`, or a refusal. A panel that asks a person before a button with the mark `power` leaves its own question out then, and shows what was typed together with that of the owner, so that they are asked once. Without `asks` nobody knows beforehand whether a question comes, and both ask.
 
 **For several objects at once:** the buttons in `chosen` of a `table` are for objects somebody has chosen in it. `do` has `objects` then and no `object`. **Only for an owner that names the ability `chosen-1`.**
 

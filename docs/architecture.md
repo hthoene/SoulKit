@@ -718,13 +718,13 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
+soulkit = "0.8"
+soulkit-server = "0.8"
 ```
 
-- All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
+- All crates have one version and one tag. Our own plugins name a commit (`rev`), since they share files with this repository (9.1) and follow Soulshale's `dev` between releases.
 - A plugin updates when it wants to. The library is linked into each plugin, so plugins with different versions run side by side on one server.
-- **Meant for crates.io, not there yet:** `soulkit`, `soulkit-api` and `soulkit-server`, what every author can use. `scripts/packed.sh` tries their packages, `scripts/release.sh --crates` publishes them. A version there can be yanked, but not changed or deleted.
+- **On crates.io:** `soulkit`, `soulkit-api` and `soulkit-server`, what every author can use. `scripts/packed.sh` tries their packages, `scripts/release.sh --crates` publishes them. A version there can be yanked, but not changed or deleted.
 - **Only from git:** `soulkit-protect` and `soulkit-protect-server`, since few write such a plugin and each new action breaks them (8.3), and `soulkit-web`, since it has nothing of Soulshale in it and works beside the others from git just as well.
 - **A plugin takes all crates that need `soulkit` from the same place.** One from git and one from crates.io are two different crates for Cargo.
 
@@ -1331,7 +1331,7 @@ flowchart TD
 - **Light:** no feature, no outside crate beyond those of `soulkit` without features. What an author does not call is not in the plugin.
 - **Native and WASM alike:** `calls` of the SDK is the same source for both. No crate asks for the target.
 - **Versions:** the crate has the version of the interface (`soulguard-api` 1.2 speaks interface 1.2) and not that of the plugin.
-- **Where from:** a git tag is not enough for others. Two crates that name different commits of the SDK have two sets of the same types, and Cargo cannot tell. So they go to **crates.io** once `soulkit-api` is there (8.1); until then a tag, for trials.
+- **Where from:** a git tag is not enough for others. Two crates that name different commits of the SDK have two sets of the same types, and Cargo cannot tell. So they go to **crates.io**, as `soulkit-api` has (8.1).
 
 **Where practice differs from the first plan:**
 

@@ -47,7 +47,7 @@ criterion = { version = "0.8.2", default-features = false, features = ["cargo_be
 
 # `examples/start` is a template and names SoulKit as a plugin outside of this repository does. Here it
 # is built with the crates beside it.
-[patch."https://github.com/hthoene/SoulKit"]
+[patch.crates-io]
 soulkit = { path = "crates/soulkit" }
 soulkit-server = { path = "crates/soulkit-server" }
 

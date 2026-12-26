@@ -4,6 +4,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## 0.8.0
 
+- **On crates.io:** `soulkit`, `soulkit-server` and `soulkit-api`. A plugin names `soulkit = "0.8"` in place of the git address, in all its lines at once: crates from git and from crates.io do not fit together.
 - **Lengths of time such as `3d12h`, the same everywhere:** `kind::Span` for arguments, with the units as suggestions, `config::Span` for settings (on a page of a panel without the quotes of the file), and `soulkit::span::read` for texts inside other values. Units are `s`, `m`, `h`, `d`, `w` and `y`. A number without a unit is refused, and so are months, with what to type instead. This is a draft and may still change. A plugin that does not use it pays nothing. `examples/dice` and `examples/warps` use it.
 - **A command for everybody:** `Command::for_everybody` gives its permission to all players by default, so the line `load.permission(…, PermissionDefault::True)` is no longer needed. Without it a command stays for operators. Help and reference show it, and `testing::check_commands` finds commands with the same permission that differ in it; such a permission stays with operators.
 - **`record!` makes a type with serde's derives a `Record`:** `record!(Score);`, for a file people read `record!(Places; lines);`, and with `old("name")` the fields of earlier versions. A plugin that only saves needs `serde_json` no longer. A `Record` written by hand works as before.

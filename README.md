@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hthoene/SoulKit/tags"><img src="https://img.shields.io/github/v/tag/hthoene/SoulKit?sort=semver&label=version&color=e2ac3f" alt="Latest version"></a>
+  <a href="https://crates.io/crates/soulkit"><img src="https://img.shields.io/crates/v/soulkit?label=crates.io&color=e2ac3f" alt="Latest version"></a>
   <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-0.1.0--beta.40%20or%20newer-e2ac3f" alt="Needs Soulshale 0.1.0-beta.40 or newer"></a>
   <img src="https://img.shields.io/badge/Minecraft-26.4.1-62b47a" alt="Minecraft 26.4.1">
   <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/rust-1.99-dea584?logo=rust" alt="Rust 1.99"></a>
@@ -33,7 +33,7 @@
 </p>
 
 > [!NOTE]
-> **For plugin developers.** SoulKit is no plugin and does nothing on a server by itself. It is young: below 1.0 a breaking change raises the middle number, so name a version as below and read the [changelog](CHANGELOG.md) before you take the next one.
+> **For plugin developers.** SoulKit is no plugin and does nothing on a server by itself. It is young: below 1.0 a breaking change raises the middle number, so name it as below and read the [changelog](CHANGELOG.md) before you take the next one.
 
 > **Built with AI.** SoulKit is developed with AI. A person decides what is changed and what is released, and every change has to pass the automatic checks first.
 
@@ -53,8 +53,8 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
+soulkit = "0.8"
+soulkit-server = "0.8"
 ```
 
 `plugin.toml`:
@@ -151,6 +151,8 @@ Follow [the guide](docs/guide.md). It makes a project of your own from [`example
 | [`examples/warps`](examples/warps) | a larger plugin: arguments of its own, questions, travelling, data per player, functions for other plugins ([`warps-api`](examples/warps-api)) |
 | [`examples/tour`](examples/tour) | a plugin that uses the functions of another one |
 
+**In a plugin you have already:** `cargo add soulkit soulkit-server`, and `cargo add --dev soulkit --features testing` for tests. Do not name Soulshale's SDK as well: it comes along as `soulkit_server::sdk`. A new project gets the newest SDK, which may need a newer server than the table says; `Cargo.lock` keeps what a plugin has.
+
 How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soulshale/blob/dev/docs/plugins.md).
 
 | SoulKit | Oldest server | Rust |
@@ -160,6 +162,8 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 | 0.1 to 0.4 | Soulshale 0.1.0-beta.37 for Minecraft 26.4.1 | 1.99 |
 
 ## Crates
+
+`soulkit`, `soulkit-server` and `soulkit-api` are on [crates.io](https://crates.io/crates/soulkit), the others only here. `soulkit-web` can be added from git beside them. A plugin that needs `soulkit-protect` takes all crates from git, with one tag.
 
 | Crate | Holds |
 |---|---|
@@ -175,7 +179,7 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 | Page | What is in it |
 |---|---|
 | [Guide](docs/guide.md) | From an empty folder to a published plugin |
-| `cargo doc --open` | The reference; each module begins with an example |
+| [docs.rs](https://docs.rs/soulkit), [for the server](https://docs.rs/soulkit-server), [between plugins](https://docs.rs/soulkit-api) | The reference; each module begins with an example |
 | [Design](docs/architecture.md) | What belongs into the library, what will come, and what counts as a breaking change |
 | [Chat design](docs/chat-design.md) | One look for all messages |
 | [Translating](docs/translating.md) | How to bring a language into our plugins, and the German words for our terms |

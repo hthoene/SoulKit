@@ -63,7 +63,7 @@ pub fn act<A: App<Effect = Act>>(
     Outcome::Own(act)
 }
 
-type Own<A> = Box<dyn Fn(Sender) -> <A as App>::Own + Send + Sync>;
+type Own<A> = Box<dyn Fn(&Source) -> <A as App>::Own + Send + Sync>;
 type Perform<A> =
     Box<dyn Fn(<A as App>::Effect, &Ask<'_, A>) -> Result<Vec<Message>> + Send + Sync>;
 
@@ -120,6 +120,18 @@ impl<A: App> Kit<A> {
         id: &'static str,
         commands: Commands<A>,
         own: impl Fn(Sender) -> A::Own + Send + Sync + 'static,
+        perform: impl Fn(A::Effect, &Ask<'_, A>) -> Result<Vec<Message>> + Send + Sync + 'static,
+    ) -> Self {
+        Self::by_source(id, commands, move |source| own(source.sender), perform)
+    }
+
+    /// The same for a plugin whose commands hand on who has typed them, such as to a queue: `own`
+    /// gets the whole [`Source`]. Its [`reply`](Source::reply) answers an RCON client as long as a
+    /// copy is there, where a [`Sender`] alone only leads to the log.
+    pub fn by_source(
+        id: &'static str,
+        commands: Commands<A>,
+        own: impl Fn(&Source) -> A::Own + Send + Sync + 'static,
         perform: impl Fn(A::Effect, &Ask<'_, A>) -> Result<Vec<Message>> + Send + Sync + 'static,
     ) -> Self {
         Self {
@@ -469,7 +481,7 @@ impl<A: App> Caller<A> for Ask<'_, A> {
 
     fn own(&self) -> &A::Own {
         self.own
-            .get_or_init(|| (self.shared.own)(self.who.sender()))
+            .get_or_init(|| (self.shared.own)(self.who.source()))
     }
 
     fn about(&self) -> About {

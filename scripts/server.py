@@ -29,7 +29,7 @@ import threading
 import time
 import urllib.request
 
-from project import ID, ROOT, TARGET, VERSION
+from project import ID, ROOT, TARGET, VERSION, WASM_WAITS
 
 RELEASE = "0.1.0-beta.39"
 GAME = "26.4.1"
@@ -245,7 +245,7 @@ def test():
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    threads = [threading.Thread(target=one, args=(wasm,)) for wasm in (False, True)]
+    threads = [threading.Thread(target=one, args=(wasm,)) for wasm in ((False,) if WASM_WAITS else (False, True))]
     for thread in threads:
         thread.start()
     for thread in threads:

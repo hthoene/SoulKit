@@ -29,9 +29,13 @@
   "warps.setwarp.full": "There are %s warps already, and config.toml allows no more.",
   "warps.setwarp.help": "Makes the place where you stand a warp, or moves one there.",
   "warps.store.damaged": "The file cannot be read: %s. It is now called %s, and there are no warps.",
+  "warps.warp.failed": "You cannot get there right now. Type `/warp` to try again.",
   "warps.warp.going": "You are on your way to %s.",
   "warps.warp.help": "Takes you to a warp, or to your favourite one.",
+  "warps.warp.moved": "You have moved, so you stay here. Type `/warp` to try again.",
   "warps.warp.no-favourite": "You have no favourite warp. Type `/warp <warp>` with its name.",
   "warps.warp.not-invited": "You are not invited to %s.",
+  "warps.warp.no-place": "There is no safe place at this warp any more.",
+  "warps.warp.stand-still": "You are on your way to %s. Stand still for %s s.",
   "warps.warp.world-gone": "The world of this warp is not loaded."
 }

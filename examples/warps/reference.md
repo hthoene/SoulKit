@@ -98,7 +98,7 @@ How players travel to a warp that does not say otherwise.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `delay-seconds` | `0` | Seconds between typing /warp and the teleport. |
+| `delay-seconds` | `0` | Seconds players have to stand still before they travel. |
 
 ### `[warps.<name>]`
 

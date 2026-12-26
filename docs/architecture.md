@@ -147,10 +147,11 @@ arguments! {
 
 pub const COMMAND: Command = Command::new(&["warp"], "warps.use", |given, call| {
     let name = Input::read(given)?.warp;
-    let (player, to) = (Uuid::from_u128(call.player()?), call.own().place(&name)?);
-    let ticks = u64::from(call.own().settings.get().delay_seconds) * 20;
+    let (player, goal) = (call.player()?, call.own().goal(&name)?);
+    let wait = Duration::from_secs(call.own().settings.get().delay_seconds.into());
+    let (travel, journey) = (call.own().travel.clone(), Journey::new(player, goal).stand_still(wait));
     Ok(act(move |_| {
-        scheduler::run_on(Owner::of_entity(player), ticks, move |ctx| ctx.entity(player).teleport(&to))?;
+        travel.go(journey); // loads the chunks first and finds a safe place
         Ok(vec![Message::new("warp.going").arg(name)])
     }))
 })
@@ -183,7 +184,7 @@ impl Kind<Warps> for WarpName {
 settings! {
     /// Settings of Warps. `/warps reload` reads them again.
     pub struct Settings {
-        /// Seconds between typing /warp and the teleport.
+        /// Seconds players have to stand still before they travel.
         delay_seconds: u32 = 3 => Whole(0, 60),
     }
 }
@@ -763,9 +764,11 @@ Each is one line in a plugin's test.
 
 - **README:** what it is, which server each version needs, a plugin in 40 lines, where to go on.
 - **`cargo doc`** is the reference. Each module begins with its task and an example.
-- **`examples/warps`**, about 200 lines: `/warp`, `/setwarp`, `/delwarp`, `/warps [reload]`, two settings, saving with `Soon`, a favourite warp for each player with `PlayerData`, tests. It is a member of the workspace, so it always compiles. It is the check that the library also fits somebody who knows neither SoulEdit nor SoulGuard, and it is what a new plugin is copied from.
+- **`examples/warps`**, about 200 lines: `/warp`, `/setwarp`, `/delwarp`, `/warps [reload]`, two settings, saving with `Soon`, a favourite warp for each player with `PlayerData`, tests. It is a member of the workspace, so it always compiles. It is the check that the library also fits somebody who knows neither SoulEdit nor SoulGuard.
+- **`examples/start`**, about 100 lines and two tests: one command, one setting, one text and the best roll of each player. It is the template a new plugin begins with. Its names are the placeholders of `soulshale-wasm new --template`, which are valid names, so it is a member of the workspace and compiles as it is. It names SoulKit by its address as any plugin does; `[patch]` in the workspace puts the crates beside it in their place. The folder needs nothing from outside, so it can stand at the top of a repository of its own.
+- **[The guide](guide.md)** goes from there to a published plugin. **`examples/dice`** is what it ends with, and a test there compares every piece of code in the guide with it.
 
-*Decision: an example, but no separate template.* A template would be a second plugin to keep up to date.
+*Decision: the template is an example in this repository* and no repository of its own, which nothing would check when the library changes.
 
 ---
 

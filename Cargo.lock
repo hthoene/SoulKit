@@ -3,6 +3,16 @@
 version = 4
 
 [[package]]
+name = "__plugin_id__"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "soulkit",
+ "soulkit-server",
+]
+
+[[package]]
 name = "aho-corasick"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -311,6 +321,17 @@ name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
+
+[[package]]
+name = "dice"
+version = "0.7.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "soulkit",
+ "soulkit-api",
+ "soulkit-server",
+]
 
 [[package]]
 name = "digest"

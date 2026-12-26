@@ -1,11 +1,21 @@
+use std::time::Duration;
+
 use soulkit::arguments;
 use soulkit::command::Optional;
 use soulkit::message::{Message, Tone};
-use soulkit_server::sdk::prelude::*;
-use soulkit_server::{act, worlds};
+use soulkit::place::{Footing, Search};
+use soulkit_server::act;
+use soulkit_server::travel::{self, End, Goal, Journey};
 
 use super::WarpName;
 use crate::{Command, Warps};
+
+/// If somebody has put blocks where the warp is, a place beside it will do.
+const AROUND: Search = Search {
+    across: 3,
+    up_down: 3,
+    footing: Footing::Safe,
+};
 
 arguments! {
     struct Input for Warps {
@@ -24,23 +34,40 @@ pub const COMMAND: Command = Command::new(&["warp"], "warps.use", |given, call| 
         return Err(Message::new("warp.not-invited").arg(name).into());
     }
     let settings = call.own().settings.get();
-    let ticks = u64::from(settings.warps.get_or_base(&name).delay_seconds) * 20;
-    let player = Uuid::from_u128(id);
-    Ok(act(move |_| {
-        let Some(world) = worlds::find(&place.world) else {
-            return Ok(vec![Message::new("warp.world-gone").tone(Tone::Error)]);
-        };
-        let [x, y, z] = place.at;
-        let to = Location {
-            world: world.0,
-            pos: Vec3 { x, y, z },
+    let seconds = settings.warps.get_or_base(&name).delay_seconds;
+    let going = if seconds == 0 {
+        Message::new("warp.going").arg(name)
+    } else {
+        Message::new("warp.stand-still").arg(name).arg(seconds)
+    };
+    let [x, y, z] = place.at;
+    let goal = Goal {
+        world: place.world.into(),
+        place: travel::Place::At {
+            x,
+            y: Some(y),
+            z,
             yaw: place.yaw,
             pitch: place.pitch,
-        };
-        scheduler::run_on(Owner::of_entity(player), ticks, move |ctx| {
-            ctx.entity(player).teleport(&to)
-        })?;
-        Ok(vec![Message::new("warp.going").arg(name)])
+        },
+        search: AROUND,
+    };
+    let journey = Journey::new(id, goal).stand_still(Duration::from_secs(seconds.into()));
+    let travel = call.own().travel.clone();
+    Ok(act(move |here| {
+        let answer = here.later();
+        travel.go(journey.then(move |end| {
+            let why = match end {
+                End::Moved => "warp.moved",
+                End::NoWorld => "warp.world-gone",
+                End::NoPlace => "warp.no-place",
+                End::TooLong | End::Failed(_) => "warp.failed",
+                // They are there, or somebody else tells them why not.
+                _ => return,
+            };
+            answer.send(vec![Message::new(why).tone(Tone::Error)]);
+        }));
+        Ok(vec![going])
     }))
 })
 .player()

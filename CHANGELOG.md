@@ -4,6 +4,9 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- **A guide for new plugins:** [docs/guide.md](docs/guide.md) goes from an empty folder to a published plugin, with a cooldown as a recipe. `examples/start` is the template it begins with, for `soulshale-wasm new --template`, and `examples/dice` the plugin it ends with.
+- `examples/warps` takes players to a warp with `Travel`: the chunks are loaded first, and somebody who has to wait has to stand still.
+- `testing::check_commands` allows `_` in permissions, as ids of plugins do.
 - New module `soulkit_server::normal`: `Normal` sets the game mode a player has normally and whether they can fly, for a plugin that says so for whole worlds. Where a region or plot of another plugin has set its own, that stays, and the player gets the normal one on leaving. Whoever loses their flight in the air lands softly.
 - `Word::FlightBase` tells plugins with places whether a player flies normally, as `Word::ModeBase` does for the game mode. Plugins built with an earlier version do not know it: they give back what the player had when they came.
 - `GameMode` has moved from `soulkit-protect` to `soulkit::game_mode`, with its number and whether everybody flies in it. The old name stays.

@@ -17,6 +17,7 @@ use soulkit_api::By;
 use soulkit_api::panel::News;
 use soulkit_server::api::Extensions;
 use soulkit_server::panel::Pages;
+use soulkit_server::travel::Travel as Journeys;
 use soulkit_server::{PlayerData, Soon, Wait, players};
 use warps_api::Kinds;
 
@@ -30,7 +31,7 @@ const WAIT: Wait = Wait {
 settings! {
     /// How players travel to a warp that does not say otherwise.
     pub struct Travel {
-        /// Seconds between typing /warp and the teleport.
+        /// Seconds players have to stand still before they travel.
         delay_seconds: u32 = 0 => Whole(0, 60); mark(normal),
     }
 }
@@ -115,6 +116,8 @@ pub struct State {
     pub saving: Soon,
     /// A file for each player in the folder `players`.
     pub travellers: PlayerData<Traveller>,
+    /// Who is on the way to a warp.
+    pub travel: Journeys,
     /// The kinds of places other plugins add, and who is asked for them. Empty without a server.
     pub kinds: Arc<KnownKinds>,
     pub added: OnceLock<Extensions<Kinds>>,
@@ -137,6 +140,7 @@ impl State {
             settings: Arc::new(settings),
             saving: Soon::new("warps.json", WAIT, move || save(&file, &saved)),
             travellers: PlayerData::new("warps", folder.join("players"), players::WAIT),
+            travel: Journeys::new(),
             kinds: Arc::default(),
             added: OnceLock::new(),
             pages: OnceLock::new(),

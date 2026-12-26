@@ -1,0 +1,4 @@
+{
+  "__plugin_id__.roll.done": "You rolled %s. Your best is %s.",
+  "__plugin_id__.roll.help": "Rolls a die."
+}

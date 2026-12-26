@@ -48,6 +48,7 @@ impl ConcurrentPlugin for WarpsPlugin {
         kit.log(&problems);
         kit.load(load)?;
         state.travellers.load(load)?;
+        state.travel.load(load)?;
         let texts = Arc::clone(kit.texts());
         state.travellers.on_loaded(move |player, traveller| {
             if let Some(warp) = &traveller.favourite {

@@ -40,6 +40,12 @@ rustls-native-certs = "0.8.5"
 rcgen = { version = "0.14.12", default-features = false, features = ["ring", "pem"] }
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
 
+# `examples/start` is a template and names SoulKit as a plugin outside of this repository does. Here it
+# is built with the crates beside it.
+[patch."https://github.com/hthoene/SoulKit"]
+soulkit = { path = "crates/soulkit" }
+soulkit-server = { path = "crates/soulkit-server" }
+
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 missing_debug_implementations = "warn"

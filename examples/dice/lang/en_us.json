@@ -1,0 +1,7 @@
+{
+  "dice.reload.help": "Reads settings and texts again.",
+  "dice.roll.done": "You rolled %s. Your best is %s.",
+  "dice.roll.guessed": "You rolled %s, as you said. Your best is %s.",
+  "dice.roll.help": "Rolls a die. With a number you guess what it will show.",
+  "dice.roll.wait": "Not yet. Roll again in %s s."
+}

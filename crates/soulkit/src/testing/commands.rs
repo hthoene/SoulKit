@@ -456,7 +456,7 @@ pub fn check_commands<A: App, R>(
     for command in all(commands) {
         let typed = command.typed();
         let node = command.permission;
-        let valid = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+        let valid = |c: char| matches!(c, 'a'..='z' | '0'..='9' | '-' | '_');
         let is_word = |word: &str| !word.is_empty() && word.chars().all(valid);
         assert!(node.split('.').all(is_word), "{typed}: permission {node:?}");
         english.text(&command.help());
@@ -533,7 +533,7 @@ fn check_presets<A: App, R>(commands: Commands<A, R>) {
     let params = all(commands).flat_map(|command| command.params);
     for preset in params.filter_map(|param| param.shape.preset()) {
         let name = preset.name();
-        let valid = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+        let valid = |c: char| matches!(c, 'a'..='z' | '0'..='9' | '-' | '_');
         let is_name = !name.is_empty() && name.chars().all(valid);
         assert!(is_name, "{name:?} is no name of a setting");
         assert!(!preset.about().is_empty(), "{name} is not explained");

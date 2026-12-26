@@ -141,7 +141,7 @@ impl<O: Fields + Clone + Send + Sync + 'static> Step<O> {
     }
 
     /// Whether it is only to be checked.
-    pub(super) const fn is_dry(&self) -> bool {
+    pub const fn is_dry(&self) -> bool {
         self.is_dry
     }
 

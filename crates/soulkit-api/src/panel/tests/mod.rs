@@ -114,7 +114,7 @@ fn unknown_fields_in_answers_are_passed_over_and_kept_in_descriptions() {
         assert_eq!(description.pages.len(), 2);
         assert_eq!(values.values["price"].value, Some(data!(10)));
         let fields = page.values();
-        assert_eq!(fields.len(), 4);
+        assert_eq!(fields.len(), 5);
         // What nobody knows goes on to the next side as it came.
         for block in &page.blocks {
             let sent = block.clone().into_data();
@@ -177,6 +177,8 @@ fn a_request_with_anything_unknown_is_refused_and_a_hint_is_not() {
     );
     check(Order::new("1"), 1);
     check(Press::new("1", "a", "b"), 1);
+    // The request, and the first of the objects.
+    check(Press::new("1", "a", "b").objects([("c", seen())]), 2);
 
     let wrong_word = data!({ "id": "1", "changes": vec![data!({ "page": "a", "swap": "b" })] });
     let refused = Asked::read::<Apply>(&wrong_word).unwrap_err();
@@ -481,10 +483,31 @@ fn a_later_field_goes_only_to_an_owner_that_knows_it() {
     not_sent(old.list(list.clone()).unwrap_err());
     let press = Press::new("1", "shop", "prices").file("file-1");
     not_sent(old.press(press).unwrap_err());
+    let seen = |version: &str| version.parse::<Version>().unwrap();
+    let feed = |version: &str| {
+        Press::new(version, "animals", "feed").objects([("max", seen(version)), ("eve", seen("1"))])
+    };
+    not_sent(old.press(feed("3")).unwrap_err());
+    let mut typed = Read::new("shop", None);
+    typed.with = Some([("price".to_owned(), 7.into())].into());
+    not_sent(old.read(typed.clone()).unwrap_err());
     let can = ABILITIES.map(|(.., ability)| ability.to_owned()).to_vec();
     let new = Reader::new(ask, Asked::default()).owner_can(can);
     // By kind and weight, as the table says.
     assert_eq!(new.list(list).unwrap().rows[0].object, "leo");
+    assert_eq!(
+        new.read(typed).unwrap().values["twice"].value,
+        Some(14.into())
+    );
+    let Ok(Outcome::Done { done, .. }) = new.press(feed("3")) else {
+        panic!("not fed")
+    };
+    let each = done.objects.unwrap();
+    assert_eq!(
+        (each[0].refused.clone(), each[0].version.clone()),
+        (None, Some(seen("5")))
+    );
+    assert_eq!(each[1].refused, Some(Reason::NotFound));
 }
 
 #[test]
@@ -511,6 +534,9 @@ fn a_page_with_a_mistake_is_not_shown() {
         field("a").secret().default(true),
         Block::new("field", "a"),
         Block::new("section", "a"),
+        Block::table("a", []).for_chosen([Block::button("a", "Feed")]),
+        Block::table("a", []).for_chosen([Block::new("button", "b")]),
+        Block::table("a", []).with("chosen", true),
         field(&"a".repeat(MOST_PATH + 1)),
     ] {
         assert!(page(vec![wrong.clone()]).is_err(), "{wrong:?}");

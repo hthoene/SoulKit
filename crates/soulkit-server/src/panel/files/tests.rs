@@ -150,6 +150,12 @@ fn a_file_comes_in_pieces_and_counts_once_somebody_agrees() {
     assert_eq!(list.begin("1", "names.TXT", len(content)).unwrap().at, 0);
     let one = Bring::piece("1", 0, first.to_vec());
     assert_eq!(list.bring(one.clone()).unwrap().at, 65_536);
+    #[cfg(unix)]
+    for file in fs::read_dir(list.folder.join("files")).unwrap() {
+        let of = file.unwrap().metadata().unwrap().permissions();
+        // Nobody else on the machine reads it.
+        assert_eq!(std::os::unix::fs::PermissionsExt::mode(&of) & 0o777, 0o600);
+    }
     // The answer was lost, and one came too early: each says where to go on.
     assert_eq!(list.bring(one).unwrap().at, 65_536);
     let early = Bring::piece("1", 131_072, third.to_vec());

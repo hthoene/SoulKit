@@ -41,13 +41,13 @@ Data are fields with names, lists, texts, numbers, `true` and `false`; here they
 |---|---|---|---|
 | `describe` | needed | nothing | [`pages`, `can?`, `limits?`, `gone?`](#which-pages-there-are) |
 | `page` | needed | `page` | [`blocks`, `object?`, `removal?`, `making?`, `gone?`](#what-a-page-is-made-of) |
-| `read` | needed | `page`, `object?`, `paths?`, `after?` | [`values`, `version?`, `title?`, `help?`, `next?`](#values) |
+| `read` | needed | `page`, `object?`, `paths?`, `after?`, `with?` | [`values`, `version?`, `title?`, `help?`, `next?`](#values) |
 | `apply` | needed | `id`, `changes`, `asked?` | [an outcome](#changing-something) |
 | `order` | if something goes on after an answer | `id`, `cancel?` | [how far it is](#what-became-of-it) |
 | `list` | with objects | `page`, `count?`, `after?`, `skip?`, `search?`, `where?`, `sort?`, `paths?` | [`rows`, `next?`, `total?`, `more?`](#objects) |
 | `check` | | `changes` | [an outcome](#trying-it-first) |
 | `options` | with blocks that say `options` | `page`, `object?`, `path`, `text?`, `with?`, `count?` | [`options`, `more?`](#proposals) |
-| `do` | with buttons | `id`, `page`, `object?`, `button`, `values?`, `asked?`, `file?` | [an outcome](#buttons) |
+| `do` | with buttons | `id`, `page`, `object?`, `button`, `values?`, `asked?`, `file?`, `objects?` | [an outcome](#buttons) |
 | `import` | with blocks `import` | `id` and one of `begin`, `piece`, `checksum`, `cancel` | [`at`, `preview?`](#files) |
 | `export` | with blocks `export` | `id` and one of `begin`, `at`, `cancel` | [`file?`, `piece?`](#files) |
 
@@ -111,7 +111,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | Field of the answer | If missing | |
 |---|---|---|
 | `pages` | not allowed | in the order of the menu |
-| `can` | nothing | [abilities](#how-it-grows) of this plugin. In 0.2 there are `jump-1` and `file-1` |
+| `can` | nothing | [abilities](#how-it-grows) of this plugin. In 0.2 there are `jump-1`, `file-1`, `chosen-1` and `unsaved-1` |
 | `limits` | [as much as everybody](#numbers) | how much it takes in a request |
 | `gone` | | pages that no longer exist: `{"<id>": "why"}` |
 
@@ -178,6 +178,8 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `optional` | `false` | it can be taken away with `unset` |
 | `above-title` | | without a value of its own it [comes from above](#values), and this is what that is called, such as "the server" |
 | `options` | `false` | the function `options` has proposals |
+| `size` | the panel chooses | how much room it needs: `short` for a few letters, `half` so that two stand side by side, `full`. Only a hint; an unknown word is none |
+| `with` | it stands for itself | the paths of the values it is worked out of, on the same page and none of them secret. Whoever types another one can [ask what it would be](#what-is-typed-and-not-saved) |
 
 **Kinds of blocks:**
 
@@ -187,7 +189,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `long-text`, `code`, `slider`, `three-way` | a value | the same with a special look |
 | `section` | `blocks`, `folded?` | blocks that belong together |
 | `flags` | `blocks`, `noun?` | many `optional` values most of which are missing: those that are there are shown, the others can be searched and added |
-| `table` | `columns`, `sort?`, `order?`, `filters?`, `noun?`, `empty?` | the objects of the page, by the function `list` |
+| `table` | `columns`, `sort?`, `order?`, `filters?`, `noun?`, `empty?`, `chosen?` | the objects of the page, by the function `list` |
 | `button` | `blocks?`: fields asked for first | an action. The title says what happens |
 | `import` | `kinds`: endings such as `csv`, in small letters and without a dot; `most`: how many bytes; `several?`: more than one can be chosen, each for itself | a button that takes a [file](#files) |
 | `export` | | a button that gives a [file](#files) |
@@ -196,7 +198,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `facts` | `facts`: `[{value, title?, help?}]` | things to know at a glance |
 | `link` | `to`: `{plugin?, page, object?, block?}` | another page, also of another plugin. Always fields, never one text |
 
-**A column** has `path`, `title`, `shape`, and `unit?`, `sort?` (the list can be sorted by it), `search?` (the search looks into it), `edit?` (can be changed in the row), `narrow?` (stays on a small screen). `sort` of the table says how it is sorted at first, `[{path, down?}]`; [`order`](#an-order-people-give) that its objects can be moved; `filters` lists the paths `where` works for; `noun` is `{one, many}`; `empty` is what stands there without any object.
+**A column** has `path`, `title`, `shape`, and `unit?`, `sort?` (the list can be sorted by it), `search?` (the search looks into it), `edit?` (can be changed in the row), `narrow?` (stays on a small screen). `sort` of the table says how it is sorted at first, `[{path, down?}]`; [`order`](#an-order-people-give) that its objects can be moved; `filters` lists the paths `where` works for; `noun` is `{one, many}`; `empty` is what stands there without any object; `chosen` is a list of blocks `button` that are pressed [for several objects at once](#buttons).
 
 ## What a value may be
 
@@ -249,6 +251,14 @@ A shape can have an `else` as well: a simpler shape **that every value of it fit
 - **The version of a secret must not help to guess it.** A plain checksum of a weak password does. A counter is fine.
 - With `paths` only these are answered. `version` is that of a whole object, which `remove` names. `title` and `help` are the object's.
 - An answer that would be longer than 1 MiB ends earlier and has `next`; the next request names that as `after`. Places to go on have 1 to 256 letters and belong to the owner.
+
+### What is typed and not saved
+
+A value with `with` is worked out of others, such as a sum. While somebody types another price, the panel can ask what the sum would be: `read` with `with: {"price": 12}` answers the values it asks for in `paths` as they would be then, and `null` stands for a value that is not there. **Only for an owner that names the ability `unsaved-1`.**
+
+- Only what is worked out changes. Every other value, and each `version`, is as it stands.
+- Nothing is kept and nothing is done, and it is no permission to save it.
+- The owner checks these values like those of a change and refuses with `invalid`. A secret is refused in any case.
 
 ## Objects
 
@@ -357,6 +367,19 @@ With `cancel: true` it shall stop, if it can. An `id` nobody remembers is refuse
 ### Buttons
 
 `do` presses one, with what was typed into its fields as `values`. It answers as `apply` does, but `done` is `{text?, values?, link?, blocks?}`: a sentence, values for fields of the page as proposals, an address to go to, blocks to show. Whoever wants to know more reads.
+
+**For several objects at once:** the buttons in `chosen` of a `table` are for objects somebody has chosen in it. `do` has `objects` then and no `object`. **Only for an owner that names the ability `chosen-1`.**
+
+```json
+{ "id": "k3", "page": "animals", "button": "feed", "objects": [{ "object": "max", "version": "4" }, { "object": "eve", "version": "2" }] }
+```
+
+- `version` is that of the whole object as it was seen, from `list` or `read`.
+- There is at least one, none twice, and at most as many as a request has [changes](#numbers); otherwise nothing is done and the whole request is refused.
+- **Each stands for itself:** what cannot be done to one is done to the others. `done.objects` says it for each, in the order of the request, also if it was done to none: `{object, refused?, text?, version?}`. `refused` is a word as [above](#refusals), such as `not-found` or `conflict`, with the reason in `text`. Without it, it was done. `version` is that of the object now.
+- `ask` is one question for all of them, `mark` holds as for any button, and `order` says how far longer work is.
+
+A button that is not in `chosen` refuses `objects`, and one that is refuses to be pressed without.
 
 ### Files
 
@@ -992,7 +1015,10 @@ Search, order, filters, versions, conflicts, repeated requests, several pages in
 - **A page for tens of thousands** answers `list` with `ask.find_by(…)`, which reads only the values the request is about. `ask.find_with(…)` searches in a way of the plugin's own.
 - **Settings over others,** such as those of a world over those of the server, are a table as well: `OwnValues` makes its objects from what each file says itself (`soulkit::config::Own`), its blocks from the rules of the settings, and `Objects::beside` says what comes from above.
 - **Who asks** is in `step.who()`, for a plugin whose own rules say who may do what; `step.forbid(…)` refuses it. `may_see` closes the whole page to somebody, `may_read` single objects.
-- **Buttons of an object** stand among the blocks of `Table::object`, also in a section, and `.does("clear", |press, who| …)` carries one out, never on a tick. Before something is lost it answers `No::Ask` with a sentence that names what, as long as `press.asked` is not set.
+- **Buttons of an object** stand among the blocks of `Table::object`, also in a section, and `.does("clear", |press, who| …)` carries one out, never on a tick. A button beside the table is put there with `.block(…)` and carried out by `.does(…)` in the same way, without an object. Before something is lost it answers `No::Ask` with a sentence that names what, as long as `press.asked` is not set.
+- **Buttons for several objects** are `.for_chosen(Block::button("feed", "Feed"), |picked| …)`. Under its lock the plugin calls `picked.compare(…)`, which hands out those that are as they were seen, and does it to these; `picked.refuse(name, …)` says why not to one. The rest of the answer comes by itself.
+- **Values that are worked out** are `.computed(block, &["price", "count"], |name, item| …)`, for `Settings` as well. The function gets the object as it is, or as it would be with what somebody is typing.
+- **How much room a value needs** is `.field("price", |block| block.sized(Size::Short))`.
 - **Work that goes on** answers `Did::Begun`. The plugin keeps it under `press.id` together with what it changes, so that a crash forgets neither or both, and `Panel::works` says how far it is and how it has ended. The same request again finds it there and never begins twice.
 - **A refusal of the whole object** is `step.refuse_whole(object, "it is not empty")`.
 - **Contents in a file of their own:** settings stand in `config.toml`, objects in a file of the plugin. A `record!` needs no serde for that: `into_data` and `read` with `soulkit_api::tools::json` make JSON of it and back.

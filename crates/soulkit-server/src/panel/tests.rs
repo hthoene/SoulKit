@@ -12,8 +12,8 @@ use soulkit::files::Problem;
 use soulkit::testing::folder;
 use soulkit_api::panel::testing::Trial;
 use soulkit_api::panel::{
-    Apply, Asked, Asks, Block, Change, Checked, Choice, End, Mark, News, Noun, Order, Outcome,
-    Owner, Person, Press, Pressed, Progress, Reader, Shape,
+    Apply, Asked, Asks, Block, CHOSEN, Change, Checked, Choice, End, Mark, News, Noun, Order,
+    Outcome, Owner, Person, Press, Pressed, Progress, Read, Reader, Shape, UNSAVED,
 };
 use soulkit_api::{Form, Reason, Refused, Unknown, Value, Wrong};
 use soulshale_plugin::calls::Data;
@@ -198,7 +198,13 @@ fn start(folder: &Path, is_full: &Arc<AtomicBool>) -> Running {
     let page = Settings::new("settings", "Settings", &settings)
         .button(Block::button("bell", "Ring"), |_| {
             Ok(Pressed::text("Ding dong."))
-        });
+        })
+        .computed(
+            Block::field("legs", "Legs at most", Shape::whole(0, 400)),
+            &["most-animals"],
+            |zoo| (i64::from(zoo.most_animals) * 4).into(),
+        );
+    let fed = Arc::clone(&animals);
     let table = Table::new("animals", "Animals", Arc::clone(&animals))
         .noun(Noun::new("animal", "animals"), "No animals yet.")
         .columns(["kind", "weight"])
@@ -212,6 +218,35 @@ fn start(folder: &Path, is_full: &Arc<AtomicBool>) -> Running {
         .field("likes", |block| block.mark(Mark::Normal))
         .field("code", Block::secret)
         .options("kind", |_| ["lion", "ape"].map(Choice::new).into())
+        .computed(
+            Block::field("food", "Food a day", Shape::whole(0, 90_000)),
+            &["weight", "likes"],
+            |_, animal| (animal.weight * u32::try_from(1 + animal.likes.len()).unwrap()).into(),
+        )
+        .for_chosen(
+            Block::button("feed", "Feed").mark(Mark::Normal),
+            move |picked| {
+                let mut all = fed.all();
+                for (name, mut animal) in picked.compare(|name| all.get(name).cloned()) {
+                    if animal.weight >= 9000 {
+                        let full = Refused::new(Reason::Invalid, "it bursts");
+                        picked.refuse(&name, full);
+                        continue;
+                    }
+                    animal.weight += 1;
+                    all.insert(name, animal);
+                }
+                Ok(Pressed::text("Fed.").into())
+            },
+        )
+        .block(Block::button("open", "Open the gate").mark(Mark::Normal))
+        .does("open", |press, _| {
+            if press.asked {
+                Ok(Did::Begun)
+            } else {
+                Err(No::Ask("Are they all inside?".to_owned()))
+            }
+        })
         .can_make(Mark::Careful)
         .can_remove("It leaves for ever.");
     let pages = Panel::new("zoo").settings(page).table(table).pages();
@@ -1081,4 +1116,68 @@ fn a_button_of_an_object_begins_work_once_even_after_a_crash() {
     assert_eq!(over.end, Some(End::Done));
     let done = Outcome::done(Pressed::text("It is empty."), true).into_data();
     assert_eq!(over.answer, Some(done));
+}
+
+#[test]
+fn a_button_does_it_to_those_that_are_as_they_were_seen() {
+    let zoo = Plugin::new("panel-chosen");
+    let reader = reader(&zoo).owner_can(vec![CHOSEN.to_owned()]);
+    let seen = |name: &str| reader.read_all("animals", Some(name)).unwrap().version;
+    let (leo, max) = (seen("leo").unwrap(), seen("max").unwrap());
+    let press = Press::new("feed-1", "animals", "feed").objects([
+        ("max", max.clone()),
+        ("nobody", max.clone()),
+        ("leo", max),
+    ]);
+    for _ in 0..2 {
+        let Outcome::Done { done, .. } = reader.press(press.clone()).unwrap() else {
+            panic!("not done");
+        };
+        let each = done.objects.unwrap();
+        let each: Vec<_> = each
+            .iter()
+            .map(|one| (&*one.object, &one.refused))
+            .collect();
+        assert_eq!(
+            each,
+            [
+                ("max", &None),
+                ("nobody", &Some(Reason::NotFound)),
+                ("leo", &Some(Reason::Conflict)),
+            ]
+        );
+    }
+    assert_eq!(seen("leo"), Some(leo));
+    assert_eq!(zoo.now().animals.all()["max"].weight, 61);
+}
+
+#[test]
+fn what_is_typed_is_worked_with_and_not_kept() {
+    let zoo = Plugin::new("panel-typed");
+    let reader = reader(&zoo).owner_can(vec![UNSAVED.to_owned()]);
+    let with = |page: &str, object: Option<&str>, path: &str, need: &str, value: Data| {
+        let mut read = Read::new(page, object);
+        read.paths = Some(vec![path.to_owned(), need.to_owned()]);
+        read.with = Some([(need.to_owned(), value)].into());
+        let values = reader.read(read).map(|values| values.values);
+        values.map(|mut all| [path, need].map(|path| all.remove(path).unwrap().value.unwrap()))
+    };
+    let food = with("animals", Some("leo"), "food", "weight", 10.into()).unwrap();
+    assert_eq!(food, [30.into(), 190.into()]);
+    let legs = with("settings", None, "legs", "most-animals", 5.into()).unwrap();
+    assert_eq!(legs, [20.into(), 10.into()]);
+    let secret = with("animals", Some("leo"), "food", "code", "x".into());
+    assert_eq!(refusal(secret).reason, Reason::Invalid);
+}
+
+#[test]
+fn a_button_beside_the_table_asks_and_goes_on() {
+    let zoo = Plugin::new("panel-beside");
+    let reader = reader(&zoo);
+    let mut press = Press::new("open-1", "animals", "open");
+    assert!(matches!(reader.press(press.clone()), Ok(Outcome::Ask(_))));
+    (press.id, press.asked) = ("open-2".to_owned(), true);
+    assert!(matches!(reader.press(press.clone()), Ok(Outcome::Order(id)) if id == "open-2"));
+    (press.id, press.object) = ("open-3".to_owned(), Some("leo".to_owned()));
+    assert_eq!(refusal(reader.press(press)).reason, Reason::Invalid);
 }

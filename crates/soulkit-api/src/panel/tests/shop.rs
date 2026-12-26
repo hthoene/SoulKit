@@ -7,10 +7,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use soulshale_plugin::calls::Data;
 
 use crate::panel::{
-    Apply, Asked, At, Block, Change, Changed, Check, Checked, Choice, Column, Description, End,
-    JUMP, List, Mark, Noun, Options, Order, Outcome, Owner, PageAsk, PageInfo, PageText, Press,
-    Pressed, Progress, Proposals, Read, Row, Rows, Sequence, Shape, Stamped, Values, When, Would,
-    not_understood,
+    Apply, Asked, At, Block, CHOSEN, Change, Changed, Check, Checked, Choice, Column, Description,
+    Each, End, JUMP, List, Mark, Noun, Options, Order, Outcome, Owner, PageAsk, PageInfo, PageText,
+    Press, Pressed, Progress, Proposals, Read, Row, Rows, Sequence, Shape, Size, Stamped, UNSAVED,
+    Values, When, Would, not_understood,
 };
 use crate::{Reason, Refused, Unknown, Value, Version};
 
@@ -36,9 +36,13 @@ pub enum Flaw {
     ForgetsOrders,
     ValuesFirst,
     ListsAnyhow,
+    FeedsUnseen,
+    NamesNoObject,
+    KeepsTyped,
+    PassesOverTyped,
 }
 
-pub const FLAWS: [Flaw; 18] = [
+pub const FLAWS: [Flaw; 22] = [
     Flaw::IgnoresVersions,
     Flaw::NamesNoPlace,
     Flaw::HalfDone,
@@ -57,6 +61,10 @@ pub const FLAWS: [Flaw; 18] = [
     Flaw::ForgetsOrders,
     Flaw::ValuesFirst,
     Flaw::ListsAnyhow,
+    Flaw::FeedsUnseen,
+    Flaw::NamesNoObject,
+    Flaw::KeepsTyped,
+    Flaw::PassesOverTyped,
 ];
 
 type Held = BTreeMap<String, (Data, u64)>;
@@ -83,6 +91,8 @@ pub struct Shop {
 }
 
 const PASSWORD: &str = "door.password";
+/// Is made of the price.
+const TWICE: &str = "twice";
 
 impl Shop {
     pub fn new(flaw: Flaw) -> Self {
@@ -107,6 +117,7 @@ impl Shop {
             vec![
                 ("open", true.into()),
                 ("price", 10.into()),
+                (TWICE, 20.into()),
                 ("id", "shop-1".into()),
                 (PASSWORD, "sesame-sesame-sesame".into()),
             ],
@@ -155,7 +166,7 @@ impl Shop {
         animals.verbs = ["change", "make", "remove"].map(Into::into).into();
         animals.mark = Mark::Careful;
         let mut description = Description::new(vec![PageInfo::new("shop", "Shop"), animals]);
-        description.can = vec![JUMP.to_owned()];
+        description.can = [JUMP, CHOSEN, UNSAVED].map(str::to_owned).into();
         description
     }
 
@@ -169,7 +180,11 @@ impl Shop {
                 Block::field("price", "Price", Shape::whole(1, 100))
                     .mark(Mark::Normal)
                     .default(10)
+                    .sized(Size::Short)
                     .when(When::is("open", [true])),
+                Block::field(TWICE, "Two of them", Shape::whole(2, 200))
+                    .mark(Mark::Locked)
+                    .made_of(["price"]),
                 Block::field("id", "Id", Shape::text(1, None)).mark(Mark::Locked),
                 Block::section(
                     "door",
@@ -185,7 +200,8 @@ impl Shop {
                 let table = Block::table("all", [first, second]).filters(["kind"]);
                 let table = table.order(Sequence::by("weight").within("kind"));
                 let table = table.noun(Noun::new("animal", "animals"), "No animals yet.");
-                let mut page = PageText::new(vec![table]);
+                let feed = Block::button("feed", "Feed").mark(Mark::Normal);
+                let mut page = PageText::new(vec![table.for_chosen([feed])]);
                 page.object = Some(vec![
                     Block::field("kind", "Kind", kind)
                         .mark(Mark::Normal)
@@ -247,12 +263,25 @@ impl Shop {
             }
             "read" => {
                 let read: Read = self.read(request)?;
-                let inner = self.inner();
+                let mut inner = self.inner();
                 let place = place(&read.page, read.object.as_deref());
                 let held = inner.state.places.get(&place);
                 let held = held.ok_or_else(|| Refused::not_found("page or object"))?;
                 let mut values = Values::new(self.values(held, read.paths.as_deref())?);
                 values.version = read.object.is_some().then(|| whole(held));
+                let price = match read.with {
+                    Some(with) => self.typed(&read.page, &with)?,
+                    None => None,
+                };
+                let price = price.or_else(|| held.get("price")?.0.to().ok());
+                if let (Some(twice), Some(price)) = (values.values.get_mut(TWICE), price) {
+                    *twice = Stamped::new(2 * price, version(price.unsigned_abs()));
+                    if self.flaw == Flaw::KeepsTyped
+                        && let Some(held) = inner.state.places.get_mut(&place)
+                    {
+                        held.insert("price".to_owned(), (price.into(), 99));
+                    }
+                }
                 values.into_data()
             }
             "list" => self.list(self.read(request)?)?.into_data(),
@@ -278,6 +307,9 @@ impl Shop {
             "order" => self.order(&self.read(request)?)?.into_data(),
             "do" => {
                 let press: Press = self.read(request)?;
+                if (&*press.page, &*press.button) == ("animals", "feed") {
+                    return self.feed(press);
+                }
                 if (&*press.page, &*press.button) != ("shop", "ring") {
                     return Err(Refused::not_found("button"));
                 }
@@ -285,6 +317,66 @@ impl Shop {
             }
             _ => return Err(Refused::not_found("function")),
         })
+    }
+
+    /// The price somebody has typed, if they have typed one.
+    fn typed(&self, page: &str, with: &BTreeMap<String, Data>) -> Result<Option<i64>, Refused> {
+        let fields = Self::page(page).map(|page| page.values());
+        for (path, value) in with {
+            let field = fields.as_ref().and_then(|fields| fields.get(path));
+            let field = field.filter(|field| !field.is_secret());
+            let wrong = match field {
+                Some(field) => field.check(value).err().map(|wrong| wrong.to_string()),
+                None => Some("no such value".to_owned()),
+            };
+            if let Some(text) = wrong.filter(|_| self.flaw != Flaw::PassesOverTyped) {
+                return Err(Refused::new(Reason::Invalid, text));
+            }
+        }
+        Ok(with.get("price").and_then(|price| price.to().ok()))
+    }
+
+    /// Feeds the chosen ones, each for itself.
+    fn feed(&self, press: Press) -> Result<Data, Refused> {
+        let chosen = press.objects.unwrap_or_default();
+        let mut names: Vec<_> = chosen.iter().map(|one| &one.object).collect();
+        names.sort_unstable();
+        names.dedup();
+        if names.is_empty() || names.len() != chosen.len() {
+            return Err(Refused::new(Reason::Invalid, "which ones, each once?"));
+        }
+        let mut inner = self.inner();
+        if let Some(answer) = inner.answers.get(&press.id) {
+            return Ok(answer.clone());
+        }
+        inner.state.count += 1;
+        let count = inner.state.count;
+        let mut all = Vec::new();
+        for one in chosen {
+            let place = place("animals", Some(&one.object));
+            let Some(held) = inner.state.places.get_mut(&place) else {
+                all.push(Each::refused(one.object, Refused::not_found("animal")));
+                continue;
+            };
+            if whole(held) != one.version && self.flaw != Flaw::FeedsUnseen {
+                let why = Refused::new(Reason::Conflict, "it is another one by now");
+                all.push(Each::refused(one.object, why));
+                continue;
+            }
+            let weight = held.get("weight").and_then(|(weight, _)| weight.to().ok());
+            held.insert(
+                "weight".to_owned(),
+                ((weight.unwrap_or(0) + 1).into(), count),
+            );
+            let mut done = Each::done(one.object);
+            done.version = Some(whole(held));
+            all.push(done);
+        }
+        let mut done = Pressed::text("They have eaten.");
+        done.objects = (self.flaw != Flaw::NamesNoObject).then_some(all);
+        let answer = Outcome::done(done, true).into_data();
+        inner.answers.insert(press.id, answer.clone());
+        Ok(answer)
     }
 
     fn list(&self, list: List) -> Result<Rows, Refused> {

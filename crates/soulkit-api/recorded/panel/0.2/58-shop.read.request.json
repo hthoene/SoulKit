@@ -1,0 +1,14 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "page": "shop",
+  "paths": [
+    "twice"
+  ],
+  "with": {
+    "price": 7
+  }
+}

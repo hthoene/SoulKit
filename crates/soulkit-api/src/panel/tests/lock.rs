@@ -9,7 +9,7 @@ use crate::panel::{
     ABILITIES, APPLY, Address, CHANGED, CHECK, Change, Changed, Choice, Column, Counts, DESCRIBE,
     DO, Description, EXPORT, End, FUNCTIONS, IMPORT, LIST, Limits, MOST_LEVELS, MOST_NAME,
     MOST_PATH, Mark, Most, News, Noun, OPTIONS, ORDER, Origin, PAGE, PageText, Part, Person,
-    Pressed, Progress, Proposals, READ, Rows, Sequence, State, VERSION, Values, Would,
+    Pressed, Progress, Proposals, READ, Rows, Sequence, Size, State, VERSION, Values, Would,
 };
 use crate::{Access, Form, Function, Reason, Value};
 
@@ -129,6 +129,7 @@ fn lock() -> String {
     lock.record::<Part>("part");
     lock.list::<Mark>("mark");
     lock.list::<Counts>("counts");
+    lock.list::<Size>("size");
     lock.list::<Origin>("from");
     lock.list::<State>("state");
     lock.list::<End>("end");

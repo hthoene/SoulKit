@@ -311,8 +311,18 @@ impl Seen {
             let what = format!("blocks lie at most {MOST_LEVELS} deep");
             return Err(named(Wrong::new(what)));
         }
-        blocks
-            .iter()
+        let buttons = block.buttons();
+        match block.fields().get("chosen") {
+            None => {}
+            Some(Data::List(all)) if all.len() == buttons.len() => {}
+            Some(_) => {
+                let what = "one of its buttons for chosen objects cannot be read";
+                return Err(named(Wrong::new(what)));
+            }
+        }
+        let inner = blocks.iter().chain(&buttons);
+        inner
+            .into_iter()
             .try_for_each(|block| self.verify(block, level + 1).map_err(named))
     }
 

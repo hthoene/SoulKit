@@ -7,7 +7,6 @@ name = "__plugin_id__"
 version = "0.0.0"
 dependencies = [
  "serde",
- "serde_json",
  "soulkit",
  "soulkit-server",
 ]
@@ -327,7 +326,6 @@ name = "dice"
 version = "0.7.0"
 dependencies = [
  "serde",
- "serde_json",
  "soulkit",
  "soulkit-api",
  "soulkit-server",
@@ -919,6 +917,7 @@ dependencies = [
  "arc-swap",
  "rustix",
  "saphyr-parser",
+ "serde",
  "serde_json",
  "soulkit",
  "toml",
@@ -1240,7 +1239,6 @@ name = "warps"
 version = "0.7.0"
 dependencies = [
  "serde",
- "serde_json",
  "soulkit",
  "soulkit-api",
  "soulkit-server",

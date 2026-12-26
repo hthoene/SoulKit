@@ -12,7 +12,6 @@ crate-type = ["cdylib"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 # SoulKit brings Soulshale's SDK along. `cargo update` fetches a newer one; read its changelog first.
 soulkit = { git = "https://github.com/hthoene/SoulKit", branch = "main" }
 soulkit-server = { git = "https://github.com/hthoene/SoulKit", branch = "main" }

@@ -437,7 +437,7 @@ fn first<'r, 'l, A: App>(roots: &'r Roots<A>, line: &'l str) -> Option<(&'r Root
 }
 
 /// Checks the descriptions of all commands: names are unique and single words, in a group also
-/// several, permissions are well formed, flags are unique, defaults fit `who`, settings
+/// several, permissions are well formed and have one default each, flags are unique, defaults fit `who`, settings
 /// they come from have a name and a comment of their own; and all texts: those the
 /// commands and the Rust files below `source` ask for exist, and no other does.
 ///
@@ -453,9 +453,15 @@ pub fn check_commands<A: App, R>(
     check_names(commands);
     #[cfg(feature = "config")]
     check_presets(commands);
+    let mut defaults = BTreeMap::new();
     for command in all(commands) {
         let typed = command.typed();
         let node = command.permission;
+        let default = *defaults.entry(node).or_insert(command.everybody);
+        assert!(
+            default == command.everybody,
+            "{typed}: another command with {node} differs in `for_everybody`"
+        );
         let valid = |c: char| matches!(c, 'a'..='z' | '0'..='9' | '-' | '_');
         let is_word = |word: &str| !word.is_empty() && word.chars().all(valid);
         assert!(node.split('.').all(is_word), "{typed}: permission {node:?}");

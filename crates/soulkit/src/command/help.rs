@@ -185,7 +185,12 @@ fn explained<A: App, R>(command: &'static Command<A, R>, usage: Message) -> Vec<
         };
         lines.push(line);
     }
-    lines.push(Message::new("common.help.permission").arg(command.permission));
+    let permission = if command.everybody {
+        Message::new("common.help.permission-everybody")
+    } else {
+        Message::new("common.help.permission")
+    };
+    lines.push(permission.arg(command.permission));
     lines
 }
 
@@ -311,8 +316,9 @@ mod tests {
     .text("feed")
     .takes(Meal::PARAMS);
 
-    const SIZE: Command<Bare> =
-        Command::new(&["size"], "zoo.size", |_, _| Ok(Outcome::Own(1))).text("size");
+    const SIZE: Command<Bare> = Command::new(&["size"], "zoo.size", |_, _| Ok(Outcome::Own(1)))
+        .for_everybody()
+        .text("size");
     const OTHER_SIZE: Command<Bare> =
         Command::new(&["/size"], "zoo.other-size", |_, _| Ok(Outcome::Own(2))).text("other");
 
@@ -372,7 +378,10 @@ mod tests {
         for name in ["z feed", "/zoo f", "feedall", "//feedall"] {
             assert_eq!(lines(&format!("/zoo help {name}")), feed, "{name}");
         }
-        assert_eq!(lines("/zoo help /size")[0], "/size");
+        let size = lines("/zoo help /size");
+        assert_eq!(size[0], "/size");
+        let everybody = "Permission: zoo.size. Everybody has it by default.";
+        assert_eq!(size.last().unwrap(), everybody);
         assert_eq!(lines("/zoo help //size")[0], "//size");
         assert_eq!(lines("/zoo help moon")[1], "/zoo help moon ← here");
         assert_eq!(

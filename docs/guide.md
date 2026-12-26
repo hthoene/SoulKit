@@ -78,16 +78,11 @@ Now open `src/lib.rs`. **A command** is described once. Reading what was typed, 
 
 ```rust
 .player()
+.for_everybody()
 .text("roll")
 ```
 
-`.player()` says that only players can use it, and `.text("roll")` where its texts begin. The first lines name the command and its permission, `dice.roll`. The code between them is what it does. `call` says who has typed it, and `call.own()` is the plugin's own `State`.
-
-At first only operators may use a command. This line, in `load`, opens it to everybody:
-
-```rust
-load.permission("dice.roll", PermissionDefault::True)?;
-```
+`.player()` says that only players can use it, `.for_everybody()` that not only operators may, and `.text("roll")` where its texts begin. The first lines name the command and its permission, `dice.roll`. The code between them is what it does. `call` says who has typed it, and `call.own()` is the plugin's own `State`.
 
 **A setting** is a field with a comment, a default and a rule. SoulKit writes `config.toml` from it. A wrong value is reported with its line, and the default stays in force:
 
@@ -101,7 +96,7 @@ load.permission("dice.roll", PermissionDefault::True)?;
 "dice.roll.done": "You rolled %s. Your best is %s.",
 ```
 
-**What is saved for each player** is a structure, here `Score`. `state.scores.change(…)` changes it, and SoulKit writes it to the disk soon after, beside the tick. It is read when the player comes. In the short moment before that `change` answers `None`.
+**What is saved for each player** is a structure with `record!` behind it, here `Score`. `state.scores.change(…)` changes it, and SoulKit writes it to the disk soon after, beside the tick. It is read when the player comes. In the short moment before that `change` answers `None`.
 
 **The end of the file** ties it all together: `load` runs when the plugin starts, `enable` when the server is ready for it, `disable` when it stops. There everything not yet saved is written.
 
@@ -119,7 +114,7 @@ arguments! {
 }
 ```
 
-`Optional` may be left out, `Required` may not, and `Or` has a default. `kind` has types for numbers, words, players, worlds and more. Read it in the command, whose first line gets a name for what was typed, `given`:
+`Optional` may be left out, `Required` may not, and `Or` has a default. `kind` has types for numbers, words, players, worlds and more. Its `kind::Whole` is for arguments, `config::Whole` for settings. Read it in the command, whose first line gets a name for what was typed, `given`:
 
 ```rust
 const ROLL: Command = Command::new(&["roll"], "dice.roll", |given, call| {
@@ -137,6 +132,7 @@ The answer depends on it. Put this in place of the `Ok(…)` at the end, and tel
     Ok(answer.arg(rolled).arg(best).into())
 })
 .player()
+.for_everybody()
 .text("roll")
 .takes(Input::PARAMS);
 ```
@@ -318,6 +314,7 @@ wait_seconds: u32 = 5 => config::Whole(0, 86_400); unit "s" mark(normal),
     /// When they rolled last, in seconds since 1970.
     last: u64,
 }
+record!(Score);
 
 impl Score {
     /// Begins a new wait if the last one is over. Answers how many seconds are left of it.
@@ -372,9 +369,8 @@ Each module of SoulKit begins with an example. `cargo doc --open` in your projec
 | You see | Do this |
 |---|---|
 | `/roll` is unknown | Type `/plugins`. Red: point at it for the reason. Not there: is the file in the right folder, and was the server restarted? |
-| Only operators can use a command | It has no line `load.permission(…, PermissionDefault::True)`. |
+| Only operators can use a command | Add `.for_everybody()` to it. |
 | `missing generics for struct Command`, or `type annotations needed` at `call.own()` | Use the type `Command` of the starter project, not `soulkit::command::Command`. |
-| `config::Whole<…>: Kind<Dice>` is not satisfied, or `expected u32, found String` at `settings!` | There are two `Whole`: `config::Whole` for settings, `kind::Whole` for arguments. |
 | `Dice: Plugin` is not satisfied at `export_plugin!` | The word `concurrent` is missing in it. It belongs to `ConcurrentPlugin` and to `threading = "concurrent"` in `plugin.toml`. |
 | The console says `unknown capability` for your `.wasm` | The build tool is newer than the server. Take the newest server. |
 | `build` makes no `.wasm` | It says why. A crate you have added may not work in WebAssembly. The `.soul` is there all the same. |

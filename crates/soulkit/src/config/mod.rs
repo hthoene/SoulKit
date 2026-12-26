@@ -357,6 +357,7 @@ macro_rules! __setting {
         $(; { $($marks:tt)+ })?
     ) => {{
         let rule = &$rule;
+        $crate::config::fits(&$self.$field, rule);
         let entry = $crate::config::Entry::named(
             $crate::config::$key("", stringify!($field)),
             $about,
@@ -386,6 +387,21 @@ macro_rules! __setting {
         ))
     };
 }
+
+/// Says in words of its own that a setting has a rule for something else.
+#[doc(hidden)]
+pub const fn fits<T, R: Rule<Value: Is<T>>>(_: &T, _: &R) {}
+
+/// The type itself.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "a setting of type `{T}` has a rule for `{Self}`",
+    note = "settings take the rules in `soulkit::config`, such as `config::Whole`; those in \
+            `soulkit::command::kind`, such as `kind::Whole`, are for `arguments!`"
+)]
+pub trait Is<T> {}
+
+impl<T> Is<T> for T {}
 
 /// The name of a field, also of one like `r#type`.
 #[doc(hidden)]

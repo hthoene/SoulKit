@@ -45,6 +45,11 @@ use super::suggest::Offers;
 use crate::message::Message;
 
 /// A type of arguments of the plugin `A`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is no type of arguments of `{A}`",
+    note = "arguments take the types in `soulkit::command::kind`, such as `kind::Whole`; those in \
+            `soulkit::config`, such as `config::Whole`, are for `settings!`"
+)]
 pub trait Kind<A: App>: Debug + Sync {
     /// What a text becomes.
     type Value;

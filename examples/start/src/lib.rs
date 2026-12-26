@@ -10,8 +10,7 @@ use soulkit::command::{self, App, Commands};
 use soulkit::config::{self, Current};
 use soulkit::files::Problem;
 use soulkit::message::Message;
-use soulkit::records::Record;
-use soulkit::settings;
+use soulkit::{record, settings};
 use soulkit_server::sdk::{self, data_dir, prelude::*};
 use soulkit_server::{Act, Kit, PlayerData, players};
 
@@ -32,16 +31,7 @@ settings! {
 struct Score {
     best: u32,
 }
-
-impl Record for Score {
-    fn read(json: &str) -> Result<Self, String> {
-        serde_json::from_str(json).map_err(|error| error.to_string())
-    }
-
-    fn write(&self) -> Result<String, String> {
-        serde_json::to_string(self).map_err(|error| error.to_string())
-    }
-}
+record!(Score);
 
 /// What all commands share.
 struct State {
@@ -79,6 +69,7 @@ const ROLL: Command = Command::new(&["roll"], "__plugin_id__.roll", |_, call| {
     Ok(Message::new("roll.done").arg(rolled).arg(best).into())
 })
 .player()
+.for_everybody()
 .text("roll");
 
 fn random_below(end: u32) -> u32 {
@@ -104,8 +95,6 @@ impl ConcurrentPlugin for __PluginType__ {
         let kit = Kit::new(ID, COMMANDS, move |_| Arc::clone(&own)).named("__plugin_name__");
         kit.log(&problems);
         kit.load(load)?;
-        // Without this line only operators may.
-        load.permission("__plugin_id__.roll", PermissionDefault::True)?;
         state.scores.load(load)?;
         Ok(Self { state })
     }

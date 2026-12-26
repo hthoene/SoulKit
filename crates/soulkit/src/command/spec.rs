@@ -110,6 +110,8 @@ pub struct Command<A: App, R: 'static = Run<A>> {
     pub familiar: &'static [&'static str],
     /// The permission it needs. Operators have it by default.
     pub permission: &'static str,
+    /// Whether everybody has the permission by default, see [`Command::for_everybody`].
+    pub everybody: bool,
     /// Whether the command itself asks for the permission.
     pub asks_itself: bool,
     /// Who can use it.
@@ -187,6 +189,7 @@ impl<A: App, R> Command<A, R> {
             names,
             familiar: &[],
             permission,
+            everybody: false,
             asks_itself: false,
             sender: SenderKind::Any,
             text: "",
@@ -222,6 +225,14 @@ impl<A: App, R> Command<A, R> {
     #[must_use]
     pub const fn player(mut self) -> Self {
         self.sender = SenderKind::Player;
+        self
+    }
+
+    /// Everybody has its permission by default, not only operators. What an operator or a plugin for
+    /// permissions sets counts before that. Commands with the same permission all have to say so.
+    #[must_use]
+    pub const fn for_everybody(mut self) -> Self {
+        self.everybody = true;
         self
     }
 

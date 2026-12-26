@@ -12,8 +12,7 @@ use soulkit::command::{self, App, Commands, Group, Optional, Outcome, kind};
 use soulkit::config::{self, Api, Current};
 use soulkit::files::Problem;
 use soulkit::message::Message;
-use soulkit::records::Record;
-use soulkit::settings;
+use soulkit::{record, settings};
 use soulkit_server::api::Gate;
 use soulkit_server::panel::{Pages, Panel, Settings as SettingsPage};
 use soulkit_server::sdk::{self, data_dir, prelude::*};
@@ -41,6 +40,7 @@ struct Score {
     /// When they rolled last, in seconds since 1970.
     last: u64,
 }
+record!(Score);
 
 impl Score {
     /// Begins a new wait if the last one is over. Answers how many seconds are left of it.
@@ -53,16 +53,6 @@ impl Score {
                 0
             }
         }
-    }
-}
-
-impl Record for Score {
-    fn read(json: &str) -> Result<Self, String> {
-        serde_json::from_str(json).map_err(|error| error.to_string())
-    }
-
-    fn write(&self) -> Result<String, String> {
-        serde_json::to_string(self).map_err(|error| error.to_string())
     }
 }
 
@@ -118,6 +108,7 @@ const ROLL: Command = Command::new(&["roll"], "dice.roll", |given, call| {
     Ok(answer.arg(rolled).arg(best).into())
 })
 .player()
+.for_everybody()
 .text("roll")
 .takes(Input::PARAMS);
 
@@ -164,8 +155,6 @@ impl ConcurrentPlugin for Dice {
         let kit = Kit::new(ID, COMMANDS, move |_| Arc::clone(&own)).named("Dice");
         kit.log(&problems);
         kit.load(load)?;
-        // Without this line only operators may.
-        load.permission("dice.roll", PermissionDefault::True)?;
         state.scores.load(load)?;
         let settings = Arc::clone(&state.settings);
         let gate = Gate::new(move || settings.get(), |settings| &settings.api);

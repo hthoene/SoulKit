@@ -73,5 +73,6 @@ pub const COMMAND: Command = Command::new(&["warps"], "warps.use", |given, call|
     };
     Ok(vec![about, list].into())
 })
+.for_everybody()
 .text("list")
 .takes(Input::PARAMS);

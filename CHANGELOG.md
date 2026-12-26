@@ -4,6 +4,9 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- **A command for everybody:** `Command::for_everybody` gives its permission to all players by default, so the line `load.permission(…, PermissionDefault::True)` is no longer needed. Without it a command stays for operators. Help and reference show it, and `testing::check_commands` finds commands with the same permission that differ in it; such a permission stays with operators.
+- **`record!` makes a type with serde's derives a `Record`:** `record!(Score);`, for a file people read `record!(Places; lines);`, and with `old("name")` the fields of earlier versions. A plugin that only saves needs `serde_json` no longer. A `Record` written by hand works as before.
+- `config::Whole` in `arguments!` and `kind::Whole` in `settings!`: the compiler now says which of the two belongs there. The same holds for the other rules and types of arguments.
 - **One small file of the plugin's own:** `soulkit_server::PluginData` keeps what belongs to no player, such as all warps, as `PlayerData` does for each player. `get` and `change` never wait for the disk, `change_now` answers once the change is on it, `finish` saves the rest. A crash leaves the old file or the new one, a damaged one is put aside, an unreadable one is never written over, fields of a later version stay, and an edit by hand waits for `reload`. `soulkit::records::OneRecord` is the part without a server. At rest there is no task, and the memory is that of the data. This is a draft and may still change. `examples/warps` uses it.
 - `files::Kept::is_edited` says whether somebody has edited a file since.
 - `Record`: a field that has a new name, and whose old one is still read, no longer makes the file unreadable the next time.

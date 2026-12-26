@@ -10,7 +10,7 @@
 //! #[derive(Clone, Default)]
 //! struct Sneaks(u64);
 //!
-//! // Most plugins derive this with serde: `serde_json::from_str` and `to_string_pretty`.
+//! // With serde's derives `soulkit::record!(Sneaks; lines);` does this.
 //! impl Record for Sneaks {
 //!     fn read(json: &str) -> std::result::Result<Self, String> {
 //!         json.parse().map(Self).map_err(|_| "not a number".to_owned())

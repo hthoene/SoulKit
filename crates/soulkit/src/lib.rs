@@ -29,6 +29,10 @@
 
 #![forbid(unsafe_code)]
 
+/// For what [`record!`] writes into a plugin.
+#[doc(hidden)]
+pub use serde_json as __json;
+
 #[cfg(feature = "commands")]
 pub mod command;
 #[cfg(feature = "config")]

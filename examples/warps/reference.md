@@ -10,7 +10,7 @@ Everything the example offers.
 
 Agrees to what you were asked last.
 
-- Permission: `warps.use`
+- Permission: `warps.use`, by default for everybody
 
 ### `/editwarp [warp] delay <seconds>`
 
@@ -64,7 +64,7 @@ Makes the place where you stand a warp, or moves one there.
 Takes you to a warp, or to your favourite one.
 
 - `warp` – the name of a warp
-- Permission: `warps.use`
+- Permission: `warps.use`, by default for everybody
 - Only for players in the game
 
 ### `/warps [deed]`
@@ -72,7 +72,7 @@ Takes you to a warp, or to your favourite one.
 Lists all warps or the kinds of places other plugins add, or reads settings and texts again.
 
 - `deed` – one of: reload, kinds
-- Permission: `warps.use`
+- Permission: `warps.use`, by default for everybody
 
 ## Permissions
 
@@ -80,7 +80,7 @@ Lists all warps or the kinds of places other plugins add, or reads settings and 
 |---|---|---|
 | `warps.reload` | operators | Reading settings and texts again. |
 | `warps.set` | operators | `/editwarp delay`, `/delwarp`, `/editwarp favourite`, `/editwarp give`, `/editwarp invite`, `/setwarp` |
-| `warps.use` | operators | `/editwarp confirm`, `/warp`, `/warps` |
+| `warps.use` | everybody | `/editwarp confirm`, `/warp`, `/warps` |
 
 ## Settings
 

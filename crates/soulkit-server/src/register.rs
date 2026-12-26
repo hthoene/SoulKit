@@ -51,7 +51,7 @@
 //! }
 //! ```
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ptr;
 use std::sync::{Arc, PoisonError, RwLock};
@@ -188,7 +188,8 @@ impl<A: App, R: Sync> Names<A, R> {
         Self(RwLock::new(Arc::new(roots)))
     }
 
-    /// Registers permissions, by default for operators, commands and suggestions. The server
+    /// Registers permissions, by default for operators unless the command is
+    /// [for everybody](Command::for_everybody), commands and suggestions. The server
     /// skips names another plugin has.
     pub fn register<P: Send + 'static, M: Mode<P>>(
         self: &Arc<Self>,
@@ -196,8 +197,13 @@ impl<A: App, R: Sync> Names<A, R> {
         runs: &Arc<impl Runs<A, R>>,
     ) -> Result<()> {
         let runs: Arc<dyn Runs<A, R>> = Arc::clone(runs) as _;
-        for node in self.permissions() {
-            load.permission(node, PermissionDefault::Op)?;
+        for (node, everybody) in self.permissions() {
+            let default = if everybody {
+                PermissionDefault::True
+            } else {
+                PermissionDefault::Op
+            };
+            load.permission(node, default)?;
         }
         for (name, root) in self.roots().iter() {
             load.command(root_node(name, root, &runs))?;
@@ -239,13 +245,18 @@ impl<A: App, R: Sync> Names<A, R> {
         Ok(())
     }
 
-    fn permissions(&self) -> BTreeSet<&'static str> {
+    /// The permissions, and whether everybody has them by default: only if all their commands say so.
+    fn permissions(&self) -> BTreeMap<&'static str, bool> {
         let roots = self.roots();
-        let nodes = roots.values().flat_map(|root| match root {
-            Root::Command(command) => vec![command.permission],
-            Root::Group(_, commands) => commands.iter().map(|c| c.permission).collect(),
+        let commands = roots.values().flat_map(|root| match root {
+            Root::Command(command) => std::slice::from_ref(command),
+            Root::Group(_, commands) => commands,
         });
-        nodes.collect()
+        let mut nodes = BTreeMap::new();
+        for command in commands {
+            *nodes.entry(command.permission).or_insert(true) &= command.everybody;
+        }
+        nodes
     }
 
     /// Runs a line with its slash as if somebody had typed it.
@@ -525,6 +536,8 @@ mod tests {
     const GROUP: Group<Zoo> = Group::new(&["zoo"]);
     static FEED: Command<Zoo, ()> = Command::with(&["feed"], "zoo.feed", ());
     static WASH: Command<Zoo, ()> = Command::with(&["wash"], "zoo.wash", ()).within(&GROUP);
+    static LOOK: Command<Zoo, ()> = Command::with(&["look"], "zoo.look", ()).for_everybody();
+    static ALSO: Command<Zoo, ()> = Command::with(&["also"], "zoo.feed", ()).for_everybody();
 
     #[test]
     fn a_line_is_found_by_its_first_word() {
@@ -539,9 +552,15 @@ mod tests {
         assert_eq!(found("/zoo wash"), None);
         assert_eq!(found("hello"), None);
         assert!(is_same(&roots["zoo"], &roots["zoo"]) && !is_same(&roots["zoo"], &roots["feed"]));
+    }
+
+    #[test]
+    fn everybody_has_a_permission_only_if_all_its_commands_say_so() {
+        let all = [&FEED, &WASH, &LOOK, &ALSO].into_iter();
+        let names = Names::new(roots(all, Familiar::With, Slashes::AsNamed));
         assert_eq!(
-            Names::new(roots).permissions(),
-            ["zoo.feed", "zoo.wash"].into()
+            names.permissions(),
+            [("zoo.feed", false), ("zoo.wash", false), ("zoo.look", true)].into()
         );
     }
 }

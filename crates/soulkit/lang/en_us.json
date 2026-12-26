@@ -43,6 +43,7 @@
   "common.help.aliases": "Also: %s",
   "common.help.group": "Commands of %s",
   "common.help.permission": "Permission: %s",
+  "common.help.permission-everybody": "Permission: %s. Everybody has it by default.",
   "common.help.title": "Commands",
   "common.here": " ← here",
   "common.kind.choice": "one of: %s",

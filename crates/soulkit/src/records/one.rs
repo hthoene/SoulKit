@@ -22,7 +22,7 @@ use crate::message::{Message, Tone};
 /// #[derive(Clone, Default)]
 /// struct Visitors(u32);
 ///
-/// // Most plugins derive this with serde: `serde_json::from_str` and `to_string_pretty`.
+/// // With serde's derives `soulkit::record!(Visitors; lines);` does this.
 /// impl Record for Visitors {
 ///     fn read(json: &str) -> Result<Self, String> {
 ///         json.parse().map(Self).map_err(|_| "not a number".to_owned())

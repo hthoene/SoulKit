@@ -331,7 +331,7 @@ pub enum Failure { Typed(Fault), Refused(Message), Confirm(Box<Question>) }
 
 - **`Caller<A>`** is the sender as commands see it: `sender`, `may`, `position`, `view`, `world`, `worlds`, `players`, `own`, `about` (version, build, server), `reload_texts`, `is_refused` (whether another plugin stops what is about to happen). It is one trait because tests need a second implementation.
 - **`Call<A>`** adds what has an error message of its own: `player()?`, `position()?`, `world(named)?` (the world named by a flag, else the sender's, else "name a world"), and hands on `own()`.
-- **Permissions** are asked before a line is read. With `asks_itself()` the command does so later, and its node only stands in help and reference.
+- **Permissions** are asked before a line is read. With `asks_itself()` the command does so later, and its node only stands in help and reference. Operators have them by default, everybody those of a command with `for_everybody()`.
 - **Mistakes** carry the place in the line and a key, never a finished sentence.
 - **An argument type sees the sender, not the other arguments** when it reads. The name of something in the world of `-w` is therefore looked up in the body, as in 2.2. For suggestions it can ask for an argument typed before, with `Offers::earlier(name)`: the values of a flag depend on the flag.
 - **A job answers like a body:** `Job<A>` gives an `Answer<A>`, not only lines. So a name looked up off the tick can still turn out wrong and be marked in the line, or lead to an effect.
@@ -530,7 +530,7 @@ saving.finish();    // in `disable`: does what is still open, and waits for it
 
 The work runs in the background, once `quiet` has passed without a new request, at the latest after `most`. If it fails, the console says once that the file cannot be written, and it runs again after `most`. Between requests there is no task.
 
-**`PlayerData`: data for each player.** The plugin says what it keeps by implementing `Record`, two lines with serde; the library does the rest.
+**`PlayerData`: data for each player.** The plugin says what it keeps with `record!(Traveller);` behind a type with serde's derives, or by implementing `Record` itself; the library does the rest.
 
 ```rust
 let data = PlayerData::<Traveller>::new("warps", folder.join("players"), players::WAIT);
@@ -560,7 +560,7 @@ stateDiagram-v2
 - **Later versions:** fields `Record::read` does not know are found by comparing the file with what `Record::write` makes of it. They are kept and written again, also within objects that still exist, but not within lists. A field a plugin has given up belongs into `Record::OLD`, or it would count as one of a later version.
 - **In the sandbox** saving goes on for 2 ms before the server gets a turn.
 
-*Decision: text between library and plugin.* `Record` reads and writes JSON as text instead of asking for serde's traits, so that no outside crate is part of the interface (1). It costs a second parsing of a small file, in the background, and only if it is not exactly what this version writes.
+*Decision: text between library and plugin.* `Record` reads and writes JSON as text instead of asking for serde's traits, so that no outside crate is part of the interface (1). `record!` writes both for a type with serde's derives. It costs a second parsing of a small file, in the background, and only if it is not exactly what this version writes.
 
 **`PluginData`: one small file of the plugin's own.** What belongs to no player: warps, presets, owners. It takes the same `Record`.
 

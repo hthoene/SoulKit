@@ -8,8 +8,7 @@ use serde::{Deserialize, Serialize};
 use soulkit::config::{Api, Current, Named, Whole};
 use soulkit::files::Problem;
 use soulkit::pos::BlockPos;
-use soulkit::records::Record;
-use soulkit::settings;
+use soulkit::{record, settings};
 use soulkit_api::By;
 use soulkit_api::panel::News;
 use soulkit_server::api::Extensions;
@@ -87,31 +86,13 @@ pub struct Traveller {
     /// The warp a `/warp` without a name leads to.
     pub favourite: Option<String>,
 }
-
-impl Record for Traveller {
-    fn read(json: &str) -> Result<Self, String> {
-        serde_json::from_str(json).map_err(|error| error.to_string())
-    }
-
-    fn write(&self) -> Result<String, String> {
-        serde_json::to_string(self).map_err(|error| error.to_string())
-    }
-}
+record!(Traveller);
 
 /// All warps by their names.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Places(pub BTreeMap<String, Place>);
-
-impl Record for Places {
-    fn read(json: &str) -> Result<Self, String> {
-        serde_json::from_str(json).map_err(|error| error.to_string())
-    }
-
-    /// In lines, since an admin may edit them.
-    fn write(&self) -> Result<String, String> {
-        serde_json::to_string_pretty(self).map_err(|error| error.to_string())
-    }
-}
+// In lines, since an admin may edit them.
+record!(Places; lines);
 
 /// What all commands share.
 #[derive(Debug)]

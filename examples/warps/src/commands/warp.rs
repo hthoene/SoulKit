@@ -71,5 +71,6 @@ pub const COMMAND: Command = Command::new(&["warp"], "warps.use", |given, call| 
     }))
 })
 .player()
+.for_everybody()
 .text("warp")
 .takes(Input::PARAMS);

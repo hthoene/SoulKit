@@ -10,6 +10,7 @@
 //! | [`place`] | where somebody can arrive: room, something to stand on, nothing that hurts |
 //! | [`polygon`] | which columns of blocks lie inside a polygon |
 //! | [`selection`] | what a player has selected, as a text between plugins |
+//! | [`span`] | lengths of time as people type them, `3d12h` |
 //! | `command` | describing, reading, running and explaining commands, with the feature `commands` |
 //! | `config` | settings from a TOML file, with the feature `config` |
 //! | `foreign` | settings of another plugin in YAML, for those that take its files over, with the feature `foreign` |
@@ -57,6 +58,7 @@ pub mod records;
 #[cfg(all(feature = "commands", feature = "config"))]
 pub mod report;
 pub mod selection;
+pub mod span;
 #[cfg(feature = "state")]
 pub mod state;
 #[cfg(any(test, feature = "testing"))]

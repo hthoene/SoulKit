@@ -10,7 +10,7 @@ soulkit::area! { Command: confirm, delay, delwarp, favourite, give, invite, setw
 /// All commands of the plugin.
 pub const ALL: Commands<Warps> = &[COMMANDS];
 
-/// Commands about one warp: `/editwarp home delay 3`.
+/// Commands about one warp: `/editwarp home delay 3s`.
 const EDIT: Group<Warps> = Group::new(&["editwarp"]);
 
 /// The warp named in front of a command, or the one the sender stands on.
@@ -117,7 +117,7 @@ mod tests {
         });
         typed("/setwarp home");
         assert_eq!(
-            typed("/editwarp home set delay 3"),
+            typed("/editwarp home set delay 3s"),
             ["Travelling to home takes 3 s now."]
         );
         let settings = std::fs::read_to_string(folder.join("config.toml")).unwrap();

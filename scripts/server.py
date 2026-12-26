@@ -266,8 +266,8 @@ def test_build(wasm):
     # A text of the library, and the marked line.
     ask("delwarp home", "delwarp home ← here")
     # Names of two words, an argument in front of the command, and what follows no name at all.
-    ask("editwarp set delay", r"editwarp \[warp\] delay <seconds>")
-    ask("editwarp home set delay 3", "editwarp home ← here (set )?delay 3")
+    ask("editwarp set delay", r"editwarp \[warp\] delay <delay>")
+    ask("editwarp home set delay 3s", "editwarp home ← here (set )?delay 3s")
     ask("editwarp fly", "editwarp fly ← here")
     ask("editwarp confirm", "There is nothing to confirm")
     settings = next((server.folder / "plugins").rglob("config.toml"))
@@ -380,7 +380,7 @@ def test_player(server, bot, build):
         say("/setwarp home", "home is a warp now")
         say("!tab /warp h", "suggestions .*home")
         say("!tab /editwarp home s", "suggestions .*set")
-        say("/editwarp home set delay 1", "to home takes 1 s now")
+        say("/editwarp home set delay 1s", "to home takes 1 s now")
         say("/setwarp away", "away is a warp now")
         say("/delwarp away", "Delete the warp away")
         say("/editwarp confirm", "The warp away is gone")

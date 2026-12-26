@@ -34,6 +34,7 @@
 use std::borrow::Cow;
 use std::fmt::{Debug, Display};
 use std::ops::Range;
+use std::time::Duration;
 
 use crate::pos::BlockPos;
 
@@ -43,6 +44,7 @@ use super::direction::{Direction, HEADINGS, Heading};
 use super::fault::Fault;
 use super::suggest::Offers;
 use crate::message::Message;
+use crate::span;
 
 /// A type of arguments of the plugin `A`.
 #[diagnostic::on_unimplemented(
@@ -199,6 +201,43 @@ fn decimal(text: &str) -> Result<f64, Fault> {
                 .all(|b| b.is_ascii_digit() || b"+-.".contains(&b))
         })
         .ok_or_else(|| Fault::all(text, Message::new("common.not-number")))
+}
+
+/// A length of time between two others, both included: `90s`, `3d12h`. [`span::read`] says what can
+/// be typed.
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use soulkit::command::kind::Span;
+///
+/// const WAIT: Span = Span(Duration::ZERO, Duration::from_hours(1));
+/// ```
+#[derive(Clone, Copy, Debug)]
+pub struct Span(pub Duration, pub Duration);
+
+impl<A: App> Kind<A> for Span {
+    type Value = Duration;
+
+    fn parse(&self, text: &str, _: &dyn Caller<A>) -> Result<Duration, Fault> {
+        span::within(text, self.0, self.1).map_err(|what| Fault::all(text, what))
+    }
+
+    fn suggest(&self, _: &dyn Caller<A>, offers: &mut Offers<'_>) {
+        for text in span::continued(offers.typed) {
+            if span::within(&text, self.0, self.1).is_ok() {
+                offers.add(&text);
+            }
+        }
+    }
+
+    fn explain(&self) -> Message {
+        span::between("common.kind.span", self.0, self.1)
+    }
+
+    fn fits(&self, text: &str, _: &dyn Caller<A>) -> bool {
+        span::read(text).is_ok()
+    }
 }
 
 fn within<T: PartialOrd + Display>(
@@ -737,6 +776,16 @@ mod tests {
                 "common.not-number"
             );
         }
+    }
+
+    #[test]
+    fn a_length_of_time_has_a_unit_and_limits() {
+        let kind = Span(Duration::from_secs(10), Duration::from_hours(48));
+        assert_eq!(kind.parse("1d12h", &here()).unwrap().as_secs(), 36 * 3600);
+        for text in ["9s", "3d", "99999999999999999999d"] {
+            assert_eq!(key(kind.parse(text, &here())).1, "common.span.out-of-range");
+        }
+        assert_eq!(key(kind.parse("90", &here())).1, "common.span.no-unit");
     }
 
     #[test]

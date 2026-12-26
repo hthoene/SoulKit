@@ -39,7 +39,7 @@ settings! {
         most_warps: u32 = 100 => Whole(1, 10_000); mark(normal),
         defaults: Travel,
         /// A section for each warp that differs from [defaults], such as [warps.home].
-        /// `/editwarp home delay 3` writes one.
+        /// `/editwarp home delay 3s` writes one.
         warps: Named<Travel> => defaults,
         messages: Messages,
         api: Api,

@@ -12,13 +12,13 @@ Agrees to what you were asked last.
 
 - Permission: `warps.use`, by default for everybody
 
-### `/editwarp [warp] delay <seconds>`
+### `/editwarp [warp] delay <delay>`
 
 Sets how long it takes to travel to a warp.
 
 - Also: `/editwarp set delay`
 - `warp` – the name of a warp
-- `seconds` – a whole number from 0 to 60
+- `delay` – a length of time from 0 s to 1 min, in s, m, h, d, w or y
 - Permission: `warps.set`
 
 ### `/delwarp <warp>`
@@ -102,7 +102,7 @@ How players travel to a warp that does not say otherwise.
 
 ### `[warps.<name>]`
 
-A section for each warp that differs from [defaults], such as [warps.home]. `/editwarp home delay 3` writes one.
+A section for each warp that differs from [defaults], such as [warps.home]. `/editwarp home delay 3s` writes one.
 
 ### `[messages]`
 

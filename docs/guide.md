@@ -306,9 +306,16 @@ What your plugin manages, such as warps or shops, can be a page with a table: [`
 A player shall wait before the next roll, also after a restart. SoulKit needs no function for this: it is a setting, a time that is saved, and a refusal.
 
 ```rust
-/// Seconds until a player can roll again. 0: at once.
-wait_seconds: u32 = 5 => config::Whole(0, 86_400); unit "s" mark(normal),
+/// The longest wait.
+const DAY: Duration = Duration::from_hours(24);
 ```
+
+```rust
+/// How long a player has to wait before the next roll. "0s": not at all.
+wait: Duration = Duration::from_secs(5) => config::Span(Duration::ZERO, DAY); mark(normal),
+```
+
+An operator writes `wait = "90s"` or `wait = "3d12h"`. A command takes the same with `Required(kind::Span(Duration::ZERO, DAY))`, and `soulkit::span::read` reads it inside another value.
 
 `Score` gets the time of the last roll. Files of players who have none yet stay readable, because of `#[serde(default)]`:
 
@@ -333,19 +340,20 @@ impl Score {
 }
 ```
 
-It needs `use std::time::UNIX_EPOCH;`. The command asks before it rolls, in place of the two lines with `let sides` and `let rolled`:
+It needs `use std::time::{Duration, UNIX_EPOCH};`. The command asks before it rolls, in place of the two lines with `let sides` and `let rolled`:
 
 ```rust
 let settings = state.settings.get();
-let wait = u64::from(settings.wait_seconds);
+let wait = settings.wait.as_secs();
 if let Some(left @ 1..) = state.scores.change(player, |score| score.wait(wait)) {
+    let left = Message::span(Duration::from_secs(left));
     return Err(Message::new("roll.wait").arg(left).into());
 }
 let rolled = random_below(settings.sides) + 1;
 ```
 
 ```json
-"dice.roll.wait": "Not yet. Roll again in %s s."
+"dice.roll.wait": "Not yet. Roll again in %s."
 ```
 
 - **Look and note the time in one `change`,** as here. Two steps would let a second command slip in between.

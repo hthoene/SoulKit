@@ -4,7 +4,7 @@
 use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
 use std::sync::Arc;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use soulkit::arguments;
@@ -21,13 +21,16 @@ use soulkit_server::{Act, Kit, PlayerData, players};
 /// The plugin's id, as in `plugin.toml`. Texts, permissions and settings belong to it.
 const ID: &str = "dice";
 
+/// The longest wait.
+const DAY: Duration = Duration::from_hours(24);
+
 settings! {
     /// Settings of Dice.
     struct Settings {
         /// Sides of the die.
         sides: u32 = 6 => config::Whole(2, 100); mark(normal),
-        /// Seconds until a player can roll again. 0: at once.
-        wait_seconds: u32 = 5 => config::Whole(0, 86_400); unit "s" mark(normal),
+        /// How long a player has to wait before the next roll. "0s": not at all.
+        wait: Duration = Duration::from_secs(5) => config::Span(Duration::ZERO, DAY); mark(normal),
         api: Api,
     }
 }
@@ -89,8 +92,9 @@ const ROLL: Command = Command::new(&["roll"], "dice.roll", |given, call| {
     let player = call.player()?;
     let state = call.own();
     let settings = state.settings.get();
-    let wait = u64::from(settings.wait_seconds);
+    let wait = settings.wait.as_secs();
     if let Some(left @ 1..) = state.scores.change(player, |score| score.wait(wait)) {
+        let left = Message::span(Duration::from_secs(left));
         return Err(Message::new("roll.wait").arg(left).into());
     }
     let rolled = random_below(settings.sides) + 1;

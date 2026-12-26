@@ -361,7 +361,7 @@ The library's own types work for every plugin: `impl<A: App> Kind<A> for Whole<T
 
 ### 3.3 Argument types in the first version
 
-`Whole`, `Decimal`, `Choice`, `SWITCH`, `Word`, `Words`, `CommandLine`, `Radii`, `Coordinates`, `Offset`, `OneDirection`, `Directions`, `OneWorld`, `PAGE` as in SoulEdit; new: `OnePlayer`, an online player by name, with suggestions. SoulEdit looks it up by hand in `Call::whose`.
+`Whole`, `Decimal`, `Choice`, `SWITCH`, `Word`, `Words`, `CommandLine`, `Radii`, `Coordinates`, `Offset`, `OneDirection`, `Directions`, `OneWorld`, `PAGE` as in SoulEdit; new: `OnePlayer`, an online player by name, with suggestions. SoulEdit looks it up by hand in `Call::whose`. `Span`, a length of time such as `90s` or `3d12h`, with limits.
 
 Positions of an argument stay: `Required`, `Optional`, `Or`, `Preset`, `Many`, `Switch`, `Setting`, `Ignored`. Flags with a word are `LongSwitch`, `LongSetting` and `LongEither`, `--seed [seed]`, whose value may be left out; each can have a letter as well. Only in a command that has one does `--` in front of a word begin a flag.
 
@@ -434,7 +434,7 @@ settings! {
 
 This gives the structure with typed fields, its defaults, the reading with key and line of each mistake, and the text of the shipped file with the comments. Keys are the field names with hyphens, or with `#[underscores]` exactly the field names. **[T]** for structure, defaults, reading, nesting and text.
 
-- **`Rule`** says what a value may be: `Switch`, `Whole`, `Decimal`, `Choice`, `Text`, `Id`, `List(rule, most)`, `Table(rule, most)` for entries with free names such as limit groups. A plugin adds its own by implementing `Rule` with `read` and `write`.
+- **`Rule`** says what a value may be: `Switch`, `Whole`, `Decimal`, `Choice`, `Text`, `Id`, `Span` for lengths of time, `List(rule, most)`, `Table(rule, most)` for entries with free names such as limit groups. A plugin adds its own by implementing `Rule` with `read` and `write`.
 - **`Rule::shape`** says what the rule allows, as a `Shape`: `Switch`, `Whole` and `Decimal` with their ends, `Text` with its length, `Word`, `Id`, `Color`, `Style`, `List` and `Table` with what is in them. An own rule that does not say it is `Checked`: programs treat its value as the text in the file and let `read` decide. `check_settings` compares shape and `read` at the edges of each range.
 - **Marks** say more about one setting, behind its rule and a semicolon, in any order: `=> Whole(-1, 9); restart unit "MB" none(-1)`.
 
@@ -496,6 +496,7 @@ Each player reads the language their game is set to; there is no command to choo
 - **The form is that of the language the text is in,** not that of the player: Russian counts 21 as one, an English text shown to a Russian does not. SoulKit finds out by comparing what the server has for that language with the English text. Two texts that are the same in both are therefore taken for English; that shows only where the languages count differently.
 - **Numbers:** `count` and `decimal` get the separators of the text they stand in, in the way of the player's country: `1.204` in Germany, `1'204` in Switzerland. The separator is a wide space where a language prefers a narrow one, which Minecraft's font shows as a box. `.arg(1204)` stays as it is, for ids, coordinates and what can be typed again. Within backticks a count has no separators either.
 - **Times:** `Message::span` gives the two largest units, `3 d 4 h`, `Message::ago` the same as past. The signs are texts of the library. They are signs since words like "days" change with the sentence in many languages.
+- **Times typed:** `soulkit::span::read` is the one reader for `3d12h`, behind `kind::Span` for arguments and `config::Span` for settings: `s`, `m`, `h`, `d`, `w`, `y`, in any order, small or capital, in every language. The same unit twice adds up, as in the plugins this comes from. A number without a unit is refused, since `90` could mean anything, and so are months, which differ in length. A setting that is a number of seconds or days stays one.
 - **Names of items:** `Message::item` sends the key of the game, which the client translates.
 - **Texts on items:** the server leaves names and descriptions of items alone, so `Texts::rendered` puts the words in. They stay in the language the player had then.
 - **Default:** `[messages] default-language` of every plugin with `message_settings!` goes to `Texts::use_default_language`. The server asks it before `en_us`, so players with `en_gb` get it too unless there is an `en.json`; Soulshale knows of it.
@@ -691,7 +692,7 @@ Everything of section 1. Each part has two users among SoulEdit, SoulGuard and t
 | **Data per player:** deleting what nobody has used for some days, a folder for each player instead of a file | SoulEdit, when its sessions move here | `Records` | SoulPlots needs neither: grants stay |
 | **Reading YAML** of another plugin | the first plugin that takes over settings | the plugin itself, or a feature of its own if a second one needs it | it brings an outside crate along |
 | **Renamed settings** | the first renamed setting | an option of an entry in `settings!` | nothing has been renamed |
-| Lengths of time typed or set (`3d12h`), sums of money | the first plugin with them | one `Kind` and one `Rule` each | no user |
+| Sums of money | the first plugin with them | a `Kind` and a `Rule` | no user |
 | Texts on hovering, titles, bars | the second plugin with them | fields of `Message`, functions of `Kit` | no user |
 
 None of these breaks a plugin: new modules, new variants of enums marked `#[non_exhaustive]`, new builder functions with a default, new methods with a default.

@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use soulkit::arguments;
-use soulkit::command::kind::Whole;
+use soulkit::command::kind::Span;
 use soulkit::command::{Before, Outcome, Required};
 use soulkit::files::Problem;
 use soulkit::message::Message;
@@ -14,13 +14,14 @@ use crate::{Command, Warps};
 arguments! {
     struct Input for Warps {
         warp: Option<String> = Before(WarpName),
-        seconds: u32 = Required(Whole(0, 60)),
+        delay: Duration = Required(Span(Duration::ZERO, Duration::from_mins(1))),
     }
 }
 
 pub const COMMAND: Command = Command::new(&["delay", "set delay"], "warps.set", |given, call| {
     let input = Input::read(given)?;
-    let (name, seconds) = (chosen(input.warp, call)?, input.seconds);
+    let (name, delay) = (chosen(input.warp, call)?, input.delay);
+    let seconds = u32::try_from(delay.as_secs()).unwrap_or(u32::MAX);
     let state = Arc::clone(call.own());
     let by = by(call.caller().sender());
     // Writes the file.
@@ -31,8 +32,7 @@ pub const COMMAND: Command = Command::new(&["delay", "set delay"], "warps.set", 
         });
         if problems.is_empty() {
             state.settings_changed(by);
-            let delay = Message::span(Duration::from_secs(seconds.into()));
-            return Ok(Message::new("delay.done").arg(name).arg(delay).into());
+            return Ok(Message::new("delay.done").arg(name).arg(Message::span(delay)).into());
         }
         let problems: Vec<_> = problems.iter().map(Problem::message).collect();
         Ok(problems.into())

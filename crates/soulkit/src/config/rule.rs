@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt::{Debug, Display, Write as _};
+use std::time::Duration;
 
 use toml::de::DeValue;
 
@@ -10,6 +11,7 @@ use super::shape::Shape;
 use crate::language;
 use crate::message::Message;
 use crate::palette::{Color, NotColor, Style};
+use crate::span;
 
 /// What a setting may be: how its value is read and written. A plugin adds its own rules by
 /// implementing this.
@@ -178,6 +180,29 @@ impl Rule for Decimal {
 
     fn shape(&self) -> Shape {
         Shape::decimal(self.0, self.1)
+    }
+}
+
+/// A length of time between two others, both included, in whole seconds: `"90s"`, `"3d12h"`.
+/// [`span::read`] says what can stand there.
+#[derive(Clone, Copy, Debug)]
+pub struct Span(pub Duration, pub Duration);
+
+impl Rule for Span {
+    type Value = Duration;
+
+    fn read(&self, value: &Value<'_>) -> Result<Duration, Message> {
+        let text = value.as_str();
+        let text = text.ok_or_else(|| Message::new("common.config.not-span"))?;
+        span::within(text, self.0, self.1)
+    }
+
+    fn write(&self, value: &Duration) -> String {
+        quoted(&span::write(*value))
+    }
+
+    fn shape(&self) -> Shape {
+        Shape::Checked
     }
 }
 
@@ -535,7 +560,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(rules, 16);
+        assert_eq!(rules, 17);
     }
 
     #[test]
@@ -545,6 +570,8 @@ mod tests {
         comes_back(&Decimal(0.0, 1e30), 0.0, &1e25);
         comes_back(&Decimal(0.0, 9.0), 0.0, &2.0);
         comes_back(&Choice(&[("a", 1), ("b\"", 2)]), 1, &2);
+        let most = Duration::from_hours(24);
+        comes_back(&Span(Duration::ZERO, most), most, &Duration::from_secs(90));
         comes_back(&Text, String::new(), &"\\ \"é\"\n\t\u{7f}".to_owned());
         comes_back(&Id, String::new(), &"minecraft:stone".to_owned());
         for color in [None, Some(Color::DarkRed), Some(Color::Rgb(0x00_12_ff))] {
@@ -569,6 +596,11 @@ mod tests {
         );
         assert_eq!(read(&Decimal(0.0, 1.0), 0.5, "a = 1").0, 1.0);
         assert_eq!(read(&Text, "x".into(), "a = 1"), ("x".into(), not("text")));
+        let most = Duration::from_mins(1);
+        assert_eq!(
+            read(&Span(Duration::ZERO, most), most, "a = 5"),
+            (most, not("span"))
+        );
         assert_eq!(read(&Id, "x".into(), "a = 'A b'"), ("x".into(), not("id")));
         let gold = Some(Color::Gold);
         for wrong in ["a = 'golden'", "a = 5"] {

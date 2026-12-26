@@ -239,6 +239,14 @@ fn start(folder: &Path, is_full: &Arc<AtomicBool>) -> Running {
                 Ok(Pressed::text("Fed.").into())
             },
         )
+        .block(Block::button("open", "Open the gate").mark(Mark::Normal))
+        .does("open", |press, _| {
+            if press.asked {
+                Ok(Did::Begun)
+            } else {
+                Err(No::Ask("Are they all inside?".to_owned()))
+            }
+        })
         .can_make(Mark::Careful)
         .can_remove("It leaves for ever.");
     let pages = Panel::new("zoo").settings(page).table(table).pages();
@@ -1160,4 +1168,16 @@ fn what_is_typed_is_worked_with_and_not_kept() {
     assert_eq!(legs, [20.into(), 10.into()]);
     let secret = with("animals", Some("leo"), "food", "code", "x".into());
     assert_eq!(refusal(secret).reason, Reason::Invalid);
+}
+
+#[test]
+fn a_button_beside_the_table_asks_and_goes_on() {
+    let zoo = Plugin::new("panel-beside");
+    let reader = reader(&zoo);
+    let mut press = Press::new("open-1", "animals", "open");
+    assert!(matches!(reader.press(press.clone()), Ok(Outcome::Ask(_))));
+    (press.id, press.asked) = ("open-2".to_owned(), true);
+    assert!(matches!(reader.press(press.clone()), Ok(Outcome::Order(id)) if id == "open-2"));
+    (press.id, press.object) = ("open-3".to_owned(), Some("leo".to_owned()));
+    assert_eq!(refusal(reader.press(press)).reason, Reason::Invalid);
 }

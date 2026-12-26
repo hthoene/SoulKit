@@ -324,7 +324,8 @@ impl<T: Objects> Table<T> {
     }
 
     /// Carries out a [button](Block::button) that stands on the page of an [object](Self::object), by
-    /// its id. The object is in the request. `run` is never called on a tick, so it can wait and read
+    /// its id, or beside the table, put there with [`block`](Self::block). In the first case the object
+    /// is in the request, in the second there is none. `run` is never called on a tick, so it can wait and read
     /// files. It answers [`No::Ask`] as long as [`Press::asked`] is not set and somebody should agree
     /// first, and [`Did::Begun`] for work that goes on, which it notes with [`Press::id`].
     pub fn does(
@@ -668,17 +669,23 @@ impl<T: Objects> TablePage<T> {
         self.table.chosen.iter().find(|(block, _)| block.id() == id)
     }
 
-    /// Presses a button on the page of an object.
+    /// Presses a button on the page of an object, or beside the table.
     fn does(&self, press: &Press, how: How<'_>, run: &Does) -> Result<Did, No> {
         if how.is_on_tick {
             return Err(in_background().into());
         }
         let made = self.made();
-        let blocks = made.text.object.iter().flatten();
-        let mut button = blocks.filter_map(|block| button(block, &press.button));
-        let button = button
-            .next()
-            .ok_or_else(|| Refused::not_found("such button"))?;
+        let find = |blocks: &[Block]| blocks.iter().find_map(|block| button(block, &press.button));
+        if let Some(button) = find(&made.text.blocks) {
+            if press.object.is_some() {
+                let text = "this button is for the whole page and not for an object";
+                return Err(Refused::new(Reason::Invalid, text).into());
+            }
+            typed(&button, press)?;
+            return run(press, how.who);
+        }
+        let button = made.text.object.as_deref().and_then(find);
+        let button = button.ok_or_else(|| Refused::not_found("such button"))?;
         let name = press.object.as_deref();
         let name =
             name.ok_or_else(|| Refused::new(Reason::Invalid, "it does not say which object"))?;

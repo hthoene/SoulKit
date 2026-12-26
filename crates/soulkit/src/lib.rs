@@ -17,6 +17,7 @@
 //! | [`game_mode`] | the game modes |
 //! | [`language`] | how languages count and write numbers |
 //! | [`message`] | texts for players with arguments, colours and clicks |
+//! | [`moment`] | a time as date and clock, for files and logs |
 //! | [`palette`] | which colour each kind of message has |
 //! | [`texts`] | the library's own texts and those an admin has changed |
 //! | [`files`] | files that survive a crash |
@@ -49,6 +50,7 @@ pub mod language;
 pub mod map_color;
 pub mod marks;
 pub mod message;
+pub mod moment;
 pub mod palette;
 pub mod place;
 pub mod polygon;

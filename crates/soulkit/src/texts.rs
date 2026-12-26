@@ -168,7 +168,12 @@ mod tests {
         let areas = std::collections::BTreeSet::from(["common"]);
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let mut used = std::collections::BTreeSet::new();
-        for source in ["soulkit/src", "soulkit-api/src", "soulkit-server/src"] {
+        for source in [
+            "soulkit/src",
+            "soulkit-api/src",
+            "soulkit-server/src",
+            "soulkit-protect-server/src",
+        ] {
             let source = crates.join(source);
             if source.exists() {
                 used.append(&mut crate::testing::keys_in_code(&source, &areas));

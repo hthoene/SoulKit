@@ -9,6 +9,8 @@
 //! | [`background`] | a stream of jobs off the tick, urgent ones first |
 //! | [`api`] | functions for other plugins, their orders, and what they add |
 //! | [`panel`] | settings and objects as pages, for a panel in the browser and for programs |
+//! | [`clock`] | the date and the time of day where the server is |
+//! | [`grants`] | what the WASM build may only with a grant of the admin |
 //! | [`data`] | data of the whole plugin, in memory and as one file |
 //! | [`soon`] | saving once for many changes |
 //! | [`normal`] | the game mode somebody has normally, and whether they can fly |
@@ -61,9 +63,11 @@
 
 pub mod api;
 pub mod background;
+pub mod clock;
 pub mod data;
 pub mod drops;
 mod fillers;
+pub mod grants;
 pub mod kit;
 mod locales;
 pub mod normal;

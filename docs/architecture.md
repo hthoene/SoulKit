@@ -101,6 +101,8 @@ flowchart TD
 | `trouble` | the last kinds of errors, for `report` | new |
 | `wake` | `Wake`: handlers that rest while nobody needs them, so that the server does not even build their events | `soulkit-protect-server`, which names it still |
 | `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
+| `grants` | what the WASM build may only with a grant, and the line that names what is missing | SoulGuard `grants`, for all plugins |
+| `clock` | date and time of day where the server is, the same in both builds | new, for daily files |
 | `worlds` | loaded worlds by id or usual name; positions between SDK and library | SoulEdit `server` |
 | `api` | functions for other plugins with the settings `[api]`, their orders, what they add (section 13) | new |
 
@@ -645,6 +647,8 @@ stateDiagram-v2
 | Workers | as many as asked for; half of the cores, at most 8, by default | 1 |
 | Jobs per call | until there are none | 1, so that the worlds get a turn |
 | Suggestions | from the event, off the tick | from the command tree, because an admin has to allow a WASM plugin the event |
+| Rights an admin has to grant | all there | `grants::has` asks, and `grants::tell_missing` names on the console what does not work without which. A plugin is loaded without those under `[optional-permissions]` |
+| Folders of other plugins | beside the plugin's own | `/plugins/<folder>`, with the grant `files.read.<folder>`; `target::plugins_folder` knows both |
 | Entry points of the guest | not there | linked by `soulkit-server`; the plugin has no line for it **[T]** |
 
 `by_target(native, wasm)` is a `const fn` for the rare value a plugin itself wants to differ, such as SoulEdit's memory bound of 256 or 32 MiB. The compiler knows the result, so the other branch is not in the build.

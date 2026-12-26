@@ -511,6 +511,11 @@ impl Texts {
         })
     }
 
+    /// The id of the plugin.
+    pub(crate) const fn plugin(&self) -> &'static str {
+        self.plugin
+    }
+
     /// Writes problems to the log.
     pub fn log(&self, problems: &[Problem]) {
         for problem in problems {

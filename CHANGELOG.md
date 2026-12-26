@@ -20,6 +20,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
   - `Texts::rendered` gives a finished text for names and descriptions of items, which the server does not translate.
   - `lang/<language>.json` of a package has the same colours and commands to click as English. Until now only the texts an operator had changed did.
   - `testing::check_languages` checks all translations of a plugin.
+  - The library speaks **German**. [docs/translating.md](docs/translating.md) says how to add a language, and which German word stands for which term.
   - Texts of an operator go on counting when a text gets forms. Those that cannot be filled in are named, and the original holds.
   - `Till::shown` names items in the player's language.
 - **New setting `default-language` in `message_settings!`:** what players read whose own language has no texts. A plugin hands it to `Texts::use_default_language` where it calls `Texts::use_name`, and its reference has to be written again. A plugin that does without `Kit` calls `Texts::load`, for which its `Texts` are in an `Arc`.

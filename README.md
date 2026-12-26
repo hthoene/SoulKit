@@ -177,6 +177,7 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 | `cargo doc --open` | The reference; each module begins with an example |
 | [Design](docs/architecture.md) | What belongs into the library, what will come, and what counts as a breaking change |
 | [Chat design](docs/chat-design.md) | One look for all messages |
+| [Translating](docs/translating.md) | How to bring a language into our plugins, and the German words for our terms |
 | [README design](docs/readme-design.md) | One look for the front pages of our repositories |
 | [Functions for agents](docs/tools.md) | The agreement by which a plugin offers functions to AI agents, in any language |
 | [Pages for a panel](docs/panel.md) | The agreement by which a plugin shows and changes its settings and contents in a panel, in any language. A draft |

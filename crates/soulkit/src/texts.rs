@@ -27,7 +27,10 @@ struct Own {
 }
 
 /// One line for each file in `lang`, English first.
-static OWN: [Own; 1] = [Own::new("en_us", include_str!("../lang/en_us.json"))];
+static OWN: [Own; 2] = [
+    Own::new("en_us", include_str!("../lang/en_us.json")),
+    Own::new("de", include_str!("../lang/de.json")),
+];
 
 impl Own {
     const fn new(language: &'static str, json: &'static str) -> Self {

@@ -8,6 +8,7 @@
 //! | [`Sections`] | a page with settings under names an admin chooses, such as limits for each group |
 //! | [`Table`], [`Objects`], [`Step`] | a page with things that come and go |
 //! | [`Did`], [`Panel::works`] | buttons of a thing, and work of them that goes on |
+//! | [`Picked`] | several objects somebody has chosen for one button |
 //! | [`OwnValues`] | settings that fall back on others, as such things |
 //! | [`Import`], [`Export`], [`Bounds`] | buttons for files, and what is needed to read hostile ones |
 //! | [`Pages`] | what is offered to other plugins, and to a test |
@@ -74,6 +75,7 @@ mod files;
 mod find;
 mod own;
 mod pages;
+mod picked;
 mod requests;
 mod sections;
 mod settings;
@@ -89,6 +91,7 @@ pub use files::{
 pub use find::{Ask, Found};
 pub use own::OwnValues;
 pub use pages::Pages;
+pub use picked::Picked;
 pub use sections::Sections;
 pub use settings::Settings;
 pub use step::{Ready, Step};
@@ -325,6 +328,13 @@ trait Page: Send + Sync {
     fn touches_files(&self) -> bool;
     /// Whether looking at it does, and it knows no way without. Then nobody can on a tick.
     fn only_from_files(&self) -> bool {
+        false
+    }
+    /// Whether it needs this ability.
+    fn can(&self, ability: &str) -> bool;
+    /// Whether this is a button for several objects.
+    fn is_for_chosen(&self, button: &str) -> bool {
+        let _ = button;
         false
     }
     fn read(&self, read: &Read, how: How<'_>) -> Result<Values, Refused>;

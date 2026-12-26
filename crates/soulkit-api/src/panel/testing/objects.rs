@@ -4,8 +4,8 @@ use soulshale_plugin::calls::Data;
 
 use super::{Found, Place, Trial, check_values, with_unknown};
 use crate::panel::{
-    Change, Column, JUMP, List, Origin, PageInfo, PageText, Read, Row, Rows, Sequence, Sort, Verb,
-    Where,
+    Change, Column, Description, JUMP, List, Origin, PageInfo, PageText, Read, Row, Rows, Sequence,
+    Sort, Verb, Where,
 };
 use crate::refused::Reason;
 use crate::value::{Shown, Value};
@@ -16,7 +16,7 @@ pub(super) struct Objects<'t, 'a> {
     pub(super) trial: &'t Trial<'a>,
     pub(super) info: &'t PageInfo,
     pub(super) text: &'t PageText,
-    pub(super) can_jump: bool,
+    pub(super) description: &'t Description,
 }
 
 impl Objects<'_, '_> {
@@ -43,15 +43,25 @@ impl Objects<'_, '_> {
         let Some(object) = made.clone().or_else(|| names.first().cloned()) else {
             return Err("there is no object to try; see Trial::example".to_owned());
         };
-        trial.place(&place(object.clone()), self.info, self.text)?;
+        trial.chosen(self.description, self.info, self.text, &object);
+        trial.place(
+            &place(object.clone()),
+            self.description,
+            self.info,
+            self.text,
+        )?;
         match made {
             Some(object) => self.removed(&place(object)),
             None => Ok(()),
         }
     }
 
+    fn can_jump(&self) -> bool {
+        self.description.can.iter().any(|can| can == JUMP)
+    }
+
     fn list(&self, list: List) -> Found<Rows> {
-        let can = if self.can_jump {
+        let can = if self.can_jump() {
             vec![JUMP.to_owned()]
         } else {
             Vec::new()
@@ -100,7 +110,7 @@ impl Objects<'_, '_> {
         if self.names(list.clone())? != names {
             return Err("list: one after the other they are not the same as at once".to_owned());
         }
-        if self.can_jump && names.len() > 1 {
+        if self.can_jump() && names.len() > 1 {
             list.skip = Some(1);
             let second = self.list(list)?.rows.into_iter().next();
             if second.map(|row| row.object).as_ref() != names.get(1) {

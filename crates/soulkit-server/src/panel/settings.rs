@@ -8,18 +8,20 @@ use soulkit::config::{self, Current, Entry, NotApplied, Part, Plain, Section, Se
 use soulkit::files::Problem;
 use soulkit_api::panel::{
     At, Block, Change, Changed, Choice, Counts, List, Mark, Options, Origin, PageInfo, PageText,
-    Press, Pressed, Proposals, Read, Rows, Shape, Stamped, Values,
+    Press, Pressed, Proposals, Read, Rows, Shape, Stamped, UNSAVED, Values,
 };
 use soulkit_api::{Reason, Refused, Version};
 use soulshale_plugin::calls::Data;
 
 use super::files::{Buttons, Export, Import};
-use super::values::{Extras, Shared, Wrongs, cut, help, title};
+use super::values::{Extras, Shared, Wrongs, cut, help, made_of, title, unsaved};
 use super::{Applied, Asker, Did, How, No, Page};
 
 /// Id, title, and the sections in it with their titles.
 type Group = (String, String, Vec<(String, String)>);
 type Custom = Box<dyn Fn(Block) -> Block + Send + Sync>;
+/// A value that is worked out of the settings.
+type Compute<S> = Box<dyn Fn(&S) -> Data + Send + Sync>;
 type Check<S> = Box<dyn Fn(&S) -> Vec<Problem> + Send + Sync>;
 
 /// A page with all settings of a plugin. Names, ranges, explanations, defaults and marks come from
@@ -54,6 +56,7 @@ pub struct Settings<S> {
     groups: Vec<Group>,
     custom: Vec<(String, Custom)>,
     extras: Extras,
+    computed: Vec<(Block, Compute<S>)>,
     check: Option<Check<S>>,
 }
 
@@ -74,6 +77,7 @@ impl<S: Section> Settings<S> {
             groups: Vec::new(),
             custom: Vec::new(),
             extras: Extras::default(),
+            computed: Vec::new(),
             check: None,
         }
     }
@@ -146,6 +150,20 @@ impl<S: Section> Settings<S> {
         self
     }
 
+    /// Adds a value behind the settings that is worked out of those with the keys `needs`, such as how
+    /// much memory they take. Nobody can change it. While somebody types another value into one of
+    /// these, a panel can ask what it would be: `make` gets the settings as they would be then. It
+    /// answers from memory, at any time, and changes nothing.
+    pub fn computed(
+        mut self,
+        block: Block,
+        needs: &[&str],
+        make: impl Fn(&S) -> Data + Send + Sync + 'static,
+    ) -> Self {
+        self.computed.push((made_of(block, needs), Box::new(make)));
+        self
+    }
+
     /// Adds a button that takes a [file](Import).
     pub fn import(mut self, import: Import) -> Self {
         self.extras.import(import);
@@ -174,6 +192,7 @@ impl<S: Section> Settings<S> {
             groups: self.groups,
             custom: self.custom,
             extras: self.extras,
+            computed: self.computed,
             check: self.check,
             shared,
         })
@@ -212,6 +231,7 @@ struct SettingsPage<S> {
     groups: Vec<Group>,
     custom: Vec<(String, Custom)>,
     extras: Extras,
+    computed: Vec<(Block, Compute<S>)>,
     check: Option<Check<S>>,
     shared: Shared,
 }
@@ -437,6 +457,11 @@ impl<S: Section> SettingsPage<S> {
             }
             for (path, set) in change.set.iter().flatten() {
                 let at = At::new(*index).path(path);
+                let is_computed = |(block, _): &(Block, _)| block.path() == Some(path);
+                if self.computed.iter().any(is_computed) {
+                    wrongs.invalid(at.text("it follows from others"));
+                    continue;
+                }
                 let Some(entry) = known.get(path) else {
                     let refused = Refused::not_found(&format!("setting {path}"));
                     return Err(refused.at_places(vec![at]));
@@ -472,6 +497,45 @@ impl<S: Section> SettingsPage<S> {
         }
         wrongs.end()?;
         Ok(wanted)
+    }
+
+    /// Works out what is asked for, of the settings as they are or as they would be.
+    fn compute(&self, read: &Read, values: &mut BTreeMap<String, Stamped>) -> Result<(), Refused> {
+        let settings = match &read.with {
+            Some(typed) => Arc::new(self.typed(typed)?),
+            None => self.current.get(),
+        };
+        for (block, make) in &self.computed {
+            let path = block.path().unwrap_or_default();
+            let paths = read.paths.as_ref();
+            if paths.is_none_or(|paths| paths.iter().any(|one| one == path)) {
+                let value = make(&settings);
+                values.insert(path.to_owned(), self.shared.stamp(block, Some(&value)));
+            }
+        }
+        Ok(())
+    }
+
+    /// The settings as they would be with these values.
+    fn typed(&self, typed: &BTreeMap<String, Data>) -> Result<S, Refused> {
+        let known = self.own(self.current.settings_in_memory()).into_iter();
+        let known: BTreeMap<_, _> = known.filter_map(|one| Some((one.key, one.live?))).collect();
+        let computed = |path: &str| {
+            let mut computed = self.computed.iter().map(|(block, _)| block);
+            computed.find(|block| block.path() == Some(path)).cloned()
+        };
+        let block = |path: &str| {
+            let entry = known.get(path).map(|entry| self.block(path, entry));
+            entry.or_else(|| computed(path))
+        };
+        let typed = unsaved(typed, block)?
+            .into_iter()
+            .filter_map(|(path, value)| {
+                let toml = to_toml(&known.get(path)?.shape, value?)?;
+                Some((path.clone(), toml))
+            });
+        let settings = self.current.preview(&typed.collect::<Vec<_>>());
+        settings.ok_or_else(|| Refused::new(Reason::Invalid, "a value is not allowed"))
     }
 
     /// The refusal of values that are not allowed.
@@ -572,6 +636,7 @@ impl<S: Section> Page for SettingsPage<S> {
                 .map(|part| part.entries.len())
                 .sum::<usize>();
         blocks.splice(first..first, group);
+        blocks.extend(self.computed.iter().map(|(block, _)| block.clone()));
         PageText::new(blocks)
     }
 
@@ -587,6 +652,10 @@ impl<S: Section> Page for SettingsPage<S> {
         true
     }
 
+    fn can(&self, ability: &str) -> bool {
+        ability == UNSAVED && !self.computed.is_empty()
+    }
+
     fn read(&self, read: &Read, how: How<'_>) -> Result<Values, Refused> {
         if read.object.is_some() {
             return Err(Refused::not_found("object on this page"));
@@ -600,7 +669,9 @@ impl<S: Section> Page for SettingsPage<S> {
         };
         let all = self.own(all);
         let live = all.iter().filter(|one| one.live.is_some());
-        let values = live.map(|one| (one.key.clone(), self.stamp(one))).collect();
+        let values = live.map(|one| (one.key.clone(), self.stamp(one)));
+        let mut values: BTreeMap<_, _> = values.collect();
+        self.compute(read, &mut values)?;
         cut(values, read.paths.as_deref(), read.after.as_deref())
     }
 

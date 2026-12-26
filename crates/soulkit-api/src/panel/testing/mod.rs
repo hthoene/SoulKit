@@ -28,6 +28,7 @@ use crate::refused::{Fault, Reason, Refused};
 use crate::value::{Shown, Value};
 use crate::versions::Version;
 
+mod chosen;
 mod files;
 mod objects;
 mod one;
@@ -329,7 +330,7 @@ impl<'a> Trial<'a> {
                 trial: self,
                 info,
                 text: &text,
-                can_jump: description.can.iter().any(|can| can == super::JUMP),
+                description,
             };
             return objects.all();
         }
@@ -337,7 +338,7 @@ impl<'a> Trial<'a> {
             page: info.id.clone(),
             object: None,
         };
-        self.place(&place, info, &text)
+        self.place(&place, description, info, &text)
     }
 
     /// The values of a place, each checked against what the page says about it.
@@ -355,7 +356,13 @@ impl<'a> Trial<'a> {
     }
 
     /// Tries everything with the values of a place.
-    fn place(&self, place: &Place, info: &PageInfo, text: &PageText) -> Found {
+    fn place(
+        &self,
+        place: &Place,
+        description: &Description,
+        info: &PageInfo,
+        text: &PageText,
+    ) -> Found {
         let fields = text.values();
         let values = self.read(place, &fields)?;
         let again = self.read(place, &fields)?;
@@ -363,6 +370,7 @@ impl<'a> Trial<'a> {
             return Err("read: twice the same question, and other versions or values".to_owned());
         }
         self.note("some values only", self.some_only(place, &values));
+        self.made(description, place, &fields, &values.values);
         let hand = self
             .by_hand
             .iter()

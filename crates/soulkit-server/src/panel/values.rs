@@ -8,7 +8,9 @@ use std::sync::{Arc, OnceLock};
 use soulkit::files::Problem;
 use soulkit::message::Message;
 use soulkit::texts;
-use soulkit_api::panel::{At, Block, Choice, Options, Press, Pressed, Proposals, Stamped, Values};
+use soulkit_api::panel::{
+    At, Block, Choice, Mark, Options, Press, Pressed, Proposals, Stamped, Values,
+};
 use soulkit_api::{By, Reason, Refused, Value, Version};
 use soulshale_plugin::calls::Data;
 
@@ -260,6 +262,42 @@ pub(super) fn typed(button: &Block, press: &Press) -> Result<(), Refused> {
         }
     }
     wrongs.end()
+}
+
+/// Makes the block of a value that is worked out of others.
+pub(super) fn made_of(block: Block, needs: &[&str]) -> Block {
+    let block = block.mark(Mark::Locked);
+    if needs.is_empty() {
+        return block;
+    }
+    block.made_of(needs.iter().copied())
+}
+
+/// Whether what somebody has typed and not saved can stand at these paths, `None` for nothing.
+pub(super) fn unsaved(
+    typed: &BTreeMap<String, Data>,
+    block: impl Fn(&str) -> Option<Block>,
+) -> Result<Vec<(&String, Option<&Data>)>, Refused> {
+    let mut wrongs = Wrongs::default();
+    let mut all = Vec::new();
+    for (path, value) in typed {
+        let block = block(path).ok_or_else(|| Refused::not_found(&format!("value {path}")))?;
+        let checked = match value {
+            _ if block.is_secret() => Err("a secret is only sent to be saved".to_owned()),
+            Data::Null if block.is_optional() => {
+                all.push((path, None));
+                Ok(())
+            }
+            value => {
+                all.push((path, Some(value)));
+                block.check_own(value).map_err(|wrong| wrong.to_string())
+            }
+        };
+        if let Err(text) = checked {
+            wrongs.invalid(At::new(0).path(path).text(text));
+        }
+    }
+    wrongs.end().map(|()| all)
 }
 
 /// `delay-seconds` as people read it.

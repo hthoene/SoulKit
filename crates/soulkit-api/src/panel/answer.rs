@@ -6,7 +6,7 @@ use soulshale_plugin::calls::Data;
 use soulshale_plugin::{Error, ErrorCode, Result as SdkResult};
 
 use super::{Choice, Counts};
-use crate::refused::{Fault, Refused};
+use crate::refused::{Fault, Reason, Refused};
 use crate::value::{Unknown, Value, Wrong};
 use crate::versions::{By, Version};
 
@@ -287,6 +287,44 @@ crate::record! {
         link: Option<super::Address>,
         /// Blocks to show below the button.
         blocks: Option<Vec<super::Block>>,
+        /// Of a button for chosen objects: what has become of each, in the order of the request.
+        objects: Option<Vec<Each>>,
+    }
+}
+
+crate::record! {
+    /// What a button has done to one of several objects.
+    #[non_exhaustive]
+    pub struct Each {
+        /// Its name.
+        object: String,
+        /// Why nothing was done to it. Missing: it was done.
+        refused: Option<Reason>,
+        /// The same for people, or what there is to say of what was done.
+        text: Option<String>,
+        /// The version of the whole object now, `none` if it is gone.
+        version: Option<Version>,
+    }
+}
+
+impl Each {
+    /// It was done to this one.
+    pub fn done(object: impl Into<String>) -> Self {
+        Self {
+            object: object.into(),
+            refused: None,
+            text: None,
+            version: None,
+        }
+    }
+
+    /// Nothing was done to this one.
+    pub fn refused(object: impl Into<String>, why: Refused) -> Self {
+        Self {
+            refused: Some(why.reason),
+            text: Some(why.text),
+            ..Self::done(object)
+        }
     }
 }
 
@@ -298,6 +336,7 @@ impl Pressed {
             values: None,
             link: None,
             blocks: None,
+            objects: None,
         }
     }
 }

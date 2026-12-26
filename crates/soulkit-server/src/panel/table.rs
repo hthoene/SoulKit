@@ -1,21 +1,24 @@
 //! A page with objects of a plugin.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use soulkit_api::panel::{
-    Block, Change, Changed, Choice, Column, Counts, List, Making, Mark, Noun, Options, PageInfo,
-    PageText, Press, Pressed, Proposals, Read, Row, Rows, Sequence, Shape, Stamped, Values, Verb,
+    At, Block, CHOSEN, Change, Changed, Choice, Column, Counts, List, Making, Mark, Noun, Options,
+    PageInfo, PageText, Press, Pressed, Proposals, Read, Row, Rows, Sequence, Shape, Stamped,
+    UNSAVED, Values, Verb,
 };
-use soulkit_api::{Fields, Reason, Refused};
+use soulkit_api::{Fields, Reason, Refused, Unknown, Value as _};
 use soulshale_plugin::calls::Data;
 
 use super::files::{Buttons, Export, Import};
 use super::find::{Ask, Found};
 use super::pages::in_background;
+use super::picked::{self, Picked};
 use super::step::{Ready, Rules, Step, held};
-use super::values::{Extras, FULL, Shared, cut, help, shorten, title, typed};
+use super::values::{Extras, FULL, Shared, cut, help, made_of, shorten, title, typed, unsaved};
 use super::{Applied, Asker, Did, How, No, Page};
 use crate::soon::{Pass, Passed, Soon};
 
@@ -113,6 +116,8 @@ pub struct Beside {
     pub derived: BTreeMap<String, Data>,
 }
 
+/// A value that is worked out of an object.
+type Compute<O> = Box<dyn Fn(&str, &O) -> Data + Send + Sync>;
 type Does = Box<dyn Fn(&Press, &Asker) -> Result<Did, No> + Send + Sync>;
 
 /// How the page of an object is made while the plugin runs.
@@ -153,6 +158,8 @@ pub struct Table<T: Objects> {
     making: Option<Making>,
     extras: Extras,
     does: BTreeMap<String, Does>,
+    chosen: Vec<(Block, picked::Run<T::Object>)>,
+    computed: Vec<(Block, Compute<T::Object>)>,
 }
 
 impl<T: Objects> fmt::Debug for Table<T> {
@@ -178,6 +185,8 @@ impl<T: Objects> Table<T> {
             making: None,
             extras: Extras::default(),
             does: BTreeMap::new(),
+            chosen: Vec::new(),
+            computed: Vec::new(),
         }
     }
 
@@ -315,7 +324,8 @@ impl<T: Objects> Table<T> {
     }
 
     /// Carries out a [button](Block::button) that stands on the page of an [object](Self::object), by
-    /// its id. The object is in the request. `run` is never called on a tick, so it can wait and read
+    /// its id, or beside the table, put there with [`block`](Self::block). In the first case the object
+    /// is in the request, in the second there is none. `run` is never called on a tick, so it can wait and read
     /// files. It answers [`No::Ask`] as long as [`Press::asked`] is not set and somebody should agree
     /// first, and [`Did::Begun`] for work that goes on, which it notes with [`Press::id`].
     pub fn does(
@@ -324,6 +334,59 @@ impl<T: Objects> Table<T> {
         run: impl Fn(&Press, &Asker) -> Result<Did, No> + Send + Sync + 'static,
     ) -> Self {
         self.does.insert(button.to_owned(), Box::new(run));
+        self
+    }
+
+    /// Adds a [button](Block::button) to the table for all objects somebody has chosen in it, pressed
+    /// once for all of them. `run` is never called on a tick, and it is done to some even if not to
+    /// all: [`Picked`] says how. What has become of each is answered by itself, and
+    /// [`saving`](Objects::saving) is asked. As with [`does`](Self::does) it can ask somebody first,
+    /// and begin work that goes on.
+    ///
+    /// ```no_run
+    /// # use std::collections::BTreeMap;
+    /// # use std::sync::{Arc, Mutex, PoisonError};
+    /// # use soulkit_api::panel::{Block, Mark, Pressed};
+    /// # use soulkit_server::panel::{Objects, Table};
+    /// # soulkit_api::record! {
+    /// #     struct Animal { weight: u32 }
+    /// # }
+    /// # fn table<Z: Objects<Object = Animal>>(
+    /// #     table: Table<Z>, all: Arc<Mutex<BTreeMap<String, Animal>>>,
+    /// # ) -> Table<Z> {
+    /// table.for_chosen(Block::button("feed", "Feed").mark(Mark::Normal), move |picked| {
+    ///     let mut all = all.lock().unwrap_or_else(PoisonError::into_inner);
+    ///     let fed = picked.compare(|name| all.get(name).cloned());
+    ///     let count = fed.len();
+    ///     for (name, mut animal) in fed {
+    ///         animal.weight += 1;
+    ///         all.insert(name, animal);
+    ///     }
+    ///     Ok(Pressed::text(format!("{count} are fed.")).into())
+    /// })
+    /// # }
+    /// ```
+    pub fn for_chosen(
+        mut self,
+        block: Block,
+        run: impl Fn(&mut Picked<'_, T::Object>) -> Result<Did, No> + Send + Sync + 'static,
+    ) -> Self {
+        self.chosen.push((block, Box::new(run)));
+        self
+    }
+
+    /// Adds a value that is worked out of the values `needs` of an object, such as a size of two
+    /// corners. Nobody can change it. While somebody types another value into one of these, a panel can
+    /// ask what it would be: `make` gets the name and the object as it would be then. It answers from
+    /// memory, at any time, and changes nothing. In a list it is only worked out as one of the
+    /// [`columns`](Self::columns), and nothing is sorted by it.
+    pub fn computed(
+        mut self,
+        block: Block,
+        needs: &[&str],
+        make: impl Fn(&str, &T::Object) -> Data + Send + Sync + 'static,
+    ) -> Self {
+        self.computed.push((made_of(block, needs), Box::new(make)));
         self
     }
 
@@ -358,9 +421,16 @@ impl<T: Objects> Table<T> {
         })
     }
 
+    /// What works out this value.
+    fn compute(&self, path: &str) -> Option<&Compute<T::Object>> {
+        let mut computed = self.computed.iter();
+        let one = computed.find(|(block, _)| block.path() == Some(path));
+        one.map(|(_, make)| make)
+    }
+
     /// The page with these blocks for an object.
-    fn made(&self, shared: Shared, state: u64, object: Vec<Block>) -> Made {
-        let all: Vec<_> = object.iter().flat_map(Block::values).collect();
+    fn made(&self, shared: Shared, state: u64, mut object: Vec<Block>) -> Made {
+        let mut all: Vec<_> = object.iter().flat_map(Block::values).collect();
         let mut columns = self.columns.clone();
         if columns.is_empty() {
             let shown = all.iter().filter(|block| !block.is_secret());
@@ -368,6 +438,11 @@ impl<T: Objects> Table<T> {
                 .filter_map(|block| Some(block.path()?.to_owned()))
                 .collect();
         }
+        for (block, _) in &self.computed {
+            all.push(block.clone());
+            object.push(block.clone());
+        }
+        let is_computed = |path: &String| self.compute(path).is_some();
         let named = all
             .into_iter()
             .filter_map(|block| Some((block.path()?.to_owned(), block)));
@@ -376,7 +451,7 @@ impl<T: Objects> Table<T> {
             let block = fields.get(path)?;
             let title = block.get("title").unwrap_or_else(|| title(path));
             let mut column = Column::new(&**path, title, block.shape()?);
-            column.sort = true;
+            column.sort = !is_computed(path);
             column.search = self.searched.contains(path);
             column.unit = block.get("unit");
             Some(column)
@@ -390,6 +465,9 @@ impl<T: Objects> Table<T> {
         }
         if let Some((noun, empty)) = &self.noun {
             table = table.noun(noun.clone(), &**empty);
+        }
+        if !self.chosen.is_empty() {
+            table = table.for_chosen(self.chosen.iter().map(|(button, _)| button.clone()));
         }
         // Who moves objects needs these of each row, also if they are no columns.
         let order = self.order.iter();
@@ -506,17 +584,108 @@ impl<T: Objects> TablePage<T> {
 }
 
 impl<T: Objects> TablePage<T> {
-    /// Presses a button on the page of an object.
+    /// What there is to say of an object, with those values of `paths` that are worked out of it as it
+    /// is, or as it would be with what somebody has typed.
+    fn beside(
+        &self,
+        name: &str,
+        object: &T::Object,
+        paths: Option<&[String]>,
+        typed: Option<&BTreeMap<String, Data>>,
+    ) -> Result<Beside, Refused> {
+        let mut beside = self.table.objects.beside(name);
+        let object = &match typed {
+            Some(typed) => Cow::Owned(self.typed(object, typed)?),
+            None => Cow::Borrowed(object),
+        };
+        for (block, make) in &self.table.computed {
+            let path = block.path().unwrap_or_default();
+            if paths.is_none_or(|paths| paths.iter().any(|one| one == path)) {
+                beside.derived.insert(path.to_owned(), make(name, object));
+            }
+        }
+        Ok(beside)
+    }
+
+    /// The object as it would be with these values.
+    fn typed(
+        &self,
+        object: &T::Object,
+        typed: &BTreeMap<String, Data>,
+    ) -> Result<T::Object, Refused> {
+        let rules = Arc::clone(&self.made().rules);
+        let mut fields = held(object.clone());
+        for (path, value) in unsaved(typed, |path| rules.fields.get(path).cloned())? {
+            // What is worked out is no part of the object.
+            if self.table.compute(path).is_some() {
+                continue;
+            }
+            match value {
+                Some(value) => fields.insert(path.clone(), value.clone()),
+                None => fields.remove(path),
+            };
+        }
+        T::Object::read(&Data::Fields(fields), Unknown::Refused).map_err(|wrong| {
+            let at = At::new(0).path(rules.path_of(wrong.field()));
+            Refused::new(Reason::Invalid, "a value is not allowed")
+                .at_places(vec![at.text(wrong.to_string())])
+        })
+    }
+
+    /// Presses a button for the objects somebody has chosen.
+    fn chosen(
+        &self,
+        press: &Press,
+        how: How<'_>,
+        (block, run): &(Block, picked::Run<T::Object>),
+    ) -> Result<Did, No> {
+        if how.is_on_tick {
+            return Err(in_background().into());
+        }
+        typed(block, press)?;
+        let (made, objects) = (self.made(), &self.table.objects);
+        let may_read = |name: &str| objects.may_read(how.who, name);
+        let mut picked = Picked::new(press, how.who, &made.rules, may_read)?;
+        let did = run(&mut picked)?;
+        let Some(each) = picked.end(|name| objects.get(name)) else {
+            let (id, page) = (block.id(), &self.table.info.id);
+            soulshale_plugin::error!("the button {id} on the page {page} compares nothing");
+            return Err(Refused::new(Reason::Closed, "the plugin has a mistake here").into());
+        };
+        let is_done = each.iter().any(|one| one.refused.is_none());
+        if let Some(saving) = objects.saving().filter(|_| is_done) {
+            saving.ask();
+        }
+        Ok(match did {
+            Did::Done(mut pressed) => {
+                pressed.objects = Some(each);
+                Did::Done(pressed)
+            }
+            did @ Did::Begun => did,
+        })
+    }
+
+    fn button_for_chosen(&self, id: &str) -> Option<&(Block, picked::Run<T::Object>)> {
+        self.table.chosen.iter().find(|(block, _)| block.id() == id)
+    }
+
+    /// Presses a button on the page of an object, or beside the table.
     fn does(&self, press: &Press, how: How<'_>, run: &Does) -> Result<Did, No> {
         if how.is_on_tick {
             return Err(in_background().into());
         }
         let made = self.made();
-        let blocks = made.text.object.iter().flatten();
-        let mut button = blocks.filter_map(|block| button(block, &press.button));
-        let button = button
-            .next()
-            .ok_or_else(|| Refused::not_found("such button"))?;
+        let find = |blocks: &[Block]| blocks.iter().find_map(|block| button(block, &press.button));
+        if let Some(button) = find(&made.text.blocks) {
+            if press.object.is_some() {
+                let text = "this button is for the whole page and not for an object";
+                return Err(Refused::new(Reason::Invalid, text).into());
+            }
+            typed(&button, press)?;
+            return run(press, how.who);
+        }
+        let button = made.text.object.as_deref().and_then(find);
+        let button = button.ok_or_else(|| Refused::not_found("such button"))?;
         let name = press.object.as_deref();
         let name =
             name.ok_or_else(|| Refused::new(Reason::Invalid, "it does not say which object"))?;
@@ -589,8 +758,23 @@ impl<T: Objects> Page for TablePage<T> {
         match function {
             "list" => true,
             "options" => !self.table.extras.options.is_empty(),
-            _ => self.table.extras.has_buttons() || !self.table.does.is_empty(),
+            _ => {
+                let table = &self.table;
+                table.extras.has_buttons() || !table.does.is_empty() || !table.chosen.is_empty()
+            }
         }
+    }
+
+    fn can(&self, ability: &str) -> bool {
+        match ability {
+            CHOSEN => !self.table.chosen.is_empty(),
+            UNSAVED => !self.table.computed.is_empty(),
+            _ => false,
+        }
+    }
+
+    fn is_for_chosen(&self, button: &str) -> bool {
+        self.button_for_chosen(button).is_some()
     }
 
     fn touches_files(&self) -> bool {
@@ -612,7 +796,8 @@ impl<T: Objects> Page for TablePage<T> {
             .filter(|_| objects.may_read(how.who, name));
         let object = object.ok_or_else(|| Refused::not_found(&format!("object {name}")))?;
         let (title, help) = (objects.title(name, &object), objects.help(name, &object));
-        let (values, version) = self.made().stamped(object, &objects.beside(name), None);
+        let beside = self.beside(name, &object, read.paths.as_deref(), read.with.as_ref())?;
+        let (values, version) = self.made().stamped(object, &beside, None);
         let mut values = cut(values, read.paths.as_deref(), read.after.as_deref())?;
         (values.version, values.title, values.help) = (Some(version), title, help);
         Ok(values)
@@ -649,16 +834,17 @@ impl<T: Objects> Page for TablePage<T> {
         let share = FULL / (found.len() * paths.len()).max(1);
         let row = |(name, object): (String, T::Object)| {
             let (title, help) = (objects.title(&name, &object), objects.help(&name, &object));
-            let beside = objects.beside(&name);
+            let beside = self.beside(&name, &object, Some(&paths), None)?;
             let (mut values, version) = made.stamped(object, &beside, Some(&paths));
             for value in values.values_mut() {
                 shorten(value, share);
             }
             let mut row = Row::new(name, values);
             (row.title, row.help, row.version) = (title, help, Some(version));
-            row
+            Ok(row)
         };
-        let mut rows = Rows::new(found.into_iter().map(row).collect());
+        let found: Result<Vec<_>, Refused> = found.into_iter().map(row).collect();
+        let mut rows = Rows::new(found?);
         (rows.next, rows.total) = (next, total);
         Ok(rows)
     }
@@ -670,6 +856,9 @@ impl<T: Objects> Page for TablePage<T> {
 
     fn press(&self, press: &Press, how: How<'_>) -> Result<Did, No> {
         self.verify(how.who)?;
+        if let Some(button) = self.button_for_chosen(&press.button) {
+            return self.chosen(press, how, button);
+        }
         match self.table.does.get(&press.button) {
             Some(run) => self.does(press, how, run),
             None => Ok(self.table.extras.press(press)?.into()),

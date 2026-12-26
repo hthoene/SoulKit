@@ -5,9 +5,9 @@ use std::fmt;
 use std::sync::{Arc, OnceLock};
 
 use soulkit_api::panel::{
-    Apply, Asked, Asks, At, Change, Changed, Check, Checked, Description, End, FILES, JUMP, Limits,
-    List, MOST_NAME, NAME, News, Options, Order, Outcome, PageAsk, Press, Pressed, Progress, Read,
-    VERSION, Verb, Would, not_understood, offer, refused,
+    Apply, Asked, Asks, At, CHOSEN, Change, Changed, Check, Checked, Description, End, FILES, JUMP,
+    Limits, List, MOST_NAME, NAME, News, Options, Order, Outcome, PageAsk, Press, Pressed,
+    Progress, Read, UNSAVED, VERSION, Verb, Would, not_understood, offer, refused,
 };
 use soulkit_api::{Called, Event, Offer, Reason, Refused, Threading, Value, Watch};
 use soulshale_plugin::calls::{ApiHandle, Data, PluginKind};
@@ -242,7 +242,12 @@ impl Pages {
                     is_on_tick: caller.is_on_tick,
                     ..How::new(&who)
                 };
-                self.page(&read.page)?.read(&read, how)?.into_data()
+                let page = self.page(&read.page)?;
+                if read.with.is_some() && !page.can(UNSAVED) {
+                    let text = "nothing on this page is worked out of what is typed";
+                    return Err(Refused::new(Reason::Invalid, text));
+                }
+                page.read(&read, how)?.into_data()
             }
             "list" => {
                 let (asked, list): (_, List) = Asked::read(request)?;
@@ -309,6 +314,11 @@ impl Pages {
             .any(|function| self.0.files.has(function))
         {
             description.can.push(FILES.to_owned());
+        }
+        for ability in [CHOSEN, UNSAVED] {
+            if self.0.pages.iter().any(|page| page.can(ability)) {
+                description.can.push(ability.to_owned());
+            }
         }
         description
     }
@@ -591,7 +601,14 @@ impl Pages {
             ..How::new(&who)
         };
         let page = self.page(&press.page).map_err(No::from);
-        self.pressed(press, page.and_then(|page| page.press(press, how)), caller)
+        let did = page.and_then(|page| {
+            if press.objects.is_some() == page.is_for_chosen(&press.button) {
+                page.press(press, how)
+            } else {
+                Err(which(press).into())
+            }
+        });
+        self.pressed(press, did, caller)
     }
 
     /// `None`: it goes on, and from here on the plugin says how far it is.
@@ -627,6 +644,9 @@ impl Pages {
     ) -> Option<Over> {
         if caller.is_on_tick {
             return Some(over_of(in_background().into()));
+        }
+        if press.objects.is_some() {
+            return Some(over_of(which(press).into()));
         }
         let agreed = match self.0.files.agreed(&caller.plugin, press, file) {
             Ok(agreed) => agreed,
@@ -682,6 +702,15 @@ impl Drop for Ending {
 pub(super) fn in_background() -> Refused {
     let text = "it can take a while: ask in the background";
     Refused::new(Reason::Busy, text)
+}
+
+/// The refusal of a button that is for several objects or not, and was pressed as the other one.
+fn which(press: &Press) -> Refused {
+    let text = match press.objects {
+        Some(_) => "this button is not for several objects",
+        None => "this button is for several objects: it does not say which",
+    };
+    Refused::new(Reason::Invalid, text)
 }
 
 fn count_of(most: usize) -> u32 {

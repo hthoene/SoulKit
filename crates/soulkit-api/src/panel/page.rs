@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use soulshale_plugin::calls::Data;
 
-use super::block::{BUTTON, FIELD, SECTION, TABLE};
+use super::block::{BUTTON, EXPORT, FIELD, IMPORT, SECTION, TABLE};
 use super::{
     Block, Column, Kind, Limits, MOST_LEVELS, MOST_PATH, Mark, Most, Sequence, Shape, is_name,
 };
@@ -60,6 +60,9 @@ crate::record! {
         needs_to_see: Vec<String> = Vec::new(),
         /// Whoever does not fulfil all these words changes nothing on it.
         needs_to_change: Vec<String> = Vec::new(),
+        /// Of a page with objects: they are settings as well, such as limits for each group, so that
+        /// whoever saves all settings of a plugin has them, too.
+        settings: bool = false,
         /// What it was called before.
         was: Vec<String> = Vec::new(),
     }
@@ -80,6 +83,7 @@ impl PageInfo {
             mark: Mark::Power,
             needs_to_see: Vec::new(),
             needs_to_change: Vec::new(),
+            settings: false,
             was: Vec::new(),
         }
     }
@@ -334,8 +338,19 @@ impl Seen {
                     verify_shape(&column.shape, 1).map_err(|w| w.within(&short(&column.path)))?;
                 }
             }
-            BUTTON if block.fields().get("title").is_none() => {
+            BUTTON | IMPORT | EXPORT if block.fields().get("title").is_none() => {
                 return Err(Wrong::new("a button has a title, which says what happens"));
+            }
+            IMPORT => {
+                let kinds: Vec<String> = block.get("kinds").unwrap_or_default();
+                if kinds.is_empty() || !kinds.iter().all(|kind| is_name(kind)) {
+                    let what = "it says which kinds of files it takes, such as csv";
+                    return Err(Wrong::new(what).within("kinds"));
+                }
+                if block.get::<u64>("most").is_none_or(|most| most == 0) {
+                    let what = "it says how many bytes a file has at most";
+                    return Err(Wrong::new(what).within("most"));
+                }
             }
             _ => {}
         }

@@ -6,8 +6,9 @@ use soulshale_plugin::calls::Data;
 
 use super::shop::{Flaw, Shop};
 use crate::panel::{
-    Apply, Asked, Block, Changed, Check, Checked, Description, List, News, Options, Order, Outcome,
-    Owner, PageAsk, PageText, Press, Pressed, Progress, Proposals, Read, Rows, Values,
+    Apply, Asked, Block, Changed, Check, Checked, Description, Export, Given, Import, Incoming,
+    List, News, Options, Order, Outcome, Owner, PageAsk, PageText, Press, Pressed, Progress,
+    Proposals, Read, Rows, Taken, Values,
 };
 use crate::tools::json;
 use crate::{Unknown, Value};
@@ -46,6 +47,10 @@ fn again(kind: &str, data: &Data) -> Data {
         "do.answer" => Outcome::<Pressed>::read(Ok(data.clone()))
             .unwrap()
             .into_data(),
+        "import.request" => request::<Import>(data),
+        "import.answer" => answer::<Taken>(data),
+        "export.request" => request::<Export>(data),
+        "export.answer" => answer::<Given>(data),
         "refused.answer" => {
             let refused = crate::Refused::find(data).unwrap();
             assert_eq!(refused.places().len(), 1);
@@ -105,7 +110,7 @@ fn messages_of_every_version_can_be_read() {
 
 /// Writes down a talk with the owner of these tests. Only new files: those that are there stay.
 fn record(folder: &Path) {
-    use crate::panel::{Change, Person, Reader, Sort, Where};
+    use crate::panel::{Change, Mark, Person, Preview, Reader, Sort, Where, Whole};
 
     std::fs::create_dir_all(folder).unwrap();
     let count = std::cell::Cell::new(0);
@@ -167,4 +172,23 @@ fn record(folder: &Path) {
     let mut news = News::new("animals");
     (news.object, news.paths) = (Some("leo".to_owned()), Some(vec!["weight".to_owned()]));
     write("event", news.into_data());
+    // The shop has no files; these are as `soulkit-server` sends them. A piece itself has no form in
+    // a file of text.
+    let asked = Asked::by(Person::new(crate::panel::Asks::Console));
+    let file = Incoming::new("shop", "prices", "../prices.csv", 9);
+    write("import.request", asked.sign(Import::begin("file-1", file)));
+    let mut preview = Preview::new("2 prices, 1 changes");
+    preview.blocks = Some(vec![Block::text("unknown", "Nobody knows \"dragon\".")]);
+    preview.mark = Some(Mark::Careful);
+    let mut taken = Taken::new(9);
+    taken.preview = Some(preview);
+    write("import.answer", taken.into_data());
+    write("export.request", asked.sign(Export::at("file-2", 0)));
+    let mut given = Given::new();
+    given.file = Some(Whole {
+        name: "prices.csv".to_owned(),
+        bytes: 3,
+        checksum: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".to_owned(),
+    });
+    write("export.answer", given.into_data());
 }

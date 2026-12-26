@@ -28,6 +28,7 @@ use crate::refused::{Fault, Reason, Refused};
 use crate::value::{Shown, Value};
 use crate::versions::Version;
 
+mod files;
 mod objects;
 mod one;
 mod samples;
@@ -322,6 +323,7 @@ impl<'a> Trial<'a> {
             .map_err(|why| format!("page: {why}"))?;
         let limits = Limits::default();
         verify_page(&text, &limits).map_err(|wrong| format!("page: {wrong}"))?;
+        self.files(description, &info.id, &text);
         if text.object.is_some() {
             let objects = Objects {
                 trial: self,

@@ -5,9 +5,9 @@ use std::fmt;
 use std::sync::{Arc, OnceLock};
 
 use soulkit_api::panel::{
-    Apply, Asked, Asks, At, Change, Changed, Check, Checked, Description, End, JUMP, Limits, List,
-    MOST_NAME, NAME, News, Options, Order, Outcome, PageAsk, Press, Read, VERSION, Verb, Would,
-    not_understood, offer, refused,
+    Apply, Asked, Asks, At, Change, Changed, Check, Checked, Description, End, FILES, JUMP, Limits,
+    List, MOST_NAME, NAME, News, Options, Order, Outcome, PageAsk, Press, Pressed, Read, VERSION,
+    Verb, Would, not_understood, offer, refused,
 };
 use soulkit_api::{Called, Event, Offer, Reason, Refused, Threading, Value, Watch};
 use soulshale_plugin::calls::{ApiHandle, Data, PluginKind};
@@ -15,6 +15,7 @@ use soulshale_plugin::scheduler::run_async;
 use soulshale_plugin::{Load, Owner, Result as SdkResult, error, info};
 
 use super::earlier::Earlier;
+use super::files::{Files, spawn};
 use super::requests::{Over, Requests};
 use super::values::{Shared, Wrongs};
 use super::{All, Applied, Asker, How, No, Page, Unsaved};
@@ -32,6 +33,7 @@ struct Inner {
     pages: All,
     shared: Shared,
     requests: Requests,
+    files: Files,
     /// Empty without a server.
     tell: OnceLock<Tell<News>>,
 }
@@ -105,20 +107,28 @@ impl soulkit_api::panel::Owner for Pages {
     }
 
     fn has(&self, function: &str) -> bool {
-        let is_extra = matches!(function, "list" | "options" | "do");
-        !is_extra || self.0.pages.iter().any(|page| page.has(function))
+        let is_extra = matches!(function, "list" | "options" | "do" | "import" | "export");
+        !is_extra
+            || self.0.files.has(function)
+            || self.0.pages.iter().any(|page| page.has(function))
     }
 }
 
 impl Pages {
-    pub(super) fn new(id: String, shared: Shared, pages: Vec<Box<dyn Page>>) -> Self {
+    pub(super) fn new(id: String, shared: Shared, pages: Vec<Box<dyn Page>>, files: Files) -> Self {
         Self(Arc::new(Inner {
             id,
             pages: pages.into(),
             shared,
             requests: Requests::default(),
+            files,
             tell: OnceLock::new(),
         }))
+    }
+
+    #[cfg(test)]
+    pub(super) fn files(&self) -> &Files {
+        &self.0.files
     }
 
     /// Offers `<id>:panel` to the plugins the gate lets in. In `load`.
@@ -135,6 +145,7 @@ impl Pages {
             self.0.tell.get_or_init(|| tell);
         }
         let name = format!("{}:{NAME}", self.0.id);
+        self.0.files.clean();
         let functions = Offer::new(load, &name, VERSION)
             .watched(Door(gate.clone()))
             .in_background();
@@ -259,9 +270,15 @@ impl Pages {
                 self.once(request, caller, apply)?
             }
             "do" => {
-                let press = |_: &Asked, press: Press, _: &str| Some(self.press(&press, caller));
+                let press = |asked: &Asked, press: Press, id: &str| match &press.file {
+                    Some(file) => self.press_file(&press, file, id, asked, caller),
+                    None => Some(self.press(&press, caller)),
+                };
                 self.once(request, caller, press)?
             }
+            "import" | "export" if caller.is_on_tick => return Err(in_files()),
+            "import" => self.0.files.import(request, &caller.plugin, caller.kind)?,
+            "export" => self.0.files.export(request, &caller.plugin, caller.kind)?,
             _ => return Err(Refused::not_found(&format!("function {function}"))),
         })
     }
@@ -277,6 +294,12 @@ impl Pages {
         let mut description = Description::new(pages.collect());
         if self.0.pages.iter().any(|page| page.has("list")) {
             description.can.push(JUMP.to_owned());
+        }
+        if ["import", "export"]
+            .iter()
+            .any(|function| self.0.files.has(function))
+        {
+            description.can.push(FILES.to_owned());
         }
         description
     }
@@ -308,7 +331,10 @@ impl Pages {
         }
         Ok(match run(&asked, wanted, id) {
             Some(over) => requests.end(&caller.plugin, id, over),
-            None => Outcome::<Data>::Order(id.clone()).into_data(),
+            // It may have ended by now.
+            None => requests
+                .answer(&caller.plugin, id)
+                .unwrap_or_else(|| Outcome::<Data>::Order(id.clone()).into_data()),
         })
     }
 
@@ -529,19 +555,86 @@ impl Pages {
 
     fn press(&self, press: &Press, caller: &Caller) -> Over {
         let page = self.page(&press.page).map_err(No::from);
-        match page.and_then(|page| page.press(press)) {
-            Err(no) => over_of(no),
-            Ok((pressed, passes)) => {
-                if caller.gate.as_ref().is_some_and(Gate::logs_changes) {
-                    let (plugin, page, button) = (&caller.plugin, &press.page, &press.button);
-                    info!("the plugin {plugin} has pressed {button} on the page {page}");
-                }
-                let answer = Outcome::done(pressed, passes.is_empty()).into_data();
-                let mut over = Over::new(answer, End::Done);
-                over.passes = passes;
-                over
-            }
+        self.pressed(press, page.and_then(|page| page.press(press)), caller)
+    }
+
+    fn pressed(&self, press: &Press, pressed: Result<Pressed, No>, caller: &Caller) -> Over {
+        let pressed = match pressed {
+            Ok(pressed) => pressed,
+            Err(no) => return over_of(no),
+        };
+        if caller.gate.as_ref().is_some_and(Gate::logs_changes) {
+            let (plugin, page, button) = (&caller.plugin, &press.page, &press.button);
+            info!("the plugin {plugin} has pressed {button} on the page {page}");
         }
+        let page = self.page(&press.page);
+        let passes: Vec<_> = page.into_iter().filter_map(Page::pending).collect();
+        let answer = Outcome::done(pressed, passes.is_empty()).into_data();
+        let mut over = Over::new(answer, End::Done);
+        over.passes = passes;
+        over
+    }
+
+    /// Does what a file would do, now that somebody has agreed. `None`: it goes on in the background.
+    fn press_file(
+        &self,
+        press: &Press,
+        file: &str,
+        id: &str,
+        asked: &Asked,
+        caller: &Caller,
+    ) -> Option<Over> {
+        if caller.is_on_tick {
+            return Some(over_of(in_files().into()));
+        }
+        let agreed = match self.0.files.agreed(&caller.plugin, press, file) {
+            Ok(agreed) => agreed,
+            Err(refused) => return Some(over_of(refused.into())),
+        };
+        let (this, press, id) = (self.clone(), press.clone(), id.to_owned());
+        let (caller, by) = (caller.clone(), caller.asker(asked).by());
+        let (ended, end) = std::sync::mpsc::channel();
+        let mut ending = Ending {
+            pages: self.clone(),
+            plugin: caller.plugin.clone(),
+            id,
+            over: None,
+        };
+        spawn(move || {
+            let pressed = agreed.run().map_err(No::from);
+            if pressed.is_ok() {
+                let mut news = News::new(&*press.page);
+                news.by = Some(by);
+                this.changed(news);
+            }
+            ending.over = Some(this.pressed(&press, pressed, &caller));
+            drop(ending);
+            // Nobody may wait any more.
+            let _ = ended.send(());
+        });
+        // Most are done in a moment, and whoever waits for it would have to ask again.
+        let _ = end.recv_timeout(super::files::PATIENCE);
+        None
+    }
+}
+
+/// Notes in any case how a request has ended, also if the plugin stumbles in it.
+struct Ending {
+    pages: Pages,
+    plugin: String,
+    id: String,
+    over: Option<Over>,
+}
+
+impl Drop for Ending {
+    fn drop(&mut self) {
+        let stumbled = || {
+            let mut over = Over::new(Outcome::<Data>::Unclear.into_data(), End::Failed);
+            over.text = Some("the plugin has a mistake here".to_owned());
+            over
+        };
+        let over = self.over.take().unwrap_or_else(stumbled);
+        self.pages.0.requests.end(&self.plugin, &self.id, over);
     }
 }
 

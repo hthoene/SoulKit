@@ -13,7 +13,7 @@ use soulkit_api::{Reason, Refused, Version};
 use soulshale_plugin::calls::Data;
 
 use super::values::{Extras, Shared, Wrongs, cut, help, title};
-use super::{Applied, Asker, How, No, Page};
+use super::{Applied, Asker, Did, How, No, Page};
 use crate::soon::Pass;
 
 /// Id, title, and the sections in it with their titles.
@@ -577,8 +577,8 @@ impl<S: Section> Page for SettingsPage<S> {
         self.extras.propose(options)
     }
 
-    fn press(&self, press: &Press) -> Result<(Pressed, Vec<Pass>), No> {
-        Ok((self.extras.press(press)?, Vec::new()))
+    fn press(&self, press: &Press, _: How<'_>) -> Result<(Did, Vec<Pass>), No> {
+        Ok((self.extras.press(press)?.into(), Vec::new()))
     }
 
     fn apply(&self, changes: Vec<(usize, Change)>, how: How<'_>) -> Result<Applied, No> {

@@ -11,13 +11,13 @@ use soulkit::config::{Current, Switch, Text, Whole};
 use soulkit::testing::folder;
 use soulkit_api::panel::testing::Trial;
 use soulkit_api::panel::{
-    Apply, Asked, Asks, Block, Change, Checked, Choice, Mark, News, Noun, Order, Outcome, Owner,
-    Person, Pressed, Progress, Reader, Shape,
+    Apply, Asked, Asks, Block, Change, Checked, Choice, End, Mark, News, Noun, Order, Outcome,
+    Owner, Person, Press, Pressed, Progress, Reader, Shape,
 };
 use soulkit_api::{Form, Reason, Refused, Unknown, Value, Wrong};
 use soulshale_plugin::calls::Data;
 
-use super::{Ask, Asker, Found, No, Objects, Pages, Panel, Settings, Step, Table};
+use super::{Ask, Asker, Did, Found, No, Objects, Pages, Panel, Settings, Step, Table};
 use crate::soon::{Soon, Wait};
 
 soulkit::settings! {
@@ -942,4 +942,101 @@ fn each_page_sees_the_changes_before_it() {
     assert_eq!(names(Vec::new()), ["bow", "cup"]);
     let stock = stock.lock().unwrap();
     assert!(!stock.shelves.contains_key("old") && stock.things["cup"].shelf == "new");
+}
+
+#[test]
+fn a_button_of_an_object_begins_work_once_even_after_a_crash() {
+    // What the plugin keeps of its work: the numbers, and whether it is over.
+    let works = Arc::new(Mutex::new(BTreeMap::<String, bool>::new()));
+    let start = || {
+        let lands = Arc::new(Lands {
+            all: Mutex::new([("west".to_owned(), Land::default())].into()),
+            saving: Soon::new("lands", WAIT, || Ok::<_, String>(())),
+            is_kept: AtomicBool::new(false),
+        });
+        let blocks = || {
+            let deep = Block::field("deep", "Depth", Shape::whole(1, 9));
+            let clear = Block::button("clear", "Clear").with("blocks", vec![deep]);
+            vec![Block::section("work", "Work", [clear])]
+        };
+        let (begun, asked) = (Arc::clone(&works), Arc::clone(&works));
+        let table = Table::new("lands", "Lands", lands)
+            .object(|| 0, blocks)
+            .does("clear", move |press, who| {
+                if who.person.kind == Asks::Player {
+                    return Err(Refused::new(Reason::NotAllowed, "not you").into());
+                }
+                if !press.asked {
+                    return Err(No::Ask("All of the west?".to_owned()));
+                }
+                begun.lock().unwrap().insert(press.id.clone(), false);
+                Ok(Did::Begun)
+            });
+        Panel::new("zoo")
+            .table(table)
+            .works(move |plugin, order| {
+                assert_eq!(plugin, "trial");
+                let is_over = *asked.lock().unwrap().get(&order.id)?;
+                Some(if is_over {
+                    Progress::over(End::Done, None).text("It is empty.")
+                } else {
+                    Progress::going_on().text("it digs")
+                })
+            })
+            .pages()
+    };
+    let mut pages = start();
+    let send = |pages: &Pages, function: &str, press: &Press| {
+        let request = |function: &str, data: Data| Ok(pages.answer(function, &data));
+        let kind = if function == "player" {
+            Asks::Player
+        } else {
+            Asks::Console
+        };
+        Reader::new(request, Asked::by(Person::new(kind))).press(press.clone())
+    };
+    let press = |id: &str, asked: bool| {
+        let mut press = Press::new(id, "lands", "clear");
+        press.object = Some("west".to_owned());
+        press.values = [("deep".to_owned(), 3.into())].into();
+        press.asked = asked;
+        press
+    };
+    let asked = send(&pages, "", &press("1", false));
+    assert!(matches!(asked, Ok(Outcome::Ask(text)) if text == "All of the west?"));
+    let refused = refusal(send(&pages, "player", &press("2", true)));
+    assert_eq!(refused.reason, Reason::NotAllowed);
+    let mut wrong = press("3", true);
+    wrong.values.insert("deep".to_owned(), 10.into());
+    let refused = refusal(send(&pages, "", &wrong));
+    assert_eq!(refused.places()[0].path.as_deref(), Some("deep"));
+    wrong.object = Some("south".to_owned());
+    assert_eq!(refusal(send(&pages, "", &wrong)).reason, Reason::Invalid);
+    let mut gone = press("4", true);
+    gone.object = Some("south".to_owned());
+    assert_eq!(refusal(send(&pages, "", &gone)).reason, Reason::NotFound);
+    assert!(works.lock().unwrap().is_empty());
+
+    let begins = |pages: &Pages| {
+        let answer = send(pages, "", &press("5", true));
+        assert!(
+            matches!(&answer, Ok(Outcome::Order(id)) if id == "5"),
+            "{answer:?}"
+        );
+    };
+    begins(&pages);
+    // The answer has got lost, and the plugin remembers nothing but its work.
+    pages = start();
+    begins(&pages);
+    let far = |pages: &Pages| {
+        let request = |function: &str, data: Data| Ok(pages.answer(function, &data));
+        let reader = Reader::new(request, Asked::by(Person::new(Asks::Console)));
+        reader.order(Order::new("5")).unwrap()
+    };
+    assert_eq!(far(&pages).text.as_deref(), Some("it digs"));
+    works.lock().unwrap().insert("5".to_owned(), true);
+    let over = far(&pages);
+    assert_eq!(over.end, Some(End::Done));
+    let done = Outcome::done(Pressed::text("It is empty."), true).into_data();
+    assert_eq!(over.answer, Some(done));
 }

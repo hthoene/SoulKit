@@ -7,6 +7,7 @@
 //! | [`Settings`] | a page made of a [`settings!`](soulkit::settings) |
 //! | [`Sections`] | a page with settings under names an admin chooses, such as limits for each group |
 //! | [`Table`], [`Objects`], [`Step`] | a page with things that come and go |
+//! | [`Did`], [`Panel::works`] | buttons of a thing, and work of them that goes on |
 //! | [`OwnValues`] | settings that fall back on others, as such things |
 //! | [`Pages`] | what is offered to other plugins, and to a test |
 //!
@@ -57,8 +58,8 @@ use std::sync::Arc;
 use soulkit::config::Section;
 use soulkit::message::Message;
 use soulkit_api::panel::{
-    Asks, Change, Changed, Counts, List, Options, PageInfo, PageText, Person, Press, Pressed,
-    Proposals, Read, Rows, Values,
+    Asks, Change, Changed, Counts, List, Options, Order, PageInfo, PageText, Person, Press,
+    Pressed, Progress, Proposals, Read, Rows, Values,
 };
 use soulkit_api::{By, Refused};
 
@@ -106,6 +107,22 @@ impl From<Refused> for No {
     }
 }
 
+/// What a [button of an object](Table::does) has done.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub enum Did {
+    /// All of it.
+    Done(Pressed),
+    /// It has begun and goes on by itself. From now on [`Panel::works`] says how far it is.
+    Begun,
+}
+
+impl From<Pressed> for Did {
+    fn from(pressed: Pressed) -> Self {
+        Self::Done(pressed)
+    }
+}
+
 /// Who asks: a plugin, and whoever it does that for.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -143,6 +160,7 @@ pub struct Panel {
     shared: Shared,
     plugin: Plugin,
     pages: Vec<Box<dyn Page>>,
+    works: Option<Works>,
 }
 
 impl fmt::Debug for Panel {
@@ -160,6 +178,7 @@ impl Panel {
             shared: Shared::default(),
             plugin: Plugin::default(),
             pages: Vec::new(),
+            works: None,
         }
     }
 
@@ -174,6 +193,19 @@ impl Panel {
     /// `texts.plain(message)`. Without it only the texts of `SoulKit` are known.
     pub fn words(mut self, words: impl Fn(&Message) -> String + Send + Sync + 'static) -> Self {
         self.plugin.words = Some(Box::new(words));
+        self
+    }
+
+    /// Says how far the work is that a [button](Table::does) has begun: `works(plugin, order)` with
+    /// the plugin that has pressed it and the number of that request, `None` if there is no such
+    /// work. The plugin keeps the work with that number, also over a crash, and its end for a while:
+    /// until then the same request is never carried out twice. An end without an
+    /// [`answer`](Progress::answer) gets one from its text.
+    pub fn works(
+        mut self,
+        works: impl Fn(&str, &Order) -> Option<Progress> + Send + Sync + 'static,
+    ) -> Self {
+        self.works = Some(Box::new(works));
         self
     }
 
@@ -192,7 +224,7 @@ impl Panel {
     /// The pages, ready to be offered.
     pub fn pages(self) -> Pages {
         let _ = self.shared.plugin.set(self.plugin);
-        Pages::new(self.id, self.shared, self.pages)
+        Pages::new(self.id, self.shared, self.pages, self.works)
     }
 }
 
@@ -231,6 +263,7 @@ impl<'a> How<'a> {
 
 /// Says in the end why something is not on the disk after all.
 type Unsaved = Box<dyn FnOnce() -> Option<String> + Send>;
+type Works = Box<dyn Fn(&str, &Order) -> Option<Progress> + Send + Sync>;
 type Undo = Box<dyn FnOnce() -> bool + Send>;
 
 /// What a page has done.
@@ -279,7 +312,7 @@ trait Page: Send + Sync {
     fn list(&self, list: List, most: usize, who: &Asker) -> Result<Rows, Refused>;
     fn options(&self, options: &Options, who: &Asker) -> Result<Proposals, Refused>;
     /// Also answers what has to be written yet.
-    fn press(&self, press: &Press) -> Result<(Pressed, Vec<Pass>), No>;
+    fn press(&self, press: &Press, how: How<'_>) -> Result<(Did, Vec<Pass>), No>;
     /// All of the changes or none, each with its place in the request.
     fn apply(&self, changes: Vec<(usize, Change)>, how: How<'_>) -> Result<Applied, No>;
 }

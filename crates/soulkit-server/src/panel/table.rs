@@ -12,9 +12,10 @@ use soulkit_api::{Fields, Reason, Refused};
 use soulshale_plugin::calls::Data;
 
 use super::find::{Ask, Found};
+use super::pages::in_background;
 use super::step::{Ready, Rules, Step, held};
-use super::values::{Extras, FULL, Shared, cut, help, shorten, title};
-use super::{Applied, Asker, How, No, Page};
+use super::values::{Extras, FULL, Shared, cut, help, shorten, title, typed};
+use super::{Applied, Asker, Did, How, No, Page};
 use crate::soon::{Pass, Passed, Soon};
 
 /// Things of a plugin that come and go, such as warps. The plugin keeps them as it likes; here it
@@ -104,6 +105,8 @@ pub struct Beside {
     pub derived: BTreeMap<String, Data>,
 }
 
+type Does = Box<dyn Fn(&Press, &Asker) -> Result<Did, No> + Send + Sync>;
+
 /// How the page of an object is made while the plugin runs.
 struct Build {
     state: Box<dyn Fn() -> u64 + Send + Sync>,
@@ -141,6 +144,7 @@ pub struct Table<T: Objects> {
     removal: Option<String>,
     making: Option<Making>,
     extras: Extras,
+    does: BTreeMap<String, Does>,
 }
 
 impl<T: Objects> fmt::Debug for Table<T> {
@@ -165,6 +169,7 @@ impl<T: Objects> Table<T> {
             removal: None,
             making: None,
             extras: Extras::default(),
+            does: BTreeMap::new(),
         }
     }
 
@@ -298,6 +303,19 @@ impl<T: Objects> Table<T> {
         run: impl Fn(&Press) -> Result<Pressed, No> + Send + Sync + 'static,
     ) -> Self {
         self.extras.button(block, Box::new(run));
+        self
+    }
+
+    /// Carries out a [button](Block::button) that stands on the page of an [object](Self::object), by
+    /// its id. The object is in the request. `run` is never called on a tick, so it can wait and read
+    /// files. It answers [`No::Ask`] as long as [`Press::asked`] is not set and somebody should agree
+    /// first, and [`Did::Begun`] for work that goes on, which it notes with [`Press::id`].
+    pub fn does(
+        mut self,
+        button: &str,
+        run: impl Fn(&Press, &Asker) -> Result<Did, No> + Send + Sync + 'static,
+    ) -> Self {
+        self.does.insert(button.to_owned(), Box::new(run));
         self
     }
 
@@ -461,6 +479,37 @@ impl<T: Objects> TablePage<T> {
     }
 }
 
+impl<T: Objects> TablePage<T> {
+    /// Presses a button on the page of an object.
+    fn does(&self, press: &Press, how: How<'_>, run: &Does) -> Result<Did, No> {
+        if how.is_on_tick {
+            return Err(in_background().into());
+        }
+        let made = self.made();
+        let blocks = made.text.object.iter().flatten();
+        let mut button = blocks.filter_map(|block| button(block, &press.button));
+        let button = button
+            .next()
+            .ok_or_else(|| Refused::not_found("such button"))?;
+        let name = press.object.as_deref();
+        let name =
+            name.ok_or_else(|| Refused::new(Reason::Invalid, "it does not say which object"))?;
+        if self.table.objects.get(name).is_none() {
+            return Err(Refused::not_found(&format!("object {name}")).into());
+        }
+        typed(&button, press)?;
+        run(press, how.who)
+    }
+}
+
+/// The button with this id, wherever it stands.
+fn button(block: &Block, id: &str) -> Option<Block> {
+    if block.kind() == "button" {
+        return (block.id() == id).then(|| block.clone());
+    }
+    block.blocks().iter().find_map(|block| button(block, id))
+}
+
 impl Made {
     fn stamp(&self, path: &str, block: &Block, own: Option<&Data>, beside: &Beside) -> Stamped {
         let own = own.or_else(|| beside.derived.get(path));
@@ -513,7 +562,7 @@ impl<T: Objects> Page for TablePage<T> {
         match function {
             "list" => true,
             "options" => !self.table.extras.options.is_empty(),
-            _ => self.table.extras.has_buttons(),
+            _ => self.table.extras.has_buttons() || !self.table.does.is_empty(),
         }
     }
 
@@ -589,11 +638,15 @@ impl<T: Objects> Page for TablePage<T> {
         self.table.extras.propose(options)
     }
 
-    fn press(&self, press: &Press) -> Result<(Pressed, Vec<Pass>), No> {
-        let pressed = self.table.extras.press(press)?;
+    fn press(&self, press: &Press, how: How<'_>) -> Result<(Did, Vec<Pass>), No> {
+        self.verify(how.who)?;
+        let did = match self.table.does.get(&press.button) {
+            Some(run) => self.does(press, how, run)?,
+            None => self.table.extras.press(press)?.into(),
+        };
         // Only if the button, or somebody else a moment ago, has asked for it.
         Ok((
-            pressed,
+            did,
             self.table
                 .objects
                 .saving()

@@ -230,21 +230,26 @@ impl Extras {
     pub(super) fn press(&self, press: &Press) -> Result<Pressed, No> {
         let button = self.buttons.get(&press.button);
         let (block, run) = button.ok_or_else(|| Refused::not_found("such button"))?;
-        let fields = block.blocks();
-        let mut wrongs = Wrongs::default();
-        for (path, value) in &press.values {
-            let field = fields.iter().find(|field| field.path() == Some(path));
-            let checked = match field {
-                Some(field) => field.check_own(value).map_err(|wrong| wrong.to_string()),
-                None => Err("the button does not ask for it".to_owned()),
-            };
-            if let Err(text) = checked {
-                wrongs.invalid(At::new(0).path(path).text(text));
-            }
-        }
-        wrongs.end()?;
+        typed(block, press)?;
         run(press)
     }
+}
+
+/// Whether what was typed fits the fields of a button.
+pub(super) fn typed(button: &Block, press: &Press) -> Result<(), Refused> {
+    let fields = button.blocks();
+    let mut wrongs = Wrongs::default();
+    for (path, value) in &press.values {
+        let field = fields.iter().find(|field| field.path() == Some(path));
+        let checked = match field {
+            Some(field) => field.check_own(value).map_err(|wrong| wrong.to_string()),
+            None => Err("the button does not ask for it".to_owned()),
+        };
+        if let Err(text) = checked {
+            wrongs.invalid(At::new(0).path(path).text(text));
+        }
+    }
+    wrongs.end()
 }
 
 /// `delay-seconds` as people read it.

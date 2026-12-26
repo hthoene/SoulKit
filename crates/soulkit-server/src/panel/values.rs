@@ -13,6 +13,7 @@ use soulkit_api::{By, Reason, Refused, Value, Version};
 use soulshale_plugin::calls::Data;
 
 use super::No;
+use super::files::{Buttons, Export, Import};
 use crate::api::{Changers, version};
 
 /// A longer value is only named with its length.
@@ -193,6 +194,7 @@ pub(super) struct Extras {
     pub(super) blocks: Vec<Block>,
     pub(super) options: BTreeMap<String, Propose>,
     buttons: BTreeMap<String, (Block, Run)>,
+    pub(super) files: Buttons,
 }
 
 /// So many proposals come without a wish.
@@ -202,6 +204,14 @@ impl Extras {
     pub(super) fn button(&mut self, block: Block, run: Run) {
         self.blocks.push(block.clone());
         self.buttons.insert(block.id().to_owned(), (block, run));
+    }
+
+    pub(super) fn import(&mut self, import: Import) {
+        self.blocks.push(self.files.import(import));
+    }
+
+    pub(super) fn export(&mut self, export: Export) {
+        self.blocks.push(self.files.export(export));
     }
 
     pub(super) fn has_buttons(&self) -> bool {

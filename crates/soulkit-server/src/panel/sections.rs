@@ -139,7 +139,8 @@ impl<S: Section, T: Section> Sections<S, T> {
     /// whatever the sections fall back on, such as "everybody".
     pub fn page(self, id: &str, title: &str, above: &str) -> Table<Self> {
         let blocks = OwnValues::<T>::blocks(above, &[]);
-        Table::new(id, title, Arc::new(self)).object(|| 0, move || blocks.clone())
+        let table = Table::new(id, title, Arc::new(self)).info(|info| info.settings = true);
+        table.object(|| 0, move || blocks.clone())
     }
 
     fn own(&self, all: &S, name: &str) -> Option<Own> {

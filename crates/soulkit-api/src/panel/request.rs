@@ -595,6 +595,9 @@ crate::record! {
         values: BTreeMap<String, Data> = BTreeMap::new(),
         /// Whether a person has agreed to exactly this, after the owner has asked for it.
         asked: bool = false,
+        /// Of a block of the kind `import`: the number of the file whose preview somebody has seen
+        /// and agreed to. Only for an owner that can [`file-1`](super::FILES).
+        file: Option<String>,
     }
 }
 
@@ -608,6 +611,14 @@ impl Press {
             button: button.into(),
             values: BTreeMap::new(),
             asked: false,
+            file: None,
         }
+    }
+
+    /// Does what this file would do, whose preview was seen.
+    #[must_use]
+    pub fn file(mut self, id: impl Into<String>) -> Self {
+        self.file = Some(id.into());
+        self
     }
 }

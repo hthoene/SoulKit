@@ -100,6 +100,8 @@ pub const MOST_GUIDE: usize = 4000;
 
 /// The field of a request that says who asks.
 const BY: &str = "_by";
+/// The field of [`BY`] with the bounds of later versions, each under its word in [`Tool::heeds`].
+const BOUNDS: &str = "bounds";
 /// The field in which readers let an agent say for which player it asks.
 pub const FOR: &str = "for";
 /// The field by which a question is known, and what stands in it.
@@ -270,7 +272,7 @@ impl Tool {
 
     /// Keeps to these bounds, which [`Caller::player`], [`Caller::area`] and [`Caller::blocks`] say.
     /// It has to look at each of them, so it is added with [`Tools::add_by`]. A call with another
-    /// bound is refused by itself.
+    /// bound is refused by itself, also with one of a later version.
     #[must_use]
     pub fn heeds(mut self, bounds: impl IntoIterator<Item = Bound>) -> Self {
         self.heeds.extend(bounds);
@@ -554,16 +556,30 @@ fn signed(input: Data, by: By) -> Result<Data, Wrong> {
     Ok(Data::Fields(fields))
 }
 
+/// Who asks, taken out of a request.
+struct Unsigned {
+    /// The request without it.
+    input: Data,
+    by: By,
+    /// A bound of a later version, which nothing here can keep to.
+    later: Option<String>,
+}
+
 /// Takes who asks out of a request. `None`: nobody has said it, and the request is as it was.
-fn unsigned(request: &Data) -> Result<Option<(Data, By)>, Wrong> {
-    let Some(by) = request.field(BY) else {
+fn unsigned(request: &Data) -> Result<Option<Unsigned>, Wrong> {
+    let Some(data) = request.field(BY) else {
         return Ok(None);
     };
-    // A later version may say more of the agent.
-    let by = By::read(by, Unknown::Skipped).map_err(|wrong| wrong.within(BY))?;
-    let mut request = request.clone();
-    if let Data::Fields(fields) = &mut request {
+    // What a later version says beside the bounds is only information.
+    let by = By::read(data, Unknown::Skipped).map_err(|wrong| wrong.within(BY))?;
+    let later = match data.field(BOUNDS) {
+        None => None,
+        Some(Data::Fields(bounds)) => bounds.keys().next().cloned(),
+        Some(other) => return Err(Wrong::other("fields", other).within(BOUNDS).within(BY)),
+    };
+    let mut input = request.clone();
+    if let Data::Fields(fields) = &mut input {
         fields.remove(BY);
     }
-    Ok(Some((request, by)))
+    Ok(Some(Unsigned { input, by, later }))
 }

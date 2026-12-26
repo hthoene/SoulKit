@@ -49,6 +49,10 @@ pub(super) const SECTION: &str = "section";
 pub(super) const FLAGS: &str = "flags";
 pub(super) const TABLE: &str = "table";
 pub(super) const BUTTON: &str = "button";
+pub(super) const IMPORT: &str = "import";
+pub(super) const EXPORT: &str = "export";
+const KINDS_OF_FILES: &str = "kinds";
+const MOST: &str = "most";
 
 /// What each block can say, and then the kinds of the first version: name, form, and whether it is
 /// needed.
@@ -117,6 +121,15 @@ pub(super) const KINDS: &[(&str, &[Property])] = &[
         BUTTON,
         &[(BLOCKS, "a list of fields that are asked for first", false)],
     ),
+    (
+        IMPORT,
+        &[
+            (KINDS_OF_FILES, "a list of endings", true),
+            (MOST, "a number of bytes", true),
+            ("several", "`true` or `false`", false),
+        ],
+    ),
+    (EXPORT, &[]),
     ("text", &[("text", "a text", true)]),
     (
         "notice",
@@ -422,6 +435,24 @@ impl Block {
         Self::new(BUTTON, id).title(title)
     }
 
+    /// A button that takes a file. `kinds` are the endings it may have, in small letters and without a
+    /// dot, and `most` is how many bytes. Its title names what happens, as that of a button.
+    pub fn import(
+        id: impl Into<String>,
+        title: impl Into<String>,
+        kinds: impl IntoIterator<Item = impl Into<String>>,
+        most: u64,
+    ) -> Self {
+        let kinds: Vec<String> = kinds.into_iter().map(Into::into).collect();
+        let import = Self::new(IMPORT, id).title(title);
+        import.with(KINDS_OF_FILES, kinds).with(MOST, most)
+    }
+
+    /// A button that gives a file.
+    pub fn export(id: impl Into<String>, title: impl Into<String>) -> Self {
+        Self::new(EXPORT, id).title(title)
+    }
+
     /// An explanation.
     pub fn text(id: impl Into<String>, text: impl Into<String>) -> Self {
         Self::new("text", id).with("text", text.into())
@@ -630,6 +661,37 @@ impl Block {
     /// How much it gives power over; without a word, or with an unknown one, [`Mark::Power`].
     pub fn power(&self) -> Mark {
         self.get::<Mark>("mark").unwrap_or(Mark::Power).known()
+    }
+
+    /// Whether it takes files.
+    pub fn is_import(&self) -> bool {
+        self.kind() == IMPORT
+    }
+
+    /// Whether it gives a file.
+    pub fn is_export(&self) -> bool {
+        self.kind() == EXPORT
+    }
+
+    /// Of a block that takes files: whether it takes one with this name and size, as far as can be
+    /// said before anybody has seen what is in it. The answer is a sentence for people.
+    pub fn takes(&self, name: &str, bytes: u64) -> Result<(), String> {
+        let kinds: Vec<String> = self.get(KINDS_OF_FILES).unwrap_or_default();
+        let name = name.to_ascii_lowercase();
+        let has = |kind: &String| {
+            let before = name.strip_suffix(kind.as_str());
+            before.is_some_and(|before| before.len() > 1 && before.ends_with('.'))
+        };
+        if !kinds.iter().any(has) {
+            return Err(format!("only files of these kinds: {}", kinds.join(", ")));
+        }
+        if bytes == 0 {
+            return Err("the file is empty".to_owned());
+        }
+        match self.get::<u64>(MOST).unwrap_or(0) {
+            most if bytes > most => Err(format!("the file has {bytes} bytes, at most {most}")),
+            _ => Ok(()),
+        }
     }
 
     /// Whether its value is never sent. If that cannot be read, it is.

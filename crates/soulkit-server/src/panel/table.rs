@@ -11,6 +11,7 @@ use soulkit_api::panel::{
 use soulkit_api::{Fields, Reason, Refused};
 use soulshale_plugin::calls::Data;
 
+use super::files::{Buttons, Export, Import};
 use super::find::{Ask, Found};
 use super::pages::in_background;
 use super::step::{Ready, Rules, Step, held};
@@ -324,6 +325,24 @@ impl<T: Objects> Table<T> {
     ) -> Self {
         self.does.insert(button.to_owned(), Box::new(run));
         self
+    }
+
+    /// Adds a button that takes a [file](Import).
+    pub fn import(mut self, import: Import) -> Self {
+        self.extras.import(import);
+        self
+    }
+
+    /// Adds a button that gives a [file](Export).
+    pub fn export(mut self, export: Export) -> Self {
+        self.extras.export(export);
+        self
+    }
+
+    /// The buttons for files and the page they are on.
+    pub(super) fn files(&mut self) -> (String, Buttons) {
+        let files = std::mem::take(&mut self.extras.files);
+        (self.info.id.clone(), files)
     }
 
     pub(super) fn page(self, shared: Shared) -> Box<dyn Page> {
@@ -649,22 +668,16 @@ impl<T: Objects> Page for TablePage<T> {
         self.table.extras.propose(options)
     }
 
-    fn press(&self, press: &Press, how: How<'_>) -> Result<(Did, Vec<Pass>), No> {
+    fn press(&self, press: &Press, how: How<'_>) -> Result<Did, No> {
         self.verify(how.who)?;
-        let did = match self.table.does.get(&press.button) {
-            Some(run) => self.does(press, how, run)?,
-            None => self.table.extras.press(press)?.into(),
-        };
-        // Only if the button, or somebody else a moment ago, has asked for it.
-        Ok((
-            did,
-            self.table
-                .objects
-                .saving()
-                .and_then(Soon::pending)
-                .into_iter()
-                .collect(),
-        ))
+        match self.table.does.get(&press.button) {
+            Some(run) => self.does(press, how, run),
+            None => Ok(self.table.extras.press(press)?.into()),
+        }
+    }
+
+    fn pending(&self) -> Option<Pass> {
+        self.table.objects.saving().and_then(Soon::pending)
     }
 
     fn apply(&self, mut changes: Vec<(usize, Change)>, how: How<'_>) -> Result<Applied, No> {

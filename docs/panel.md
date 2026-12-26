@@ -47,7 +47,9 @@ Data are fields with names, lists, texts, numbers, `true` and `false`; here they
 | `list` | with objects | `page`, `count?`, `after?`, `skip?`, `search?`, `where?`, `sort?`, `paths?` | [`rows`, `next?`, `total?`, `more?`](#objects) |
 | `check` | | `changes` | [an outcome](#trying-it-first) |
 | `options` | with blocks that say `options` | `page`, `object?`, `path`, `text?`, `with?`, `count?` | [`options`, `more?`](#proposals) |
-| `do` | with buttons | `id`, `page`, `object?`, `button`, `values?`, `asked?` | [an outcome](#buttons) |
+| `do` | with buttons | `id`, `page`, `object?`, `button`, `values?`, `asked?`, `file?` | [an outcome](#buttons) |
+| `import` | with blocks `import` | `id` and one of `begin`, `piece`, `checksum`, `cancel` | [`at`, `preview?`](#files) |
+| `export` | with blocks `export` | `id` and one of `begin`, `at`, `cancel` | [`file?`, `piece?`](#files) |
 
 A function that is there can be used; nobody has to say so again.
 
@@ -109,7 +111,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | Field of the answer | If missing | |
 |---|---|---|
 | `pages` | not allowed | in the order of the menu |
-| `can` | nothing | [abilities](#how-it-grows) of this plugin. There is one in 0.2: `jump-1` |
+| `can` | nothing | [abilities](#how-it-grows) of this plugin. In 0.2 there are `jump-1` and `file-1` |
 | `limits` | [as much as everybody](#numbers) | how much it takes in a request |
 | `gone` | | pages that no longer exist: `{"<id>": "why"}` |
 
@@ -124,6 +126,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `verbs` | `["change"]` | what can be done: `change`, `make`, `remove` |
 | `mark` | `power` | [how much power](#marks) making and removing objects gives |
 | `needs-to-see`, `needs-to-change` | nobody has to fulfil anything | [conditions](#marks) |
+| `settings` | `false` | of a page with `objects`: they are settings as well, such as limits for each group. A panel that saves all settings of a plugin as a text takes them along, besides all pages with `values` |
 | `was` | | former ids |
 
 ## What a page is made of
@@ -186,6 +189,8 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `flags` | `blocks`, `noun?` | many `optional` values most of which are missing: those that are there are shown, the others can be searched and added |
 | `table` | `columns`, `sort?`, `order?`, `filters?`, `noun?`, `empty?` | the objects of the page, by the function `list` |
 | `button` | `blocks?`: fields asked for first | an action. The title says what happens |
+| `import` | `kinds`: endings such as `csv`, in small letters and without a dot; `most`: how many bytes; `several?`: more than one can be chosen, each for itself | a button that takes a [file](#files) |
+| `export` | | a button that gives a [file](#files) |
 | `text` | `text` | an explanation |
 | `notice` | `text`, `tone?` | the same, so that it is seen |
 | `facts` | `facts`: `[{value, title?, help?}]` | things to know at a glance |
@@ -352,6 +357,38 @@ With `cancel: true` it shall stop, if it can. An `id` nobody remembers is refuse
 ### Buttons
 
 `do` presses one, with what was typed into its fields as `values`. It answers as `apply` does, but `done` is `{text?, values?, link?, blocks?}`: a sentence, values for fields of the page as proposals, an address to go to, blocks to show. Whoever wants to know more reads.
+
+### Files
+
+A plugin takes files with a block `import` and gives some with `export`. It names the ability `file-1` then. A file travels in pieces of at most 65,536 bytes, as bytes and not as text, each after the answer to the one before.
+
+**Into the plugin.** Nothing changes until a person has seen what the file would do:
+
+```mermaid
+sequenceDiagram
+    participant P as Panel
+    participant S as Plugin "shop"
+    P->>S: import { id: "f1", begin: { page, object?, block, name, bytes } }
+    S-->>P: { at: 0 }
+    P->>S: import { id: "f1", piece: { at: 0, bytes } }
+    S-->>P: { at: 65536 }
+    P->>S: import { id: "f1", checksum }
+    S-->>P: { at: 90000, preview: { text: "212 prices, 30 change", blocks?, mark? } }
+    P->>S: do { id: "p1", page, object?, button: block, file: "f1" }
+    S-->>P: { done, saved }
+```
+
+- `id` is made up like that of `apply`, once for each file, and has nothing to do with that of `do`.
+- `begin` asks whether the file would be taken, by its name and size. `name` is what it is called where it comes from: **a text to show, which can be anything, also `../../ops.json`**. It is never a path.
+- `at` in an answer is how many bytes are there, and the next piece begins there, whatever was sent. So a piece that was sent twice does no harm, and after a lost connection `begin` with the same `id` says where to go on.
+- `checksum` is the SHA-256 of the whole in hexadecimal digits. Without `preview` in the answer the plugin still reads the file, and the same is asked again.
+- `mark` in a preview says that this file gives more power than others, such as one with commands in it. The stronger one of it and that of the block counts. **What a file does beyond what one would think stands in `blocks`.**
+- `do` with `file` does it. The file is used up then, also if that was refused. The same `id` of the `do` again gets the same answer, as always.
+- `cancel` gives it up. After a refusal nothing of the file is left, and the plugin forgets one nobody has asked for in an hour, and all when it stops.
+
+**Out of the plugin:** `export` with `begin: {page, object?, block}` makes the file, then `at: 0` answers `{file: {name, bytes, checksum}, piece}`, and so on until all bytes are there. Without `file` in the answer the plugin is still at it, and the same is asked again. `cancel` says that it was received.
+
+**Every file is hostile.** The plugin counts bytes itself and believes no `bytes` of somebody else, writes under a name of its own, unpacks only up to a limit, and follows no path in an archive. In Rust all of that [is there](#in-rust).
 
 ## Marks
 
@@ -961,6 +998,21 @@ Search, order, filters, versions, conflicts, repeated requests, several pages in
 - **A file edited by hand** is not written over if the plugin reads and writes it with `soulkit::files::Kept`. Then a change is in force, `order` says why it is not on the disk, and the command that reads the files again takes over the edit. `Objects::unsaved` is for a plugin that does more about it.
 - **The plugin should be a concurrent one:** `impl ConcurrentPlugin for Shop`, `load: &mut Load<Self, Concurrent>` and `export_plugin!(concurrent Shop)`. Without the word in the last one the compiler only says that `Shop` is no `Plugin`.
 - **What is wrong in `config.toml`** comes from `Current::open` as a list of `Problem`. `Kit` writes it into the log; without it `Texts::new("shop").plain(&problem.message())` is the sentence.
+
+**A file** is one function that reads it, says what would change, and holds what does that:
+
+```rust
+let prices = Import::new("bring", "Import prices", ["csv"], 1 << 20, move |file| {
+    let new = read_prices(&file.text()?)?; // changes nothing yet
+    let shop = Arc::clone(&shop);
+    Ok(Plan::new(format!("{} prices", new.len()), move |_| shop.set_prices(new)))
+});
+let table = table
+    .import(prices.mark(Mark::Careful))
+    .export(Export::new("fetch", "Export prices", "prices.csv", |file| file.line("stone;5")));
+```
+
+Pieces, checksum, limits, the folder for what is not done yet, and deleting it after an hour, at a stop or after a crash come with it. `file.open()` reads a long one without having it in memory, `Bounds` stands around whatever unpacks one and counts bytes, entries and depth, and `file.plain_name()` makes a name of the one it had that is no path, no device and not hidden. What the plan does is on the disk when the plugin's `saving` says so, as after a button. A plugin that answers the functions of its pages by hand uses `Files`.
 
 **In a test** `Trial::new(&pages).settled(|| state.saving.finish()).run()` plays a panel, with the feature `testing` of `soulkit-api`: old versions, the same request twice, a wrong value among right ones, unknown fields, a full disk, a stop and an edit by hand. It names what does not keep to this page, and takes a plugin in any language that answers a function. What it cannot know, such as whether a rule of the plugin looks at other pages, needs a test of its own.
 

@@ -51,16 +51,16 @@ pub mod testing;
 mod tests;
 
 pub use answer::{
-    At, Changed, Checked, End, Origin, Outcome, Pressed, Progress, Proposals, Row, Rows, Stamped,
-    State, Values, Would,
+    At, Changed, Checked, Each, End, Origin, Outcome, Pressed, Progress, Proposals, Row, Rows,
+    Stamped, State, Values, Would,
 };
-pub use block::{Address, Block, Column, Noun, Sequence, When};
+pub use block::{Address, Block, Column, Noun, Sequence, Size, When};
 pub use file::{Export, Given, Import, Incoming, Outgoing, Piece, Preview, Taken, Whole};
 pub use page::{Description, Holds, Making, PageInfo, PageText, Verb, verify, verify_page};
 pub use reader::Reader;
 pub use request::{
-    Apply, Asked, Asks, Change, Check, Limits, List, Most, Options, Order, PageAsk, Person, Press,
-    Read, Set, Sort, Where, not_understood,
+    Apply, Asked, Asks, Change, Check, Chosen, Limits, List, Most, Options, Order, PageAsk, Person,
+    Press, Read, Set, Sort, Where, not_understood,
 };
 pub use shape::{Kind, LEGACY, MINIMESSAGE, Part, Shape};
 
@@ -85,13 +85,24 @@ pub const JUMP: &str = "jump-1";
 /// The ability to take files with [`IMPORT`] and to give some with [`EXPORT`].
 pub const FILES: &str = "file-1";
 
+/// The ability to do something to [several chosen objects](Block::for_chosen) of a table at once, with
+/// [`Press::objects`].
+pub const CHOSEN: &str = "chosen-1";
+
+/// The ability to answer what would be with values nobody has saved yet, with [`Read::with`].
+pub const UNSAVED: &str = "unsaved-1";
+
 /// How many bytes a part of a file has at most.
 pub const MOST_PIECE: usize = 64 << 10;
 
 /// What a request can have that not every owner understands: the function, the field, and the
 /// ability the owner has to name for it.
-pub(crate) const ABILITIES: [(&str, &str, &str); 2] =
-    [("list", "skip", JUMP), ("do", "file", FILES)];
+pub(crate) const ABILITIES: [(&str, &str, &str); 4] = [
+    ("list", "skip", JUMP),
+    ("do", "file", FILES),
+    ("do", "objects", CHOSEN),
+    ("read", "with", UNSAVED),
+];
 
 /// Says which pages there are.
 pub const DESCRIBE: Function<(), Description> =

@@ -1,0 +1,20 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "button": "feed",
+  "id": "feed-1",
+  "objects": [
+    {
+      "object": "leo",
+      "version": "2"
+    },
+    {
+      "object": "eve",
+      "version": "1"
+    }
+  ],
+  "page": "animals"
+}

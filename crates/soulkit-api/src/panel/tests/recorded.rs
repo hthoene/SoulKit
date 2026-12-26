@@ -110,7 +110,9 @@ fn messages_of_every_version_can_be_read() {
 
 /// Writes down a talk with the owner of these tests. Only new files: those that are there stay.
 fn record(folder: &Path) {
-    use crate::panel::{Change, Mark, Person, Preview, Reader, Sort, Where, Whole};
+    use crate::panel::{
+        CHOSEN, Change, Mark, Person, Preview, Reader, Sort, UNSAVED, Where, Whole,
+    };
 
     std::fs::create_dir_all(folder).unwrap();
     let count = std::cell::Cell::new(0);
@@ -191,4 +193,22 @@ fn record(folder: &Path) {
         checksum: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".to_owned(),
     });
     write("export.answer", given.into_data());
+    let ask = |function: &str, request: Data| {
+        let answer = shop.answer(function, &request);
+        write(&format!("{function}.request"), request);
+        write(&format!("{function}.answer"), answer.clone());
+        Ok(answer)
+    };
+    count.set(55);
+    let reader = Reader::new(ask, Asked::by(Person::new(crate::panel::Asks::Console)));
+    let reader = reader.owner_can(vec![CHOSEN.to_owned(), UNSAVED.to_owned()]);
+    let version = |text: &str| text.parse().unwrap_or_else(|_| crate::Version::none());
+    let chosen = [("leo", version("2")), ("eve", version("1"))];
+    reader
+        .press(Press::new("feed-1", "animals", "feed").objects(chosen))
+        .unwrap();
+    let mut typed = Read::new("shop", None);
+    typed.paths = Some(vec!["twice".to_owned()]);
+    typed.with = Some([("price".to_owned(), 7.into())].into());
+    reader.read(typed).unwrap();
 }

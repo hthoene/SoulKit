@@ -53,6 +53,8 @@ pub(super) const IMPORT: &str = "import";
 pub(super) const EXPORT: &str = "export";
 const KINDS_OF_FILES: &str = "kinds";
 const MOST: &str = "most";
+const CHOSEN: &str = "chosen";
+const WITH: &str = "with";
 
 /// What each block can say, and then the kinds of the first version: name, form, and whether it is
 /// needed.
@@ -83,6 +85,8 @@ const VALUE: &[Property] = &[
     ("optional", "`true` or `false`", false),
     ("above-title", "a text", false),
     ("options", "`true` or `false`", false),
+    (WITH, "a list of paths", false),
+    ("size", "a word", false),
 ];
 
 #[cfg(test)]
@@ -115,6 +119,7 @@ pub(super) const KINDS: &[(&str, &[Property])] = &[
             ("filters", "a list of paths", false),
             ("noun", "a noun", false),
             ("empty", "a text", false),
+            (CHOSEN, "a list of buttons", false),
         ],
     ),
     (
@@ -138,6 +143,18 @@ pub(super) const KINDS: &[(&str, &[Property])] = &[
     ("facts", &[("facts", "a list of choices", true)]),
     ("link", &[("to", "an address", true)]),
 ];
+
+crate::words! {
+    /// How much room a value needs. It is only a hint for whoever draws the page.
+    pub enum Size {
+        /// A few letters, such as a number.
+        Short = "short",
+        /// Half of the width, so that two stand side by side.
+        Half = "half",
+        /// The whole width.
+        Full = "full",
+    }
+}
 
 crate::record! {
     /// A column of a table.
@@ -537,6 +554,29 @@ impl Block {
         self.with("order", order)
     }
 
+    /// Of a table: buttons for objects somebody has chosen in it, each pressed once for all of them,
+    /// with [`Press::objects`](super::Press::objects).
+    #[must_use]
+    pub fn for_chosen(self, buttons: impl IntoIterator<Item = Self>) -> Self {
+        let mut all = self.buttons();
+        all.extend(buttons);
+        self.with(CHOSEN, all)
+    }
+
+    /// Needs so much room.
+    #[must_use]
+    pub fn sized(self, size: Size) -> Self {
+        self.with("size", size)
+    }
+
+    /// Is worked out of these values of the page, so that whoever shows it asks for it again when
+    /// one of them was typed differently, with [`Read::with`](super::Read::with).
+    #[must_use]
+    pub fn made_of(self, paths: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        let paths: Vec<String> = paths.into_iter().map(Into::into).collect();
+        self.with(WITH, paths)
+    }
+
     /// Counts later than at once.
     #[must_use]
     pub fn counts(self, counts: Counts) -> Self {
@@ -588,17 +628,17 @@ impl Block {
     /// block out. There is no such word in this version.
     #[must_use]
     pub fn needs_to_see(self, word: impl Into<String>) -> Self {
-        self.needs(SEE, word.into())
+        self.requires(SEE, word.into())
     }
 
     /// Can only be changed if whoever asks fulfils this. A side that does not know the word lets
     /// nobody change it. There is no such word in this version.
     #[must_use]
     pub fn needs_to_change(self, word: impl Into<String>) -> Self {
-        self.needs(CHANGE, word.into())
+        self.requires(CHANGE, word.into())
     }
 
-    fn needs(self, list: &str, word: String) -> Self {
+    fn requires(self, list: &str, word: String) -> Self {
         let mut words = self.words(list);
         words.push(word);
         self.with(list, words)
@@ -656,6 +696,20 @@ impl Block {
         };
         let read = |one| Self::read(one, Unknown::Skipped).ok();
         all.iter().filter_map(read).collect()
+    }
+
+    /// Of a table: the buttons for [chosen objects](Self::for_chosen).
+    pub fn buttons(&self) -> Vec<Self> {
+        let Some(Data::List(all)) = self.0.get(CHOSEN) else {
+            return Vec::new();
+        };
+        let read = |one| Self::read(one, Unknown::Skipped).ok();
+        all.iter().filter_map(read).collect()
+    }
+
+    /// The values it is [made of](Self::made_of).
+    pub fn needs(&self) -> Vec<String> {
+        self.get(WITH).unwrap_or_default()
     }
 
     /// How much it gives power over; without a word, or with an unknown one, [`Mark::Power`].

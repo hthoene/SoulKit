@@ -35,7 +35,7 @@ impl Rules {
 
 impl Rules {
     /// The value a [`Wrong`](soulkit_api::Wrong) is about, whose path can have dots itself.
-    fn path_of<'w>(&self, field: &'w str) -> &'w str {
+    pub(super) fn path_of<'w>(&self, field: &'w str) -> &'w str {
         let ends = field.match_indices(['.', '[']).map(|(at, _)| at);
         let mut paths = ends.chain([field.len()]).filter_map(|end| field.get(..end));
         let first = paths.clone().next().unwrap_or_default();

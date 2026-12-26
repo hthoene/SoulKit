@@ -275,6 +275,10 @@ crate::record! {
         paths: Option<Vec<String>>,
         /// Go on here: `next` of the answer before.
         after: Option<String>,
+        /// Values as somebody has typed them and not saved; nothing for one that is not there. What
+        /// the owner works out of them is answered as it would be then, and nothing of it is kept.
+        /// Only for an owner that can [`unsaved-1`](super::UNSAVED).
+        with: Option<BTreeMap<String, Data>>,
     }
 }
 
@@ -286,6 +290,7 @@ impl Read {
             object: object.map(str::to_owned),
             paths: None,
             after: None,
+            with: None,
         }
     }
 }
@@ -580,6 +585,16 @@ impl Order {
 }
 
 crate::record! {
+    /// One of the objects somebody has chosen, as they have seen it.
+    pub struct Chosen {
+        /// Its name.
+        object: String,
+        /// The version of the whole that was seen.
+        version: Version,
+    }
+}
+
+crate::record! {
     /// A button is pressed.
     #[non_exhaustive]
     pub struct Press {
@@ -598,6 +613,9 @@ crate::record! {
         /// Of a block of the kind `import`: the number of the file whose preview somebody has seen
         /// and agreed to. Only for an owner that can [`file-1`](super::FILES).
         file: Option<String>,
+        /// Of a button [for chosen objects](super::Block::for_chosen): at least one, and at most as
+        /// many as a request has changes. Only for an owner that can [`chosen-1`](super::CHOSEN).
+        objects: Option<Vec<Chosen>>,
     }
 }
 
@@ -612,7 +630,19 @@ impl Press {
             values: BTreeMap::new(),
             asked: false,
             file: None,
+            objects: None,
         }
+    }
+
+    /// Does it to these objects, each with the version that was seen.
+    #[must_use]
+    pub fn objects(mut self, all: impl IntoIterator<Item = (impl Into<String>, Version)>) -> Self {
+        let one = |(object, version): (_, Version)| Chosen {
+            object: Into::into(object),
+            version,
+        };
+        self.objects = Some(all.into_iter().map(one).collect());
+        self
     }
 
     /// Does what this file would do, whose preview was seen.

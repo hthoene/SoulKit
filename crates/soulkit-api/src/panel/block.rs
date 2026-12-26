@@ -54,6 +54,7 @@ pub(super) const EXPORT: &str = "export";
 const KINDS_OF_FILES: &str = "kinds";
 const MOST: &str = "most";
 const CHOSEN: &str = "chosen";
+const ASKS: &str = "asks";
 const WITH: &str = "with";
 
 /// What each block can say, and then the kinds of the first version: name, form, and whether it is
@@ -124,7 +125,10 @@ pub(super) const KINDS: &[(&str, &[Property])] = &[
     ),
     (
         BUTTON,
-        &[(BLOCKS, "a list of fields that are asked for first", false)],
+        &[
+            (BLOCKS, "a list of fields that are asked for first", false),
+            (ASKS, "`true` or `false`", false),
+        ],
     ),
     (
         IMPORT,
@@ -450,6 +454,14 @@ impl Block {
     /// An action. Its title names what happens, and the help says the effect.
     pub fn button(id: impl Into<String>, title: impl Into<String>) -> Self {
         Self::new(BUTTON, id).title(title)
+    }
+
+    /// Of a button: without `asked` it never does anything, but always answers with a question that
+    /// names all that would happen, or refuses. So a panel needs no question of its own before it,
+    /// whatever the mark, and people are asked once.
+    #[must_use]
+    pub fn asks(self) -> Self {
+        self.with(ASKS, true)
     }
 
     /// A button that takes a file. `kinds` are the endings it may have, in small letters and without a

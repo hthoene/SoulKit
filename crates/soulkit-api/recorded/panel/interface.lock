@@ -407,6 +407,7 @@ block table empty: a text, optional
 block table chosen: a list of buttons, optional
 block button
 block button blocks: a list of fields that are asked for first, optional
+block button asks: `true` or `false`, optional
 block import
 block import kinds: a list of endings, always
 block import most: a number of bytes, always

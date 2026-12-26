@@ -4,6 +4,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- Whom `panel::Objects::may_see` keeps from a page reads that the plugin has permissions of its own for it.
 - **Buttons for several chosen objects of a table:** `panel::Table::for_chosen` adds one, pressed once for all of them. `Picked` hands out those that are as they were seen, and the answer says what has become of each. In the agreement `<plugin>:panel` that is `chosen` of a `table`, `objects` of `do` and of its answer, with the ability `chosen-1`.
 - `Table::does` also carries out buttons beside the table, which have no object, such as one that makes something with its own fields and goes on for longer.
 - **Values that are worked out of others,** also of what somebody has typed and not saved: `Table::computed` and `Settings::computed`. In the agreement that is `with` of a block with a value and of `read`, with the ability `unsaved-1`. `Block::sized` gives a hint how much room a value needs.

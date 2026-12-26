@@ -891,7 +891,20 @@ let pages = Panel::new("warps")
 pages.offer(load, &gate)?; // in `load`; the gate is the section `[api]`
 ```
 
-A setting gets its mark there: `most_warps: u32 = 100 => Whole(1, 10_000); mark(normal) unit "warps"`. Without one it counts as `power`. `.then(…)` runs after each change what the plugin does after a reload, and `.words(…)` gives the texts for rules of its own.
+A setting gets its mark there: `most_warps: u32 = 100 => Whole(1, 10_000); mark(normal) unit "warps"`. Without one it counts as `power`. `Panel::then` runs after each change what the plugin does after a reload, and `Panel::words` gives the texts for rules of its own; both hold for all pages with settings. `Settings::group` puts sections that belong together under one title.
+
+**Sections with names an admin chooses,** `groups: Named<Group> => everybody`, are objects of a page of their own. What a section does not say itself is shown as taken `from` above:
+
+```rust
+let groups = Sections::new(&settings, |all| &all.groups, |all| &mut all.groups)
+    .names(|name| if name == "everybody" { Err("that is no group".to_owned()) } else { Ok(()) })
+    .page("groups", "Groups", "everybody")
+    .can_make(Mark::Careful)
+    .can_remove("The group has the settings of everybody then.");
+Panel::new("zoo").settings(page).table(groups)
+```
+
+Another name for a section is a new one with the same values and the removal of the old one, in one request.
 
 **A table of contents** needs three things: a `record!` with the values of one object, the trait `Objects`, and what a panel cannot know from the types:
 

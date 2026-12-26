@@ -5,8 +5,8 @@ use std::fmt;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use soulkit_api::panel::{
-    Block, Change, Choice, Column, Counts, List, Making, Mark, Noun, Options, PageInfo, PageText,
-    Press, Pressed, Proposals, Read, Row, Rows, Sequence, Shape, Stamped, Values, Verb,
+    Block, Change, Changed, Choice, Column, Counts, List, Making, Mark, Noun, Options, PageInfo,
+    PageText, Press, Pressed, Proposals, Read, Row, Rows, Sequence, Shape, Stamped, Values, Verb,
 };
 use soulkit_api::{Fields, Reason, Refused};
 use soulshale_plugin::calls::Data;
@@ -415,6 +415,12 @@ fn fields<O: Fields>() -> Vec<Block> {
     names.into_iter().filter_map(block).collect()
 }
 
+/// When a new value counts, if not at once.
+fn counts(block: &Block) -> Option<Counts> {
+    let counts = block.get("counts");
+    counts.filter(|counts| *counts != Counts::Now)
+}
+
 /// What a page says and holds, as long as its values are the same ones.
 struct Made {
     state: u64,
@@ -469,7 +475,7 @@ impl Made {
         if let Some(live) = beside.live.get(path) {
             stamped.stored = stamped.value.take();
             stamped.value = live.as_ref().or(above).cloned();
-            stamped.counts = Some(Counts::Reload);
+            stamped.counts = Some(counts(block).unwrap_or(Counts::Reload));
         }
         stamped
     }
@@ -625,17 +631,32 @@ impl<T: Objects> Page for TablePage<T> {
         if how.is_dry {
             let mut applied = Applied::new(done);
             applied.planned = Some(planned);
+            let later = |one: &Changed| {
+                let block = |path: &String| Some((path.clone(), counts(rules.fields.get(path)?)?));
+                one.values.keys().filter_map(block).collect()
+            };
+            applied.counts = applied.done.iter().map(later).collect();
             return Ok(applied);
         }
         for one in &mut done {
-            // What has gone comes from above now, if there is anything.
-            let gone = one.values.iter_mut().filter(|(_, now)| now.value.is_none());
+            // What has gone comes from above now, if there is anything, and some count later.
+            let is_later = |path| {
+                rules
+                    .fields
+                    .get(path)
+                    .is_some_and(|block| counts(block).is_some())
+            };
+            let mut values = one.values.iter_mut();
+            let gone = values
+                .by_ref()
+                .filter(|(path, now)| now.value.is_none() || is_later(*path));
             let mut gone = gone.peekable();
             if let (Some(name), Some(_)) = (&one.object, gone.peek()) {
                 let beside = objects.beside(name);
                 for (path, now) in gone {
                     if let Some(block) = rules.fields.get(path).filter(|block| !block.is_secret()) {
-                        *now = made.stamp(path, block, None, &beside);
+                        let own = now.value.take();
+                        *now = made.stamp(path, block, own.as_ref(), &beside);
                     }
                 }
             }

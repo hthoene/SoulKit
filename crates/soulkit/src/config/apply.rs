@@ -90,13 +90,6 @@ struct Stored<S> {
     problems: Vec<Problem>,
 }
 
-/// Whether a change shall happen or only be tried.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Go {
-    Really,
-    Dry,
-}
-
 impl<S: Section> Current<S> {
     /// All settings as they are in force and in the file, in the order of the file, and what is
     /// wrong with it. An error if the file is no TOML or cannot be read. Changes nothing. Touches
@@ -159,7 +152,7 @@ impl<S: Section> Current<S> {
         wanted: &[(String, String)],
         check: impl FnOnce(&[Setting]) -> Result<(), E>,
     ) -> Result<Applied, NotApplied<E>> {
-        self.apply_or_try(wanted, check, Go::Really)
+        self.apply_or_try(wanted, check, false)
     }
 
     /// Says what [`apply`](Self::apply) would, and changes nothing. `after` is as `before` then.
@@ -168,7 +161,7 @@ impl<S: Section> Current<S> {
         wanted: &[(String, String)],
         check: impl FnOnce(&[Setting]) -> Result<(), E>,
     ) -> Result<Applied, NotApplied<E>> {
-        self.apply_or_try(wanted, check, Go::Dry)
+        self.apply_or_try(wanted, check, true)
     }
 
     /// The settings with these values, which [`apply`](Self::apply) would write. `None` if they are
@@ -177,33 +170,115 @@ impl<S: Section> Current<S> {
         with(&*self.stored(), &self.name(), wanted).ok()
     }
 
+    /// Changes settings all or none, in the file as [`change`](super::change) does and in force, for
+    /// whoever has to look at them first with nobody able to change them until this is over.
+    ///
+    /// `plan` gets the settings as the file has them just now, also if somebody has edited it since it
+    /// was last read, and may refuse. It answers what is to be done, which is done twice: to what the
+    /// file has, and to what is in force. So an edit by hand of something else stays, and counts once
+    /// the file is read again. With `is_dry` everything is only tried. Answers the keys an unusual
+    /// file has no place for, which hold until the next start. Touches files.
+    ///
+    /// ```
+    /// # let folder = soulkit::testing::folder("current-plan-example");
+    /// use soulkit::config::{Current, Named, NotApplied, Whole};
+    ///
+    /// soulkit::settings! {
+    ///     /// What a group may do.
+    ///     struct Group {
+    ///         /// Animals at once.
+    ///         animals: u32 = 10 => Whole(1, 100),
+    ///     }
+    /// }
+    ///
+    /// soulkit::settings! {
+    ///     /// Settings of the zoo.
+    ///     struct Zoo {
+    ///         everybody: Group,
+    ///         /// A section for each group that differs: [groups.keepers].
+    ///         groups: Named<Group> => everybody,
+    ///     }
+    /// }
+    ///
+    /// let (settings, _) = Current::<Zoo>::open(folder.join("config.toml"));
+    /// let unsaved = settings.plan(false, |zoo| {
+    ///     if zoo.groups.get("keepers").is_some() {
+    ///         return Err("there is one already");
+    ///     }
+    ///     Ok(|zoo: &mut Zoo| {
+    ///         zoo.groups.change("keepers", |_| {});
+    ///         zoo.groups.set("keepers", "animals", "50")
+    ///     })
+    /// });
+    /// assert_eq!(unsaved, Ok(vec![]));
+    /// assert_eq!(settings.get().groups.get("keepers").map(|group| group.animals), Some(50));
+    /// ```
+    pub fn plan<E, D>(
+        &self,
+        is_dry: bool,
+        plan: impl FnOnce(&S) -> Result<D, E>,
+    ) -> Result<Vec<String>, NotApplied<E>>
+    where
+        D: Fn(&mut S) -> Result<(), Vec<Problem>>,
+    {
+        let _file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
+        let file = self.read_stored().map_err(NotApplied::File)?;
+        let make = plan(&file.settings).map_err(NotApplied::Refused)?;
+        let (_, unsaved) = self.make(&file, is_dry, make)?;
+        Ok(unsaved)
+    }
+
+    /// Does it to what the file has and to what is in force, and answers what the file has then.
+    /// With the lock of the file.
+    fn make<E>(
+        &self,
+        file: &Stored<S>,
+        is_dry: bool,
+        make: impl Fn(&mut S) -> Result<(), Vec<Problem>>,
+    ) -> Result<(S, Vec<String>), NotApplied<E>> {
+        let name = self.name();
+        let made = |settings: &S| {
+            let mut settings = settings.clone();
+            make(&mut settings)?;
+            as_written(&settings, &name)
+        };
+        let in_file = made(&file.settings).map_err(NotApplied::Wrong)?;
+        let live = made(&self.stored()).map_err(NotApplied::Wrong)?;
+        if is_dry {
+            return Ok((in_file, Vec::new()));
+        }
+        let failed = |error| NotApplied::File(vec![Problem::failed(self.name(), &error)]);
+        let old = file.text.as_deref();
+        let unsaved = change_text(&self.path, old, &file.settings, &in_file).map_err(failed)?;
+        self.set(live);
+        Ok((in_file, unsaved))
+    }
+
     fn apply_or_try<E>(
         &self,
         wanted: &[(String, String)],
         check: impl FnOnce(&[Setting]) -> Result<(), E>,
-        go: Go,
+        is_dry: bool,
     ) -> Result<Applied, NotApplied<E>> {
         let _file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
         let file = self.read_stored().map_err(NotApplied::File)?;
         let before = self.named(wanted, &file)?;
         check(&before).map_err(NotApplied::Refused)?;
         let name = self.name();
-        let failed = |error| NotApplied::File(vec![Problem::failed(self.name(), &error)]);
-        let in_file = with(&file.settings, &name, wanted).map_err(NotApplied::Wrong)?;
-        let live = with(&*self.stored(), &name, wanted).map_err(NotApplied::Wrong)?;
-        if go == Go::Dry {
+        let (settings, unsaved) = self.make(&file, is_dry, |settings| {
+            *settings = with(settings, &name, wanted)?;
+            Ok(())
+        })?;
+        if is_dry {
             return Ok(Applied {
                 after: before.clone(),
                 before,
-                unsaved: Vec::new(),
+                unsaved,
             });
         }
-        let old = file.text.as_deref();
-        let unsaved = change_text(&self.path, old, &file.settings, &in_file).map_err(failed)?;
-        self.set(live);
         let now = Stored {
             text: None,
-            settings: in_file,
+            settings,
             problems: file.problems,
         };
         let after = self.named(wanted, &now)?;
@@ -321,21 +396,27 @@ pub(super) fn with<S: Section>(
         text.push_str(value);
         text.push('\n');
     }
-    let right = |(settings, mut problems): (S, Vec<Problem>)| {
-        problems.retain(|problem| !problem.is_notice());
-        for problem in &mut problems {
-            problem.line = None;
-        }
-        if problems.is_empty() {
-            Ok(settings)
-        } else {
-            Err(problems)
-        }
-    };
     let settings = right(S::read_over(base, name, &text))?;
-    // Once more as the file will say it, so that sections with free names take over what has
-    // changed in the one they fall back on.
+    as_written(&settings, name)
+}
+
+/// The settings as a file will say them, so that sections with free names take over what has
+/// changed in the one they fall back on.
+fn as_written<S: Section>(settings: &S, name: &str) -> Result<S, Vec<Problem>> {
     right(S::parse(name, &settings.text()))
+}
+
+/// Settings that were read, unless something is wrong with them.
+fn right<S>((settings, mut problems): (S, Vec<Problem>)) -> Result<S, Vec<Problem>> {
+    problems.retain(|problem| !problem.is_notice());
+    for problem in &mut problems {
+        problem.line = None;
+    }
+    if problems.is_empty() {
+        Ok(settings)
+    } else {
+        Err(problems)
+    }
 }
 
 #[cfg(test)]

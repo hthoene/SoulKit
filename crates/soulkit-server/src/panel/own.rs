@@ -41,6 +41,11 @@ impl<S: Section> OwnValues<S> {
         Self(known.into_iter().filter_map(value).collect(), PhantomData)
     }
 
+    /// The value of a setting it says itself.
+    pub(super) fn get(&self, key: &str) -> Option<&Data> {
+        self.0.get(key)
+    }
+
     /// These, for a file. Whether they are allowed says [`Own::over`].
     pub fn own(&self) -> Own {
         let known = keys(&S::default().parts(""));

@@ -42,8 +42,11 @@ pub(super) struct Changed {
     pub left: Vec<String>,
 }
 
-/// Brings the settings of `to` that differ from `from` into a file. `None` if it is no TOML.
+/// Brings the settings of `to` that differ from `from` into a file. What a section with a free name
+/// says in `from` and no longer in `to` goes, and so does a whole section. `None` if it is no TOML.
 pub(super) fn changed(text: &str, from: &[Part], to: &[Part]) -> Option<Changed> {
+    let (text, stays) = without_gone(text, from, to)?;
+    let text = text.as_str();
     let before = |part: &Part, entry: &Entry| {
         let part = from.iter().find(|other| other.path == part.path)?;
         let entry = part.entries.iter().find(|other| other.name == entry.name)?;
@@ -96,8 +99,64 @@ pub(super) fn changed(text: &str, from: &[Part], to: &[Part]) -> Option<Changed>
     let tables = to.iter().filter(is_new_table);
     let tables = tables.filter(|part| !has_table(part));
     let left = left.map(|(key, _)| key.clone());
-    let left = left.chain(tables.map(|part| part.path.clone())).collect();
+    let left = left.chain(tables.map(|part| part.path.clone()));
+    let left = left.chain(stays).collect();
     Some(Changed { text: result, left })
+}
+
+/// The file without what sections with free names no longer have, and the keys of what cannot be taken
+/// out of it, such as one of a table on one line. What stands above the header of a section belongs to
+/// that. `None` if it is no TOML.
+fn without_gone(text: &str, from: &[Part], to: &[Part]) -> Option<(String, Vec<String>)> {
+    let mut sections = Vec::new();
+    let mut settings = Vec::new();
+    for section in from.iter().filter(|part| part.is_listed) {
+        if !to.iter().any(|part| part.path == section.path) {
+            sections.push(section.path.clone());
+            continue;
+        }
+        for part in from
+            .iter()
+            .filter(|part| is_within(&part.path, &section.path))
+        {
+            let now = to.iter().filter(|now| now.path == part.path);
+            let now: Vec<_> = now
+                .flat_map(|now| &now.entries)
+                .map(|entry| &entry.name)
+                .collect();
+            let gone = part
+                .entries
+                .iter()
+                .filter(|entry| !now.contains(&&entry.name));
+            settings.extend(gone.map(|entry| part.key(entry)));
+        }
+    }
+    let file = Layout::of(text)?;
+    let keys: BTreeSet<_> = sections.iter().chain(&settings).collect();
+    if keys.is_empty() {
+        return Some((text.to_owned(), Vec::new()));
+    }
+    let mut new = text.to_owned();
+    // From the end, so that the places of the others stay.
+    for (at, block) in file.blocks.iter().enumerate().skip(1).rev() {
+        if sections
+            .iter()
+            .any(|section| is_within(&block.path, section))
+        {
+            new.replace_range(file.blocks[at - 1].end..block.end, "");
+        }
+    }
+    let new = without(&new, &keys, from).unwrap_or_default();
+    // Only if everything else is as it was: several values can stand on one line.
+    let mut rest = values(text)?;
+    rest.retain(|key, _| !keys.iter().any(|gone| is_within(key, gone)));
+    let is_right = values(&new).as_ref() == Some(&rest);
+    // What is still there stands within a table on one line.
+    let stays = keys
+        .iter()
+        .filter(|key| !is_right || rest.keys().any(|leaf| is_within(key, leaf)));
+    let stays = stays.map(|key| (*key).clone()).collect();
+    Some((if is_right { new } else { text.to_owned() }, stays))
 }
 
 /// The file without these settings and the comments the shipped file has above them. What it has no

@@ -5,9 +5,6 @@ use std::fmt;
 use std::sync::Arc;
 
 use soulkit::config::{self, Current, Entry, NotApplied, Part, Plain, Section, Setting, Shown};
-use soulkit::files::Problem;
-use soulkit::message::Message;
-use soulkit::texts;
 use soulkit_api::panel::{
     At, Block, Change, Changed, Choice, Counts, List, Mark, Options, Origin, PageInfo, PageText,
     Press, Pressed, Proposals, Read, Rows, Shape, Stamped, Values,
@@ -19,10 +16,13 @@ use super::values::{Extras, Shared, Wrongs, cut, help, title};
 use super::{Applied, Asker, How, No, Page};
 use crate::soon::Pass;
 
+/// Id, title, and the sections in it with their titles.
+type Group = (String, String, Vec<(String, String)>);
 type Custom = Box<dyn Fn(Block) -> Block + Send + Sync>;
 
 /// A page with all settings of a plugin. Names, ranges, explanations, defaults and marks come from
-/// [`settings!`](soulkit::settings), so there is nothing more to write.
+/// [`settings!`](soulkit::settings), so there is nothing more to write. Sections of a
+/// [`Named`](config::Named) are not on it; they have a page of their own, [`Sections`](super::Sections).
 ///
 /// ```
 /// # let folder = soulkit::testing::folder("panel-settings-example");
@@ -49,8 +49,7 @@ type Custom = Box<dyn Fn(Block) -> Block + Send + Sync>;
 pub struct Settings<S> {
     info: PageInfo,
     current: Arc<Current<S>>,
-    then: Option<Box<dyn Fn() + Send + Sync>>,
-    words: Box<dyn Fn(&Message) -> String + Send + Sync>,
+    groups: Vec<Group>,
     custom: Vec<(String, Custom)>,
     extras: Extras,
 }
@@ -69,8 +68,7 @@ impl<S: Section> Settings<S> {
         Self {
             info,
             current: Arc::clone(current),
-            then: None,
-            words: Box::new(|message| message.render(&|key| texts::own(key).map(str::to_owned))),
+            groups: Vec::new(),
             custom: Vec::new(),
             extras: Extras::default(),
         }
@@ -82,17 +80,19 @@ impl<S: Section> Settings<S> {
         self
     }
 
-    /// Runs after each change, beside the tick: what the plugin does after reading its settings
-    /// again.
-    pub fn then(mut self, then: impl Fn() + Send + Sync + 'static) -> Self {
-        self.then = Some(Box::new(then));
-        self
-    }
-
-    /// Writes messages as text, for rules of the plugin's own whose texts are its own:
-    /// `texts.plain(message)`. Without it only the texts of `SoulKit` are known.
-    pub fn words(mut self, words: impl Fn(&Message) -> String + Send + Sync + 'static) -> Self {
-        self.words = Box::new(words);
+    /// Puts sections that belong together under one title, so that people find them among many. Each
+    /// is named by its key, with its own title. They stand in the order of the file, and sections in no
+    /// group behind all groups. `id` is for ever.
+    pub fn group<'t>(
+        mut self,
+        id: &str,
+        title: &str,
+        sections: impl IntoIterator<Item = (&'t str, &'t str)>,
+    ) -> Self {
+        let own = |(path, title): (&str, &str)| (path.to_owned(), title.to_owned());
+        let sections = sections.into_iter().map(own).collect();
+        self.groups
+            .push((id.to_owned(), title.to_owned(), sections));
         self
     }
 
@@ -141,8 +141,7 @@ impl<S: Section> Settings<S> {
             defaults: defaults.collect(),
             info: self.info,
             current: self.current,
-            then: self.then.map(Arc::from),
-            words: self.words,
+            groups: self.groups,
             custom: self.custom,
             extras: self.extras,
             shared,
@@ -161,13 +160,25 @@ pub(super) fn keys(parts: &[Part]) -> Vec<(String, Entry)> {
     parts.iter().flat_map(of).collect()
 }
 
+/// Whether this belongs to a section whose name an admin has chosen, which is an object of a page
+/// of [`Sections`](super::Sections).
+fn is_named(key: &str, parts: &[Part]) -> bool {
+    let mut named = parts.iter().filter(|part| part.is_listed);
+    named.any(|part| is_within(key, &part.path))
+}
+
+/// Whether a key is that of a table or stands below it.
+fn is_within(key: &str, table: &str) -> bool {
+    let below = key.strip_prefix(table);
+    below.is_some_and(|below| below.is_empty() || below.starts_with('.'))
+}
+
 struct SettingsPage<S> {
     info: PageInfo,
     current: Arc<Current<S>>,
     /// As TOML.
     defaults: BTreeMap<String, String>,
-    then: Option<Arc<dyn Fn() + Send + Sync>>,
-    words: Box<dyn Fn(&Message) -> String + Send + Sync>,
+    groups: Vec<Group>,
     custom: Vec<(String, Custom)>,
     extras: Extras,
     shared: Shared,
@@ -302,6 +313,13 @@ impl<S: Section> SettingsPage<S> {
         custom.fold(block, |block, (_, more)| more(block))
     }
 
+    /// Without those of sections whose names an admin chooses.
+    fn own(&self, mut all: Vec<Setting>) -> Vec<Setting> {
+        let parts = self.current.get().parts("");
+        all.retain(|one| !is_named(&one.key, &parts));
+        all
+    }
+
     fn data(entry: &Entry) -> Data {
         from_toml(&entry.shape, &entry.value)
     }
@@ -341,10 +359,6 @@ impl<S: Section> SettingsPage<S> {
         stamped
     }
 
-    fn text(&self, problem: &Problem) -> String {
-        (self.words)(&problem.what)
-    }
-
     /// Which of these values are others by now than whoever names them has seen.
     fn compare<'w>(
         &self,
@@ -367,7 +381,7 @@ impl<S: Section> SettingsPage<S> {
 
     /// The settings a request names, as TOML, each with its place in it.
     fn wanted(&self, changes: &[(usize, Change)]) -> Result<Vec<Wanted>, Refused> {
-        let known = self.current.settings_in_memory().into_iter();
+        let known = self.own(self.current.settings_in_memory()).into_iter();
         let known: BTreeMap<_, _> = known.filter_map(|one| Some((one.key, one.live?))).collect();
         let mut wanted: Vec<Wanted> = Vec::new();
         let mut wrongs = Wrongs::default();
@@ -440,18 +454,12 @@ impl<S: Section> SettingsPage<S> {
                 let mut wrongs = Wrongs::default();
                 for problem in &problems {
                     let at = At::new(index(&problem.key)).path(&*problem.key);
-                    wrongs.invalid(at.text(self.text(problem)));
+                    wrongs.invalid(at.text(self.shared.text(problem)));
                 }
                 let none = || Refused::new(Reason::Invalid, "a value is not allowed");
                 wrongs.end().err().unwrap_or_else(none)
             }
-            NotApplied::File(problems) => {
-                let texts: Vec<_> = problems.iter().map(|one| self.text(one)).collect();
-                Refused::new(
-                    Reason::NotSaved,
-                    format!("the settings: {}", texts.join("; ")),
-                )
-            }
+            NotApplied::File(problems) => self.shared.unwritten(&problems),
             _ => Refused::new(Reason::NotSaved, "the settings cannot be changed"),
         }
     }
@@ -487,19 +495,48 @@ impl<S: Section> Page for SettingsPage<S> {
 
     fn text(&self) -> PageText {
         let mut blocks = self.extras.blocks.clone();
-        for part in self.current.get().parts("") {
-            let fields = part
-                .entries
-                .iter()
-                .map(|entry| self.block(&part.key(entry), entry));
+        let parts = self.current.get().parts("");
+        let mut groups: Vec<Vec<Block>> = self.groups.iter().map(|_| Vec::new()).collect();
+        for part in parts.iter().filter(|part| !is_named(&part.path, &parts)) {
+            let entries = part.entries.iter();
+            let fields = entries.map(|entry| self.block(&part.key(entry), entry));
             if part.path.is_empty() {
                 blocks.extend(fields);
-            } else if !part.entries.is_empty() {
-                let name = part.path.rsplit('.').next().unwrap_or_default();
-                let section = Block::section(&*part.path, title(name), fields);
-                blocks.push(section.help(help(part.about)));
+                continue;
             }
+            if part.entries.is_empty() {
+                continue;
+            }
+            let mut place = None;
+            let mut name = title(part.path.rsplit('.').next().unwrap_or_default());
+            for (group, (.., sections)) in groups.iter_mut().zip(&self.groups) {
+                let mut sections = sections.iter();
+                let is_in = |(path, _): &&(String, String)| is_within(&part.path, path);
+                if let Some((path, title)) = sections.find(is_in) {
+                    if *path == part.path {
+                        name.clone_from(title);
+                    }
+                    place = Some(group);
+                    break;
+                }
+            }
+            let section = Block::section(&*part.path, name, fields).help(help(part.about));
+            place.unwrap_or(&mut blocks).push(section);
         }
+        let groups = self.groups.iter().zip(groups);
+        let filled = groups.filter(|(_, sections)| !sections.is_empty());
+        let group = filled.map(|((id, title, _), sections)| {
+            Block::section(format!("group-{id}"), &**title, sections)
+        });
+        let group: Vec<_> = group.collect();
+        // What nobody has put into a group stands behind them.
+        let first = self.extras.blocks.len()
+            + parts
+                .iter()
+                .filter(|part| part.path.is_empty())
+                .map(|part| part.entries.len())
+                .sum::<usize>();
+        blocks.splice(first..first, group);
         PageText::new(blocks)
     }
 
@@ -526,6 +563,7 @@ impl<S: Section> Page for SettingsPage<S> {
             let read = self.current.settings();
             read.map_or_else(|_| self.current.settings_in_memory(), |(all, _)| all)
         };
+        let all = self.own(all);
         let live = all.iter().filter(|one| one.live.is_some());
         let values = live.map(|one| (one.key.clone(), self.stamp(one))).collect();
         cut(values, read.paths.as_deref(), read.after.as_deref())
@@ -594,22 +632,18 @@ impl<S: Section> Page for SettingsPage<S> {
             let text = format!("the file has no place for {keys}");
             answer.unsaved.push(Box::new(move || Some(text)));
         }
-        if let Some(then) = &self.then {
-            then();
-        }
+        self.shared.then();
         let old = applied.before.into_iter().filter_map(|one| {
             let entry = one.stored.or(one.live)?;
             Some((one.key, entry.value))
         });
         let old: Vec<_> = old.collect();
-        let (current, then) = (Arc::clone(&self.current), self.then.clone());
+        let (current, shared) = (Arc::clone(&self.current), self.shared.clone());
         let ours = applied.after;
         answer.undo = Some(Box::new(move || {
             let is_ours = |now: &[Setting]| if *now == *ours { Ok(()) } else { Err(()) };
             let is_back = current.apply(&old, is_ours).is_ok();
-            if let Some(then) = then {
-                then();
-            }
+            shared.then();
             is_back
         }));
         Ok(answer)

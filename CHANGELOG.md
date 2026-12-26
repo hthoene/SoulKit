@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## Unreleased
+## 0.8.0
 
 - **Lengths of time such as `3d12h`, the same everywhere:** `kind::Span` for arguments, with the units as suggestions, `config::Span` for settings (on a page of a panel without the quotes of the file), and `soulkit::span::read` for texts inside other values. Units are `s`, `m`, `h`, `d`, `w` and `y`. A number without a unit is refused, and so are months, with what to type instead. This is a draft and may still change. A plugin that does not use it pays nothing. `examples/dice` and `examples/warps` use it.
 - **A command for everybody:** `Command::for_everybody` gives its permission to all players by default, so the line `load.permission(…, PermissionDefault::True)` is no longer needed. Without it a command stays for operators. Help and reference show it, and `testing::check_commands` finds commands with the same permission that differ in it; such a permission stays with operators.
@@ -67,7 +67,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - `check_settings` also tries the edges of every shape, so it finds an own rule whose `shape` and `read` differ. A rule may take other forms of a value, such as `5` for `"5"`, if it writes them as its shape says.
 - Journeys take fewer ticks: one to the spawn of a loaded world whose chunks are there is over in two instead of five, if whoever is asked last goes on at once.
 - `Travel::stop` ends the journey of a player from outside, such as when the world they go to is about to be unloaded. It lets go of the chunks, which would keep the world loaded.
-- Built with the SDK 2.1.0 of a commit after Soulshale 0.1.0-beta.39, which needs a server of the same state.
+- Built with the SDK 2.1.0 of Soulshale 0.1.0-beta.40, which is the oldest server it works with. The WASM build needs WebAssembly layer 0.1.5, which that server brings along.
 - Wind asks for each candle it puts out on its own, with `Action::Explode` as before and the candle in `Case::what`. A policy that does not look at it answers as before. `Catalog::is_candle` tells candles.
 - Whoever may not ride on is not put down beyond the border in a WASM build either: the server sets riders down beside their vehicle at once, without telling the plugin whose call it was.
 - The effects somebody has are read with the call for them (`soulshale.entities` 1.34) and no longer out of the data of the whole player.

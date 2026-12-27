@@ -1,0 +1,109 @@
+# The repositories that are released together, in the order they need each other. Nothing but this file
+# says which ones there are and what has to be green before one of them comes out.
+#
+# release   false: not released, but its pins are raised, and its packages are built where others need them
+# library   it has no packages, and a release of it is a tag. All others name its commit
+# examples  other plugins of the repository the tests need: built once, native and as WASM
+# native    the same for those that have no WASM build
+# cargo     more to build for the tests
+# lend      what the tests of others need of this one besides its packages, as `from = "to"`: from this
+#           repository into the folder {family}. `written` are files there with the text given here
+# tests     each is run with the packages of the release in dist/. `run` is the command below scripts/,
+#           `env` its environment, `beside` the others whose packages it needs, `own = true` lets it build
+#           a package of its own, `minutes` is how long it may take (50)
+#
+# In `env`: {family} is a folder with the packages of those in `beside`, the new one if it is green and
+# else the released one; {<repository>} is the folder of a repository; {tool:<name>} a program of [tools].
+
+owner = "https://github.com/hthoene"
+soulshale = "https://github.com/hthoene/soulshale"
+
+[tools]
+# Built from the Soulshale commit the plugins name.
+loadbot = { crate = "loadbot" }
+# From the image of the release the tests run on.
+proxy = { image = "thoenehannes/soulshale-proxy", file = "soulshale-proxy" }
+
+[SoulKit]
+library = true
+tests = [
+    { run = "check.sh" },
+    { run = "server.py test", own = true, env = { LOADBOT = "{tool:loadbot}" } },
+    { run = "interface.py", own = true },
+]
+
+[SoulEdit]
+examples = ["examples/arena"]
+tests = [
+    { run = "check.sh" },
+    { run = "server.py test" },
+    { run = "interface.py" },
+]
+
+[SoulGuard]
+examples = ["examples/rent"]
+tests = [
+    { run = "check.sh" },
+    { run = "server.py test" },
+    { run = "interface.py" },
+    { run = "server.py tricks" },
+]
+
+[SoulPlots]
+examples = ["examples/market"]
+cargo = ["build --locked -p soulplots --examples"]
+lend = { "target/debug/examples/librights.so" = "rights/librights.so" }
+written = { "rights/plugin.toml" = """
+id = "rights"
+name = "rights"
+version = "0.1.0"
+api = "1.0"
+library = "rights"
+threading = "concurrent"
+description = "Is there for tests."
+""" }
+tests = [
+    { run = "check.sh" },
+    { run = "server.py test", beside = ["SoulEdit", "SoulGuard"], env = { SOULGUARD = "{family}", SOULEDIT = "{family}" } },
+    { run = "interface.py" },
+    { run = "server.py tricks" },
+    { run = "server.py trim" },
+    { run = "server.py untouched", beside = ["SoulEdit"], env = { SOULEDIT = "{family}" } },
+]
+
+[SoulWorlds]
+tests = [
+    { run = "check.sh" },
+    { run = "server.py test" },
+    { run = "trial_works.py", own = true, minutes = 120 },
+    { run = "trial_works.py beside editor family beside-rest beside-crash beside-proxy", own = true, beside = ["SoulEdit", "SoulGuard", "SoulPlots"], env = { SOULGUARD = "{family}/soulguard.soul", SOULEDIT = "{family}/souledit.soul", SOULPLOTS = "{family}/soulplots.soul", PROXY = "{tool:proxy}" } },
+]
+
+[SoulPanel]
+release = false
+examples = ["examples/shop-wasm"]
+native = ["scripts/warden"]
+lend = { "dist/shop-wasm.soul" = "shop-wasm.soul", "dist/warden.soul" = "warden.soul" }
+
+[SoulMCP]
+examples = ["examples/shop"]
+native = ["scripts/slow"]
+tests = [
+    { run = "check.sh" },
+    { run = "agents.py" },
+    { run = "hears.py" },
+    { run = "extensions.py" },
+    { run = "pages.py", beside = ["SoulEdit", "SoulGuard", "SoulPanel"], env = { SHOP = "{family}/shop-wasm.soul", SHOP_JAVA = "{SoulPanel}/examples/shop-wasm/java", SOULGUARD = "{family}/soulguard.soul", SOULEDIT = "{family}/souledit.soul" } },
+    { run = "crowd.py", beside = ["SoulEdit", "SoulGuard"], env = { SOULGUARD = "{family}/soulguard.soul", SOULEDIT = "{family}/souledit.soul" } },
+    { run = "building.py", beside = ["SoulEdit", "SoulGuard", "SoulPlots"], env = { SOULGUARD = "{family}/soulguard.soul", SOULEDIT = "{family}/souledit.soul", SOULPLOTS = "{family}/soulplots.soul", RIGHTS = "{family}/rights" } },
+    { run = "places.py", beside = ["SoulGuard", "SoulPlots"], env = { SOULGUARD = "{family}/soulguard.soul", SOULPLOTS = "{family}/soulplots.soul" } },
+    { run = "building.py", beside = ["SoulEdit", "SoulGuard", "SoulPlots"], env = { SOULGUARD = "{family}/soulguard.wasm", SOULEDIT = "{family}/souledit.wasm", SOULPLOTS = "{family}/soulplots.wasm", RIGHTS = "{family}/rights" } },
+    { run = "places.py", beside = ["SoulGuard", "SoulPlots"], env = { SOULGUARD = "{family}/soulguard.wasm", SOULPLOTS = "{family}/soulplots.wasm" } },
+]
+
+# All plugins on one server, before anything comes out.
+[together]
+repository = "SoulMCP"
+run = "together.py"
+beside = ["SoulEdit", "SoulGuard", "SoulPlots", "SoulWorlds", "SoulPanel"]
+env = { PLUGINS = "{family}" }

@@ -52,6 +52,8 @@ def result(work, together):
     for name, entry in work.state["run"].items():
         if entry.get("published"):
             what = f"published {entry['published']}, {work.repositories[name].url}/releases/tag/v{entry['version']}"
+            if then := work.repositories[name].config.get("then"):
+                what += f"\n    still to do: {then.replace('{version}', entry['version'])}"
         elif entry.get("why"):
             what = f"STAYS BACK: {entry['why']}"
         else:

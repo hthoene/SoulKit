@@ -180,6 +180,7 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 | [Chat design](docs/chat-design.md) | One look for all messages |
 | [Translating](docs/translating.md) | How to add a language to your server |
 | [README design](docs/readme-design.md) | One look for the front pages of our repositories |
+| [Releases](docs/releases.md) | How this library and all plugins are released |
 | [Functions for agents](docs/tools.md) | The agreement by which a plugin offers functions to AI agents, in any language |
 | [Pages for a panel](docs/panel.md) | The agreement by which a plugin shows and changes its settings and contents in a panel, in any language. A draft |
 | [Changelog](CHANGELOG.md) | What each version has brought |
@@ -212,6 +213,7 @@ scripts/server.py test        # the example on a real server
 scripts/interface.py          # two plugins that use each other
 scripts/bench.sh              # the hot paths
 scripts/packed.sh             # the packages for crates.io, and a plugin built with them
+scripts/releases.py due       # what is to be released, here and in all plugins (docs/releases.md)
 ```
 
 The rules are in the [conventions](docs/CONVENTIONS.md).

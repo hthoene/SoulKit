@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## Unreleased
+## 0.9.0
 
 - **`Trial::on_server("shop")`** plays the panel of the test kit for a plugin on a running server, also for one in the sandbox (`soulkit_api::panel::testing`, feature `testing`).
 - **Pages of a panel take next to no memory until a panel asks:** what a page says of itself is put together at the first question, no longer in `load`, 0.95 MB in SoulPlots. The first question takes a few milliseconds longer. A plugin changes nothing. The function given to `Table::object` first runs at that question, away from `load` and on any thread, and a mistake in a page shows up in the test of the pages or when somebody opens it, not at the start: [what such a test looks like](docs/panel.md#in-rust). What `Tools` says of its functions is kept in a compact form until somebody asks.
@@ -18,7 +18,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **Commands only for whoever sits at the console:** `Caller::attended` and `Source::attended` say whether a line was typed there. RCON, scheduled tasks, functions and other plugins run as the console too, and are not it. It needs Soulshale's `soulshale.commands` 1.17; before, the answer is `None`. In tests `Somebody::attended` sets it.
 - **Pages of a panel in several languages:** a page answers in the language of the hint `_language`. `Pages::check_texts` in a test writes what the pages say of themselves into `lang/pages/en_us.json`, translations stand beside it, and the code stays as it is. `Texts::for_panel` does it for refusals, questions and results; plugins hand it to `Panel::words` in place of `plain`, and `panel::told` gives a message in the language of whoever asks. `Texts::spoken_in` writes a message in a language named by hand, for whoever reads it outside of the game. The refusals of SoulKit itself are messages under `common.panel.`, `Wrong::message` and `Block::check_file` give them. [How](docs/panel.md#in-rust), and [what the interface says of it](docs/panel.md#languages).
 
-## 0.8.0
+## 0.8.0 (2026-12-27)
 
 - **Lengths of time such as `3d12h`, the same everywhere:** `kind::Span` for arguments, with the units as suggestions, `config::Span` for settings (on a page of a panel without the quotes of the file), and `soulkit::span::read` for texts inside other values. Units are `s`, `m`, `h`, `d`, `w` and `y`. A number without a unit is refused, and so are months, with what to type instead. This is a draft and may still change. A plugin that does not use it pays nothing. `examples/dice` and `examples/warps` use it.
 - **A command for everybody:** `Command::for_everybody` gives its permission to all players by default, so the line `load.permission(…, PermissionDefault::True)` is no longer needed. Without it a command stays for operators. Help and reference show it, and `testing::check_commands` finds commands with the same permission that differ in it; such a permission stays with operators.

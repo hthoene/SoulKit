@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "examples/*"]
 
 [workspace.package]
-version = "0.8.0"
+version = "0.9.0"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
@@ -15,9 +15,9 @@ publish = false
 # The crates on crates.io are released together and name each other by the exact version, so Cargo
 # refuses a number that was forgotten here.
 # Without its features, so that a crate that needs the positions alone does not bring them along.
-soulkit = { version = "=0.8.0", path = "crates/soulkit", default-features = false }
-soulkit-api = { version = "=0.8.0", path = "crates/soulkit-api" }
-soulkit-server = { version = "=0.8.0", path = "crates/soulkit-server" }
+soulkit = { version = "=0.9.0", path = "crates/soulkit", default-features = false }
+soulkit-api = { version = "=0.9.0", path = "crates/soulkit-api" }
+soulkit-server = { version = "=0.9.0", path = "crates/soulkit-server" }
 soulkit-protect = { path = "crates/soulkit-protect" }
 soulkit-protect-server = { path = "crates/soulkit-protect-server" }
 soulkit-web = { path = "crates/soulkit-web" }
@@ -25,7 +25,7 @@ soulkit-web = { path = "crates/soulkit-web" }
 # Builds from here take the commit, those from crates.io the version: any later one that is compatible,
 # so that a plugin and its libraries agree on one SDK. SDK and guest each name one ABI exactly.
 soulshale-plugin = { version = "2.2.0", git = "https://github.com/hthoene/soulshale", rev = "2b49b4b63fed23201784f8d417e56c9f8d2bf973" }
-soulshale-wasm-guest = { version = "0.1.5", git = "https://github.com/hthoene/soulshale-wasm", rev = "40aad38801728f7f68ec1702b4d999143385c3b1" }
+soulshale-wasm-guest = { version = "0.1.5", git = "https://github.com/hthoene/soulshale-wasm", rev = "af6ab9e8f0044ca28e74ec8b6e9b5d0f2105da6d" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 # Settings: the parser alone, since values are read with their line.

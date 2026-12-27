@@ -562,7 +562,7 @@ The work runs in the background, once `quiet` has passed without a new request, 
 - **In the background,** a tick after something has changed. The new grant comes before the old one ends, so nobody is without their permissions in between; only on a change of world, or when asking fails, it ends at once.
 - **Grants are changes too:** `PERMISSIONS_CHANGED` with just the nodes given last is passed over.
 - **Costs:** whoever has no set costs one question on joining, on changing the world and when a permission of a set may have changed, and nothing is kept of them.
-- **Limits:** no wildcards, which the sandbox refuses to grant, and there 4096 granted nodes for all players together. Numbers that are limits, such as `plot.5`, do not belong into a set: it could raise what an operator has set lower. The plugin asks for the set where it asks for the number.
+- **Limits:** no wildcards, which the sandbox refuses to grant, and there 1,024 granted nodes for each player. Numbers that are limits, such as `plot.5`, do not belong into a set: it could raise what an operator has set lower. The plugin asks for the set where it asks for the number.
 
 **`PlayerData`: data for each player.** The plugin says what it keeps with `record!(Traveller);` behind a type with serde's derives, or by implementing `Record` itself; the library does the rest.
 
@@ -750,8 +750,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.9.0" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.9.0" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).

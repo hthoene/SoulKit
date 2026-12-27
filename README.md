@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/hthoene/SoulKit/tags"><img src="https://img.shields.io/github/v/tag/hthoene/SoulKit?sort=semver&label=version&color=e2ac3f" alt="Latest version"></a>
-  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-0.1.0--beta.40%20or%20newer-e2ac3f" alt="Needs Soulshale 0.1.0-beta.40 or newer"></a>
+  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-newer%20than%200.1.0--beta.40-e2ac3f" alt="Needs a Soulshale newer than 0.1.0-beta.40"></a>
   <img src="https://img.shields.io/badge/Minecraft-26.4.1-62b47a" alt="Minecraft 26.4.1">
   <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/rust-1.99-dea584?logo=rust" alt="Rust 1.99"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0"></a>
@@ -53,8 +53,8 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.9.0" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.9.0" }
 ```
 
 `plugin.toml`:
@@ -155,6 +155,7 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 
 | SoulKit | Oldest server | Rust |
 |---|---|---|
+| 0.9 | a Soulshale newer than 0.1.0-beta.40 for Minecraft 26.4.1 | 1.99 |
 | 0.8 | Soulshale 0.1.0-beta.40 for Minecraft 26.4.1 | 1.99 |
 | 0.5 to 0.7 | Soulshale 0.1.0-beta.39 for Minecraft 26.4.1 | 1.99 |
 | 0.1 to 0.4 | Soulshale 0.1.0-beta.37 for Minecraft 26.4.1 | 1.99 |

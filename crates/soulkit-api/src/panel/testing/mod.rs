@@ -13,16 +13,20 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::mpsc::channel;
+use std::time::Duration;
 
 use soulkit::testing::Rng;
-use soulshale_plugin::Result as SdkResult;
-use soulshale_plugin::calls::Data;
+use soulshale_plugin::calls::{Data, PluginApi};
+use soulshale_plugin::scheduler::run_async;
+use soulshale_plugin::{Error, Result as SdkResult};
 
 use super::answer::refusal;
 use super::{
     Apply, Asked, Asks, Block, Change, Changed, Checked, Description, FUNCTIONS, Limits, Mark,
-    Order, Origin, Outcome, Owner, PageInfo, PageText, Person, Progress, Read, Reader, Stamped,
-    Values, Verb, verify, verify_page,
+    NAME, Order, Origin, Outcome, Owner, PageInfo, PageText, Person, Progress, Read, Reader,
+    Stamped, VERSION, Values, Verb, verify, verify_page,
 };
 use crate::refused::{Fault, Reason, Refused};
 use crate::value::{Shown, Value};
@@ -37,6 +41,9 @@ mod samples;
 use objects::Objects;
 use one::One;
 pub use samples::{other, wrong};
+
+/// So often a plugin on a server is asked whether it has written by now.
+const LOOKS: Duration = Duration::from_millis(50);
 
 type Ask<'a> = dyn Fn(&str, Data) -> SdkResult<Data> + 'a;
 type Hook<'a, T = ()> = Box<dyn Fn(T) + 'a>;
@@ -137,6 +144,26 @@ impl<'a> Trial<'a> {
             ids: Cell::new(0),
             tried: Cell::default(),
         }
+    }
+
+    /// Tries the pages of a plugin on this server: `Trial::on_server("shop")`. It waits
+    /// for the disk, so run it on a thread of its own, in a native plugin: a call in the sandbox has not
+    /// that much time.
+    pub fn on_server(plugin: &str) -> Trial<'static> {
+        let api = Arc::new(PluginApi::named(format!("{plugin}:{NAME}"), VERSION));
+        let has = FUNCTIONS.iter().map(|(name, _)| *name);
+        let has = has.filter(|name| api.has(name)).collect();
+        Trial::with(has, move |function, request| {
+            let (api, function) = (Arc::clone(&api), function.to_owned());
+            let (way, answer) = channel();
+            // Only there a page may take its time.
+            run_async(move || {
+                let _ = way.send(api.call_from_thread(&function, request));
+            })?;
+            let gone = |_| Error::msg("the plugin that asks was switched off");
+            answer.recv().map_err(gone)?
+        })
+        .settled(|| std::thread::sleep(LOOKS))
     }
 
     /// Lets everything happen that waits for later, such as saving. `Soon::finish` does.

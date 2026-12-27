@@ -566,12 +566,6 @@ impl Files for Package {
     fn set_default(&self, locale: &str) -> Result<()> {
         translations::set_default_locale(locale)
     }
-
-    fn library(&self, locale: &str) -> Patterns {
-        let texts = texts::all_own_in(locale).into_iter().flatten();
-        let texts = texts.map(|(key, text)| (format!("{}.{key}", self.plugin), text.clone()));
-        texts.collect()
-    }
 }
 
 /// Who gets a message.

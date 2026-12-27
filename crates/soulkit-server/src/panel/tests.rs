@@ -329,9 +329,8 @@ fn whoever_asks_in_a_language_the_plugin_has_gets_it() {
     let mut panel = Panel::new("zoo").settings(page).words(|message| {
         let language = super::language();
         let own = |key: &str| {
-            soulkit::texts::all_own_in(language.as_deref()?)?
-                .get(key)
-                .cloned()
+            let is_german = language.as_deref() == Some("de") && key == "common.panel.not-within";
+            is_german.then(|| "es liegt nicht zwischen %s und %s".to_owned())
         };
         message.render(&|key| own(key).or_else(|| soulkit::texts::own(key).map(str::to_owned)))
     });

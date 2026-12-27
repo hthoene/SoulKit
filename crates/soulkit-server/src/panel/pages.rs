@@ -310,9 +310,9 @@ impl Pages {
         page
     }
 
-    /// For a test of a plugin whose pages have translations: compares `en_us.json` in this folder,
+    /// For a test of a plugin whose pages can be translated: compares `en_us.json` in this folder,
     /// `lang/pages`, with what the pages say of themselves, and with the variable `UPDATE_PAGES` set
-    /// writes it. The translations stand beside it, `de.json`, and
+    /// writes it. Translations a plugin brings stand beside it, `de.json`, and
     /// `soulkit::testing::check_languages` checks them like all others. A page whose blocks depend on
     /// what is there, such as worlds, is asked with nothing there.
     ///

@@ -451,7 +451,7 @@ Fields of a request that begin with `_`. Every request can have them, and whoeve
 - The language can change from one request to the next. A request that is repeated is answered as before, in the language of then.
 - Files that `export` gives, the log and configuration files stay as they are.
 
-A panel sends the language its own pages are in, so that both fit together.
+A panel in several languages sends the one its own pages are in, so that both fit together. One in a single language sends that of whoever reads.
 
 ## Numbers
 
@@ -982,9 +982,9 @@ fn pages_have_their_texts() {
 }
 ```
 
-`UPDATE_PAGES=1 cargo test pages` writes `lang/pages/en_us.json` with everything the pages say of themselves, also what comes from `settings!`: titles, explanations, units, groups, choices. The keys are made of the English words, `zoo.pages.animals-at-once-3f2a`, so nobody has to think of one, and a changed text gets a new key: `check_languages` then names the translation of the old one as stale. `lang/pages/de.json` stands beside it. A choice without a title, `mode = "fast"`, gets one if the word itself is translated. The configuration file stays English.
+`UPDATE_PAGES=1 cargo test pages` writes `lang/pages/en_us.json` with everything the pages say of themselves, also what comes from `settings!`: titles, explanations, units, groups, choices. The keys are made of the English words, `zoo.pages.animals-at-once-3f2a`, so nobody has to think of one, and a changed text gets a new key: `check_languages` then names the translation of the old one as stale. A plugin that brings languages itself has `lang/pages/de.json` beside it; otherwise operators add them [on their server](translating.md). A choice without a title, `mode = "fast"`, gets one if the word itself is translated. The configuration file stays English.
 
-What a page answers is a message like any other in the plugin: `Message::new("page.no-dragons")` with its text in `lang/<area>/`. `Panel::words(move |message| texts.for_panel(message))` once, and `panel::told(&message)` wherever a refusal, a question, a result or the title of an object is written, give it in the language of whoever asks. It works on the thread that answers, and in files that are read or written for the answer; elsewhere it is English. The texts of SoulKit itself are translated already.
+What a page answers is a message like any other in the plugin: `Message::new("page.no-dragons")` with its text in `lang/<area>/`. `Panel::words(move |message| texts.for_panel(message))` once, and `panel::told(&message)` wherever a refusal, a question, a result or the title of an object is written, give it in the language of whoever asks. It works on the thread that answers, and in files that are read or written for the answer; elsewhere it is English. The texts of SoulKit itself are in English; a translation of one stands in the plugin's file, `zoo.common.not-number`.
 
 **Sections with names an admin chooses,** `groups: Named<Group> => everybody`, are objects of a page of their own. What a section does not say itself is shown as taken `from` above:
 

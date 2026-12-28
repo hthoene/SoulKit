@@ -1,7 +1,7 @@
 //! Functions for AI agents and other programs that read what a function is for before they call it.
 //!
 //! A plugin offers an interface `<its id>:tools`: a function `describe` that lists the others with a
-//! text and a JSON Schema, and those functions. Whoever wants to can read it. `docs/tools.md` holds
+//! text and a JSON Schema, and those functions. Whoever wants to can read it. [`docs/tools.md`](https://github.com/hthoene/SoulKit/blob/main/docs/tools.md) holds
 //! the agreement, for plugins in any language; here is the Rust side of it.
 //!
 //! | | For |

@@ -2,7 +2,7 @@
 //!
 //! A plugin offers an interface `<its id>:panel` that says which values and objects it has, what
 //! they may be, and changes them. Whoever wants to can read it; without a reader nothing happens.
-//! `docs/panel.md` holds the agreement, for plugins in any language; here is the Rust side of it.
+//! [`docs/panel.md`](https://github.com/hthoene/SoulKit/blob/main/docs/panel.md) holds the agreement, for plugins in any language; here is the Rust side of it.
 //!
 //! **It is a draft.** Until version 1.0 a later one may differ in more than additions.
 //!

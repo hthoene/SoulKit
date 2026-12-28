@@ -1,4 +1,4 @@
-//! Pages of a plugin for a panel: the interface `<id>:panel` that `docs/panel.md` describes,
+//! Pages of a plugin for a panel: the interface `<id>:panel` that [`docs/panel.md`](https://github.com/hthoene/SoulKit/blob/main/docs/panel.md) describes,
 //! made of the settings and the objects a plugin has anyway.
 //!
 //! | | For |

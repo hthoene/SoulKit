@@ -1,5 +1,5 @@
 //! A panel that tries out an owner, without a server: whether it keeps what
-//! `docs/panel.md` says. For the tests of a plugin.
+//! [`docs/panel.md`](https://github.com/hthoene/SoulKit/blob/main/docs/panel.md) says. For the tests of a plugin.
 //!
 //! ```no_run
 //! # fn owner() -> Box<dyn soulkit_api::panel::Owner> { unimplemented!() }

@@ -8,8 +8,9 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **Large explosions take less time** in plugins with `soulkit-protect-server`: it reads the blocks of one in a single call.
 - **`Till` forgets a payment as soon as the plugin with the money tells that it is saved** (`event::EconomyPaymentsSaved`, `soulshale.events` 1.106), instead of asking every 15 seconds. A plugin that does not tell is asked every 5 minutes. Plugins that call `Till::load` change nothing; one that only uses `Till::pay` and `begin` should call it now. Whoever uses `price::Ledger` without it can call the new `Ledger::saved` and `Ledger::strike`.
 
-## 0.9.1
+## 0.9.1 (2026-12-28)
 
+- **On crates.io:** `soulkit`, `soulkit-server` and `soulkit-api`. A plugin names `soulkit = "0.9"` in place of the git address, in all its lines at once: crates from git and from crates.io do not fit together.
 - **Fixed: a payment that a crash had undone was not made again** if the server was killed once more before that, so somebody kept what they had not paid for. This and the next one only happened with a plugin that takes payments with numbers.
 - **Fixed: money that could not be put right at the start was forgotten,** if the plugin with the money refused just then. Now it is tried again at each start until it works.
 

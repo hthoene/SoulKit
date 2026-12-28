@@ -141,10 +141,19 @@ def raise_version(repository, old, new, library=None):
                 lines[at] = re.sub(rf"\b{library[0]} \d+\.\d+\.\d+", " ".join(library), line) if library else line
         return "\n".join(lines)
 
+    # As a plugin names the library from crates.io, without the last number.
+    named = re.compile(rf'^({repository.name.lower()}[\w-]* = (?:{{ version = )?"){re.escape(old.rpartition(".")[0])}"', re.MULTILINE)
+
+    def from_crates_io(text):
+        return named.sub(rf'\g<1>{new.rpartition(".")[0]}"', text)
+
     edit(repository, "Cargo.toml", manifest)
     for path in repository.git("ls-files", "*.md").splitlines():
         if path != "CHANGELOG.md":
             edit(repository, path, document)
+    if repository.is_library:
+        for path in repository.git("ls-files", "README.md", "docs/*.md", "examples/*/Cargo.toml").splitlines():
+            edit(repository, path, from_crates_io)
 
 
 def date_changes(repository, version):

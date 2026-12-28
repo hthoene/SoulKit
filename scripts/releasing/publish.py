@@ -58,6 +58,16 @@ def release(work, repository, entry):
     def there():
         return next((r for r in github(f"repos/{repository.slug}/releases?per_page=50") if r["tag_name"] == tag), None)
 
+    def arrived(is_so):
+        """GitHub may list a change only some seconds after it was made."""
+        for _ in range(30):
+            if (found := there()) and is_so(found):
+                return found
+            time.sleep(2)
+        if not found:
+            raise Problem(f"GitHub does not list {tag} a minute after it was made")
+        return found
+
     def wrong(found):
         sums = {asset["name"]: asset["digest"] for asset in found["assets"] if asset["state"] == "uploaded"}
         return [name for name, file in files.items() if sums.get(name) != f"sha256:{digest(file)}"]
@@ -66,23 +76,24 @@ def release(work, repository, entry):
     if not found:
         run("gh", "release", "create", tag, "--repo", repository.slug, "--draft", "--target", entry["commit"],
             "--title", (folder / "TITLE").read_text().strip(), "--notes-file", folder / "NOTES.md")  # fmt: skip
-        found = there()
+        found = arrived(lambda _: True)
     if found["draft"]:
         if found["target_commitish"] != entry["commit"]:
             raise Problem(f"there is a draft {tag} of another commit, {found['target_commitish'][:9]}: look at it")
         if missing := wrong(found):
             run("gh", "release", "upload", tag, "--repo", repository.slug, "--clobber", *(files[name] for name in missing))
-            found = there()
+            found = arrived(lambda found: not wrong(found))
         if missing := wrong(found):
             raise Problem(f"{', '.join(missing)} did not arrive on GitHub as they are here; the draft {tag} is not published")
         run("gh", "release", "edit", tag, "--repo", repository.slug, "--draft=false", "--latest")
-        found = there()
+        found = arrived(lambda found: not found["draft"])
     if found["draft"] or wrong(found) or len(found["assets"]) != len(files):
         raise Problem(f"{tag} on GitHub differs from what was tested: {', '.join(wrong(found)) or 'other files'}")
 
 
 def crates(work, repository, dry):
-    """The crates of the newest released version on crates.io. What is there stays for ever."""
+    """The crates of the newest released version on crates.io. What is there stays for ever. `crates` in
+    family.toml names the variable with the token, which only `cargo publish` gets."""
     if not repository.versions():
         raise Problem(f"{repository.name} has no release")
     version = repository.versions()[0]
@@ -97,11 +108,11 @@ def crates(work, repository, dry):
     if not ok:
         raise Problem(f"the packages do not build, see {log}")
     if dry or not repository.config.get("crates"):
-        return f"{', '.join(missing)} {version} would go to crates.io" + ("" if dry else "; switched off, `crates` in family.toml")
-    if not os.environ.get("CARGO_REGISTRY_TOKEN"):
-        raise Problem("CARGO_REGISTRY_TOKEN is not set")
+        return f"{', '.join(missing)} {version} would go to crates.io" + ("" if dry else "; switched off, no `crates` in family.toml")
+    if not (token := os.environ.get(repository.config["crates"])):
+        raise Problem(f"{', '.join(missing)} {version} not on crates.io yet: {repository.config['crates']} is not set")
     command = ["cargo", "publish", "--locked", "--no-verify", *(word for name in missing for word in ("--package", name))]
-    ok, _, log = work.command(repository, "crates.io", command, {}, 60)
+    ok, _, log = work.command(repository, "crates.io", command, {"CARGO_REGISTRY_TOKEN": token}, 60)
     if left := [name for name in names if version not in on_crates_io(name)]:
         raise Problem(f"{', '.join(left)} {version} not on crates.io yet, see {log}")
     return f"{', '.join(missing)} {version} are on crates.io"

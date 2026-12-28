@@ -25,9 +25,7 @@ pack() {
 project() {
     cd "$OUTSIDE" && "$TOOL/soulshale-wasm" new dice --template "$ROOT/examples/start" && cd dice || return 1
     cp -r "$ROOT/examples/dice/src" "$ROOT/examples/dice/lang" . || return 1
-    # The versions from crates.io, and in their place the packages that are not there yet.
-    sed -i "s|git = \"[^\"]*/SoulKit\", branch = \"main\"|version = \"=$VERSION\"|" Cargo.toml || return 1
-    ! grep -n "git = " Cargo.toml || return 1
+    # In place of what is on crates.io, the packages that are not there yet.
     echo "[patch.crates-io]" >>Cargo.toml
     local crate
     for crate in "$OUTSIDE"/*-"$VERSION"; do

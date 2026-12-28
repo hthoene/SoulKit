@@ -41,6 +41,18 @@ def digests(folder):
     return {str(f.relative_to(folder)): digest(f) for f in sorted(folder.rglob("*")) if f.is_file()}
 
 
+def soulshale(repository, commit):
+    """The release of Soulshale the scripts of this commit start, and of Minecraft."""
+    server = repository.read(commit, "scripts/server.py")
+    return tuple(re.search(rf'^{word} = "(.+)"', server, re.MULTILINE)[1] for word in ("RELEASE", "GAME"))
+
+
+def age(release):
+    """To compare releases of Soulshale: 0.1.0-beta.9 is before 0.1.0-beta.10, and that before 0.1.0."""
+    version, _, early = release[0].partition("-")
+    return [int(n) for n in version.split(".")], not early, [int(n) for n in re.findall(r"\d+", early)]
+
+
 def key(*parts):
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:20]
 
@@ -70,7 +82,9 @@ class Work:
         self.steps = []
         # Why the plugins could not be tried together.
         self.trouble = None
-        self.env = {name: value for name, value in os.environ.items() if name not in FOREIGN} | more_env
+        # Tests and builds run the code of others.
+        tokens = ["CARGO_REGISTRY_TOKEN", *(r.config["crates"] for r in repositories.values() if r.config.get("crates"))]
+        self.env = {name: value for name, value in os.environ.items() if name not in [*FOREIGN, *tokens]} | more_env
         # The tests open many files, and many systems allow a program few of them at first.
         most = resource.getrlimit(resource.RLIMIT_NOFILE)[1]
         soft = most if most != resource.RLIM_INFINITY and most < 65536 else 65536
@@ -258,8 +272,7 @@ class Work:
             return folder
         tag = config.get("tag")
         if not tag:
-            server = repository.read(commit, "scripts/server.py")
-            tag = "-mc".join(re.search(rf'^{word} = "(.+)"', server, re.MULTILINE)[1] for word in ("RELEASE", "GAME"))
+            tag = "-mc".join(soulshale(repository, commit))
         file = FOLDER / "tools" / f"{name}-{tag}"
         if not file.is_file():
             file.parent.mkdir(exist_ok=True)
@@ -286,6 +299,18 @@ class Work:
                 inside = next(pathlib.Path(got, "layer").rglob("plugin.toml")).parent
                 shutil.copytree(inside, part, dirs_exist_ok=True)
         return folder
+
+    def server(self, repository, commit):
+        """The program of the server that the scripts of this commit get and check."""
+        file = FOLDER / "tools" / f"soulshale-{'-mc'.join(soulshale(repository, commit))}"
+        if not file.is_file():
+            repository.checkout(commit)
+            got = run("python3", "-c", "import server; print(server.server_program())", cwd=repository.folder / "scripts", env=self.env)
+            file.parent.mkdir(exist_ok=True)
+            part = file.with_suffix(".part")
+            shutil.copy2(got.splitlines()[-1], part)
+            part.rename(file)
+        return file
 
     def test(self, repository, commit, test, packages):
         """One test with exactly these packages. Returns whether it is green."""
@@ -318,8 +343,11 @@ class Work:
             for file in shipped:
                 shutil.copy2(packages / file, dist / file)
             env |= {"PROFILE": "trial", "JAVA_HOME": java()}
+            if newest := test.get("server"):
+                program = self.server(self.repositories[newest], self.state["run"][newest]["commit"])
+                env |= {"SERVER": str(program), "SOULSHALE": str(program)}
             # All plugins together get it from the server, as people do.
-            if test is not CONFIG["together"]:
+            if test["run"] != CONFIG["together"]["run"]:
                 env["LAYER"] = str(self.layer(repository, commit))
             if not test.get("own"):
                 env["SKIP_BUILD"] = "1"
@@ -433,6 +461,12 @@ class Work:
         commit, folders = self.chosen(repository)
         # Newer trials fit released packages as well, unless main is what has just failed.
         scripts = commit if entry else repository.commit("origin/main")
+        # The new plugins may need a newer Soulshale than those trials name. Whether what is released of
+        # the others still runs there is seen here, as people will who update only what is new.
+        newest = max(green, key=lambda name: age(soulshale(self.repositories[name], self.state["run"][name]["commit"])))
+        needed = soulshale(self.repositories[newest], self.state["run"][newest]["commit"])
+        if age(needed) > age(soulshale(repository, scripts)):
+            test = test | {"server": newest, "soulshale": needed}
         return self.test(repository, scripts, test, folders[-1])
 
     def said(self, step):

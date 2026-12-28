@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## 0.9.1
+## 0.9.1 (2026-12-28)
 
 - **On crates.io:** `soulkit`, `soulkit-server` and `soulkit-api`. A plugin names `soulkit = "0.9"` in place of the git address, in all its lines at once: crates from git and from crates.io do not fit together.
 - **Fixed: a payment that a crash had undone was not made again** if the server was killed once more before that, so somebody kept what they had not paid for. This and the next one only happened with a plugin that takes payments with numbers.

@@ -138,6 +138,9 @@ def release(work, command):
     if command == "publish" and together:
         for name, repository in work.repositories.items():
             if (entry := entries.get(name)) and entry.get("green") and not entry.get("published"):
+                if repository.is_held:
+                    entry["said"] = "green, but HELD BACK by `held` in family.toml"
+                    continue
                 try:
                     # The library has to have arrived by now.
                     work.is_free(repository, entry, work.coming() if work.dry else {})

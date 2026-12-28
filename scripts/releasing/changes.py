@@ -105,6 +105,8 @@ def due(state, repositories):
         else:
             what = "nothing for users"
         lines.append(f"{repository.name:<11} {last}, main {main[:9]}: {what}")
+        if repository.is_held:
+            lines.append(f"{'':<11} ! `held` in family.toml: it is tested, but does not come out")
         if top and versions and top[0] != "Unreleased" and number(top[0]) < number(next_version(versions[0], top[2])):
             lines.append(f"{'':<11} ! {top[0]} is a number for fixes only, but it brings more")
         if not top and commits:
@@ -209,6 +211,11 @@ def prepare(state, repositories, versions, env, dry):
         blocked = obstacles(state, repositories, repository, main, coming | {o.name: main for o in pins if o.is_library})
         library = next((other for other in pins if other.is_library), None)
         blocked = [b for b in blocked if not (library and f"names {library.name} " in b) and " failed on " not in b]
+        for other, commit in pins.items():
+            # Two versions of the interface in one plugin do not build.
+            theirs, own = (r.pins(c).get(SOULSHALE) for r, c in ((other, commit), (repository, main)))
+            if other.is_library and theirs and own and theirs != own:
+                blocked.append(f"names another commit of Soulshale than {other.name} {other.version(commit)}")
         if blocked:
             said.append(f"{repository.name}: not prepared, it {'; '.join(blocked)}")
             continue

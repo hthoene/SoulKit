@@ -7,7 +7,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - Built with the SDK 2.2.0 of a commit after Soulshale 0.1.0-beta.41, which needs a server of the same state. There is no WebAssembly layer for it yet, so this state has no WASM build.
 - **Large explosions take less time** in plugins with `soulkit-protect-server`: it reads the blocks of one in a single call.
 
-## 0.9.0
+## 0.9.0 (2026-12-28)
 
 - **`Trial::on_server("shop")`** plays the panel of the test kit for a plugin on a running server, also for one in the sandbox (`soulkit_api::panel::testing`, feature `testing`).
 - **Pages of a panel take next to no memory until a panel asks:** what a page says of itself is put together at the first question, no longer in `load`, 0.95 MB in SoulPlots. The first question takes a few milliseconds longer. A plugin changes nothing. The function given to `Table::object` first runs at that question, away from `load` and on any thread, and a mistake in a page shows up in the test of the pages or when somebody opens it, not at the start: [what such a test looks like](docs/panel.md#in-rust). What `Tools` says of its functions is kept in a compact form until somebody asks.

@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## 0.9.0
+## 0.9.0 (2026-12-28)
 
 - **`Trial::on_server("shop")`** plays the panel of the test kit for a plugin on a running server, also for one in the sandbox (`soulkit_api::panel::testing`, feature `testing`).
 - **Pages of a panel take next to no memory until a panel asks:** what a page says of itself is put together at the first question, no longer in `load`, 0.95 MB in SoulPlots. The first question takes a few milliseconds longer. A plugin changes nothing. The function given to `Table::object` first runs at that question, away from `load` and on any thread, and a mistake in a page shows up in the test of the pages or when somebody opens it, not at the start: [what such a test looks like](docs/panel.md#in-rust). What `Tools` says of its functions is kept in a compact form until somebody asks.

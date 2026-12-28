@@ -65,16 +65,16 @@ impl Numbers {
     fn follow(&self, entries: &BTreeMap<u64, Entry>) {
         let mut numbers = self.lock();
         let mut former = std::mem::take(&mut *numbers);
-        let ids = entries.values().flat_map(Entry::ids);
-        let now = ids.map(|(economy, id)| {
-            let known = former.remove(&id).filter(|one| one.economy == economy);
-            let new = || Number {
-                economy: economy.to_owned(),
-                is_saved: false,
-            };
-            (id, known.unwrap_or_else(new))
-        });
-        *numbers = now.collect();
+        for (economy, id) in entries.values().flat_map(Entry::ids) {
+            // Both sides of a payment between two players have the same one.
+            numbers.entry(id).or_insert_with(|| {
+                let known = former.remove(&id).filter(|one| one.economy == economy);
+                known.unwrap_or_else(|| Number {
+                    economy: economy.to_owned(),
+                    is_saved: false,
+                })
+            });
+        }
     }
 
     fn is_saved(&self, id: u128) -> bool {

@@ -520,6 +520,8 @@ struct Telling<'a> {
     /// Saves, and tells, right after the next answer.
     is_quick: Cell<bool>,
     asked: Cell<u32>,
+    /// So many payments it has told: each only once, and none from before a start.
+    told: Cell<usize>,
 }
 
 impl<'a> Telling<'a> {
@@ -529,13 +531,15 @@ impl<'a> Telling<'a> {
             ledger,
             is_quick: Cell::new(false),
             asked: Cell::new(0),
+            told: Cell::new(bank.states().pop().unwrap().1.len()),
         }
     }
 
     fn save(&self) -> bool {
         self.bank.save();
         let made = self.bank.states().pop().unwrap().1;
-        self.ledger.saved("bank", made)
+        let told = self.told.replace(made.len());
+        self.ledger.saved("bank", made[told..].iter().copied())
     }
 }
 
@@ -705,11 +709,16 @@ fn told_with_crashes(path: &Path, seeds: std::ops::Range<u64>) {
                             telling.save();
                             bank.step();
                             ledger.strike().unwrap();
+                            // Nothing it has told is asked again.
+                            telling.asked.set(0);
+                            assert!(!ledger.look(&telling) && telling.asked.get() == 0);
                         }
                         // Not every economy tells each time.
                         (3, _) => bank.save(),
                         _ => {
+                            let to = (rng.below(2) == 0).then_some(BEN);
                             let payment = Payment::new(10.0, "a ride").from(ANNA);
+                            let payment = Payment { to, ..payment };
                             open.push(ledger.pay(&telling, NOW, payment).unwrap());
                         }
                     }
@@ -787,17 +796,21 @@ fn a_payment_undone_by_a_crash_is_made_again_after_a_second_one() {
 
 #[test]
 fn what_was_saved_before_a_crash_is_not_waited_for() {
-    let folder = folder("price-told-before");
-    let bank = Economy::with(([100.0; 2], Vec::new()), u32::MAX, Some(Once::Paid));
-    let fee = Payment::new(10.0, "a fee").from(ANNA);
-    let number = opened(&folder).pay(&bank, NOW, fee).unwrap();
-    bank.save();
-    // After the start it goes back, and the economy only tells about that.
-    let ledger = opened(&folder);
-    assert_eq!(ledger.resolve(&bank).unwrap(), Resolved::default());
-    ledger.back(&bank, number).unwrap();
-    let made = bank.states().pop().unwrap().1;
-    assert!(made.len() == 2 && ledger.saved("bank", [made[1]]));
-    ledger.strike().unwrap();
-    assert!(ledger.is_empty());
+    // From one player to another the same number stands with both sides.
+    for (name, to) in [("alone", None), ("both", Some(BEN))] {
+        let folder = folder(&format!("price-told-before-{name}"));
+        let bank = Economy::with(([100.0; 2], Vec::new()), u32::MAX, Some(Once::Paid));
+        let fee = Payment::new(10.0, "a fee").from(ANNA);
+        let fee = Payment { to, ..fee };
+        let number = opened(&folder).pay(&bank, NOW, fee).unwrap();
+        bank.save();
+        // After the start it goes back, and the economy only tells about that.
+        let ledger = opened(&folder);
+        assert_eq!(ledger.resolve(&bank).unwrap(), Resolved::default());
+        ledger.back(&bank, number).unwrap();
+        let made = bank.states().pop().unwrap().1;
+        assert!(made.len() == 2 && ledger.saved("bank", [made[1]]));
+        ledger.strike().unwrap();
+        assert!(ledger.is_empty());
+    }
 }

@@ -554,10 +554,14 @@ impl Ledger {
     /// What the economy has told about a payment, or says now.
     fn state(&self, bank: &dyn Bank, economy: &str, id: u128) -> PaymentState {
         if self.numbers.is_saved(id) {
-            PaymentState::Saved
-        } else {
-            bank.state(economy, id)
+            return PaymentState::Saved;
         }
+        let state = bank.state(economy, id);
+        if state == PaymentState::Saved {
+            // It tells each only once, and has perhaps told this one before the start.
+            self.saved(economy, [id]);
+        }
+        state
     }
 
     /// Brings the money where it is to stay and ends the payment, once that is saved.
@@ -582,8 +586,11 @@ impl Ledger {
         let Some(mut entry) = entry.filter(|entry| entry.ids().next().is_some()) else {
             return self.end(&[number]);
         };
-        let is_saved = |(economy, id)| self.state(bank, economy, id) == PaymentState::Saved;
-        if entry.ids().all(is_saved) {
+        // All are asked, as each answer counts for later.
+        let open = entry
+            .ids()
+            .filter(|(economy, id)| self.state(bank, economy, *id) != PaymentState::Saved);
+        if open.count() == 0 {
             return self.end(&[number]);
         }
         entry.wanted = Some(entry.moved());

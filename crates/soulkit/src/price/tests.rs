@@ -784,3 +784,20 @@ fn a_payment_undone_by_a_crash_is_made_again_after_a_second_one() {
     ledger.done(&bank, number).unwrap();
     assert_eq!(bank.now()[0], 90.0);
 }
+
+#[test]
+fn what_was_saved_before_a_crash_is_not_waited_for() {
+    let folder = folder("price-told-before");
+    let bank = Economy::with(([100.0; 2], Vec::new()), u32::MAX, Some(Once::Paid));
+    let fee = Payment::new(10.0, "a fee").from(ANNA);
+    let number = opened(&folder).pay(&bank, NOW, fee).unwrap();
+    bank.save();
+    // After the start it goes back, and the economy only tells about that.
+    let ledger = opened(&folder);
+    assert_eq!(ledger.resolve(&bank).unwrap(), Resolved::default());
+    ledger.back(&bank, number).unwrap();
+    let made = bank.states().pop().unwrap().1;
+    assert!(made.len() == 2 && ledger.saved("bank", [made[1]]));
+    ledger.strike().unwrap();
+    assert!(ledger.is_empty());
+}

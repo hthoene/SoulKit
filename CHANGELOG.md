@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.10.0
+
+- Built with the SDK 2.2.0 of a commit after Soulshale 0.1.0-beta.41, which needs a server of the same state. There is no WebAssembly layer for it yet, so this state has no WASM build.
+
 ## 0.9.0
 
 - **`Trial::on_server("shop")`** plays the panel of the test kit for a plugin on a running server, also for one in the sandbox (`soulkit_api::panel::testing`, feature `testing`).

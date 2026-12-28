@@ -20,7 +20,7 @@
 owner = "https://github.com/hthoene"
 soulshale = "https://github.com/hthoene/soulshale"
 # Prepared and tested with the others, but neither tagged nor published while its name stands here.
-held = ["SoulPanel", "SoulPlots", "SoulWorlds"]
+held = ["SoulPanel"]
 
 [tools]
 # Built from the Soulshale commit the plugins name.

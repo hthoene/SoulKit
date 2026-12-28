@@ -124,6 +124,11 @@ impl Entry {
         self.origin == Origin::Unknown
     }
 
+    /// Whether it only waits until the money is saved, which is where it is to stay.
+    fn is_over(&self) -> bool {
+        !self.is_unknown() && !self.has_ended && self.wanted == Some(self.moved())
+    }
+
     /// The numbers of its moves, with the plugin that knows them.
     fn ids(&self) -> impl Iterator<Item = (&str, u128)> {
         let economy = self.economy.as_deref();
@@ -178,6 +183,7 @@ impl Entry {
             "moves": moves.collect::<Vec<_>>(),
             "economy": self.economy,
             "wanted": self.wanted,
+            "lost": self.is_lost,
             "ended": self.has_ended,
         });
         format!("{line}\n")
@@ -228,7 +234,8 @@ impl Entry {
             payment,
             economy: line["economy"].as_str().map(str::to_owned),
             wanted,
-            is_lost: false,
+            // Earlier versions wrote none.
+            is_lost: line["lost"].as_bool().unwrap_or(false),
             base: [line["moved"][0].as_bool()?, line["moved"][1].as_bool()?],
             origin: if moves.is_empty() {
                 Origin::FoundOut
@@ -314,9 +321,6 @@ impl Ledger {
             let unknown = state.entries.values().filter(|entry| entry.is_unknown());
             unknown.cloned().collect()
         };
-        if unknown.is_empty() {
-            return Ok(Resolved::default());
-        }
         // Without the lock, as everywhere a bank is asked.
         let states: BTreeMap<u128, Told> = unknown
             .iter()
@@ -357,11 +361,13 @@ impl Ledger {
         for (number, _) in &found.unclear {
             self.set_aside(&state, *number)?;
         }
-        state.write(&changes)?;
+        if !changes.is_empty() {
+            state.write(&changes)?;
+        }
         let decided: Vec<_> = state
             .entries
             .iter()
-            .filter(|(_, entry)| !entry.is_unknown())
+            .filter(|(_, entry)| entry.origin == Origin::FoundOut && !entry.has_ended)
             .filter_map(|(&number, entry)| Some((number, entry.clone(), entry.wanted?)))
             .collect();
         drop(state);
@@ -447,7 +453,7 @@ impl Ledger {
         let over: Vec<_> = {
             let state = self.lock();
             let over = state.entries.iter();
-            let over = over.filter(|(_, entry)| !entry.is_unknown() && entry.wanted.is_some());
+            let over = over.filter(|(_, entry)| entry.is_over());
             over.map(|(&number, entry)| (number, entry.clone()))
                 .collect()
         };
@@ -755,7 +761,7 @@ impl State {
             return Found::Unclear;
         }
         let was_numbered = entry.moves.iter().any(|one| told(one) == Some(Told::No));
-        now.is_lost = was_numbered && entry.moved()[0] && !now.moved()[0];
+        now.is_lost = (entry.is_lost || was_numbered && entry.moved()[0]) && !now.moved()[0];
         Found::Entry(Some(now))
     }
 

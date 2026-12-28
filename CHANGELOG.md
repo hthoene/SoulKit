@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.9.1
+
+- **Fixed: a payment that a crash had undone was not made again** if the server was killed once more before that, so somebody kept what they had not paid for. This and the next one only happened with a plugin that takes payments with numbers.
+- **Fixed: money that could not be put right at the start was forgotten,** if the plugin with the money refused just then. Now it is tried again at each start until it works.
+
 ## 0.9.0 (2026-12-28)
 
 - **`Trial::on_server("shop")`** plays the panel of the test kit for a plugin on a running server, also for one in the sandbox (`soulkit_api::panel::testing`, feature `testing`).

@@ -109,7 +109,7 @@ impl Bank for Economy {
         let numbered = self.numbered.unwrap();
         let (mut now, mut made) = self.states().pop().unwrap();
         assert!(economy == "bank" && !made.contains(&id));
-        if numbered == Once::Unsupported {
+        if matches!(numbered, Once::Unsupported | Once::Refused(_)) {
             return numbered;
         }
         for (player, by) in [(from, -amount), (to, amount)] {
@@ -511,4 +511,49 @@ fn what_the_economy_does_not_say_is_not_repeated() {
     let no = Silent(PaymentState::No);
     assert_eq!(opened(&folder).resolve(&no).unwrap().unclear[0].1, fee);
     assert!(folder.join(OPEN).exists());
+}
+
+#[test]
+fn what_cannot_be_put_right_after_a_crash_is_not_forgotten() {
+    let folder = folder("price-retry");
+    let bank = Economy::with(([100.0; 2], Vec::new()), u32::MAX, Some(Once::Paid));
+    let ledger = opened(&folder);
+    let reward = Payment::new(10.0, "a reward").to(BEN);
+    let number = ledger.begin(NOW, reward).unwrap();
+    ledger.done(&bank, number).unwrap();
+    // The economy has lost it, and does not pay at the first start.
+    let busy = Economy::with(
+        ([100.0; 2], Vec::new()),
+        u32::MAX,
+        Some(Once::Refused(Unpaid::Failed)),
+    );
+    let ledger = opened(&folder);
+    assert_eq!(ledger.resolve(&busy).unwrap(), Resolved::default());
+    assert!(!ledger.look(&busy) && !ledger.is_empty());
+    // At the next one it does.
+    let bank = Economy::with(([100.0; 2], Vec::new()), u32::MAX, Some(Once::Paid));
+    let ledger = opened(&folder);
+    assert_eq!(ledger.resolve(&bank).unwrap(), Resolved::default());
+    assert_eq!(bank.now(), [100.0, 110.0]);
+}
+
+#[test]
+fn a_payment_undone_by_a_crash_is_made_again_after_a_second_one() {
+    let folder = folder("price-lost");
+    let books = ([100.0; 2], Vec::new());
+    let paid = Some(Once::Paid);
+    let ledger = opened(&folder);
+    let fee = Payment::new(10.0, "a fee").from(ANNA);
+    let first = Economy::with(books.clone(), u32::MAX, paid);
+    let number = ledger.pay(&first, NOW, fee).unwrap();
+    // The economy has lost it, and the server is killed again before anybody has decided.
+    let bank = Economy::with(books, u32::MAX, paid);
+    for _ in 0..2 {
+        let ledger = opened(&folder);
+        assert_eq!(ledger.resolve(&bank).unwrap(), Resolved::default());
+        assert_eq!(ledger.pending().len(), 1);
+    }
+    let ledger = opened(&folder);
+    ledger.done(&bank, number).unwrap();
+    assert_eq!(bank.now()[0], 90.0);
 }

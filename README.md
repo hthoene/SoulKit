@@ -53,8 +53,8 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.9.0" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.9.0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.9.1" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.9.1" }
 ```
 
 `plugin.toml`:

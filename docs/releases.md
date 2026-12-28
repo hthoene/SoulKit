@@ -22,6 +22,8 @@ flowchart LR
 - **The commit that is built is the one that is tested and gets the tag.** Packages are built once, for all systems. All tests run with them and with nothing from the environment that would name another server or layer. Where a release has no WASM build the tests get one of the same commit.
 - **Beside a plugin stand the others as people have them:** the new package if it is green already, else the released one.
 - **A red repository stays back and the others come out.** If all plugins together are red, nothing comes out.
+- **What stands in `held` in `family.toml` is tested and not published.** Once its name is gone from there, the next `publish` brings out what was tested, without testing it again.
+- **A plugin still on another commit of Soulshale than the library** is not prepared until its main has the same.
 - **On GitHub a release is a draft** until all its files are there with the checksums they have here. Then it is published and compared once more.
 
 What GitHub has to do itself comes after that and by hand: the result names it (`then` in `family.toml`). For SoulPanel that is the container image, which the workflow *Docker* publishes for the tag of the release.

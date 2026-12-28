@@ -25,7 +25,7 @@ soulkit-web = { path = "crates/soulkit-web" }
 # `wasm-waits` below says that there is no guest for the SDK yet.
 # Builds from here take the commit, those from crates.io the version: any later one that is compatible,
 # so that a plugin and its libraries agree on one SDK. SDK and guest each name one ABI exactly.
-soulshale-plugin = { version = "2.2.0", git = "https://github.com/hthoene/soulshale", rev = "245261f29fbad43288f3ce3e0544fe4f7996844c" }
+soulshale-plugin = { version = "2.2.0", git = "https://github.com/hthoene/soulshale", rev = "36f76cca092c0c4fd4e8196841467a23d6d12f23" }
 soulshale-wasm-guest = { version = "0.1.6", git = "https://github.com/hthoene/soulshale-wasm", rev = "026afa1a2e3cc240071cc4179eae4f0c8966eb15" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"

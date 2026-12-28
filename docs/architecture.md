@@ -766,7 +766,7 @@ soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.10.0" }
 
 - **The SDK decides the oldest server a plugin runs on.** SoulKit therefore stays on the oldest release it can use and moves on only when a plugin needs something newer. README and changelog say which server each version needs.
 - **A plugin needs a newer SDK:** the library gets a new version with it, a change of two lines and a run of the checks. Other plugins stay where they are.
-- **On crates.io the SDK is a range:** 2.2.0 or a later 2.x, and the guest 0.1.5 or a later 0.1.x. With an exact version two libraries that ask for different ones could not be in one plugin. SDK and guest each name one ABI exactly, so Cargo only finds pairs that fit. A new project gets the newest SDK, and with it the need for a newer server; the plugin's `Cargo.lock` keeps what it has.
+- **On crates.io the SDK is a range:** 2.2.0 or a later 2.x, and the guest 0.1.6 or a later 0.1.x. With an exact version two libraries that ask for different ones could not be in one plugin. SDK and guest each name one ABI exactly, so Cargo only finds pairs that fit. A new project gets the newest SDK, and with it the need for a newer server; the plugin's `Cargo.lock` keeps what it has.
 - `soulkit` does not depend on the SDK. Crates without a server are not affected by such a change.
 
 ### 8.3 What counts as breaking

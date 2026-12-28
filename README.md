@@ -156,7 +156,7 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 | SoulKit | Oldest server | Rust |
 |---|---|---|
 | 0.10 | a Soulshale newer than 0.1.0-beta.41 for Minecraft 26.4.1 | 1.99 |
-| 0.9 | a Soulshale newer than 0.1.0-beta.40 for Minecraft 26.4.1 | 1.99 |
+| 0.9 | Soulshale 0.1.0-beta.41 or newer for Minecraft 26.4.1 | 1.99 |
 | 0.8 | Soulshale 0.1.0-beta.40 for Minecraft 26.4.1 | 1.99 |
 | 0.5 to 0.7 | Soulshale 0.1.0-beta.39 for Minecraft 26.4.1 | 1.99 |
 | 0.1 to 0.4 | Soulshale 0.1.0-beta.37 for Minecraft 26.4.1 | 1.99 |

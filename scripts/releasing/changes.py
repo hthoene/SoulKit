@@ -134,7 +134,8 @@ def raise_version(repository, old, new, library=None):
         text = text.replace(f'tag = "v{old}"', f'tag = "v{new}"')
         lines = text.split("\n")
         for at, line in enumerate(lines):
-            if line.startswith("State: "):
+            # Where it names no version it tells of something else, on its own date.
+            if line.startswith("State: ") and f"version {old}" in line:
                 line = re.sub(r"(?<=State: )\d{4}-\d\d-\d\d", today, line)
                 line = line.replace(f"version {old}", f"version {new}")
                 lines[at] = re.sub(rf"\b{library[0]} \d+\.\d+\.\d+", " ".join(library), line) if library else line

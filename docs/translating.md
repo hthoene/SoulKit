@@ -50,6 +50,17 @@ Which forms a language has says the [table of the Unicode CLDR](https://www.unic
 
 Numbers get the separators of the language by themselves, `1,204` or `1.204`.
 
+## Pages in the browser
+
+What the pages of a panel say stands in the same file: titles, explanations of the settings, choices. Their keys begin with `<plugin>.pages.`. Translate them like the rest, with these differences:
+
+- The keys are made of the English words. When the English changes, the key does too, and the console names your old text as one that does not exist: read the new one and move yours there if it still fits.
+- Each text stands there once, wherever a page shows it.
+- A single lower-case word such as `fast` is a value of a setting. With a translation the page shows that instead of the word; leave it out if people type the word in the game or in the file and should recognise it.
+- On a page there is room for whole sentences, and titles are short.
+
+SoulPanel asks for the first language of the browser. Its website itself comes in English, and so do the configuration files.
+
 ## Style
 
 - Speak to one player as a friend would.

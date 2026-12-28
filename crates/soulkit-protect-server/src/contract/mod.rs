@@ -22,6 +22,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub use area::{Area, Edit, Parts, by_block};
 use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::{Action, Case, Ground, Spot as _, Subject, What};
+use soulkit_server::grants::Grant;
 use soulkit_server::sdk::services::{
     self, Action as Asked, AreaBlocks, AreaProtection, AreaProtectionProvider, Protection,
     ProtectionProvider, ServicePriority,
@@ -31,6 +32,13 @@ use soulkit_server::sdk::{self, Uuid, World, WorldHandle, warn};
 use self::asked::Named;
 use crate::handler::of_halves;
 use crate::{Kept, Protects, Refusal};
+
+/// What the WASM build needs before it can answer. A plugin tells the console of it with
+/// [`tell_missing`](soulkit_server::grants::tell_missing).
+pub const GRANT: Grant = Grant {
+    name: "services.provide",
+    without: "common.without.protection",
+};
 
 /// Why something may not be, in the words of the plugin.
 type Why<A> = <<A as Answers>::Plugin as Protects>::Why;
@@ -107,7 +115,7 @@ impl<A: Answers> Contract<A> {
 
     /// Something is about to be protected: from now on the plugin is asked.
     pub fn wake(&self) {
-        if self.is_registered.load(Ordering::Relaxed) {
+        if self.is_registered.load(Ordering::Relaxed) || GRANT.is_missing() {
             return;
         }
         let provider = Provider {

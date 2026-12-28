@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 use std::fmt::{self, Display};
 
+use soulkit::message::Message;
+use soulkit::texts;
 use soulshale_plugin::calls::Data;
 use soulshale_plugin::{BlockPos, Error, ErrorCode, Result as SdkResult, Uuid, World, WorldHandle};
 
@@ -78,13 +80,40 @@ impl<T: Value> Fields for BTreeMap<String, T> {}
 pub struct Wrong {
     field: String,
     what: String,
+    /// The same for whoever speaks another language.
+    said: Option<Box<Message>>,
 }
 
 impl Wrong {
     /// Says what is wrong with a value, such as `it is no name`.
     pub fn new(what: impl Into<String>) -> Self {
-        let (field, what) = (String::new(), what.into());
-        Self { field, what }
+        Self {
+            field: String::new(),
+            what: what.into(),
+            said: None,
+        }
+    }
+
+    /// The same with one of the library's own texts, which has translations.
+    pub(crate) fn said(message: Message) -> Self {
+        Self {
+            field: String::new(),
+            what: message.render(&|key| texts::own(key).map(str::to_owned)),
+            said: Some(Box::new(message)),
+        }
+    }
+
+    /// The whole sentence as a message, for whoever speaks another language. What has no translation
+    /// is a text in English.
+    pub fn message(&self) -> Message {
+        let said = self.said.clone();
+        let what = said.map_or_else(|| Message::text(&*self.what), |said| *said);
+        if self.field.is_empty() {
+            return what;
+        }
+        Message::new("common.panel.field")
+            .arg(&*self.field)
+            .arg(what)
     }
 
     /// Says in which field the value stands.

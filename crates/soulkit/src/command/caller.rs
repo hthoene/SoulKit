@@ -20,6 +20,17 @@ pub enum Sender {
     Entity(u128),
 }
 
+/// Why a selector stands for nobody that can be told.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NoSelection {
+    /// The sender may not use selectors.
+    Denied,
+    /// The server cannot read it, for this reason in its own words.
+    Unreadable(String),
+    /// Only the server knows it, and only while it runs a command that somebody has typed.
+    NotHere,
+}
+
 /// The sender of a command and the server around them. No answer waits for a file or a world.
 ///
 /// `soulkit-server` implements it for a real server, `soulkit::testing` for tests. Whoever
@@ -27,6 +38,14 @@ pub enum Sender {
 pub trait Caller<A: App> {
     /// Who it is.
     fn sender(&self) -> Sender;
+
+    /// Whether somebody typed the line at the console of the server itself, for commands that only
+    /// they may use: `== Some(true)`. `Some(false)` for everything else, also for what runs as
+    /// [`Sender::Console`]: RCON, scheduled tasks, functions and other plugins. `None` where the
+    /// server does not tell.
+    fn attended(&self) -> Option<bool> {
+        None
+    }
 
     /// Whether the sender has a permission. The console has all.
     fn may(&self, node: &str) -> bool;
@@ -50,6 +69,15 @@ pub trait Caller<A: App> {
     fn player(&self, name: &str) -> Option<OnlinePlayer> {
         let mut players = self.players().into_iter();
         players.find(|player| player.name.eq_ignore_ascii_case(name))
+    }
+
+    /// The players in the game that one selector such as `@a[distance=..5]` stands for, seen from
+    /// where the command runs and with the rights of the sender for selectors. Nobody is an empty
+    /// list. Players who are hidden from the sender are in it, so a command that keeps them secret
+    /// leaves them out. Only the types of arguments and the command itself can ask, not a job of
+    /// [`Outcome::Later`](super::run::Outcome::Later).
+    fn select(&self, _selector: &str) -> Result<Vec<OnlinePlayer>, NoSelection> {
+        Err(NoSelection::NotHere)
     }
 
     /// A player by name who need not be in the game. Asks the server and, if it has never seen the
@@ -120,6 +148,10 @@ impl<A: App> Caller<A> for WithOwn<'_, A> {
         self.caller.sender()
     }
 
+    fn attended(&self) -> Option<bool> {
+        self.caller.attended()
+    }
+
     fn may(&self, node: &str) -> bool {
         self.caller.may(node)
     }
@@ -146,6 +178,10 @@ impl<A: App> Caller<A> for WithOwn<'_, A> {
 
     fn player(&self, name: &str) -> Option<OnlinePlayer> {
         self.caller.player(name)
+    }
+
+    fn select(&self, selector: &str) -> Result<Vec<OnlinePlayer>, NoSelection> {
+        self.caller.select(selector)
     }
 
     fn find_player(&self, name: &str) -> Result<KnownPlayer, NoPlayer> {

@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/hthoene/SoulKit/tags"><img src="https://img.shields.io/github/v/tag/hthoene/SoulKit?sort=semver&label=version&color=e2ac3f" alt="Latest version"></a>
-  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-0.1.0--beta.40%20or%20newer-e2ac3f" alt="Needs Soulshale 0.1.0-beta.40 or newer"></a>
+  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-0.1.0--beta.41%20or%20newer-e2ac3f" alt="Needs Soulshale 0.1.0-beta.41 or newer"></a>
   <img src="https://img.shields.io/badge/Minecraft-26.4.1-62b47a" alt="Minecraft 26.4.1">
   <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/rust-1.99-dea584?logo=rust" alt="Rust 1.99"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0"></a>
@@ -53,8 +53,8 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.9.0" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.9.0" }
 ```
 
 `plugin.toml`:
@@ -155,6 +155,7 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 
 | SoulKit | Oldest server | Rust |
 |---|---|---|
+| 0.9 | Soulshale 0.1.0-beta.41 or newer for Minecraft 26.4.1 | 1.99 |
 | 0.8 | Soulshale 0.1.0-beta.40 for Minecraft 26.4.1 | 1.99 |
 | 0.5 to 0.7 | Soulshale 0.1.0-beta.39 for Minecraft 26.4.1 | 1.99 |
 | 0.1 to 0.4 | Soulshale 0.1.0-beta.37 for Minecraft 26.4.1 | 1.99 |
@@ -194,7 +195,9 @@ These pages describe `main`.
 | <img src="https://raw.githubusercontent.com/hthoene/SoulEdit/main/docs/assets/logo.svg" width="32" alt=""> | [SoulEdit](https://github.com/hthoene/SoulEdit) | World editing: selections, brushes, schematics and undo |
 | <img src="https://raw.githubusercontent.com/hthoene/SoulGuard/main/docs/assets/logo.svg" width="32" alt=""> | [SoulGuard](https://github.com/hthoene/SoulGuard) | Region protection: who may build, use and fight where |
 | <img src="https://raw.githubusercontent.com/hthoene/SoulPlots/main/docs/assets/logo.svg" width="32" alt=""> | [SoulPlots](https://github.com/hthoene/SoulPlots) | Plots: worlds in which every player gets a place of their own |
+| <img src="https://raw.githubusercontent.com/hthoene/SoulWorlds/main/docs/assets/logo.svg" width="32" alt=""> | [SoulWorlds](https://github.com/hthoene/SoulWorlds) | Many worlds on one server, with portals and separate inventories |
 | <img src="https://raw.githubusercontent.com/hthoene/SoulMCP/main/docs/assets/logo.svg" width="32" alt=""> | [SoulMCP](https://github.com/hthoene/SoulMCP) | AI agents such as Claude Code and Codex look after your server, on your terms |
+| <img src="https://raw.githubusercontent.com/hthoene/SoulPanel/main/docs/assets/logo.svg" width="32" alt=""> | [SoulPanel](https://github.com/hthoene/SoulPanel) | Set up your plugins in the browser: type a command, open the link |
 
 ## Help
 

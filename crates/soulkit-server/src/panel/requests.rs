@@ -3,11 +3,13 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use soulkit::message::Message;
 use soulkit_api::panel::{End, Progress};
 use soulkit_api::{Reason, Refused, Value as _};
 use soulshale_plugin::calls::Data;
 
 use super::Unsaved;
+use super::speech::{no, told};
 use crate::soon::{Pass, Passed};
 
 /// So many requests are remembered.
@@ -80,8 +82,8 @@ impl Over {
         });
         if !self.passes.is_empty() {
             let text = failure.map_or_else(
-                || "it is in force and will be on the disk in a moment".to_owned(),
-                |why| format!("it is in force, but cannot be written yet: {why}"),
+                || told(&Message::new("common.panel.saving")),
+                |why| told(&Message::new("common.panel.not-written").arg(why)),
             );
             return Progress::going_on().text(text).can_stop(false);
         }
@@ -123,7 +125,7 @@ impl Requests {
             None => {}
         }
         if known.all.len() - known.over.len() >= MOST_RUNNING {
-            return Err(Refused::new(Reason::Busy, "too much is at work already"));
+            return Err(no(Reason::Busy, &Message::new("common.panel.too-much")));
         }
         known.all.insert(name, State::Running);
         Ok(None)
@@ -156,7 +158,9 @@ impl Requests {
     pub(super) fn progress(&self, by: &str, id: &str) -> Option<Progress> {
         let name = (by.to_owned(), id.to_owned());
         Some(match self.known().all.get_mut(&name)? {
-            State::Running => Progress::going_on().text("it is at work").can_stop(false),
+            State::Running => Progress::going_on()
+                .text(told(&Message::new("common.panel.at-work")))
+                .can_stop(false),
             State::Over(over) => over.progress(),
         })
     }

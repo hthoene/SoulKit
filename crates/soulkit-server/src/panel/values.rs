@@ -7,7 +7,6 @@ use std::sync::{Arc, OnceLock};
 
 use soulkit::files::Problem;
 use soulkit::message::Message;
-use soulkit::texts;
 use soulkit_api::panel::{
     At, Block, Choice, Mark, Options, Press, Pressed, Proposals, Stamped, Values,
 };
@@ -16,6 +15,7 @@ use soulshale_plugin::calls::Data;
 
 use super::No;
 use super::files::{Buttons, Export, Import};
+use super::speech::{Lookup, no, told};
 use crate::api::{Changers, version};
 
 /// A longer value is only named with its length.
@@ -40,6 +40,8 @@ type Words = Box<dyn Fn(&Message) -> String + Send + Sync>;
 /// What the plugin itself does and says, for all pages with settings.
 #[derive(Default)]
 pub(super) struct Plugin {
+    /// Instead of the server's translations, for a test.
+    pub(super) lookup: Option<Lookup>,
     pub(super) then: Option<Box<dyn Fn() + Send + Sync>>,
     pub(super) words: Option<Words>,
 }
@@ -50,23 +52,6 @@ impl Shared {
         if let Some(then) = self.plugin.get().and_then(|plugin| plugin.then.as_ref()) {
             then();
         }
-    }
-
-    /// What is wrong with a setting, as text.
-    pub(super) fn text(&self, problem: &Problem) -> String {
-        match self.plugin.get().and_then(|plugin| plugin.words.as_ref()) {
-            Some(words) => words(&problem.what),
-            None => problem
-                .what
-                .render(&|key| texts::own(key).map(str::to_owned)),
-        }
-    }
-
-    /// Why the settings could not be written.
-    pub(super) fn unwritten(&self, problems: &[Problem]) -> Refused {
-        let texts: Vec<_> = problems.iter().map(|one| self.text(one)).collect();
-        let text = format!("the settings: {}", texts.join("; "));
-        Refused::new(Reason::NotSaved, text)
     }
 
     /// The version of a value.
@@ -145,15 +130,29 @@ impl Wrongs {
 
     pub(super) fn end(self) -> Result<(), Refused> {
         if !self.conflicts.is_empty() {
-            let text = "somebody else has changed this meanwhile";
-            return Err(Refused::new(Reason::Conflict, text).at_places(self.conflicts));
+            return Err(changed().at_places(self.conflicts));
         }
         if !self.invalid.is_empty() {
-            let text = "a value is not allowed";
-            return Err(Refused::new(Reason::Invalid, text).at_places(self.invalid));
+            return Err(not_allowed().at_places(self.invalid));
         }
         Ok(())
     }
+}
+
+/// The refusal of something somebody has seen as it was before.
+pub(super) fn changed() -> Refused {
+    no(Reason::Conflict, &Message::new("common.panel.changed"))
+}
+
+pub(super) fn not_allowed() -> Refused {
+    no(Reason::Invalid, &Message::new("common.panel.not-allowed"))
+}
+
+/// Why settings could not be written.
+pub(super) fn unwritten(problems: &[Problem]) -> Refused {
+    let texts: Vec<_> = problems.iter().map(|one| told(&one.what)).collect();
+    let message = Message::new("common.panel.settings").arg(texts.join("; "));
+    no(Reason::NotSaved, &message)
 }
 
 /// Only these values, from this one on, as many as fit into an answer.
@@ -254,7 +253,9 @@ pub(super) fn typed(button: &Block, press: &Press) -> Result<(), Refused> {
     for (path, value) in &press.values {
         let field = fields.iter().find(|field| field.path() == Some(path));
         let checked = match field {
-            Some(field) => field.check_own(value).map_err(|wrong| wrong.to_string()),
+            Some(field) => field
+                .check_own(value)
+                .map_err(|wrong| told(&wrong.message())),
             None => Err("the button does not ask for it".to_owned()),
         };
         if let Err(text) = checked {
@@ -290,7 +291,9 @@ pub(super) fn unsaved(
             }
             value => {
                 all.push((path, Some(value)));
-                block.check_own(value).map_err(|wrong| wrong.to_string())
+                block
+                    .check_own(value)
+                    .map_err(|wrong| told(&wrong.message()))
             }
         };
         if let Err(text) = checked {

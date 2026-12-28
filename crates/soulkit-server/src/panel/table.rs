@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::{Arc, PoisonError, RwLock};
 
+use soulkit::message::Message;
 use soulkit_api::panel::{
     At, Block, CHOSEN, Change, Changed, Choice, Column, Counts, List, Making, Mark, Noun, Options,
     PageInfo, PageText, Press, Pressed, Proposals, Read, Row, Rows, Sequence, Shape, Stamped,
@@ -17,8 +18,11 @@ use super::files::{Buttons, Export, Import};
 use super::find::{Ask, Found};
 use super::pages::in_background;
 use super::picked::{self, Picked};
+use super::speech::{no, no_object, told};
 use super::step::{Ready, Rules, Step, held};
-use super::values::{Extras, FULL, Shared, cut, help, made_of, shorten, title, typed, unsaved};
+use super::values::{
+    Extras, FULL, Shared, cut, help, made_of, not_allowed, shorten, title, typed, unsaved,
+};
 use super::{Applied, Asker, Did, How, No, Page};
 use crate::soon::{Pass, Passed, Soon};
 
@@ -194,7 +198,8 @@ impl<T: Objects> Table<T> {
     /// that are only known while the plugin runs, such as those other plugins add. The object is then
     /// no [`record!`](soulkit_api::record) but a type with a [`Value`](soulkit_api::Value) of its own,
     /// whose fields are the paths; it reads what the blocks have checked. `state` is a cheap number
-    /// that is another one when `blocks` would answer something else.
+    /// that is another one when `blocks` would answer something else. Neither is called before
+    /// somebody asks for the pages.
     ///
     /// What belongs to a value is said in its block, also that it has [`options`](Block::options);
     /// [`mark`](Self::mark) and [`field`](Self::field) are for a record.
@@ -409,15 +414,10 @@ impl<T: Objects> Table<T> {
     }
 
     pub(super) fn page(self, shared: Shared) -> Box<dyn Page> {
-        let state = self.build.as_ref().map_or(0, |build| (build.state)());
-        let blocks = match &self.build {
-            Some(build) => (build.blocks)(),
-            None => self.fields.clone(),
-        };
-        let made = Arc::new(self.made(shared, state, blocks));
         Box::new(TablePage {
-            made: RwLock::new(made),
+            made: RwLock::default(),
             table: self,
+            shared,
         })
     }
 
@@ -553,28 +553,27 @@ struct Made {
 
 struct TablePage<T: Objects> {
     table: Table<T>,
-    made: RwLock<Arc<Made>>,
+    /// Empty until somebody asks: most of the memory of a page is in it.
+    made: RwLock<Option<Arc<Made>>>,
+    shared: Shared,
 }
 
 impl<T: Objects> TablePage<T> {
     fn made(&self) -> Arc<Made> {
-        let made = Arc::clone(&self.made.read().unwrap_or_else(PoisonError::into_inner));
-        let Some(build) = &self.table.build else {
-            return made;
-        };
-        let state = (build.state)();
-        if state == made.state {
+        let build = self.table.build.as_ref();
+        let state = build.map_or(0, |build| (build.state)());
+        let made = Option::clone(&self.made.read().unwrap_or_else(PoisonError::into_inner));
+        if let Some(made) = made.filter(|made| made.state == state) {
             return made;
         }
-        let shared = made.rules.shared.clone();
-        let made = Arc::new(self.table.made(shared, state, (build.blocks)()));
-        *self.made.write().unwrap_or_else(PoisonError::into_inner) = Arc::clone(&made);
+        let blocks = build.map_or_else(|| self.table.fields.clone(), |build| (build.blocks)());
+        let made = Arc::new(self.table.made(self.shared.clone(), state, blocks));
+        *self.made.write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&made));
         made
     }
 
     fn verify(&self, who: &Asker) -> Result<(), Refused> {
-        let text = "you may not see this: the plugin has permissions of its own for it";
-        let refused = || Refused::new(Reason::NotAllowed, text);
+        let refused = || no(Reason::NotAllowed, &Message::new("common.panel.not-seen"));
         self.table
             .objects
             .may_see(who)
@@ -627,8 +626,7 @@ impl<T: Objects> TablePage<T> {
         }
         T::Object::read(&Data::Fields(fields), Unknown::Refused).map_err(|wrong| {
             let at = At::new(0).path(rules.path_of(wrong.field()));
-            Refused::new(Reason::Invalid, "a value is not allowed")
-                .at_places(vec![at.text(wrong.to_string())])
+            not_allowed().at_places(vec![at.text(told(&wrong.message()))])
         })
     }
 
@@ -650,7 +648,7 @@ impl<T: Objects> TablePage<T> {
         let Some(each) = picked.end(|name| objects.get(name)) else {
             let (id, page) = (block.id(), &self.table.info.id);
             soulshale_plugin::error!("the button {id} on the page {page} compares nothing");
-            return Err(Refused::new(Reason::Closed, "the plugin has a mistake here").into());
+            return Err(no(Reason::Closed, &Message::new("common.panel.mistake")).into());
         };
         let is_done = each.iter().any(|one| one.refused.is_none());
         if let Some(saving) = objects.saving().filter(|_| is_done) {
@@ -691,7 +689,7 @@ impl<T: Objects> TablePage<T> {
             name.ok_or_else(|| Refused::new(Reason::Invalid, "it does not say which object"))?;
         let objects = &self.table.objects;
         if objects.get(name).is_none() || !objects.may_read(how.who, name) {
-            return Err(Refused::not_found(&format!("object {name}")).into());
+            return Err(no_object(name).into());
         }
         typed(&button, press)?;
         run(press, how.who)
@@ -794,7 +792,7 @@ impl<T: Objects> Page for TablePage<T> {
         let object = objects
             .get(name)
             .filter(|_| objects.may_read(how.who, name));
-        let object = object.ok_or_else(|| Refused::not_found(&format!("object {name}")))?;
+        let object = object.ok_or_else(|| no_object(name))?;
         let (title, help) = (objects.title(name, &object), objects.help(name, &object));
         let beside = self.beside(name, &object, read.paths.as_deref(), read.with.as_ref())?;
         let (values, version) = self.made().stamped(object, &beside, None);
@@ -884,7 +882,7 @@ impl<T: Objects> Page for TablePage<T> {
             (!objects.may_read(how.who, name)).then_some(name)
         });
         if let Some(name) = hidden.next() {
-            return Err(Refused::not_found(&format!("object {name}")).into());
+            return Err(no_object(name).into());
         }
         let made = self.made();
         let rules = Arc::clone(&made.rules);
@@ -899,7 +897,7 @@ impl<T: Objects> Page for TablePage<T> {
         let Some(mut done) = step.end() else {
             let id = &self.table.info.id;
             soulshale_plugin::error!("the page {id} has not carried out what it was asked for");
-            return Err(Refused::new(Reason::Closed, "the plugin has a mistake here").into());
+            return Err(no(Reason::Closed, &Message::new("common.panel.mistake")).into());
         };
         if how.is_dry {
             let mut applied = Applied::new(done);

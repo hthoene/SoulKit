@@ -2,8 +2,10 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use soulkit::message::Message;
 use soulkit_api::panel::{
     Apply, Asked, Asks, At, CHOSEN, Change, Changed, Check, Checked, Description, End, FILES, JUMP,
     Limits, List, MOST_NAME, NAME, News, Options, Order, Outcome, PageAsk, Press, Pressed,
@@ -17,6 +19,7 @@ use soulshale_plugin::{Load, Owner, Result as SdkResult, error, info};
 use super::earlier::Earlier;
 use super::files::{Files, spawn};
 use super::requests::{Over, Requests};
+use super::speech::{self, Speech, no, told};
 use super::values::{Shared, Wrongs};
 use super::{All, Applied, Asker, Did, How, No, Page, Unsaved, Works};
 use crate::api::{Gate, Tell, version};
@@ -217,6 +220,8 @@ impl Pages {
     }
 
     fn answered(&self, function: &str, request: &Data, caller: &Caller) -> Data {
+        let speech = Speech::new(request, &self.0.shared);
+        let _speaking = Speech::begin(Some(speech));
         self.answer(function, request, caller)
             .unwrap_or_else(refused)
     }
@@ -228,11 +233,11 @@ impl Pages {
         Ok(match function {
             "describe" => {
                 Asked::read::<()>(request)?;
-                self.description().into_data()
+                self.translated(self.description().into_data())
             }
             "page" => {
                 let (_, PageAsk { page }) = Asked::read(request)?;
-                self.page(&page)?.text().into_data()
+                self.translated(self.page(&page)?.text().into_data())
             }
             "read" => {
                 let (asked, read): (_, Read) = Asked::read(request)?;
@@ -297,10 +302,40 @@ impl Pages {
         })
     }
 
+    /// What a page says of itself, in the language of whoever asks.
+    fn translated(&self, mut page: Data) -> Data {
+        if let Some(speech) = Speech::now() {
+            speech.translate(&self.0.id, &mut page);
+        }
+        page
+    }
+
+    /// For a test of a plugin whose pages can be translated: compares `en_us.json` in this folder,
+    /// `lang/pages`, with what the pages say of themselves, and with the variable `UPDATE_PAGES` set
+    /// writes it. Translations a plugin brings stand beside it, `de.json`, and
+    /// `soulkit::testing::check_languages` checks them like all others. A page whose blocks depend on
+    /// what is there, such as worlds, is asked with nothing there.
+    ///
+    /// ```no_run
+    /// # fn check(pages: &soulkit_server::panel::Pages) {
+    /// pages.check_texts(concat!(env!("CARGO_MANIFEST_DIR"), "/lang/pages"));
+    /// # }
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// If the file says something else than the pages.
+    pub fn check_texts(&self, folder: impl AsRef<Path>) {
+        let pages = self.0.pages.iter();
+        let mut all: Vec<_> = pages.map(|page| page.text().into_data()).collect();
+        all.push(self.description().into_data());
+        speech::compare(&self.0.id, all, folder.as_ref());
+    }
+
     fn description(&self) -> Description {
         let page = |page: &dyn Page| {
             let mut info = page.info().clone();
-            let hash = version(Some(&page.text().into_data()));
+            let hash = version(Some(&self.translated(page.text().into_data())));
             info.hash = Some(hash.as_str().to_owned());
             info
         };
@@ -380,7 +415,9 @@ impl Pages {
         let (this, by, number) = (self.clone(), caller.clone(), id.to_owned());
         let (is_agreed, is_waited_for) = (how.is_agreed, how.is_waited_for);
         let who = who.clone();
+        let speech = Speech::now();
         let task = run_async(move || {
+            let _speaking = Speech::begin(speech);
             let how = How {
                 is_agreed,
                 is_waited_for,
@@ -390,7 +427,8 @@ impl Pages {
             this.0.requests.end(&by.plugin, &number, over);
         });
         let problem = task.err()?;
-        let refused = Refused::new(Reason::Closed, format!("it cannot be done now: {problem}"));
+        let message = Message::new("common.panel.not-now").arg(problem.to_string());
+        let refused = no(Reason::Closed, &message);
         Some(over_of(refused.into()))
     }
 
@@ -401,7 +439,7 @@ impl Pages {
             Err(Not::Unclear) => {
                 let answer = Outcome::<Data>::Unclear.into_data();
                 let mut over = Over::new(answer, End::Failed);
-                over.text = Some("a part could not be taken back".to_owned());
+                over.text = Some(told(&Message::new("common.panel.not-back")));
                 return over;
             }
         };
@@ -469,8 +507,8 @@ impl Pages {
         let most = Limits::new().most().changes;
         let count = changes.len();
         if count > most {
-            let text = format!("a request has at most {most} changes");
-            return Err(Refused::new(Reason::Limit, text)
+            let message = Message::new("common.panel.most-changes").arg(most);
+            return Err(no(Reason::Limit, &message)
                 .with("limit", count_of(most))
                 .into());
         }
@@ -482,7 +520,7 @@ impl Pages {
             let page = page.map_err(|refused| refused.at_places(place()))?;
             let is_change = change.make.is_none() && change.remove.is_none();
             if is_change && !page.info().allows(&Verb::Change) {
-                let refused = Refused::new(Reason::Invalid, "this page cannot be changed");
+                let refused = no(Reason::Invalid, &Message::new("common.panel.page-locked"));
                 return Err(refused.at_places(place()).into());
             }
             // Each page sees what those before it have done, so only neighbours belong together.
@@ -691,7 +729,7 @@ impl Drop for Ending {
     fn drop(&mut self) {
         let stumbled = || {
             let mut over = Over::new(Outcome::<Data>::Unclear.into_data(), End::Failed);
-            over.text = Some("the plugin has a mistake here".to_owned());
+            over.text = Some(told(&Message::new("common.panel.mistake")));
             over
         };
         let over = self.over.take().unwrap_or_else(stumbled);

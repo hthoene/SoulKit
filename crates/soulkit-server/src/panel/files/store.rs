@@ -11,6 +11,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use sha2::{Digest as _, Sha256};
+use soulkit::message::Message;
 use soulkit_api::panel::{
     self, Asked, Given, Incoming, MOST_NAME, MOST_PIECE, Outgoing, Piece, Press, Pressed, Preview,
     Taken, Whole, not_understood,
@@ -20,6 +21,7 @@ use soulshale_plugin::calls::{Data, PluginKind};
 use soulshale_plugin::{Owner, scheduler};
 
 use super::super::Asker;
+use super::super::speech::{Speech, no, told};
 use super::{Buttons, Download, Export, Import, Plan, Upload, bounds, folder, unwritten};
 use crate::target::by_target;
 
@@ -243,15 +245,14 @@ impl Files {
         }
         let import = self.0.imports.get(&(file.page.clone(), file.block.clone()));
         let import = import.ok_or_else(|| Refused::not_found(&format!("block {}", file.block)))?;
-        let invalid = |text: String| Refused::new(Reason::Invalid, text);
         let is_odd = |letter: char| letter.is_control() || bounds::turns(letter);
         if file.name.chars().count() > 255 || file.name.contains(is_odd) {
-            return Err(invalid("the name of the file is not allowed".to_owned()));
+            return Err(no(Reason::Invalid, &Message::new("common.panel.file.name")));
         }
         import
             .block
-            .takes(&file.name, file.bytes)
-            .map_err(invalid)?;
+            .check_file(&file.name, file.bytes)
+            .map_err(|why| no(Reason::Invalid, &why))?;
         let (temp, on_disk) = self.0.temp()?;
         let step = Step::Coming {
             file: on_disk,
@@ -284,7 +285,7 @@ impl Files {
             let text = format!("a piece has 1 to {MOST_PIECE} bytes");
             return Err(Refused::new(Reason::Invalid, text));
         } else if after > announced {
-            Refused::new(Reason::Invalid, "there is more of the file than was said")
+            no(Reason::Invalid, &Message::new("common.panel.file.more"))
         } else if let Err(why) = file.write_all(bytes) {
             unwritten(&why)
         } else {
@@ -299,15 +300,15 @@ impl Files {
     fn end(&self, name: &Name, checksum: &str) -> Result<Taken, Refused> {
         let mut state = self.0.state();
         let transfer = state.get(name)?;
-        let invalid = |text: &str| Refused::new(Reason::Invalid, text);
+        let invalid = |key: &'static str| no(Reason::Invalid, &Message::new(key));
         match &mut transfer.step {
             Step::Coming { at, .. } if *at < transfer.bytes => {
-                return Err(invalid("a part of the file is still missing"));
+                return Err(invalid("common.panel.file.missing"));
             }
             Step::Coming { sum, temp, .. } => {
                 let found = hex(&std::mem::take(sum).finalize());
                 if !found.eq_ignore_ascii_case(checksum) {
-                    let failure = invalid("the file has not arrived as it was sent");
+                    let failure = invalid("common.panel.file.damaged");
                     transfer.step = Step::Failed(failure.clone());
                     return Err(failure);
                 }
@@ -334,7 +335,7 @@ impl Files {
                 });
             }
             Step::Reading(sum) | Step::Read(sum, ..) if !sum.eq_ignore_ascii_case(checksum) => {
-                return Err(invalid("another file has this number"));
+                return Err(invalid("common.panel.file.other"));
             }
             _ => drop(state),
         }
@@ -374,7 +375,7 @@ impl Files {
         let transfer = state.get(&name)?;
         let (page, object, block) = &transfer.place;
         if (page, object, block) != (&press.page, &press.object, &press.button) {
-            return Err(Refused::not_found("such file for this button"));
+            return Err(gone());
         }
         if !press.values.is_empty() {
             return Err(Refused::new(Reason::Invalid, "this button has no fields"));
@@ -383,13 +384,12 @@ impl Files {
             Step::Read(..) => {}
             Step::Failed(refused) => return Err(refused.clone()),
             _ => {
-                let text = "nobody can have seen yet what this file would do";
-                return Err(Refused::new(Reason::Busy, text));
+                return Err(no(Reason::Busy, &Message::new("common.panel.file.unseen")));
             }
         }
         match state.all.remove(&name).map(|transfer| transfer.step) {
             Some(Step::Read(_, plan, upload)) => Ok(Agreed(*plan, upload)),
-            _ => Err(Refused::not_found("such file")),
+            _ => Err(gone()),
         }
     }
 
@@ -434,7 +434,7 @@ impl Files {
             Step::Made(file, whole, _) => (file, whole),
             Step::Failed(refused) => return Err(refused.clone()),
             Step::Making => return Ok(Given::new()),
-            _ => return Err(Refused::not_found("such file")),
+            _ => return Err(gone()),
         };
         let mut piece = Vec::new();
         if at < whole.bytes {
@@ -443,8 +443,8 @@ impl Files {
                 Read::by_ref(file).take(most).read_to_end(&mut piece)
             });
             read.map_err(|why| {
-                let text = format!("the file cannot be read any more: {why}");
-                Refused::new(Reason::Closed, text)
+                let message = Message::new("common.panel.file.unread").arg(why.to_string());
+                no(Reason::Closed, &message)
             })?;
         }
         let mut given = Given::new();
@@ -456,8 +456,7 @@ impl Files {
         let mut state = self.0.state();
         state.sweep(Instant::now());
         if state.all.len() >= MOST {
-            let text = "too many files are on their way already";
-            return Err(Refused::new(Reason::Busy, text));
+            return Err(no(Reason::Busy, &Message::new("common.panel.file.many")));
         }
         state.all.insert(name, transfer);
         let has_task = std::mem::replace(&mut state.has_task, true);
@@ -560,7 +559,7 @@ impl State {
     /// One that somebody asks for, which keeps it.
     fn get(&mut self, name: &Name) -> Result<&mut Transfer, Refused> {
         let transfer = self.all.get_mut(name);
-        let transfer = transfer.ok_or_else(|| Refused::not_found("such file on its way"))?;
+        let transfer = transfer.ok_or_else(gone)?;
         transfer.touched = Instant::now();
         Ok(transfer)
     }
@@ -601,13 +600,18 @@ impl Transfer {
                 Ok(taken)
             }
             Step::Failed(refused) => Err(refused.clone()),
-            Step::Making | Step::Made(..) => Err(Refused::not_found("such file on its way")),
+            Step::Making | Step::Made(..) => Err(gone()),
         }
     }
 }
 
 /// Runs this on another thread, or at once where there is no server.
 pub(in crate::panel) fn spawn(job: impl FnOnce() + Send + 'static) {
+    let speech = Speech::now();
+    let job = move || {
+        let _speaking = Speech::begin(speech);
+        job();
+    };
     let job = Arc::new(Mutex::new(Some(job)));
     let later = Arc::clone(&job);
     if scheduler::run_async(move || run(&later)).is_err() {
@@ -642,11 +646,22 @@ impl Ending {
 
 impl Drop for Ending {
     fn drop(&mut self) {
-        let text = "the plugin has a mistake and could not go on with this file";
-        let mistake = || Step::Failed(Refused::new(Reason::Closed, text));
+        let mistake = || {
+            Step::Failed(no(
+                Reason::Closed,
+                &Message::new("common.panel.file.mistake"),
+            ))
+        };
         let step = self.step.take().unwrap_or_else(mistake);
         self.inner.ended(&self.name, step);
     }
+}
+
+/// The file is not on its way any more, or was meant for something else.
+fn gone() -> Refused {
+    let mut refused = Refused::not_found("such file");
+    refused.text = told(&Message::new("common.panel.file.gone"));
+    refused
 }
 
 fn number(id: String) -> Result<String, Refused> {

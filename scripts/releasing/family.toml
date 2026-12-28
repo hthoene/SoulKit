@@ -6,6 +6,8 @@
 # examples  other plugins of the repository the tests need: built once, native and as WASM
 # native    the same for those that have no WASM build
 # cargo     more to build for the tests
+# before    what else has to be there before each test, as lines for bash
+# then      what is left to do by hand once it is published, with {version}
 # lend      what the tests of others need of this one besides its packages, as `from = "to"`: from this
 #           repository into the folder {family}. `written` are files there with the text given here
 # tests     each is run with the packages of the release in dist/. `run` is the command below scripts/,
@@ -23,6 +25,11 @@ soulshale = "https://github.com/hthoene/soulshale"
 loadbot = { crate = "loadbot" }
 # From the image of the release the tests run on.
 proxy = { image = "thoenehannes/soulshale-proxy", file = "soulshale-proxy" }
+# From an image with a tag of its own.
+caddy = { image = "library/caddy", tag = "2.11.9", file = "caddy" }
+# A package of npm, with the browsers it brings. WebKit also needs libraries of the system:
+# `npx playwright install-deps webkit`.
+playwright = { npm = "playwright-core", version = "1.65.1", browsers = ["chromium", "firefox", "webkit"] }
 
 [SoulKit]
 library = true
@@ -80,10 +87,23 @@ tests = [
 ]
 
 [SoulPanel]
-release = false
 examples = ["examples/shop-wasm"]
-native = ["scripts/warden"]
+native = ["scripts/warden", "examples/shop", "examples/shop-visitor"]
+cargo = [
+    "build --locked -p soulpanel-service",
+    "build --locked --manifest-path scripts/player/Cargo.toml --target-dir target/player",
+]
+before = [". scripts/site-env.sh && npm run --silent build"]
 lend = { "dist/shop-wasm.soul" = "shop-wasm.soul", "dist/warden.soul" = "warden.soul" }
+then = "gh workflow run docker.yml --repo hthoene/SoulPanel --ref v{version} -f publish=true"
+tests = [
+    { run = "check.sh" },
+    { run = "trial.py" },
+    { run = "trial_people.py" },
+    { run = "trial_order.py", beside = ["SoulGuard"], env = { SOULGUARD = "{family}/soulguard.soul" } },
+    { run = "trial_shops.py" },
+    { run = "safety.py", minutes = 120, env = { CADDY = "{tool:caddy}", PLAYWRIGHT = "{tool:playwright}" } },
+]
 
 [SoulMCP]
 examples = ["examples/shop"]

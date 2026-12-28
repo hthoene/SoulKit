@@ -17,6 +17,10 @@ use crate::files::Problem;
 use crate::language::Form;
 use crate::message::Message;
 
+/// The area of the texts a page of a panel says of itself. Nobody writes these keys: they are made
+/// of the English words in the code, see `docs/translating.md`.
+pub const PAGES: &str = "pages";
+
 type Texts = BTreeMap<String, String>;
 
 /// All of the library's own texts, by their keys without a plugin's name.
@@ -125,7 +129,12 @@ mod tests {
         let areas = std::collections::BTreeSet::from(["common"]);
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let mut used = std::collections::BTreeSet::new();
-        for source in ["soulkit/src", "soulkit-server/src"] {
+        for source in [
+            "soulkit/src",
+            "soulkit-api/src",
+            "soulkit-server/src",
+            "soulkit-protect-server/src",
+        ] {
             let source = crates.join(source);
             if source.exists() {
                 used.append(&mut crate::testing::keys_in_code(&source, &areas));

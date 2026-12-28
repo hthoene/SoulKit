@@ -186,6 +186,13 @@ impl Fillers {
         state.locales.of(player.to_u128())
     }
 
+    /// How somebody who is no player reads this language; `None` for English.
+    pub fn speak(&self, locale: &str, files: &impl Files) -> Option<Spoken> {
+        let mut state = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        let place = state.add(locale, files)?;
+        state.locales.spoken(place)
+    }
+
     /// The name of a player's language, as their client gave it.
     pub fn locale(&self, player: Uuid) -> String {
         let state = self.0.read().unwrap_or_else(PoisonError::into_inner);

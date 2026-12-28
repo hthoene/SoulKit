@@ -11,7 +11,8 @@ use crate::versions::{Version, Versions};
 
 const BY: &str = "_by";
 const CAN: &str = "_can";
-const LANGUAGE: &str = "_language";
+/// The hint with the [language](Asked::language) for texts.
+pub const LANGUAGE: &str = "_language";
 const LIMITS: &str = "_limits";
 
 crate::words! {

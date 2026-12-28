@@ -101,6 +101,9 @@ flowchart TD
 | `trouble` | the last kinds of errors, for `report` | new |
 | `wake` | `Wake`: handlers that rest while nobody needs them, so that the server does not even build their events | `soulkit-protect-server`, which names it still |
 | `target` | the only file that knows native from WASM; `by_target` | SoulEdit `common::exec::{native,wasm}` |
+| `grants` | what the WASM build may only with a grant, and the line that names what is missing | SoulGuard `grants`, for all plugins |
+| `permission_sets` | `PermissionSets`: one permission that brings a player many others | SoulEdit `builders`, for SoulPlots too |
+| `clock` | date and time of day where the server is, the same in both builds | new, for daily files |
 | `worlds` | loaded worlds by id or usual name; positions between SDK and library | SoulEdit `server` |
 | `api` | functions for other plugins with the settings `[api]`, their orders, what they add (section 13) | new |
 
@@ -330,7 +333,7 @@ pub enum Outcome<A: App> {
 pub enum Failure { Typed(Fault), Refused(Message), Confirm(Box<Question>) }
 ```
 
-- **`Caller<A>`** is the sender as commands see it: `sender`, `may`, `position`, `view`, `world`, `worlds`, `players`, `own`, `about` (version, build, server), `reload_texts`, `is_refused` (whether another plugin stops what is about to happen). It is one trait because tests need a second implementation.
+- **`Caller<A>`** is the sender as commands see it: `sender`, `may`, `position`, `view`, `world`, `worlds`, `players`, `select` (whom a selector stands for), `own`, `about` (version, build, server), `reload_texts`, `is_refused` (whether another plugin stops what is about to happen). It is one trait because tests need a second implementation.
 - **`Call<A>`** adds what has an error message of its own: `player()?`, `position()?`, `world(named)?` (the world named by a flag, else the sender's, else "name a world"), and hands on `own()`.
 - **Permissions** are asked before a line is read. With `asks_itself()` the command does so later, and its node only stands in help and reference. Operators have them by default, everybody those of a command with `for_everybody()`.
 - **Mistakes** carry the place in the line and a key, never a finished sentence.
@@ -485,7 +488,7 @@ The SDK has a configuration of its own (`Load::config`). It does not name the li
 - **What a language file says about the look** is only what depends on the sentence (`marks`): backticks around what can be typed, and that the first sentence of a refusal is its reason. The first time a text is sent, `fillers` takes it apart: what is between backticks and the dots between parts become arguments behind those of the message, and a text with several sentences gets a key for the first one and a key for the others. The server gets these patterns once, by `translations::register`, and goes on choosing the language. Texts in other languages are taken apart as well, see 5.1.
 - **`Texts::use_name`** sets the name in front of the first line of each answer to a player; without it the plugin's id stands there. `Texts::text` is a message without it.
 - **What can be clicked explains itself** when somebody points at it: that a click runs, writes, copies or opens something, and what. These texts come with the library; `Message::hover` gives a message another one, such as "Click to travel to home". They are keys like all others, so an admin can change them, and nothing is built for a message that has no click.
-- The console and remote consoles get the text without colours. A remote console's answer goes only to the log so far; the SDK can also send it to the connection (`commands` 1.9), and SoulKit is still to follow.
+- The console and remote consoles get the text without colours. **RCON:** whoever typed a command there reads its answers in their client, also those that come after the handler has returned. The client waits until the last `Reply` of the command is dropped, at most 5 seconds; what comes later goes to the log. A plugin does nothing for it as long as it answers with `Outcome`, `Ask::later` or `Here::later`; one that hands on who has typed a command, such as to a queue of its own, gets the `Source` with `Kit::by_source` and keeps it with the work; one that runs its commands itself takes `Source::reply`. `Kit::send` to `Sender::Console` is for what nobody has asked for, and goes to the log. In a WASM plugin all of it goes to the log.
 
 ### 5.1 Languages
 
@@ -552,6 +555,14 @@ saving.finish();    // in `disable`: does what is still open, and waits for it
 `Soon::after` answers whether what was asked for is done by now, so that nobody says "saved" too early; `Soon::hurry` puts it first when somebody waits.
 
 The work runs in the background, once `quiet` has passed without a new request, at the latest after `most`. If it fails, the console says once that the file cannot be written, and it runs again after `most`. Between requests there is no task.
+
+**`PermissionSets`: one permission that brings many.** The server checks the permission of each command itself, so what a set brings is granted, as one list for each player with all their sets. A plugin names its sets, calls `load`, `look_at_all` in `enable` and `finish` in `disable`.
+
+- **A denial always wins.** The server answers from grants before it asks the permission plugin, so only nodes that nobody has set go into the list, and asking leaves our own grant out (`permission_states` with `WITHOUT_OWN_GRANTS`).
+- **In the background,** a tick after something has changed. The new grant comes before the old one ends, so nobody is without their permissions in between; only on a change of world, or when asking fails, it ends at once.
+- **Grants are changes too:** `PERMISSIONS_CHANGED` with just the nodes given last is passed over.
+- **Costs:** whoever has no set costs one question on joining, on changing the world and when a permission of a set may have changed, and nothing is kept of them.
+- **Limits:** no wildcards, which the sandbox refuses to grant, and there 1,024 granted nodes for each player. Numbers that are limits, such as `plot.5`, do not belong into a set: it could raise what an operator has set lower. The plugin asks for the set where it asks for the number.
 
 **`PlayerData`: data for each player.** The plugin says what it keeps with `record!(Traveller);` behind a type with serde's derives, or by implementing `Record` itself; the library does the rest.
 
@@ -645,6 +656,8 @@ stateDiagram-v2
 | Workers | as many as asked for; half of the cores, at most 8, by default | 1 |
 | Jobs per call | until there are none | 1, so that the worlds get a turn |
 | Suggestions | from the event, off the tick | from the command tree, because an admin has to allow a WASM plugin the event |
+| Rights an admin has to grant | all there | `grants::has` asks, and `grants::tell_missing` names on the console what does not work without which. A plugin is loaded without those under `[optional-permissions]` |
+| Folders of other plugins | beside the plugin's own | `/plugins/<folder>`, with the grant `files.read.<folder>`; `target::plugins_folder` knows both |
 | Entry points of the guest | not there | linked by `soulkit-server`; the plugin has no line for it **[T]** |
 
 `by_target(native, wasm)` is a `const fn` for the rare value a plugin itself wants to differ, such as SoulEdit's memory bound of 256 or 32 MiB. The compiler knows the result, so the other branch is not in the build.
@@ -658,11 +671,30 @@ Whoever pays gets what they have paid for, or keeps what they had, also when the
 | Items | `Till::charge`: taken and noted in the player's data in one callback, so that no save comes between. After a crash both are as they were, or the note gives the items back | not offered, no user |
 | Money | `Till::charge`: written into the ledger first. `Paid::done` puts the number of the payment into the player's data, and the entry ends once that is on the disk | `Till::pay` or `begin`; then `done` once the plugin has saved, or `back`. `pending` names after a start what the plugin has to decide |
 
-**After a crash** nobody knows whether the plugin with the money has saved. The ledger has, for each open payment, what the accounts held before it. The payments of an account follow one another, so its balance fits after exactly one of them: all before it have taken place, none after it. What has moved without need goes back, and nobody is charged a second time. If the balance fits nowhere, or in several places with different results, nothing moves; the payment is named on the console and kept in `payments-open.log` for an admin.
+**Payments with a number:** if the plugin with the money takes them (`soulshale.services` 1.4), each payment and each payback has a UUID of its own. The ledger has it on the disk, with the id of that plugin, before the money moves. After a crash the plugin says what became of each number, and only that plugin is asked:
 
-- **Where it cannot tell:** another plugin changes the same balance between the payment and the crash. Usually that fits nowhere and goes to the admin; if the sums happen to match, the result can be wrong. Only a number of the payment in the economy contract would rule that out.
+| Payment | What it was for is on the disk | What happens |
+|---|---|---|
+| made | yes | nothing; the entry ends once the plugin has saved the payment |
+| made | no | the money goes back, with a number of its own |
+| not made | yes | it is paid now, with a new number. Whoever has spent the money since keeps what they got, and a seller gets theirs from the server |
+| not made | no | nothing |
+| nobody can say | either | nothing is repeated. The console names the payment and the plugin, and it is asked again at the next start; after 30 days the payment goes to `payments-open.log` |
+
+An entry that is decided stays until the plugin has saved the money too, so a crash in between is put right as well. The plugin may start after ours: what it does not say in `enable` is asked once more with the first tick.
+
+**Without numbers**, as with Vault, nobody knows after a crash whether the plugin with the money has saved. The ledger has, for each open payment, what the accounts held before it. The payments of an account follow one another, so its balance fits after exactly one of them: all before it have taken place, none after it. What has moved without need goes back, and nobody is charged a second time. If the balance fits nowhere, or in several places with different results, nothing moves; the payment is named on the console and kept in `payments-open.log` for an admin.
+
+- **Where it cannot tell:** another plugin changes the same balance between the payment and the crash. Usually that fits nowhere and goes to the admin; if the sums happen to match, the result can be wrong. Payments with a number rule that out.
 - **Items** count only without anything of their own, such as a name. They are taken from the inventory and the other hand, never from the armour. Who is dead or gone gets them back when they are there again.
-- **Threads:** items at the player's place, money and the file off the tick. The plugin looks every 15 seconds whether open payments are on the disk, and only while there are any.
+- **Threads:** items at the player's place, money and the file off the tick. For what is in a player's data `Paid::done` asks the server to save soon (`Player::save_soon`), and `PlayersSaved` ends the payment. The plugin looks every 15 seconds only while the economy has not saved a payment, or if the server cannot tell.
+
+**What a plugin does:**
+
+- **For something in the player's data** (SoulWorlds: a journey, an entrance fee): `Till::open` and `Till::load` in `load`, `Till::enable` in `enable`, then `charge` and `Paid::done` or `back`. Numbers, saving and the start need no line of the plugin. If the server is killed on the way, the money is back after the start, unless the arrival was noted.
+- **For something in a file of its own** (SoulPlots: a plot): off the tick, `Till::pay` gives a number. The plugin writes it into the same file as the goods, in the same write. Once that is on the disk, `Till::done`; if nothing comes of it, `Till::back`. After a start it asks `Till::pending`, in a task two ticks after `enable`: `done` for each number that is in its file, `back` for the others. The number may leave the file once `done` has answered.
+- **Money a player gets for something they give** (a plot that is sold): `Till::begin` before, then the goods, then `done`, which pays.
+- Nobody calls `Economy` for a payment beside the `Till`: it would have no number.
 
 ---
 
@@ -718,8 +750,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.9.0" }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.9.0" }
 ```
 
 - All crates have one version and one tag. Before the first tag a plugin names a commit (`rev`).
@@ -734,7 +766,7 @@ soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.8.0" }
 
 - **The SDK decides the oldest server a plugin runs on.** SoulKit therefore stays on the oldest release it can use and moves on only when a plugin needs something newer. README and changelog say which server each version needs.
 - **A plugin needs a newer SDK:** the library gets a new version with it, a change of two lines and a run of the checks. Other plugins stay where they are.
-- **On crates.io the SDK is a range:** 2.1.0 or a later 2.x, and the guest 0.1.5 or a later 0.1.x. With an exact version two libraries that ask for different ones could not be in one plugin. SDK and guest each name one ABI exactly, so Cargo only finds pairs that fit. A new project gets the newest SDK, and with it the need for a newer server; the plugin's `Cargo.lock` keeps what it has.
+- **On crates.io the SDK is a range:** 2.2.0 or a later 2.x, and the guest 0.1.6 or a later 0.1.x. With an exact version two libraries that ask for different ones could not be in one plugin. SDK and guest each name one ABI exactly, so Cargo only finds pairs that fit. A new project gets the newest SDK, and with it the need for a newer server; the plugin's `Cargo.lock` keeps what it has.
 - `soulkit` does not depend on the SDK. Crates without a server are not affected by such a change.
 
 ### 8.3 What counts as breaking
@@ -1476,7 +1508,7 @@ A plugin can show and change its settings and contents in a panel, or let a prog
 - **"Saved" is a fact:** `Soon::after` gives a `Pass` that is done when a work that began after the change has succeeded. `order` asks it; nobody has to be told. `Soon::hurry` saves at once when a person waits.
 - **No tick waits for a disk:** functions run in the background. Called on a tick, a change of settings answers `order` and is done beside it, `check` answers `busy`, and `read` comes from memory.
 - **The last 1,024 requests** are remembered, at most 1 MiB, by the plugin that made them. After a restart reading tells.
-- **Nothing runs without a reader:** no task, no event nobody hears, no note of who changed what before somebody has asked for versions.
+- **Nothing runs without a reader:** no page is put together (0.95 MB in SoulPlots), no task, no event nobody hears, no note of who changed what before somebody has asked for versions.
 
 **It has to grow without a break,** since plugins of other authors stand on it, also in languages SoulKit does not reach. So the rules stand in the messages, not in our types, and each has a test:
 

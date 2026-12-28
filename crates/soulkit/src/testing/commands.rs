@@ -9,7 +9,7 @@ use std::sync::{Mutex, PoisonError};
 use super::Rng;
 use crate::command::App;
 use crate::command::args::{Flag, Reader, Role};
-use crate::command::caller::{About, Caller, OnlinePlayer, Sender, View, WorldName};
+use crate::command::caller::{About, Caller, NoSelection, OnlinePlayer, Sender, View, WorldName};
 use crate::command::confirm::Asked;
 use crate::command::players::{KnownPlayer, NoPlayer};
 use crate::command::run::{Outcome, run, run_alone, run_in, suggest};
@@ -26,6 +26,9 @@ use crate::texts;
 pub struct Somebody<A: App> {
     /// Who it is.
     pub sender: Sender,
+    /// Whether they type at the console of the server itself; `None` as on a server that does not
+    /// tell.
+    pub attended: Option<bool>,
     /// Where they stand and look.
     pub body: Option<(BlockPos, View)>,
     /// The world they are in.
@@ -36,6 +39,8 @@ pub struct Somebody<A: App> {
     pub others: Vec<OnlinePlayer>,
     /// Who is not in the game, but known by name.
     pub absent: Vec<OnlinePlayer>,
+    /// Whom selectors stand for, by their text. Any other is [`NoSelection::NotHere`].
+    pub selectors: BTreeMap<String, Result<Vec<OnlinePlayer>, NoSelection>>,
     /// What a command of theirs has asked, themselves or another player.
     pub question: Question<A>,
     /// What reading the changed texts again finds wrong.
@@ -91,6 +96,7 @@ impl<A: App> Somebody<A> {
         };
         Self {
             sender: Sender::Player(1),
+            attended: Some(false),
             body: Some((BlockPos::new(10, 64, -5), view)),
             world: Some("minecraft:overworld".to_owned()),
             ..Self::console(own)
@@ -101,6 +107,7 @@ impl<A: App> Somebody<A> {
     pub fn console(own: A::Own) -> Self {
         Self {
             sender: Sender::Console,
+            attended: Some(true),
             body: None,
             world: None,
             denied: BTreeSet::new(),
@@ -112,6 +119,7 @@ impl<A: App> Somebody<A> {
                 id: 3,
                 name: "Cleo".to_owned(),
             }],
+            selectors: BTreeMap::new(),
             question: Question(Mutex::new(None)),
             text_problems: Vec::new(),
             plugins: Plugins::default(),
@@ -139,6 +147,10 @@ impl<A: App> Debug for Somebody<A> {
 impl<A: App> Caller<A> for Somebody<A> {
     fn sender(&self) -> Sender {
         self.sender
+    }
+
+    fn attended(&self) -> Option<bool> {
+        self.attended
     }
 
     fn may(&self, node: &str) -> bool {
@@ -178,6 +190,11 @@ impl<A: App> Caller<A> for Somebody<A> {
             _ => None,
         };
         anna.into_iter().chain(self.others.clone()).collect()
+    }
+
+    fn select(&self, selector: &str) -> Result<Vec<OnlinePlayer>, NoSelection> {
+        let known = self.selectors.get(selector).cloned();
+        known.unwrap_or(Err(NoSelection::NotHere))
     }
 
     fn find_player(&self, name: &str) -> Result<KnownPlayer, NoPlayer> {
@@ -559,7 +576,9 @@ fn check_presets<A: App, R>(commands: Commands<A, R>) {
 fn check_texts<A: App, R>(commands: Commands<A, R>, english: &English, source: &Path) {
     let whole = |key| Form::split(key).map_or(key, |(key, _)| key);
     let texts = english.texts.keys().map(String::as_str);
-    let texts: BTreeSet<&str> = texts.map(whole).collect();
+    let is_named =
+        |key: &&str| !key.starts_with(texts::PAGES) || !key[texts::PAGES.len()..].starts_with('.');
+    let texts: BTreeSet<&str> = texts.filter(is_named).map(whole).collect();
     let areas = texts.iter().filter_map(|key| key.split('.').next());
     let mut used = keys_in_code(source, &areas.collect());
     used.retain(|key| !texts::is_own(key));

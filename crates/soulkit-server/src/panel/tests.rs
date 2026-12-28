@@ -13,7 +13,7 @@ use soulkit::testing::folder;
 use soulkit_api::panel::testing::Trial;
 use soulkit_api::panel::{
     Apply, Asked, Asks, Block, CHOSEN, Change, Checked, Choice, End, Mark, News, Noun, Order,
-    Outcome, Owner, Person, Press, Pressed, Progress, Read, Reader, Shape, UNSAVED,
+    Outcome, Owner, PageAsk, Person, Press, Pressed, Progress, Read, Reader, Shape, UNSAVED,
 };
 use soulkit_api::{Form, Reason, Refused, Unknown, Value, Wrong};
 use soulshale_plugin::calls::Data;
@@ -312,6 +312,81 @@ fn reader(owner: &Plugin) -> Reader<'_> {
 
 fn refusal<T: std::fmt::Debug>(result: Result<T, soulkit_api::Fault>) -> Refused {
     result.unwrap_err().refused().cloned().unwrap()
+}
+
+/// Asks in this language.
+fn asks(pages: &Pages, language: &str, function: &str, request: impl Value) -> Data {
+    let mut asked = Asked::by(Person::new(Asks::Console));
+    asked.language = Some(language.to_owned());
+    pages.answer(function, &asked.sign(request))
+}
+
+#[test]
+fn whoever_asks_in_a_language_the_plugin_has_gets_it() {
+    let folder = folder("panel-language");
+    let (settings, _) = Current::<Zoo>::open(folder.join("config.toml"));
+    let page = Settings::new("settings", "Settings", &Arc::new(settings));
+    let mut panel = Panel::new("zoo").settings(page).words(|message| {
+        let language = super::language();
+        let own = |key: &str| {
+            let is_german = language.as_deref() == Some("de") && key == "common.panel.not-within";
+            is_german.then(|| "es liegt nicht zwischen %s und %s".to_owned())
+        };
+        message.render(&|key| own(key).or_else(|| soulkit::texts::own(key).map(str::to_owned)))
+    });
+    let german = |key: &str, language: &str| {
+        let is_known =
+            language.starts_with("de") && key.starts_with("zoo.pages.animals-at-once-not-more-");
+        is_known.then(|| "Tiere auf einmal, 100%% höchstens.".to_owned())
+    };
+    panel.plugin.lookup = Some(Box::new(german));
+    let pages = panel.pages();
+    let texts = |language| {
+        format!(
+            "{:?}",
+            asks(
+                &pages,
+                language,
+                "page",
+                PageAsk {
+                    page: "settings".to_owned()
+                }
+            )
+        )
+    };
+    assert!(texts("de-DE").contains("Tiere auf einmal, 100% höchstens."));
+    assert!(texts("en-GB").contains("Animals at once. Not more."));
+    let hash = |language| {
+        let answer = asks(&pages, language, "describe", ());
+        let Some(Data::List(pages)) = answer.field("pages") else {
+            panic!()
+        };
+        pages[0].field("hash").cloned()
+    };
+    // Whoever keeps a page must not take it for the same one in another language.
+    assert_ne!(hash("de"), hash("en"));
+    // One that the plugin does not have is English.
+    assert_eq!(hash("fr"), hash("en"));
+    let read = pages.answer("read", &Read::new("settings", None).into_data());
+    let now = read
+        .field("values")
+        .and_then(|all| all.field("most-animals"));
+    let version = now.and_then(|now| now.field("version")).cloned().unwrap();
+    let version = soulkit_api::Version::read(&version, Unknown::Skipped).unwrap();
+    let change = Change::on("settings", None).set("most-animals", 500, version);
+    let refused = |language, id| {
+        let apply = Apply::new(id, vec![change.clone()]);
+        let answer = asks(&pages, language, "apply", apply);
+        let Some(Data::List(at)) = answer.field("at") else {
+            panic!("{answer:?}")
+        };
+        at[0].field("text").cloned()
+    };
+    assert_eq!(
+        refused("de", "1"),
+        Some("es liegt nicht zwischen 1 und 100".into())
+    );
+    assert_eq!(refused("fr", "2"), Some("it is not from 1 to 100".into()));
 }
 
 #[test]
@@ -1196,4 +1271,27 @@ fn a_button_beside_the_table_asks_and_goes_on() {
     assert!(matches!(reader.press(press.clone()), Ok(Outcome::Order(id)) if id == "open-2"));
     (press.id, press.object) = ("open-3".to_owned(), Some("leo".to_owned()));
     assert_eq!(refusal(reader.press(press)).reason, Reason::Invalid);
+}
+
+#[test]
+fn a_page_is_made_at_the_first_question() {
+    let made = Arc::new(AtomicU32::new(0));
+    let count = Arc::clone(&made);
+    let blocks = move || {
+        count.fetch_add(1, Ordering::SeqCst);
+        vec![Block::field("kind", "Kind", Shape::text(1, None))]
+    };
+    let animals = Animals::open(folder("page-made-late").join("animals"), &Arc::default());
+    let table = Table::new("animals", "Animals", Arc::new(animals)).object(|| 0, blocks);
+    let pages = Panel::new("zoo").table(table).pages();
+    // What decides which functions are offered.
+    assert!(pages.has("list") && !pages.has("options"));
+    assert_eq!(made.load(Ordering::SeqCst), 0);
+    let reader = Reader::new(
+        |function: &str, request| Ok(pages.answer(function, &request)),
+        Asked::by(Person::new(Asks::Console)),
+    );
+    assert_eq!(reader.describe().unwrap().pages.len(), 1);
+    assert_eq!(reader.page("animals").unwrap().object.unwrap().len(), 1);
+    assert_eq!(made.load(Ordering::SeqCst), 1);
 }

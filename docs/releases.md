@@ -24,6 +24,8 @@ flowchart LR
 - **A red repository stays back and the others come out.** If all plugins together are red, nothing comes out.
 - **On GitHub a release is a draft** until all its files are there with the checksums they have here. Then it is published and compared once more.
 
+What GitHub has to do itself comes after that and by hand: the result names it (`then` in `family.toml`). For SoulPanel that is the container image, which the workflow *Docker* publishes for the tag of the release.
+
 Every step is kept with its content in `.scratch/family` beside this repository, or the folder `FAMILY` names. After an interruption or a red test `publish` goes on where it stopped: what is green for the same content is not repeated, and what is published never. If main has gone on after a red test, the newest commit is taken. The logs lie in `logs/`, the last result in `result.txt`.
 
 Every call cleans up when it ends, green or red: the clones and what was compiled go, logs and finished packages stay, the packages for 14 days. Only a dry run that is not over keeps its clones, since its commits are nowhere else. `build`, `test` and `publish` first look whether 40 GB are free, and otherwise say so and do nothing.

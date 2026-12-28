@@ -163,7 +163,8 @@ class Work:
             builds = [(plugin, []) for plugin in config.get("examples", [])] + [(p, ["--native"]) for p in config.get("native", [])]
             if repository.has(commit, "package/wasm-plugin.toml"):
                 builds.append((None, ["--wasm"]))
-            if not repository.is_released:
+            # Before its first release others can only be tried beside what is built here.
+            if not repository.is_released or not repository.versions():
                 builds.append((None, ["--native"]))
             parts = ["set -e"]
             parts += [f"{f'PLUGIN={plugin} ' if plugin else ''}scripts/package.sh {' '.join(only)}" for plugin, only in builds]
@@ -244,8 +245,19 @@ class Work:
                 if not ok:
                     raise Problem(f"{name} could not be built: {log}")
             return root / "bin" / crate
-        server = repository.read(commit, "scripts/server.py")
-        tag = "-mc".join(re.search(rf'^{word} = "(.+)"', server, re.MULTILINE)[1] for word in ("RELEASE", "GAME"))
+        if package := config.get("npm"):
+            root = FOLDER / "tools" / f"{name}-{config['version']}"
+            folder = root / "node_modules" / package
+            # Installing what is there takes a moment; the browsers lie in a folder of their own.
+            lines = f"npm install --silent --no-save --prefix '{root}' {package}@{config['version']} && node '{folder}/cli.js' install {' '.join(config['browsers'])}"
+            ok, _, log = self.command(repository, f"the package {name}", ["bash", "-c", lines], {}, MINUTES)
+            if not ok:
+                raise Problem(f"{name} could not be installed: {log}")
+            return folder
+        tag = config.get("tag")
+        if not tag:
+            server = repository.read(commit, "scripts/server.py")
+            tag = "-mc".join(re.search(rf'^{word} = "(.+)"', server, re.MULTILINE)[1] for word in ("RELEASE", "GAME"))
         file = FOLDER / "tools" / f"{name}-{tag}"
         if not file.is_file():
             file.parent.mkdir(exist_ok=True)
@@ -268,6 +280,8 @@ class Work:
             # The examples of Cargo lie in its folder, which another commit may have used since.
             for words in repository.config.get("cargo", []):
                 run("bash", "-c", f". scripts/env.sh && cargo {words}", cwd=repository.folder, env=self.env)
+            for line in repository.config.get("before", []):
+                run("bash", "-c", line, cwd=repository.folder, env=self.env)
             folders = {name: other.folder for name, other in self.repositories.items()}
             for other in self.repositories.values():
                 if f"{{{other.name}}}" in json.dumps(test.get("env", {})):

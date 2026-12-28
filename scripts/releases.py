@@ -15,8 +15,8 @@ usage: releases.py [--dry-run] <command>
   build | test | publish          each with what comes before it: waits until the branches are on main, builds
                                   the packages, runs every test with exactly these packages and then all plugins
                                   on one server, publishes what is green and looks at what arrived on GitHub
-  crates                          a step of its own: the crates of the library on crates.io, if family.toml has
-                                  `crates = true` there. What is there stays for ever
+  crates                          only the last step of `publish`: the crates of the newest released library on
+                                  crates.io, as far as they are not there. What is there stays for ever
 
 Interrupted, or after a red test, the same command goes on where it stopped: what is built or green for
 the same content is not done again, and what is published never. A red repository stays back and the others
@@ -149,6 +149,14 @@ def release(work, command):
                     entry["why"] = str(problem)
                 work.state.save()
         said = result(work, together)
+        library = next(r for r in work.repositories.values() if r.is_library)
+        if not work.dry and library.config.get("crates"):
+            # Last, so that nothing on GitHub waits for it.
+            try:
+                said.append(publish.crates(work, library, False))
+            except Problem as problem:
+                said.append(f"crates.io: {problem}")
+                together = False
         if work.dry and all(entry.get("green") for entry in entries.values()):
             # A dry run ends here, and its commits with it.
             entries.clear()

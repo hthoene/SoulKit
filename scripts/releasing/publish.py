@@ -92,7 +92,8 @@ def release(work, repository, entry):
 
 
 def crates(work, repository, dry):
-    """The crates of the newest released version on crates.io. What is there stays for ever."""
+    """The crates of the newest released version on crates.io. What is there stays for ever. `crates` in
+    family.toml names the variable with the token, which only `cargo publish` gets."""
     if not repository.versions():
         raise Problem(f"{repository.name} has no release")
     version = repository.versions()[0]
@@ -107,11 +108,11 @@ def crates(work, repository, dry):
     if not ok:
         raise Problem(f"the packages do not build, see {log}")
     if dry or not repository.config.get("crates"):
-        return f"{', '.join(missing)} {version} would go to crates.io" + ("" if dry else "; switched off, `crates` in family.toml")
-    if not os.environ.get("CARGO_REGISTRY_TOKEN"):
-        raise Problem("CARGO_REGISTRY_TOKEN is not set")
+        return f"{', '.join(missing)} {version} would go to crates.io" + ("" if dry else "; switched off, no `crates` in family.toml")
+    if not (token := os.environ.get(repository.config["crates"])):
+        raise Problem(f"{', '.join(missing)} {version} not on crates.io yet: {repository.config['crates']} is not set")
     command = ["cargo", "publish", "--locked", "--no-verify", *(word for name in missing for word in ("--package", name))]
-    ok, _, log = work.command(repository, "crates.io", command, {}, 60)
+    ok, _, log = work.command(repository, "crates.io", command, {"CARGO_REGISTRY_TOKEN": token}, 60)
     if left := [name for name in names if version not in on_crates_io(name)]:
         raise Problem(f"{', '.join(left)} {version} not on crates.io yet, see {log}")
     return f"{', '.join(missing)} {version} are on crates.io"

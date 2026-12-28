@@ -44,7 +44,7 @@ The commits have to be on main, each with its line in the changelog. `fix` puts 
 
 ## crates.io
 
-`scripts/releases.py crates` publishes the crates of the newest released version that are not there yet, after `scripts/packed.sh`. It does so only with `crates = true` for the library in `family.toml` and the token in `CARGO_REGISTRY_TOKEN`, since a version there stays for ever.
+The last step of `publish` puts the crates of the newest released version of the library there, after `scripts/packed.sh`, if they are not there yet. `crates` in `family.toml` names the variable that holds the token; tests and builds do not get it. If this step fails, everything on GitHub is out all the same, and `scripts/releases.py crates` or the next `publish` makes up for it. A version there stays for ever.
 
 ## Trying it out
 

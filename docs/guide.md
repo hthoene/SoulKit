@@ -74,7 +74,7 @@ The settings are now in `plugins/dice/config.toml`, and your best roll is in a f
 | `src/lib.rs` | the code |
 | `lang/en_us.json` | the texts |
 | `plugin.toml` | id, name, version and authors, for the server |
-| `Cargo.toml` | what the plugin is built with |
+| `Cargo.toml` | what the plugin is built with; SoulKit comes from [crates.io](https://crates.io/crates/soulkit) |
 
 Now open `src/lib.rs`. **A command** is described once. Reading what was typed, suggestions, help, permission and mistakes follow from that:
 
@@ -271,7 +271,7 @@ use soulkit_server::panel::{Pages, Panel, Settings as SettingsPage};
 **5. A test** that plays the panel: it changes values, also wrong and old ones, and checks what comes back. It needs one more line below `[dev-dependencies]` in `Cargo.toml`:
 
 ```toml
-soulkit-api = { git = "https://github.com/hthoene/SoulKit", branch = "main", features = ["testing"] }
+soulkit-api = { version = "0.9", features = ["testing"] }
 ```
 
 Both go into `mod tests` at the end of `src/lib.rs`:
@@ -374,7 +374,7 @@ let rolled = random_below(settings.sides) + 1;
 | let other plugins call yours | [`examples/warps-api`](../examples/warps-api) |
 | offer functions to AI agents | [Functions for agents](tools.md) |
 
-Each module of SoulKit begins with an example. `cargo doc --open` in your project shows them all, and those of Soulshale's SDK.
+Each module of SoulKit begins with an example. [docs.rs](https://docs.rs/soulkit) shows them, `cargo doc --open` in your project also those of Soulshale's SDK.
 
 ## When something does not work
 
@@ -386,6 +386,7 @@ Each module of SoulKit begins with an example. `cargo doc --open` in your projec
 | `Dice: Plugin` is not satisfied at `export_plugin!` | The word `concurrent` is missing in it. It belongs to `ConcurrentPlugin` and to `threading = "concurrent"` in `plugin.toml`. |
 | The console says `unknown capability` for your `.wasm` | The build tool is newer than the server. Take the newest server. |
 | `build` makes no `.wasm` | It says why. A crate you have added may not work in WebAssembly. The `.soul` is there all the same. |
-| A new version of SoulKit does not compile with your code | Read the [changelog](../CHANGELOG.md). Below 1.0 a new version can want changes. |
+| A new version of SoulKit does not compile with your code | Read the [changelog](../CHANGELOG.md). `cargo update` only fetches what fits. To take a version with another middle number, change it in `Cargo.toml`, in every line with `soulkit`. |
+| The server refuses the plugin after `cargo update` | It has fetched a newer SDK than the server knows. Update the server, or take the old `Cargo.lock` back; keep that file in git. |
 
 Questions: [Discord](https://discord.soulshale.org). Mistakes in this page: [issues](https://github.com/hthoene/SoulKit/issues).

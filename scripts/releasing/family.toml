@@ -3,6 +3,7 @@
 #
 # release   false: not released, but its pins are raised, and its packages are built where others need them
 # library   it has no packages, and a release of it is a tag. All others name its commit
+# crates    its crates go to crates.io after each release, with the token in the variable named here
 # examples  other plugins of the repository the tests need: built once, native and as WASM
 # native    the same for those that have no WASM build
 # cargo     more to build for the tests
@@ -35,6 +36,7 @@ playwright = { npm = "playwright-core", version = "1.65.1", browsers = ["chromiu
 
 [SoulKit]
 library = true
+crates = "CRATES_API_KEY"
 tests = [
     { run = "check.sh" },
     { run = "server.py test", own = true, env = { LOADBOT = "{tool:loadbot}" } },

@@ -82,7 +82,9 @@ class Work:
         self.steps = []
         # Why the plugins could not be tried together.
         self.trouble = None
-        self.env = {name: value for name, value in os.environ.items() if name not in FOREIGN} | more_env
+        # Tests and builds run the code of others.
+        tokens = ["CARGO_REGISTRY_TOKEN", *(r.config["crates"] for r in repositories.values() if r.config.get("crates"))]
+        self.env = {name: value for name, value in os.environ.items() if name not in [*FOREIGN, *tokens]} | more_env
         # The tests open many files, and many systems allow a program few of them at first.
         most = resource.getrlimit(resource.RLIMIT_NOFILE)[1]
         soft = most if most != resource.RLIM_INFINITY and most < 65536 else 65536

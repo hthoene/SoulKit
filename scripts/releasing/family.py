@@ -83,6 +83,7 @@ class Repository:
         self.folder = FOLDER / "repositories" / name
         self.is_library = self.config.get("library", False)
         self.is_released = self.config.get("release", True)
+        self.is_held = name in CONFIG.get("held", [])
 
     def git(self, *command):
         return run("git", *command, cwd=self.folder)

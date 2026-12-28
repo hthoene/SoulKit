@@ -14,7 +14,9 @@ import shutil
 import signal
 import subprocess
 import tarfile
+import tempfile
 import time
+import tomllib
 import urllib.request
 
 from .changes import obstacles
@@ -267,6 +269,24 @@ class Work:
             part.rename(file)
         return file
 
+    def layer(self, repository, commit):
+        """The released WebAssembly layer for this commit, got once. Otherwise every server of the tests
+        gets it by itself, and one failed download among dozens is a red test."""
+        locked = tomllib.loads(repository.read(commit, "Cargo.lock"))["package"]
+        version = next(p["version"] for p in locked if p["name"] == "soulshale-wasm-guest")
+        folder = FOLDER / "tools" / f"layer-{version}"
+        if not folder.is_dir():
+            name = f"wasm-{version}-{platform.machine()}-unknown-linux-gnu.tar.gz"
+            with self.filled(folder) as part, tempfile.TemporaryDirectory(dir=FOLDER) as got:
+                slug = f"{SOULSHALE}-wasm".removeprefix("https://github.com/")
+                run("gh", "release", "download", f"v{version}", "--repo", slug, "--dir", got, "--pattern", name, "--pattern", "SHA256SUMS")
+                run("sha256sum", "--check", "--quiet", "--ignore-missing", "SHA256SUMS", cwd=got)
+                with tarfile.open(f"{got}/{name}") as archive:
+                    archive.extractall(f"{got}/layer", filter="data")
+                inside = next(pathlib.Path(got, "layer").rglob("plugin.toml")).parent
+                shutil.copytree(inside, part, dirs_exist_ok=True)
+        return folder
+
     def test(self, repository, commit, test, packages):
         """One test with exactly these packages. Returns whether it is green."""
         family = self.beside(test, repository)
@@ -298,6 +318,9 @@ class Work:
             for file in shipped:
                 shutil.copy2(packages / file, dist / file)
             env |= {"PROFILE": "trial", "JAVA_HOME": java()}
+            # All plugins together get it from the server, as people do.
+            if test is not CONFIG["together"]:
+                env["LAYER"] = str(self.layer(repository, commit))
             if not test.get("own"):
                 env["SKIP_BUILD"] = "1"
             words = test["run"].split()

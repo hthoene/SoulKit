@@ -3,7 +3,7 @@
 use soulkit::pos::BlockPos;
 use soulkit_protect::catalog::Held;
 use soulkit_protect::{BlockState, Catalog, What};
-use soulkit_server::sdk::abi::face;
+use soulkit_server::sdk::abi::{face, worlds::query_limits};
 use soulkit_server::sdk::event::ItemRef;
 use soulkit_server::sdk::{self, Ctx, Key, Result, Uuid, WorldHandle};
 
@@ -58,4 +58,28 @@ pub(crate) fn state_at(ctx: &Ctx<'_>, world: WorldHandle, at: BlockPos) -> Optio
     };
     let state = ctx.world(world).block(at).ok()?;
     Some(BlockState(state.0))
+}
+
+/// The blocks at many places, in their order; the default where nothing is loaded.
+pub(super) fn states_at(
+    ctx: &Ctx<'_>,
+    world: WorldHandle,
+    places: &[sdk::BlockPos],
+) -> Vec<BlockState> {
+    let world = ctx.world(world);
+    let known = |state: sdk::BlockState| {
+        if state == sdk::BlockState::NONE {
+            BlockState::default()
+        } else {
+            BlockState(state.0)
+        }
+    };
+    let mut states = Vec::with_capacity(places.len());
+    for some in places.chunks(query_limits::MAX_STATES_AT as usize) {
+        match world.blocks_at(some) {
+            Ok(found) => states.extend(found.into_iter().map(known)),
+            Err(_) => states.resize(states.len() + some.len(), BlockState::default()),
+        }
+    }
+    states
 }

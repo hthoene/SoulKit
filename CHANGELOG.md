@@ -5,6 +5,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 ## 0.10.0
 
 - Built with the SDK 2.2.0 of a commit after Soulshale 0.1.0-beta.41, which needs a server of the same state. There is no WebAssembly layer for it yet, so this state has no WASM build.
+- **Large explosions take less time** in plugins with `soulkit-protect-server`: it reads the blocks of one in a single call.
 
 ## 0.9.0
 

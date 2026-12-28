@@ -119,9 +119,6 @@ pub trait Files {
 
     /// Which language stands in for missing ones.
     fn set_default(&self, locale: &str) -> Result<()>;
-
-    /// The library's own texts in a language, by their whole keys.
-    fn library(&self, locale: &str) -> Patterns;
 }
 
 /// The texts that were asked for so far, and who reads which language.
@@ -187,6 +184,13 @@ impl Fillers {
     pub fn spoken(&self, player: Uuid) -> Option<Spoken> {
         let state = self.0.read().unwrap_or_else(PoisonError::into_inner);
         state.locales.of(player.to_u128())
+    }
+
+    /// How somebody who is no player reads this language; `None` for English.
+    pub fn speak(&self, locale: &str, files: &impl Files) -> Option<Spoken> {
+        let mut state = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        let place = state.add(locale, files)?;
+        state.locales.spoken(place)
     }
 
     /// The name of a player's language, as their client gave it.
@@ -295,38 +299,10 @@ impl State {
     /// The place of a language, new or not. `None` for English and for what is no language.
     fn add(&mut self, locale: &str, files: &impl Files) -> Option<Place> {
         let (place, new) = self.locales.add(locale)?;
-        for &place in &new {
-            let name = self.locales.name(place);
-            let mut library = files.library(name);
-            library.retain(|key, _| self.lacks_library(key, place, files));
-            if !library.is_empty()
-                && let Err(error) = files.register(name, &library)
-            {
-                trouble::note("registering texts", &error);
-            }
-        }
         if !new.is_empty() {
             self.take_again(&new, files);
         }
         Some(place)
-    }
-
-    /// Whether the plugin says this text of the library as the library does, and has it not in
-    /// this language itself.
-    fn lacks_library(&self, key: &str, place: Place, files: &impl Files) -> bool {
-        let short = key.split_once('.').map_or(key, |(_, short)| short);
-        let general = |key: &str| {
-            let (key, _) = Form::split(key)?;
-            Some(format!("{key}{}", Form::Other.suffix()))
-        };
-        let own = texts::own(short).or_else(|| texts::own(&general(short)?));
-        let english = self.original(key, files);
-        let english = english.or_else(|| self.original(&general(key)?, files));
-        own.is_some()
-            && english.as_deref() == own
-            && self
-                .own(key, place, &self.locales.behind(place), files)
-                .is_none()
     }
 
     /// Takes the texts in use apart in new languages as well.
@@ -809,7 +785,6 @@ mod tests {
     struct Server {
         package: RefCell<BTreeMap<String, Patterns>>,
         default: RefCell<Option<String>>,
-        library: BTreeMap<String, Patterns>,
         asked: Cell<usize>,
         registered: RefCell<Vec<(String, String)>>,
     }
@@ -837,10 +812,6 @@ mod tests {
         fn set_default(&self, locale: &str) -> Result<()> {
             *self.default.borrow_mut() = Some(locale.to_owned());
             Ok(())
-        }
-
-        fn library(&self, locale: &str) -> Patterns {
-            self.library.get(locale).cloned().unwrap_or_default()
         }
     }
 
@@ -1092,29 +1063,6 @@ mod tests {
         assert_eq!(fed("en_gb"), "[a_b]Fed: %s");
         assert_eq!(change(&fillers, &server, &[]), [""; 0]);
         assert_eq!(fed("en_gb"), "%s animals | </feed>");
-    }
-
-    #[test]
-    fn the_librarys_translations_leave_a_plugins_own_words_alone() {
-        let mut files = server(&[
-            ("en_us", "common.usage", "Usage: %s"),
-            ("en_us", "common.surplus", "Not that much!"),
-            ("en_us", "common.unclosed", "This never closes."),
-            ("de", "common.unclosed", "Hier fehlt das Ende."),
-        ]);
-        let german = ["usage", "surplus", "unclosed"];
-        let german = german.map(|key| (format!("zoo.common.{key}"), "Deutsch".to_owned()));
-        files.library.insert("de".to_owned(), german.into());
-        let fillers = Fillers::new();
-        fillers.arrive(ANNA, "de_de", &files);
-        let of = |key: &str| {
-            files
-                .pattern(&format!("zoo.common.{key}"), "de_de")
-                .unwrap()
-        };
-        assert_eq!(of("usage"), "Deutsch");
-        assert_eq!(of("surplus"), "Not that much!");
-        assert_eq!(of("unclosed"), "Hier fehlt das Ende.");
     }
 
     #[test]

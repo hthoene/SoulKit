@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://crates.io/crates/soulkit"><img src="https://img.shields.io/crates/v/soulkit?label=crates.io&color=e2ac3f" alt="Latest version"></a>
-  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-0.1.0--beta.40%20or%20newer-e2ac3f" alt="Needs Soulshale 0.1.0-beta.40 or newer"></a>
+  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-0.1.0--beta.41%20or%20newer-e2ac3f" alt="Needs Soulshale 0.1.0-beta.41 or newer"></a>
   <img src="https://img.shields.io/badge/Minecraft-26.4.1-62b47a" alt="Minecraft 26.4.1">
   <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/rust-1.99-dea584?logo=rust" alt="Rust 1.99"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0"></a>
@@ -53,8 +53,8 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-soulkit = "0.8"
-soulkit-server = "0.8"
+soulkit = "0.9"
+soulkit-server = "0.9"
 ```
 
 `plugin.toml`:
@@ -157,6 +157,7 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 
 | SoulKit | Oldest server | Rust |
 |---|---|---|
+| 0.9 | Soulshale 0.1.0-beta.41 or newer for Minecraft 26.4.1 | 1.99 |
 | 0.8 | Soulshale 0.1.0-beta.40 for Minecraft 26.4.1 | 1.99 |
 | 0.5 to 0.7 | Soulshale 0.1.0-beta.39 for Minecraft 26.4.1 | 1.99 |
 | 0.1 to 0.4 | Soulshale 0.1.0-beta.37 for Minecraft 26.4.1 | 1.99 |
@@ -182,8 +183,9 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 | [docs.rs](https://docs.rs/soulkit), [for the server](https://docs.rs/soulkit-server), [between plugins](https://docs.rs/soulkit-api) | The reference; each module begins with an example |
 | [Design](docs/architecture.md) | What belongs into the library, what will come, and what counts as a breaking change |
 | [Chat design](docs/chat-design.md) | One look for all messages |
-| [Translating](docs/translating.md) | How to bring a language into our plugins, and the German words for our terms |
+| [Translating](docs/translating.md) | How to add a language to your server |
 | [README design](docs/readme-design.md) | One look for the front pages of our repositories |
+| [Releases](docs/releases.md) | How this library and all plugins are released |
 | [Functions for agents](docs/tools.md) | The agreement by which a plugin offers functions to AI agents, in any language |
 | [Pages for a panel](docs/panel.md) | The agreement by which a plugin shows and changes its settings and contents in a panel, in any language. A draft |
 | [Changelog](CHANGELOG.md) | What each version has brought |
@@ -197,7 +199,9 @@ These pages describe `main`.
 | <img src="https://raw.githubusercontent.com/hthoene/SoulEdit/main/docs/assets/logo.svg" width="32" alt=""> | [SoulEdit](https://github.com/hthoene/SoulEdit) | World editing: selections, brushes, schematics and undo |
 | <img src="https://raw.githubusercontent.com/hthoene/SoulGuard/main/docs/assets/logo.svg" width="32" alt=""> | [SoulGuard](https://github.com/hthoene/SoulGuard) | Region protection: who may build, use and fight where |
 | <img src="https://raw.githubusercontent.com/hthoene/SoulPlots/main/docs/assets/logo.svg" width="32" alt=""> | [SoulPlots](https://github.com/hthoene/SoulPlots) | Plots: worlds in which every player gets a place of their own |
+| <img src="https://raw.githubusercontent.com/hthoene/SoulWorlds/main/docs/assets/logo.svg" width="32" alt=""> | [SoulWorlds](https://github.com/hthoene/SoulWorlds) | Many worlds on one server, with portals and separate inventories |
 | <img src="https://raw.githubusercontent.com/hthoene/SoulMCP/main/docs/assets/logo.svg" width="32" alt=""> | [SoulMCP](https://github.com/hthoene/SoulMCP) | AI agents such as Claude Code and Codex look after your server, on your terms |
+| <img src="https://raw.githubusercontent.com/hthoene/SoulPanel/main/docs/assets/logo.svg" width="32" alt=""> | [SoulPanel](https://github.com/hthoene/SoulPanel) | Set up your plugins in the browser: type a command, open the link |
 
 ## Help
 
@@ -216,6 +220,7 @@ scripts/server.py test        # the example on a real server
 scripts/interface.py          # two plugins that use each other
 scripts/bench.sh              # the hot paths
 scripts/packed.sh             # the packages for crates.io, and a plugin built with them
+scripts/releases.py due       # what is to be released, here and in all plugins (docs/releases.md)
 ```
 
 The rules are in the [conventions](docs/CONVENTIONS.md).

@@ -1,23 +1,27 @@
-# Translating
+# Adding a language
 
-Each player reads the language their game is set to. This page is for everybody who brings a language into one of our plugins, or into a plugin of their own built with SoulKit. You need no Rust: a language is a text file.
-
-**A language ships when somebody who speaks it has read it,** in the game if possible. A translation nobody of us can read stays out until then, however complete it is.
+Our plugins come in English. Each player reads the language their game is set to if the server has a file for it, and **you can add any language to your own server:** one text file for each plugin, no build and no Rust.
 
 ## In short
 
-1. Find the folders with an `en_us.json`: below `lang` of the plugin, one for each area, and `crates/soulkit/lang` for the texts all plugins share.
-2. Copy each `en_us.json` to `<language>.json` beside it, and translate what stands on the right.
-3. Look at it on a server.
-4. Run the tests, and open a pull request that says who has read it.
+1. Take the English texts: a `.soul` package is a ZIP archive, and `lang/en_us.json` in it has all texts of the plugin.
+2. Save it as `plugins/<plugin>/lang/<language>.json` on the server, such as `plugins/soulguard/lang/fr.json`.
+3. Translate what stands on the right of each line. What stands on the left is the key and stays.
+4. Type the command that reads settings and texts again: `/souledit reload`, `/soulguard reload`, `/soulplots reload` and so on. Set your game to the language and look.
 
-A translation may be incomplete. Players read English where a text is missing, so leave out what you do not know rather than guess. Leave out what would be the same as English, too.
+**A file may be incomplete.** Players read English where a text is missing, so begin with what they see most, and take out the lines you leave in English.
+
+**You may share such files freely,** also changed and with other servers. Whoever gets one puts it into the same folder.
+
+The texts all plugins share, such as "Not a number.", are not in the package. They stand in [SoulKit](../crates/soulkit/lang/en_us.json). Put the ones you want into the same file, with the id of the plugin in front: `common.not-number` becomes `soulguard.common.not-number`.
 
 ## The name of the file
 
 The language alone: `de.json`, `fr.json`, `pl.json`. Players from all its countries read it, `de_at` as well as `de_de`. A file with a country, `pt_br.json`, holds only what differs there. Chinese is written in two ways and has a file for each: `zh_cn.json`, `zh_tw.json`.
 
-English is `en_us.json`, and players with British, Australian or any other English read it too, whatever the server's `default-language` is. That setting is for players whose language has no file.
+Players with British, Australian or any other English read English, whatever the server's `default-language` is. That setting, in `[messages]` of `config.toml`, is for players whose language has no file: with `default-language = "de"` they read German.
+
+An `en_us.json` in the same folder changes the English texts themselves. It needs only the texts you change.
 
 ## What stands in a text
 
@@ -44,32 +48,43 @@ Where a number changes the sentence, there is a text for each form:
 
 Which forms a language has says the [table of the Unicode CLDR](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html): German `_one` and `_other`, Polish `_one`, `_few`, `_many` and `_other`, Japanese only `_other`. Write all that yours has. A form for exactly one may leave the number out.
 
-If your language needs forms where English has none, say so in the pull request: the code then has to hand over a count, which is a small change. The same holds for a text that cannot be said in your language because English puts it together from pieces. We rather change the English than have you write something odd.
-
 Numbers get the separators of the language by themselves, `1,204` or `1.204`.
+
+## Pages in the browser
+
+What the pages of a panel say stands in the same file: titles, explanations of the settings, choices. Their keys begin with `<plugin>.pages.`. Translate them like the rest, with these differences:
+
+- The keys are made of the English words. When the English changes, the key does too, and the console names your old text as one that does not exist: read the new one and move yours there if it still fits.
+- Each text stands there once, wherever a page shows it.
+- A single lower-case word such as `fast` is a value of a setting. With a translation the page shows that instead of the word; leave it out if people type the word in the game or in the file and should recognise it.
+- On a page there is room for whole sentences, and titles are short.
+
+SoulPanel asks for the first language of the browser. Its website itself comes in English, and so do the configuration files.
 
 ## Style
 
-- Speak to one player as a friend would. In German that is "du", in French "tu".
+- Speak to one player as a friend would.
 - Short, natural sentences. Say what the text means, not what its words are.
 - As long as English or shorter, above all what appears above the hotbar, in menus and in lists.
-- The same word for the same thing everywhere. Write down which ones you chose, as [below for German](#german).
-- Words players of your language say in English anyway stay English.
-- No exclamation marks, no emojis, no colours. The [chat design](chat-design.md) does the rest.
-- Quotation marks as your language has them, `„Text“`, `« texte »`.
-- Your own words. Do not copy the translation of another plugin.
+- The same word for the same thing everywhere, in all plugins.
+- No colours and no emojis. The [chat design](chat-design.md) does the rest.
 
-## Trying it
+## When something is wrong
 
-Put your file into the folder of the plugin on a server, `plugins/<plugin>/lang/<language>.json`, with the texts of all areas in it, and type the command that reads it again, such as `/rg reload`. Set your game to the language. No build is needed.
+The console says so after the reload, with the file and the key, and players read English there:
 
-In the repository a test goes through all files:
+- a file that is no proper JSON, with the line,
+- a text that does not exist, or no longer after an update,
+- a text that asks for values the English one does not have,
+- a form for counts that is missing.
 
-```sh
-cargo test language
-```
+After an update of a plugin compare your file with the new `en_us.json`: new texts are in English until you translate them.
 
-It finds texts English does not have, values and commands that got lost, forms that are missing and wrong names of files, and prints how much of each language is there. In a plugin of your own the test is one line:
+If a text cannot be said well in your language, because English puts it together from pieces or has no form for a count, open an issue at the plugin: we rather change the English.
+
+## In a plugin of your own
+
+A plugin built with SoulKit can bring languages itself: `<language>.json` beside its `en_us.json`. A test goes through all files. It finds what the console would name, commands that got lost and wrong names of files, and prints how much of each language is there:
 
 ```rust
 #[test]
@@ -77,51 +92,3 @@ fn languages_fit() {
     soulkit::testing::check_languages(concat!(env!("CARGO_MANIFEST_DIR"), "/lang"));
 }
 ```
-
-When an English text changes its meaning, whoever changes it takes the translated one out, or changes it if they speak the language.
-
-## German
-
-One word for each thing, in all plugins. A translation that needs a new one adds it here.
-
-| English | German | Note |
-| --- | --- | --- |
-| region | Region | |
-| parent, child (region) | übergeordnete, untergeordnete Region | |
-| plot | das Plot, die Plots | |
-| flag | die Flag, die Flags | of a region or plot; `-x` behind a command is an "Option" |
-| claim | claimen | |
-| merge, unlink (plots) | verbinden, trennen | |
-| road, wall, floor | Straße, Mauer, Boden | |
-| owner | Besitzer | |
-| member | Mitglied | of a region |
-| added, trusted, denied | hinzugefügt, vertraut, ausgesperrt | the three lists of a plot |
-| area (plots) | Gebiet | |
-| selection | Auswahl | |
-| wand | Auswahlwerkzeug | |
-| box, cuboid | Quader | |
-| brush | Pinsel | |
-| tool | Werkzeug | |
-| pattern | Muster | |
-| mask | Maske | |
-| transform | Transformation | |
-| clipboard | Zwischenablage | |
-| schematic | die Schematic, die Schematics | |
-| edit | Bearbeitung | |
-| history, undo, redo | Verlauf, rückgängig machen, wiederholen | |
-| side effects | Nebenwirkungen | |
-| snapshot, backup | Snapshot, Backup | |
-| world anchor | Anker | |
-| link (worlds) | Verknüpfung | |
-| share (worlds) | der Share, die Shares | what worlds of a group have in common |
-| kept world | aufbewahrte Welt | |
-| respawn point | Wiedereinstiegspunkt | as the game says |
-| spawn, biome, chunk, seed | Spawn, Biom, Chunk, Seed | |
-| being | Wesen | |
-| entity | das Entity, die Entities | |
-| item | Gegenstand | as the game says |
-| main hand, off hand | Haupthand, Zweithand | |
-| permission | Berechtigung | |
-| setting | Einstellung | |
-| to repair (a file) | berichtigen | |
-| is typed | tippen | "Tippe …", not "Gib … ein" |

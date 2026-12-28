@@ -27,7 +27,7 @@ When goals collide, the higher one wins:
 
 Everything in the repository is in English: code, comments, documentation, texts for players, commit messages and branch names. Texts for players live in language files, so that an admin can change them or add a language.
 
-One exception: translations, as `lang/<language>.json` beside `en_us.json`. The file has the name of the language alone, `de.json`, which players from all its countries read; one with a country, `pt_br.json`, holds only what differs there. A language ships once somebody who speaks it has read it, whoever or whatever wrote it.
+Only `en_us.json` ships. Other languages are files on the server, `plugins/<plugin>/lang/<language>.json`, which whoever runs it adds. [How that is done](https://github.com/hthoene/SoulKit/blob/main/docs/translating.md).
 
 ## Structure
 
@@ -157,6 +157,7 @@ similar_names = "allow"
 | `scripts/bench.sh` | changes to hot paths, release | speed of the core, then `server.py measure` |
 
 - The scripts read the plugin's name and id from the manifest, so the next repository takes them over unchanged. `scripts/lint.py` compares the shared files, among them part 1 of this text, with the SoulKit commit the repository builds with.
+- A branch ahead of Soulshale may name an SDK no WASM layer fits yet. It then has `wasm-waits = true` under `[workspace.metadata.soulshale]` in `Cargo.toml`: no WASM build, everything else as always. `scripts/lint.py` wants the line gone as soon as the guest fits, and it never reaches `main`.
 - Checks stay fast by caching, by running in parallel and by skipping what a change cannot affect, never by checking less.
 
 ## Configuration, texts, permissions

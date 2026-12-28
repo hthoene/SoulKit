@@ -22,7 +22,11 @@ documentation() {
 pids=()
 {
     # The sandbox has no network, and soulkit-web is not for it.
-    step "clippy for WASM" wasm clippy --workspace --exclude soulkit-web -- -D warnings &&
+    if python3 scripts/project.py wasm-waits; then
+        echo "--  clippy for WASM: Cargo.toml says that there is no guest for this SDK yet"
+    else
+        step "clippy for WASM" wasm clippy --workspace --exclude soulkit-web -- -D warnings
+    fi &&
         step "soulkit without its features" \
             wasm clippy --package soulkit --package soulkit-protect --no-default-features -- -D warnings
 } & pids+=($!)

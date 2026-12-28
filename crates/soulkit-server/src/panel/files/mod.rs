@@ -12,10 +12,12 @@ use std::io::{self, BufReader, Read as _, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use soulkit::message::Message;
 use soulkit_api::panel::{Block, Mark, Pressed, Preview};
 use soulkit_api::{Reason, Refused};
 
 use super::Asker;
+use super::speech::no;
 
 mod bounds;
 mod store;
@@ -236,10 +238,8 @@ impl Upload {
     /// The refusal of a file that is not what it should be.
     #[allow(clippy::unused_self, reason = "it is about this file")]
     pub fn unreadable(&self, why: impl fmt::Display) -> Refused {
-        Refused::new(
-            Reason::Invalid,
-            format!("the file cannot be understood: {why}"),
-        )
+        let message = Message::new("common.panel.file.unreadable").arg(why.to_string());
+        no(Reason::Invalid, &message)
     }
 }
 
@@ -278,8 +278,8 @@ impl Write for Download<'_> {
 }
 
 fn unwritten(why: &io::Error) -> Refused {
-    let text = format!("the file cannot be written: {why}");
-    Refused::new(Reason::NotSaved, text)
+    let message = Message::new("common.panel.file.unwritten").arg(why.to_string());
+    no(Reason::NotSaved, &message)
 }
 
 /// The buttons for files of one page, on their way into [`Files`].
@@ -329,8 +329,8 @@ const FOLDER: &str = ".files";
 fn folder() -> Result<PathBuf, Refused> {
     let folder = soulshale_plugin::data_dir();
     let folder = folder.map_err(|why| {
-        let text = format!("there is no folder for files: {why}");
-        Refused::new(Reason::Closed, text)
+        let message = Message::new("common.panel.file.no-folder").arg(why.to_string());
+        no(Reason::Closed, &message)
     });
     Ok(folder?.join(FOLDER))
 }

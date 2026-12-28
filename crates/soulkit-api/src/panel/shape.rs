@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use soulkit::message::Message;
 use soulkit::palette::Color;
 use soulshale_plugin::calls::Data;
 
@@ -588,16 +589,15 @@ impl Shape {
                 // As it is written: 0.29 is not quite 29 hundredths.
                 let text = number.to_string();
                 let count = text.split_once('.').map_or(0, |(_, digits)| digits.len());
-                fits(count, Some(digits), "digits behind the point")
+                fits(count, Some(digits), "common.panel.many-digits")
             }
             Kind::Text { least, most, .. } => {
                 let count = text("a text")?.chars().count();
                 if count < least {
-                    return Err(Wrong::new(format!(
-                        "it has {count} letters, at least {least}"
-                    )));
+                    let few = Message::new("common.panel.few-letters");
+                    return Err(Wrong::said(few.arg(count).arg(least)));
                 }
-                fits(count, most, "letters")
+                fits(count, most, "common.panel.many-letters")
             }
             Kind::Word { words } => {
                 let word = text("a word")?;
@@ -605,13 +605,13 @@ impl Shape {
                     return Ok(());
                 }
                 let word = short(word);
-                Err(Wrong::new(format!("\"{word}\" is none of the words")))
+                Err(Wrong::said(Message::new("common.panel.no-word").arg(word)))
             }
             Kind::List { of, most } => {
                 let Data::List(all) = value else {
                     return Err(Wrong::other("a list", value));
                 };
-                fits(all.len(), most, "values")?;
+                fits(all.len(), most, "common.panel.many-values")?;
                 let mut all = all.iter().enumerate();
                 all.try_for_each(|(at, one)| {
                     of.check_as(one, unknown).map_err(|wrong| wrong.at(at))
@@ -632,7 +632,7 @@ impl Shape {
                         Some(value) => field.shape.check_as(value, unknown),
                         // The owner says what is missing in a part nobody else understands.
                         None if field.optional || field.shape.usable().is_none() => Ok(()),
-                        None => Err(Wrong::new("it is missing")),
+                        None => Err(Wrong::said(Message::new("common.panel.missing"))),
                     };
                     checked.map_err(|wrong| wrong.within(&field.name))
                 })
@@ -641,7 +641,7 @@ impl Shape {
                 let Data::Fields(values) = value else {
                     return Err(Wrong::other("fields", value));
                 };
-                fits(values.len(), most, "entries")?;
+                fits(values.len(), most, "common.panel.many-entries")?;
                 let mut values = values.iter();
                 values.try_for_each(|(name, one)| {
                     of.check_as(one, unknown)
@@ -665,7 +665,7 @@ impl Shape {
             Kind::Position => {
                 let place = ["x", "y", "z"].map(|name| (name, value.field(name)));
                 place.into_iter().try_for_each(|(name, one)| {
-                    let one = one.ok_or_else(|| Wrong::new("it is missing"));
+                    let one = one.ok_or_else(|| Wrong::said(Message::new("common.panel.missing")));
                     let one = one.and_then(|one| f64::read(one, Unknown::Skipped));
                     one.map(drop).map_err(|wrong| wrong.within(name))
                 })?;
@@ -682,7 +682,7 @@ impl Shape {
             }
             Kind::World | Kind::Id => {
                 let id = text("an id")?;
-                let what = || Wrong::new(format!("\"{}\" is no id", short(id)));
+                let what = || Wrong::said(Message::new("common.panel.no-id").arg(short(id)));
                 is_id(id).then_some(()).ok_or_else(what)
             }
             Kind::Area => crate::Shape::read(value, unknown).map(drop),
@@ -692,7 +692,7 @@ impl Shape {
                 // Bold, and in the colour of the text around it.
                 let is_color =
                     bare == Some("none") || bare.unwrap_or(color).parse::<Color>().is_ok();
-                let what = || Wrong::new(format!("\"{}\" is no colour", short(color)));
+                let what = || Wrong::said(Message::new("common.panel.no-color").arg(short(color)));
                 is_color.then_some(()).ok_or_else(what)
             }
             Kind::Checked => text("a text").map(drop),
@@ -873,11 +873,8 @@ fn lost_at(place: &str) -> Wrong {
 
 fn within(is: bool, from: &impl ToString, to: &impl ToString) -> Result<(), Wrong> {
     let what = || {
-        Wrong::new(format!(
-            "it is not from {} to {}",
-            from.to_string(),
-            to.to_string()
-        ))
+        let message = Message::new("common.panel.not-within").arg(from.to_string());
+        Wrong::said(message.arg(to.to_string()))
     };
     is.then_some(()).ok_or_else(what)
 }
@@ -892,11 +889,9 @@ fn is_id(text: &str) -> bool {
     is_made_of(space, b"_-.") && is_made_of(name, b"_-./")
 }
 
-fn fits(count: usize, most: Option<usize>, of: &str) -> Result<(), Wrong> {
+fn fits(count: usize, most: Option<usize>, key: &'static str) -> Result<(), Wrong> {
     match most {
-        Some(most) if count > most => {
-            Err(Wrong::new(format!("it has {count} {of}, at most {most}")))
-        }
+        Some(most) if count > most => Err(Wrong::said(Message::new(key).arg(count).arg(most))),
         _ => Ok(()),
     }
 }
@@ -919,7 +914,7 @@ impl Value for Shape {
             Data::Fields(all) if matches!(all.get(KIND), Some(Data::Text(_))) => {
                 Ok(Self(all.clone()))
             }
-            Data::Fields(_) => Err(Wrong::new("it is missing").within(KIND)),
+            Data::Fields(_) => Err(Wrong::said(Message::new("common.panel.missing")).within(KIND)),
             _ => Err(Wrong::new(format!("it is {}, not a shape", kind(data)))),
         }
     }

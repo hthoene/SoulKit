@@ -23,21 +23,22 @@ import re
 import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import threading
 import time
 import urllib.request
 
-from project import ID, ROOT, TARGET, VERSION
+from project import ID, ROOT, TARGET, VERSION, WASM_WAITS
 
-RELEASE = "0.1.0-beta.40"
+RELEASE = "0.1.0-beta.41"
 GAME = "26.4.1"
 BUILDS = {
-    ("Linux", "x86_64"): ("linux-x86_64-gnu", "c35786199907934ac91a0741193dbb7cbe5101fe22f11746716e389fdd5b2c8d"),
-    ("Linux", "aarch64"): ("linux-aarch64-gnu", "7b00c8e2348addd9c8d62e3fe0bfbc75bf3963f285d5158c662f020bf8dc4889"),
-    ("Darwin", "arm64"): ("macos-aarch64", "452955fc258ebef066cf558cce38766134028c05fc7909a350773cdfa19b4e6c"),
-    ("Darwin", "x86_64"): ("macos-x86_64", "63bae64f010685294f1f12bc6685eec6f672567ae8512dc1461802a9b4d05bcc"),
+    ("Linux", "x86_64"): ("linux-x86_64-gnu", "f8819952281fa496b375ec75f959e3275bd49251d31f5af84867089d99cfc7ef"),
+    ("Linux", "aarch64"): ("linux-aarch64-gnu", "b1ca047291056a85925cae97563c3ee9e7f8faba22113c4c806bb2b2edaf4f5e"),
+    ("Darwin", "arm64"): ("macos-aarch64", "3e26d62648c24610b363e283868f3d950b81ef8a376b28781d0a22285748db2a"),
+    ("Darwin", "x86_64"): ("macos-x86_64", "3968d7a45e942bfa1c81d4fa3a50a05979d26dc8c2e89c3e1a5442b249345960"),
 }
 SETTINGS = """online-mode=false
 level-type=minecraft\\:flat
@@ -135,11 +136,14 @@ class Server:
                     shutil.copytree(source, self.folder / place / source.name)
                 else:
                     shutil.copy(source, self.folder / place)
-        with socket.socket() as free:
+        with socket.socket() as free, socket.socket() as other:
             free.bind(("127.0.0.1", 0))
+            other.bind(("127.0.0.1", 0))
             port = 25565 if console else free.getsockname()[1]
+            self.rcon_port = other.getsockname()[1]
+        rcon = "" if console else f"enable-rcon=true\nrcon.port={self.rcon_port}\nrcon.password=trial-trial\n"
         (self.folder / "eula.txt").write_text("eula=true\n")
-        (self.folder / "server.properties").write_text(f"server-port={port}\n{SETTINGS}")
+        (self.folder / "server.properties").write_text(f"server-port={port}\n{rcon}{SETTINGS}")
         self.run(console, wait)
 
     def claim(self):
@@ -209,6 +213,20 @@ class Server:
         self.process.stdin.flush()
         return self.wait_for(pattern, seconds, start)
 
+    def from_afar(self, *commands):
+        """What an RCON client reads after each command, and after how many seconds."""
+        with socket.create_connection(("127.0.0.1", self.rcon_port), 10) as line, line.makefile("rb") as answers:
+
+            def say(kind, text):
+                body = struct.pack("<ii", 1, kind) + text.encode() + b"\0\0"
+                line.sendall(struct.pack("<i", len(body)) + body)
+                return answers.read(struct.unpack("<i", answers.read(4))[0])[8:-2].decode()
+
+            say(3, "trial-trial")
+            for command in commands:
+                start = time.monotonic()
+                yield say(2, command), time.monotonic() - start
+
     def stop(self):
         self.process.stdin.write("stop\n")
         self.process.stdin.flush()
@@ -241,11 +259,11 @@ def test():
     def one(wasm):
         try:
             test_build(wasm)
-        except SystemExit as end:
+        except (SystemExit, OSError) as end:
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    threads = [threading.Thread(target=one, args=(wasm,)) for wasm in (False, True)]
+    threads = [threading.Thread(target=one, args=(wasm,)) for wasm in ((False,) if WASM_WAITS else (False, True))]
     for thread in threads:
         thread.start()
     for thread in threads:
@@ -283,6 +301,13 @@ def test_build(wasm):
     # Nobody has a value for it.
     ask("warps", r"Nothing here, \{nobody_knows\}\.")
     ask("delwarp home", "Like this: /delwarp <warp>")
+    if not wasm:
+        # The second one answers after its handler has returned.
+        wanted = ["Nothing here", "warps.x: There is no such text"]
+        for (said, seconds), text in zip(server.from_afar("warps", "warps reload"), wanted):
+            if text not in said or seconds > 2:
+                sys.exit(f"RCON reads {said!r} after {seconds:.1f} s, not {text!r}")
+            report("ok ", build, "over RCON:", said.strip().splitlines()[-1])
     if bot := os.environ.get("LOADBOT"):
         at = test_player(server, bot, build)
         saved = json.loads((settings.parent / "warps.json").read_text())

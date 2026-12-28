@@ -85,12 +85,14 @@ pub enum Topic {
     Thing,
     /// Pistons moving and breaking blocks.
     Piston,
-    /// Items going from one container to another, but not by copper golems.
+    /// Items going from one container to another, but not by copper golems or jukeboxes.
     MoveItem,
     /// Hoppers taking up items that lie around.
     TakeItem,
     /// Copper golems carrying items from one container to another.
     CarryItem,
+    /// Jukeboxes swapping their disc with the chest above them.
+    SwapDisc,
     /// Sponges soaking up water.
     SoakUp,
     /// Dispensers doing something with what is in front of them.
@@ -202,6 +204,7 @@ impl Topic {
             Self::MoveItem => &[Action::MoveItem],
             Self::TakeItem => &[Action::TakeItem],
             Self::CarryItem => &[Action::CarryItem],
+            Self::SwapDisc => &[Action::SwapDisc],
             Self::SoakUp => &[Action::SoakUp],
             Self::Dispense => &[
                 Action::Place,

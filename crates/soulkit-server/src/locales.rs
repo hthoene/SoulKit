@@ -175,9 +175,8 @@ impl Locales {
         std::mem::replace(&mut self.default, place) != place
     }
 
-    /// The language of a player; `None` for English.
-    pub fn of(&self, player: u128) -> Option<Spoken> {
-        let place = *self.players.get(&player)?;
+    /// The language at this place.
+    pub fn spoken(&self, place: Place) -> Option<Spoken> {
         let locale = self.get(place)?;
         Some(Spoken {
             place,
@@ -185,5 +184,10 @@ impl Locales {
             default: self.default_for(place),
             language: locale.language,
         })
+    }
+
+    /// The language of a player; `None` for English.
+    pub fn of(&self, player: u128) -> Option<Spoken> {
+        self.spoken(*self.players.get(&player)?)
     }
 }

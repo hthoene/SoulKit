@@ -393,6 +393,35 @@ impl Texts {
         self.filled_in(message).render(&pattern)
     }
 
+    /// The message without colours for whoever a page of a [panel](crate::panel) is answered for at
+    /// this moment, on this thread: in their language if the plugin has it, and as
+    /// [`plain`](Self::plain) otherwise. For everything a page answers that people read, such as why
+    /// something is refused.
+    pub fn for_panel(&self, message: &Message) -> String {
+        match crate::panel::language() {
+            Some(language) => self.spoken_in(message, &language),
+            None => self.plain(message),
+        }
+    }
+
+    /// The message without colours in a language, named as its file is, `de`; what that lacks in
+    /// English. For whoever reads it outside of the game and is not answered by a page of the
+    /// plugin.
+    pub fn spoken_in(&self, message: &Message, locale: &str) -> String {
+        let files = self.files();
+        let reader = Reader {
+            player: None,
+            palette: Palette::default(),
+            spoken: OnceCell::from(self.fillers.speak(locale, &files)),
+        };
+        let mut component = self.whole(message, &reader);
+        rendered::finish(&mut component, &|key| {
+            let own = files.pattern(key, locale);
+            own.or_else(|| files.pattern(key, ENGLISH))
+        });
+        rendered::words(&component)
+    }
+
     /// The message with all its markup read, English patterns in place of keys and the values of
     /// their fillers as arguments.
     fn filled_in(&self, message: &Message) -> Message {
@@ -462,21 +491,32 @@ impl Texts {
         {
             return;
         }
+        let Sender::Player(player) = to else {
+            return self.plain_lines(lines).for_each(|line| info!("{line}"));
+        };
+        let player = Uuid::from_u128(player);
         for (at, line) in lines.into_iter().enumerate() {
-            if let Sender::Player(uuid) = to {
-                let uuid = Uuid::from_u128(uuid);
-                let text = if at == 0 {
-                    self.answer(&line, Some(uuid))
-                } else {
-                    self.behind(&Message::text(INDENT), &line, Some(uuid))
-                };
-                // Fails only when the player has left.
-                let _ = Player::new(uuid).send(text);
+            let text = if at == 0 {
+                self.answer(&line, Some(player))
             } else {
-                let indent = if at == 0 { "" } else { INDENT };
-                info!("{indent}{}", self.plain(&line));
-            }
+                self.behind(&Message::text(INDENT), &line, Some(player))
+            };
+            // Fails only when the player has left.
+            let _ = Player::new(player).send(text);
         }
+    }
+
+    /// Lines without colours, for the console and those who read it from afar.
+    pub(crate) fn plain_lines(&self, lines: Vec<Message>) -> impl Iterator<Item = String> {
+        lines.into_iter().enumerate().map(|(at, line)| {
+            let indent = if at == 0 { "" } else { INDENT };
+            format!("{indent}{}", self.plain(&line))
+        })
+    }
+
+    /// The id of the plugin.
+    pub(crate) const fn plugin(&self) -> &'static str {
+        self.plugin
     }
 
     /// Writes problems to the log.
@@ -543,6 +583,14 @@ impl Texts {
     }
 }
 
+/// The pattern of a key in this language, or in the one that stands in for missing ones; `None` if
+/// that is English.
+pub(crate) fn pattern_in(key: &str, locale: &str) -> Option<String> {
+    let own = translations::pattern(key, locale).ok()?;
+    let english = translations::pattern(key, ENGLISH).ok();
+    (Some(&own) != english.as_ref()).then_some(own)
+}
+
 /// The language files of a plugin, as the server has them.
 struct Package {
     plugin: &'static str,
@@ -565,12 +613,6 @@ impl Files for Package {
 
     fn set_default(&self, locale: &str) -> Result<()> {
         translations::set_default_locale(locale)
-    }
-
-    fn library(&self, locale: &str) -> Patterns {
-        let texts = texts::all_own_in(locale).into_iter().flatten();
-        let texts = texts.map(|(key, text)| (format!("{}.{key}", self.plugin), text.clone()));
-        texts.collect()
     }
 }
 

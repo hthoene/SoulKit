@@ -2,10 +2,11 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use soulkit::config::{self, Current, Entry, NotApplied, Part, Plain, Section, Setting, Shown};
 use soulkit::files::Problem;
+use soulkit::message::Message;
 use soulkit_api::panel::{
     At, Block, Change, Changed, Choice, Counts, List, Mark, Options, Origin, PageInfo, PageText,
     Press, Pressed, Proposals, Read, Rows, Shape, Stamped, UNSAVED, Values,
@@ -14,7 +15,10 @@ use soulkit_api::{Reason, Refused, Version};
 use soulshale_plugin::calls::Data;
 
 use super::files::{Buttons, Export, Import};
-use super::values::{Extras, Shared, Wrongs, cut, help, made_of, title, unsaved};
+use super::speech::{no, told};
+use super::values::{
+    Extras, Shared, Wrongs, cut, help, made_of, not_allowed, title, unsaved, unwritten,
+};
 use super::{Applied, Asker, Did, How, No, Page};
 
 /// Id, title, and the sections in it with their titles.
@@ -183,10 +187,8 @@ impl<S: Section> Settings<S> {
     }
 
     pub(super) fn page(self, shared: Shared) -> Box<dyn Page> {
-        let defaults = keys(&S::default().parts(""));
-        let defaults = defaults.into_iter().map(|(key, entry)| (key, entry.value));
         Box::new(SettingsPage {
-            defaults: defaults.collect(),
+            defaults: OnceLock::new(),
             info: self.info,
             current: self.current,
             groups: self.groups,
@@ -226,8 +228,8 @@ fn is_within(key: &str, table: &str) -> bool {
 struct SettingsPage<S> {
     info: PageInfo,
     current: Arc<Current<S>>,
-    /// As TOML.
-    defaults: BTreeMap<String, String>,
+    /// As TOML, from the first question on.
+    defaults: OnceLock<BTreeMap<String, String>>,
     groups: Vec<Group>,
     custom: Vec<(String, Custom)>,
     extras: Extras,
@@ -359,10 +361,18 @@ pub(super) fn block(key: &str, entry: &Entry) -> Block {
 }
 
 impl<S: Section> SettingsPage<S> {
+    fn default_of(&self, key: &str) -> Option<&String> {
+        let all = self.defaults.get_or_init(|| {
+            let defaults = keys(&S::default().parts("")).into_iter();
+            defaults.map(|(key, entry)| (key, entry.value)).collect()
+        });
+        all.get(key)
+    }
+
     fn block(&self, key: &str, entry: &Entry) -> Block {
         let mut block = block(key, entry);
         if !entry.marks.is_secret
-            && let Some(default) = self.defaults.get(key)
+            && let Some(default) = self.default_of(key)
         {
             block = block.default(from_toml(&entry.shape, default));
         }
@@ -410,7 +420,7 @@ impl<S: Section> SettingsPage<S> {
             stamped.counts = Some(counts.unwrap_or(Counts::Reload));
         }
         let live = setting.live.as_ref().map(|entry| &entry.value);
-        if setting.is_same() && live.is_some() && live == self.defaults.get(&setting.key) {
+        if setting.is_same() && live.is_some() && live == self.default_of(&setting.key) {
             stamped.from = Some(Origin::Default);
         }
         stamped
@@ -464,7 +474,7 @@ impl<S: Section> SettingsPage<S> {
                 let at = At::new(*index).path(path);
                 let is_computed = |(block, _): &(Block, _)| block.path() == Some(path);
                 if self.computed.iter().any(is_computed) {
-                    wrongs.invalid(at.text("it follows from others"));
+                    wrongs.invalid(at.text(told(&Message::new("common.panel.derived"))));
                     continue;
                 }
                 let Some(entry) = known.get(path) else {
@@ -479,13 +489,15 @@ impl<S: Section> SettingsPage<S> {
                 all_seen.push(seen.clone());
                 let block = self.block(path, entry);
                 if block.power() == Mark::Locked {
-                    wrongs.invalid(at.text("it can only be changed in the file"));
+                    wrongs.invalid(at.text(told(&Message::new("common.panel.only-file"))));
                     continue;
                 }
                 let toml = to_toml(&entry.shape, &set.value);
                 match (block.check_own(&set.value), toml) {
-                    (Err(wrong), _) => wrongs.invalid(at.text(wrong.to_string())),
-                    (_, None) => wrongs.invalid(at.text("a file cannot hold this")),
+                    (Err(wrong), _) => wrongs.invalid(at.text(told(&wrong.message()))),
+                    (_, None) => {
+                        wrongs.invalid(at.text(told(&Message::new("common.panel.not-for-file"))));
+                    }
                     (_, Some(toml)) => wanted.push(Wanted { seen, toml }),
                 }
             }
@@ -540,11 +552,11 @@ impl<S: Section> SettingsPage<S> {
                 Some((path.clone(), toml))
             });
         let settings = self.current.preview(&typed.collect::<Vec<_>>());
-        settings.ok_or_else(|| Refused::new(Reason::Invalid, "a value is not allowed"))
+        settings.ok_or_else(not_allowed)
     }
 
     /// The refusal of values that are not allowed.
-    fn invalid(&self, problems: &[Problem], wanted: &[Wanted]) -> Refused {
+    fn invalid(problems: &[Problem], wanted: &[Wanted]) -> Refused {
         let mut wrongs = Wrongs::default();
         for problem in problems {
             // It can be about one entry of a value.
@@ -552,19 +564,21 @@ impl<S: Section> SettingsPage<S> {
             let one = wanted.find(|one| is_within(&problem.key, &one.key));
             let (index, key) = one.map_or((0, &problem.key), |one| (one.index, &one.key));
             let at = At::new(index).path(&**key);
-            wrongs.invalid(at.text(self.shared.text(problem)));
+            wrongs.invalid(at.text(told(&problem.what)));
         }
-        let none = || Refused::new(Reason::Invalid, "a value is not allowed");
-        wrongs.end().err().unwrap_or_else(none)
+        wrongs.end().err().unwrap_or_else(not_allowed)
     }
 
-    fn refused(&self, why: NotApplied<Refused>, wanted: &[Wanted]) -> Refused {
+    fn refused(why: NotApplied<Refused>, wanted: &[Wanted]) -> Refused {
         match why {
             NotApplied::Refused(refused) => refused,
             NotApplied::Unknown(key) => Refused::not_found(&format!("setting {key}")),
-            NotApplied::Wrong(problems) => self.invalid(&problems, wanted),
-            NotApplied::File(problems) => self.shared.unwritten(&problems),
-            _ => Refused::new(Reason::NotSaved, "the settings cannot be changed"),
+            NotApplied::Wrong(problems) => Self::invalid(&problems, wanted),
+            NotApplied::File(problems) => unwritten(&problems),
+            _ => no(
+                Reason::NotSaved,
+                &Message::new("common.panel.settings-fixed"),
+            ),
         }
     }
 }
@@ -709,7 +723,7 @@ impl<S: Section> Page for SettingsPage<S> {
             if wrong.is_empty() {
                 Ok(())
             } else {
-                Err(self.invalid(&wrong, &wanted))
+                Err(Self::invalid(&wrong, &wanted))
             }
         };
         let applied = if how.is_dry {
@@ -717,7 +731,7 @@ impl<S: Section> Page for SettingsPage<S> {
         } else {
             self.current.apply(&values, compare)
         };
-        let applied = applied.map_err(|why| self.refused(why, &wanted))?;
+        let applied = applied.map_err(|why| Self::refused(why, &wanted))?;
         let mut done = Vec::new();
         let mut later = Vec::new();
         for (index, change) in &changes {
@@ -749,7 +763,7 @@ impl<S: Section> Page for SettingsPage<S> {
         }
         if !applied.unsaved.is_empty() {
             let keys = applied.unsaved.join(", ");
-            let text = format!("the file has no place for {keys}");
+            let text = told(&Message::new("common.panel.no-place").arg(keys));
             answer.unsaved.push(Box::new(move || Some(text)));
         }
         self.shared.then();

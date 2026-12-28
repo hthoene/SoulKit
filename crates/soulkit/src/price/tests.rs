@@ -17,10 +17,15 @@ const NOW: u64 = 1_800_000_000_000;
 /// The server is gone.
 struct Killed;
 
-/// An economy: the balances of Anna and Ben, after each change. A crash gives back any of those
-/// since the last one that is safe.
+/// The balances of Anna and Ben, and the numbers of the payments that were made.
+type Books = ([f64; 2], Vec<u128>);
+
+/// An economy: its books after each change. A crash gives back any of those since the last one that
+/// is safe.
 struct Economy {
-    states: Mutex<Vec<[f64; 2]>>,
+    states: Mutex<Vec<Books>>,
+    /// Whether it takes payments with a number, and what it says to one first.
+    numbered: Option<Once>,
     safe: Cell<usize>,
     /// Steps until the server is killed.
     left: Cell<u32>,
@@ -29,8 +34,13 @@ struct Economy {
 
 impl Economy {
     fn new(balances: [f64; 2], left: u32) -> Self {
+        Self::with((balances, Vec::new()), left, None)
+    }
+
+    fn with(books: Books, left: u32, numbered: Option<Once>) -> Self {
         Self {
-            states: Mutex::new(vec![balances]),
+            states: Mutex::new(vec![books]),
+            numbered,
             safe: Cell::new(0),
             left: Cell::new(left),
             refuses: Cell::new(None),
@@ -44,18 +54,18 @@ impl Economy {
         self.left.set(left);
     }
 
-    fn states(&self) -> Vec<[f64; 2]> {
+    fn states(&self) -> Vec<Books> {
         self.states.lock().unwrap().clone()
     }
 
     fn now(&self) -> [f64; 2] {
-        *self.states().last().unwrap()
+        self.states().last().unwrap().0
     }
 
     fn change(&self, player: Option<u128>, by: f64) {
         let Some(player) = player else { return };
-        let mut now = self.now();
-        now[usize::from(player == BEN)] += by;
+        let mut now = self.states().pop().unwrap();
+        now.0[usize::from(player == BEN)] += by;
         self.states.lock().unwrap().push(now);
         self.step();
     }
@@ -83,6 +93,49 @@ impl Bank for Economy {
         self.change(to, amount);
         Ok(())
     }
+
+    fn economy(&self, _: Option<u128>, _: Option<u128>) -> Option<String> {
+        self.numbered.map(|_| "bank".to_owned())
+    }
+
+    fn pay_once(
+        &self,
+        economy: &str,
+        id: u128,
+        (from, to): (Option<u128>, Option<u128>),
+        amount: f64,
+    ) -> Once {
+        self.step();
+        let numbered = self.numbered.unwrap();
+        let (mut now, mut made) = self.states().pop().unwrap();
+        assert!(economy == "bank" && !made.contains(&id));
+        if matches!(numbered, Once::Unsupported | Once::Refused(_)) {
+            return numbered;
+        }
+        for (player, by) in [(from, -amount), (to, amount)] {
+            let Some(player) = player else { continue };
+            now[usize::from(player == BEN)] += by;
+        }
+        if now[0] < 0.0 || now[1] < 0.0 {
+            return Once::Refused(Unpaid::Poor);
+        }
+        made.push(id);
+        self.states.lock().unwrap().push((now, made));
+        self.step();
+        numbered
+    }
+
+    fn state(&self, _: &str, id: u128) -> PaymentState {
+        let states = self.states();
+        let is_made = |(_, made): &Books| made.contains(&id);
+        if is_made(&states[self.safe.get()]) {
+            PaymentState::Saved
+        } else if is_made(states.last().unwrap()) {
+            PaymentState::Pending
+        } else {
+            PaymentState::No
+        }
+    }
 }
 
 /// Runs a life of the server; `None` if it was killed.
@@ -103,15 +156,19 @@ fn opened(folder: &Path) -> Ledger {
 /// What the plugin does after a start.
 fn settle(folder: &Path, bank: &Economy, has_happened: bool) {
     let ledger = opened(folder);
-    assert_eq!(ledger.resolve(bank).unwrap(), []);
+    assert_eq!(ledger.resolve(bank).unwrap(), Resolved::default());
     for (number, _) in ledger.pending() {
         if has_happened {
             ledger.done(bank, number).unwrap();
         } else {
             ledger.back(bank, number).unwrap();
         }
-        bank.save();
+        if payment_ends_saved(bank.numbered) {
+            bank.save();
+        }
     }
+    let goes_on = ledger.look(bank);
+    assert!(!payment_ends_saved(bank.numbered) || !goes_on);
 }
 
 /// What a crash can leave of a folder with the ledger.
@@ -125,6 +182,11 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
+/// Without numbers the economy has to have saved by the time a payment ends.
+fn payment_ends_saved(numbered: Option<Once>) -> bool {
+    matches!(numbered, None | Some(Once::Unsupported))
+}
+
 /// How the first life goes on after the payment.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Deed {
@@ -134,13 +196,13 @@ enum Deed {
 
 /// One payment, with the server killed at any step and once more at any step after the start.
 /// Answers how often it was killed.
-fn killed_everywhere(name: &str, payment: &Payment, deed: Deed) -> u32 {
+fn killed_everywhere(name: &str, payment: &Payment, deed: Deed, numbered: Option<Once>) -> u32 {
     let folder = folder(name);
     let (first, second, third) = (folder.join("1"), folder.join("2"), folder.join("3"));
     let mut kills = 0;
     for left in 0.. {
         copy(&folder.join("none"), &first);
-        let bank = Economy::new([100.0, 100.0], left);
+        let bank = Economy::with(([100.0; 2], Vec::new()), left, numbered);
         let is_saved = Cell::new(false);
         let whole = live(|| {
             let ledger = opened(&first);
@@ -158,16 +220,18 @@ fn killed_everywhere(name: &str, payment: &Payment, deed: Deed) -> u32 {
             } else {
                 ledger.back(&bank, number).unwrap();
             }
-            bank.save();
+            if payment_ends_saved(numbered) {
+                bank.save();
+            }
         });
-        for &saved in &bank.states()[bank.safe.get()..] {
+        for saved in &bank.states()[bank.safe.get()..] {
             for left in 0.. {
                 copy(&first, &second);
-                let bank = Economy::new(saved, left);
+                let bank = Economy::with(saved.clone(), left, numbered);
                 let is_through = live(|| settle(&second, &bank, is_saved.get())).is_some();
-                for &saved in &bank.states()[bank.safe.get()..] {
+                for saved in &bank.states()[bank.safe.get()..] {
                     copy(&second, &third);
-                    let bank = Economy::new(saved, u32::MAX);
+                    let bank = Economy::with(saved.clone(), u32::MAX, numbered);
                     settle(&third, &bank, is_saved.get());
                     let [anna, ben] = bank.now();
                     let case = format!("{payment:?}, {deed:?}, {left} steps, {saved:?}");
@@ -175,7 +239,9 @@ fn killed_everywhere(name: &str, payment: &Payment, deed: Deed) -> u32 {
                         let is_right = |player, now: f64, paid: f64| match player {
                             None => (now - 100.0).abs() < 0.001,
                             // The economy may have forgotten a payment: nobody is charged again.
-                            Some(_) if paid < 0.0 => (90.0..=100.0).contains(&now),
+                            Some(_) if paid < 0.0 && payment_ends_saved(numbered) => {
+                                (90.0..=100.0).contains(&now)
+                            }
                             Some(_) => (now - 100.0 - paid).abs() < 0.001,
                         };
                         assert!(is_right(payment.from, anna, -10.0), "{case}: {anna}");
@@ -185,6 +251,11 @@ fn killed_everywhere(name: &str, payment: &Payment, deed: Deed) -> u32 {
                     }
                     assert!(!third.join(OPEN).exists(), "{case}");
                     assert_eq!(opened(&third).pending(), [], "{case}");
+                    // Once the economy has saved, nothing stays.
+                    bank.save();
+                    let ledger = opened(&third);
+                    assert_eq!(ledger.resolve(&bank).unwrap(), Resolved::default());
+                    assert!(!ledger.look(&bank) && ledger.is_empty(), "{case}");
                 }
                 if is_through {
                     break;
@@ -205,13 +276,22 @@ fn nobody_pays_twice_or_loses_anything_wherever_the_server_is_killed() {
     let fee = Payment::new(10.0, "a fee").from(ANNA);
     let sale = Payment::new(10.0, "a sale").from(ANNA).to(BEN);
     let reward = Payment::new(10.0, "a reward").to(BEN);
+    let economies = [
+        None,
+        Some(Once::Paid),
+        Some(Once::Unclear),
+        Some(Once::Unsupported),
+    ];
     let mut kills = 0;
     for (name, payment) in [("fee", fee), ("sale", sale), ("reward", reward)] {
         for deed in [Deed::TakesPlace, Deed::Fails] {
-            kills += killed_everywhere(&format!("price-{name}-{deed:?}"), &payment, deed);
+            for (at, numbered) in economies.into_iter().enumerate() {
+                let name = format!("price-{name}-{deed:?}-{at}");
+                kills += killed_everywhere(&name, &payment, deed, numbered);
+            }
         }
     }
-    assert!(kills > 40, "{kills}");
+    assert!(kills > 160, "{kills}");
 }
 
 #[test]
@@ -255,10 +335,10 @@ fn many_payments_of_one_player_are_told_apart_after_a_crash() {
         let states = bank.states();
         let from = bank.safe.get();
         let at = from + rng.below(u32::try_from(states.len() - from).unwrap()) as usize;
-        let bank = Economy::new(states[at], u32::MAX);
+        let bank = Economy::with(states[at].clone(), u32::MAX, None);
         let ledger = opened(&path);
         // Money that has gone and come back can leave the same balance twice.
-        if !ledger.resolve(&bank).unwrap().is_empty() {
+        if !ledger.resolve(&bank).unwrap().unclear.is_empty() {
             unclear += 1;
             continue;
         }
@@ -290,7 +370,7 @@ fn what_nobody_can_decide_is_kept_for_an_admin() {
     // Anna has spent something elsewhere as well, and the economy has saved it.
     let bank = Economy::new([73.0, 100.0], u32::MAX);
     let ledger = opened(&folder);
-    assert_eq!(ledger.resolve(&bank).unwrap(), [(number, fee)]);
+    assert_eq!(ledger.resolve(&bank).unwrap().unclear, [(number, fee)]);
     assert_eq!((ledger.pending(), bank.now()[0]), (vec![], 73.0));
     let kept = fs::read_to_string(folder.join(OPEN)).unwrap();
     assert!(
@@ -298,7 +378,7 @@ fn what_nobody_can_decide_is_kept_for_an_admin() {
         "{kept}"
     );
     let ledger = opened(&folder);
-    assert_eq!(ledger.resolve(&bank).unwrap(), []);
+    assert_eq!(ledger.resolve(&bank).unwrap(), Resolved::default());
 }
 
 #[test]
@@ -343,7 +423,7 @@ fn a_torn_line_counts_as_not_written() {
         fs::write(&path, &whole[..end]).unwrap();
         let ledger = opened(&folder);
         let bank = Economy::new([90.0, 100.0], u32::MAX);
-        assert_eq!(ledger.resolve(&bank).unwrap(), []);
+        assert_eq!(ledger.resolve(&bank).unwrap(), Resolved::default());
         assert_eq!(ledger.pending()[0].1, fee("the first"), "{end}");
         assert_eq!(ledger.pending().len(), 1, "{end}");
     }
@@ -355,7 +435,7 @@ fn a_torn_line_counts_as_not_written() {
     assert_eq!((problems.len(), problems[0].line), (1, Some(1)));
     ledger.resolve(&bank).unwrap();
     assert_eq!(ledger.pending().len(), 2);
-    assert_eq!(opened(&folder).resolve(&bank).unwrap(), []);
+    assert_eq!(opened(&folder).resolve(&bank).unwrap(), Resolved::default());
 }
 
 #[test]
@@ -374,5 +454,106 @@ fn the_file_does_not_grow_without_end() {
     }
     ledger.back(&bank, stays).unwrap();
     assert_eq!(bank.now()[0], 100.0);
-    assert_eq!(opened(&folder).resolve(&bank).unwrap(), []);
+    assert_eq!(opened(&folder).resolve(&bank).unwrap(), Resolved::default());
+}
+
+/// An economy that does not know, or no longer.
+struct Silent(PaymentState);
+
+impl Bank for Silent {
+    fn balance(&self, _: u128) -> Option<f64> {
+        Some(100.0)
+    }
+
+    fn pay(&self, _: Option<u128>, _: Option<u128>, _: f64) -> Result<(), Unpaid> {
+        panic!("nothing is repeated without a number");
+    }
+
+    fn economy(&self, _: Option<u128>, _: Option<u128>) -> Option<String> {
+        Some("bank".to_owned())
+    }
+
+    fn pay_once(&self, _: &str, _: u128, _: (Option<u128>, Option<u128>), _: f64) -> Once {
+        Once::Unclear
+    }
+
+    fn state(&self, _: &str, _: u128) -> PaymentState {
+        self.0
+    }
+}
+
+#[test]
+fn what_the_economy_does_not_say_is_not_repeated() {
+    let folder = folder("price-unknown");
+    let fee = Payment::new(10.0, "a fee").from(ANNA);
+    let unknown = Silent(PaymentState::Unknown);
+    let ledger = opened(&folder);
+    assert_eq!(ledger.pay(&unknown, NOW, fee.clone()), Err(Unpaid::Failed));
+
+    // It waits, start after start.
+    let ledger = opened(&folder);
+    for _ in 0..2 {
+        let found = ledger.resolve(&unknown).unwrap();
+        let waiting = found.waiting.first().unwrap();
+        assert_eq!((&waiting.1, waiting.2.as_str()), (&fee, "bank"));
+        assert!(found.unclear.is_empty() && ledger.pending().is_empty());
+    }
+
+    // After so long an economy may have forgotten the number, so that its no says nothing.
+    let path = folder.join(FILE);
+    let text = fs::read_to_string(&path).unwrap();
+    let line = text.lines().last().unwrap();
+    let mut line: serde_json::Value = serde_json::from_str(line).unwrap();
+    let id = line["moves"][0][4].as_str().unwrap().to_owned();
+    let id = crate::uuid::read(&id).unwrap() - ((31 * 24 * 60 * 60 * 1000) << 80);
+    line["moves"][0][4] = crate::uuid::write(id).into();
+    fs::write(&path, format!("{line}\n")).unwrap();
+    let no = Silent(PaymentState::No);
+    assert_eq!(opened(&folder).resolve(&no).unwrap().unclear[0].1, fee);
+    assert!(folder.join(OPEN).exists());
+}
+
+#[test]
+fn what_cannot_be_put_right_after_a_crash_is_not_forgotten() {
+    let folder = folder("price-retry");
+    let bank = Economy::with(([100.0; 2], Vec::new()), u32::MAX, Some(Once::Paid));
+    let ledger = opened(&folder);
+    let reward = Payment::new(10.0, "a reward").to(BEN);
+    let number = ledger.begin(NOW, reward).unwrap();
+    ledger.done(&bank, number).unwrap();
+    // The economy has lost it, and does not pay at the first start.
+    let busy = Economy::with(
+        ([100.0; 2], Vec::new()),
+        u32::MAX,
+        Some(Once::Refused(Unpaid::Failed)),
+    );
+    let ledger = opened(&folder);
+    assert_eq!(ledger.resolve(&busy).unwrap(), Resolved::default());
+    assert!(!ledger.look(&busy) && !ledger.is_empty());
+    // At the next one it does.
+    let bank = Economy::with(([100.0; 2], Vec::new()), u32::MAX, Some(Once::Paid));
+    let ledger = opened(&folder);
+    assert_eq!(ledger.resolve(&bank).unwrap(), Resolved::default());
+    assert_eq!(bank.now(), [100.0, 110.0]);
+}
+
+#[test]
+fn a_payment_undone_by_a_crash_is_made_again_after_a_second_one() {
+    let folder = folder("price-lost");
+    let books = ([100.0; 2], Vec::new());
+    let paid = Some(Once::Paid);
+    let ledger = opened(&folder);
+    let fee = Payment::new(10.0, "a fee").from(ANNA);
+    let first = Economy::with(books.clone(), u32::MAX, paid);
+    let number = ledger.pay(&first, NOW, fee).unwrap();
+    // The economy has lost it, and the server is killed again before anybody has decided.
+    let bank = Economy::with(books, u32::MAX, paid);
+    for _ in 0..2 {
+        let ledger = opened(&folder);
+        assert_eq!(ledger.resolve(&bank).unwrap(), Resolved::default());
+        assert_eq!(ledger.pending().len(), 1);
+    }
+    let ledger = opened(&folder);
+    ledger.done(&bank, number).unwrap();
+    assert_eq!(bank.now()[0], 90.0);
 }

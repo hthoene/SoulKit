@@ -17,47 +17,17 @@ use crate::files::Problem;
 use crate::language::Form;
 use crate::message::Message;
 
+/// The area of the texts a page of a panel says of itself. Nobody writes these keys: they are made
+/// of the English words in the code, see `docs/translating.md`.
+pub const PAGES: &str = "pages";
+
 type Texts = BTreeMap<String, String>;
-
-/// The library's own texts in one language, read when somebody needs them.
-struct Own {
-    language: &'static str,
-    json: &'static str,
-    texts: OnceLock<Texts>,
-}
-
-/// One line for each file in `lang`, English first.
-static OWN: [Own; 2] = [
-    Own::new("en_us", include_str!("../lang/en_us.json")),
-    Own::new("de", include_str!("../lang/de.json")),
-];
-
-impl Own {
-    const fn new(language: &'static str, json: &'static str) -> Self {
-        Self {
-            language,
-            json,
-            texts: OnceLock::new(),
-        }
-    }
-
-    fn texts(&self) -> &Texts {
-        // The file is part of the build, and a test reads it.
-        self.texts
-            .get_or_init(|| serde_json::from_str(self.json).unwrap_or_default())
-    }
-}
 
 /// All of the library's own texts, by their keys without a plugin's name.
 pub fn all_own() -> &'static BTreeMap<String, String> {
-    OWN[0].texts()
-}
-
-/// The library's own texts in another language, named as its file is, `de`. `None` if nobody has
-/// translated them.
-pub fn all_own_in(language: &str) -> Option<&'static BTreeMap<String, String>> {
-    let own = OWN.iter().find(|own| own.language == language);
-    own.map(Own::texts)
+    static OWN: OnceLock<Texts> = OnceLock::new();
+    // The file is part of the build, and a test reads it.
+    OWN.get_or_init(|| serde_json::from_str(include_str!("../lang/en_us.json")).unwrap_or_default())
 }
 
 /// One of the library's own texts, by its key without a plugin's name.
@@ -142,17 +112,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_language_of_the_library_is_complete_and_known() {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("lang");
-        crate::testing::check_languages(&folder);
-        let files = fs::read_dir(folder).unwrap().count();
-        assert_eq!(files, OWN.len());
-        assert!(OWN.iter().all(|own| !own.texts().is_empty()));
+    fn the_texts_of_the_library_are_right() {
+        crate::testing::check_languages(Path::new(env!("CARGO_MANIFEST_DIR")).join("lang"));
     }
 
     #[test]
     fn own_texts_are_there_and_below_common() {
-        assert_eq!(all_own_in("en_us"), Some(all_own()));
         assert!(!all_own().is_empty());
         assert!(all_own().keys().all(|key| key.starts_with("common.")));
         assert_eq!(own("common.no-such-text"), None);
@@ -164,7 +129,12 @@ mod tests {
         let areas = std::collections::BTreeSet::from(["common"]);
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let mut used = std::collections::BTreeSet::new();
-        for source in ["soulkit/src", "soulkit-server/src"] {
+        for source in [
+            "soulkit/src",
+            "soulkit-api/src",
+            "soulkit-server/src",
+            "soulkit-protect-server/src",
+        ] {
             let source = crates.join(source);
             if source.exists() {
                 used.append(&mut crate::testing::keys_in_code(&source, &areas));

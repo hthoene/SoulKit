@@ -4,7 +4,9 @@ A plugin can offer its settings and its contents, such as warps or regions, so t
 
 This page is the agreement, **version 0.2, a draft**. It stands on [the functions plugins call of each other](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-calls.md) and nothing else, so it can be followed in any language: [a whole one in Java](#in-java) is at the end. In Rust `soulkit_server::panel` does nearly all of it.
 
-**What draft means:** until version 1.0 the number behind the point can rise with changes that are no additions, and a panel reads only the drafts it was made for. Within one version, and from 1.0 on for good, there are [only additions](#how-it-grows).
+**Versions:** 1.0 will be 0.2 with additions. Whoever reads 1.0 reads 0.2 as well, for as long as there is a 1.x, so a plugin with 0.2 stays readable. Should something turn up before 1.0 that is no addition, there will be a 0.3 first, which only panels made for it read. From 1.0 on there are [only additions](#how-it-grows). 0.1 was never published.
+
+**Whoever asks looks for the interface in version 1.0, or 0.2,** never for the newest one it knows: the server does not find an offer whose second number is lower than the one asked for. That number only says which page the author has read. What a plugin can do beyond 1.0 stands in `can` and in the list of its functions.
 
 ## In short
 
@@ -43,7 +45,7 @@ Data are fields with names, lists, texts, numbers, `true` and `false`; here they
 | `page` | needed | `page` | [`blocks`, `object?`, `removal?`, `making?`, `gone?`](#what-a-page-is-made-of) |
 | `read` | needed | `page`, `object?`, `paths?`, `after?`, `with?` | [`values`, `version?`, `title?`, `help?`, `next?`](#values) |
 | `apply` | needed | `id`, `changes`, `asked?` | [an outcome](#changing-something) |
-| `order` | if something goes on after an answer | `id`, `cancel?` | [how far it is](#what-became-of-it) |
+| `order` | if something goes on after an answer, or `saved` can be `false`; [useful for all](#changing-something) | `id`, `cancel?` | [how far it is](#what-became-of-it) |
 | `list` | with objects | `page`, `count?`, `after?`, `skip?`, `search?`, `where?`, `sort?`, `paths?` | [`rows`, `next?`, `total?`, `more?`](#objects) |
 | `check` | | `changes` | [an outcome](#trying-it-first) |
 | `options` | with blocks that say `options` | `page`, `object?`, `path`, `text?`, `with?`, `count?` | [`options`, `more?`](#proposals) |
@@ -58,10 +60,10 @@ A function that is there can be used; nobody has to say so again.
 A no is an answer and not an error, because after an error nobody is sure whether something has happened:
 
 ```json
-{ "refused": "invalid", "text": "A value is wrong.", "at": [{ "change": 0, "path": "most-items", "text": "it is not from 1 to 1000" }] }
+{ "refused": "invalid", "text": "Most items: it is not from 1 to 1000.", "at": [{ "change": 0, "path": "most-items", "text": "it is not from 1 to 1000" }] }
 ```
 
-**Nothing has changed then.** `refused` is a word for programs, `text` a sentence for people, in the language of `_language` if the plugin has it.
+**Nothing has changed then.** `refused` is a word for programs, `text` a sentence for people, never missing and in the language of `_language` if the plugin has it. It is what somebody reads first, so if there is one reason, it says that one, and not only that a value is wrong.
 
 | Word | |
 |---|---|
@@ -75,7 +77,10 @@ A no is an answer and not an error, because after an error nobody is sure whethe
 | `busy` | not now; the same can be asked for again |
 | `not-saved` | it could not be written to the disk, and so it was not done |
 | `closed`, `off`, `stopping` | the data are damaged; the operator has switched this off; the plugin stops |
-| any other | the plugin's own; the text has to do |
+| `not-loaded`, `offline` | the world is not loaded; the player is not in the game |
+| `unreadable` | a text cannot be read, such as a formula or a file |
+| `refused-by-plugin` | another plugin has forbidden it |
+| any other | the plugin's own, [with a point in it](#how-it-grows), such as `shop.sold-out`; the text has to do |
 
 Which word for which case:
 
@@ -85,6 +90,7 @@ Which word for which case:
 | a value is missing in `make` that has to be there | `invalid` | the change and the path |
 | `unset` of a value that is not `optional` | `invalid` | the change and the path |
 | a name no object can have | `invalid` | the change, without a path |
+| a value that is `locked`, or that [needs `nobody`](#marks) to be changed | `invalid` | the change and the path |
 | something about the whole object, such as a category that is not empty | `invalid`, or a word of its own | the change, without a path |
 | the same value twice in one request | none, if it fits: the second one names the version the first one has made, which nobody knows beforehand, so a panel puts them together | |
 
@@ -121,7 +127,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `title` | not allowed | for people. It may change any time |
 | `help` | | what it is for |
 | `kind` | `values` | `values`: always there, such as settings. `objects`: things that come and go |
-| `symbol`, `group` | | a picture by its name; pages with the same group stand together |
+| `symbol`, `group` | | a picture by its name, but there are no names for it yet; pages with the same group stand together |
 | `hash` | | is another text as soon as the page is made of something else. Without it the panel asks for the page each time |
 | `verbs` | `["change"]` | what can be done: `change`, `make`, `remove` |
 | `mark` | `power` | [how much power](#marks) making and removing objects gives |
@@ -171,12 +177,12 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `path` | not allowed | the key of the value, once on a page, 1 to 256 letters. For ever, whatever the title says. The key in the file is a good one |
 | `shape` | not allowed | [what it may be](#what-a-value-may-be) |
 | `default` | | what it is if nobody has set it. Not for a secret |
-| `counts` | `now` | when a new value counts: `now`, `reload`, `restart` |
+| `counts` | `now` | when a new value counts: `now`, `reload`, `restart`. Of a secret as well |
 | `unit` | | what a number counts |
 | `none`, `none-title` | | the value that means "none", which may lie outside of the shape, and what that is called |
 | `secret` | `false` | the value is never sent, only whether there is one |
 | `optional` | `false` | it can be taken away with `unset` |
-| `above-title` | | without a value of its own it [comes from above](#values), and this is what that is called, such as "the server" |
+| `above-title` | | without a value of its own it [comes from above](#values), and this is what that is called, such as "the server". Such a value is `optional` as well, or there is no way back. What comes from above counts then, and not the `default` |
 | `options` | `false` | the function `options` has proposals |
 | `size` | the panel chooses | how much room it needs: `short` for a few letters, `half` so that two stand side by side, `full`. Only a hint; an unknown word is none |
 | `with` | it stands for itself | the paths of the values it is worked out of, on the same page and none of them secret. Whoever types another one can [ask what it would be](#what-is-typed-and-not-saved) |
@@ -185,8 +191,8 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 
 | Kind | Has | |
 |---|---|---|
-| `field` | a value | the panel chooses what edits it from the shape. **This is enough for all settings** |
-| `long-text`, `code`, `slider`, `three-way` | a value | the same with a special look |
+| `field` | a value | the panel chooses what edits it from the shape, for a text one line. **This is enough for all settings** |
+| `long-text`, `code`, `slider`, `three-way` | a value | the same with a special look; a `long-text` has several lines |
 | `section` | `blocks`, `folded?` | blocks that belong together |
 | `flags` | `blocks`, `noun?` | many `optional` values most of which are missing: those that are there are shown, the others can be searched and added |
 | `table` | `columns`, `sort?`, `order?`, `filters?`, `noun?`, `empty?`, `chosen?` | the objects of the page, by the function `list` |
@@ -194,9 +200,13 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `import` | `kinds`: endings such as `csv`, in small letters and without a dot; `most`: how many bytes; `several?`: more than one can be chosen, each for itself | a button that takes a [file](#files) |
 | `export` | | a button that gives a [file](#files) |
 | `text` | `text` | an explanation |
-| `notice` | `text`, `tone?` | the same, so that it is seen |
+| `notice` | `text`, `tone?`: `info`, `good`, `warning` or `bad` | the same, so that it is seen. Without a tone it is `info` |
 | `facts` | `facts`: `[{value, title?, help?}]` | things to know at a glance |
 | `link` | `to`: `{plugin?, page, object?, block?}` | another page, also of another plugin. Always fields, never one text |
+
+**What a text can look like:** the `text` of the blocks `text` and `notice` can have paragraphs, `#` headings, lists, `**bold**`, `` `code` `` and `[links](https://…)`. Whoever cannot draw them shows the signs. Every other text for people is shown letter by letter.
+
+**A panel may know more kinds and fields than these,** such as a chart. They belong to that panel and not to this agreement, and can change with it. Whoever uses such a kind names an `else`, or gives it a `path` and a `shape`.
 
 **A column** has `path`, `title`, `shape`, and `unit?`, `sort?` (the list can be sorted by it), `search?` (the search looks into it), `edit?` (can be changed in the row), `narrow?` (stays on a small screen). `sort` of the table says how it is sorted at first, `[{path, down?}]`; [`order`](#an-order-people-give) that its objects can be moved; `filters` lists the paths `where` works for; `noun` is `{one, many}`; `empty` is what stands there without any object; `chosen` is a list of blocks `button` that are pressed [for several objects at once](#buttons).
 
@@ -205,7 +215,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 `shape` says it apart from the block, so that a panel can check a value whose block it does not know. **The owner checks every value itself in any case,** everything its shape says and what no shape can say:
 
 - **Whether something exists,** such as a world, a player or an id. A shape only says what it looks like.
-- **Two values that depend on each other,** such as `max-threads` that is at least `threads`: the owner looks at both as they would be after the change, and refuses with `invalid`. `at` names the one that was changed, or both, and `text` the rule.
+- **Two values that depend on each other,** such as `max-threads` that is at least `threads`: the owner looks at both as they would be after the change, and refuses with `invalid`. `at` names the one that was changed, or both, and `text` the rule. If somebody else has changed the other one meanwhile, that is `invalid` as well and no `conflict`: the request does not name it.
 - **A choice that changes while the plugin runs,** such as the category of an item: a `text` with [`options`](#proposals), whose proposals have titles. A `word` is for words that are always the same.
 
 | `kind` | Can say | The value |
@@ -213,7 +223,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `yes-no` | | `true` or `false` |
 | `whole` | `from?`, `to?` | a whole number, both ends included |
 | `decimal` | `from?`, `to?`, `decimals?` | a number with at most so many digits behind the point |
-| `text` | `least?`, `most?`, `markup?` | a text with so many characters. `markup` says how colours are written in it, so that a panel can show what it looks like: `minimessage` for `<gold>Name`, `legacy` for `&6Name` and `&#e6b04aName`. Whoever does not know the word shows the text as it is |
+| `text` | `least?`, `most?`, `markup?` | a text with so many characters. `markup` says how colours are written in it, so that a panel can show what it looks like: `minimessage` for `<gold>Name`, `legacy` for `&6Name` and `&#e6b04aName`. Whoever does not know the word shows the text as it is. [More about texts](#texts) |
 | `word` | `words`: `[{value, title?, help?}]` | one of these |
 | `list` | `of`: a shape, `most?` | a list |
 | `record` | `fields`: `[{name, shape, title?, help?, unit?, default?, optional?}]` | fields with these names |
@@ -226,6 +236,10 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | `color` | `bold?` | a colour of the chat, `red` or `#e6b04a`; with `bold` also ` bold` behind it, and `none bold` for bold alone |
 | `checked` | | a text only the owner can check, such as a formula |
 
+<a id="texts"></a>**Texts:** `least` and `most` count every letter that is typed, also those of `<gold>`. A line break is `\n`; an owner that cannot use one refuses it. A tag nobody knows is no mistake. **Tags such as `<click:run_command:…>` give power:** the plugin leaves them out when it shows the text, or the value has the mark `power`.
+
+**The forms of `area`, `player`, `color` and `position` stay as they are.** A new form, such as a round area, comes as a new shape. A value that does not fit its shape all the same, also one in a list, is shown as it is. It can be replaced by one that fits, and is never sent back.
+
 A shape can have an `else` as well: a simpler shape **that every value of it fits, too**. A secret always has a path of its own; there is none within a list, record or map, because nobody could say later whose secret an entry without one was.
 
 ## Values
@@ -233,22 +247,32 @@ A shape can have an `else` as well: a simpler shape **that every value of it fit
 `read` answers:
 
 ```json
-{ "values": { "open": { "value": true, "version": "3" }, "most-items": { "value": 64, "version": "1", "from": "default" } } }
+{ "values": {
+  "open": { "value": true, "version": "3" },
+  "most-items": { "value": 64, "version": "1", "from": "default" },
+  "view": { "value": 10, "stored": 12, "counts": "restart", "version": "8" },
+  "passengers": { "value": 20, "from": "above", "version": "none" },
+  "map-key": { "set": false, "set-stored": true, "counts": "restart", "version": "f31c-2" }
+} }
 ```
+
+`view` was 10 when the server started, and somebody has set 12 since. `passengers` has no value of its own and is as many as the server has. `map-key` is a secret: there was none, a new one is saved, and it counts after a restart.
 
 | Field of a value | |
 |---|---|
 | `value` | what is in force. Missing if it is not there, secret or too long |
 | `version` | 1 to 64 letters. Only the owner knows what they mean; everybody else compares them. `none` is that of a value that is not there |
 | `stored?` | what the file has, if that is something else |
-| `counts?` | when that counts: `reload`, `restart` |
-| `from?` | `default`: nobody has set it. `above`: it is as in what this falls back on. `value` is that then, and `version` is `none`, because nothing of its own is there: `set` gives it one, `unset` takes it away again |
+| `counts?` | when what is stored counts, if that is not now: `reload`, `restart`. A secret has it without `stored`, which would tell it |
+| `from?` | `default`: nobody has set it; it has a `version` like any other. `above`: it is as in what this falls back on. `value` is that then, and `version` is `none`, because nothing of its own is there: `set` gives it one, `unset` takes it away again. What is above can change without a conflict here |
 | `state?` | `saving`: it will be on the disk in a moment. `not-saved`: it could not be written. `text?` says more |
-| `set?` | of a secret, instead of the value: whether there is one |
+| `set?` | of a secret, instead of the value: whether there is one in force |
+| `set-stored?` | of a secret: whether the file has one. Only together with `counts`, as long as the file has something else than what is in force. Without it nobody knows which, and only `counts` says that a change waits |
 | `long?` | of a value that is too long for the answer: its bytes. It is only shown as that, and never sent back |
 
 - **A version is another one after every change that makes a difference.** It can be made of the content or be a counter. If file and value in force differ, it has to change with either of them, so that nobody writes over an edit by hand unseen.
-- **The version of a secret must not help to guess it.** A plain checksum of a weak password does. A counter is fine.
+- **A value that was taken away and still counts until a restart** has a version of its own, or `none` already. Both are right: `none` does not say that nothing is in force.
+- **The version of a secret must not help to guess it.** A plain checksum of a weak password does. A counter is fine if it is kept, or has something in front that is new at every start: one that begins at 1 again takes an old page for a new one.
 - With `paths` only these are answered. `version` is that of a whole object, which `remove` names. `title` and `help` are the object's.
 - An answer that would be longer than 1 MiB ends earlier and has `next`; the next request names that as `after`. Places to go on have 1 to 256 letters and belong to the owner.
 
@@ -303,13 +327,19 @@ Things that have an order, such as the items of a shop, get a number for it, and
 ] }
 ```
 
-`id` has 1 to 64 letters, is made up by whoever asks and used once. A change has `page`, `object?`, and **one of three**:
+`id` has 1 to 64 letters, is made up by whoever asks and used once. A change has `page`, `object?`, and one line of **these three**:
 
 | | |
 |---|---|
-| `set`, `unset`, `add`, `take` | other values for something that is there. `set`: `{"<path>": {value, version}}`. `unset`: `{"<path>": version}`, the value goes. `add` and `take`: `{"<path>": [values]}`, into and out of a list that is a set, such as members; they need no version, so two people can do it at once |
+| `set`, `unset`, `add`, `take` | other values for something that is there. `set`: `{"<path>": {value, version}}`. `unset`: `{"<path>": version}`, the value goes. `add` and `take`: `{"<path>": [values]}`, into and out of a list that is a set, such as members; they need no version, so two people can do it at once. All four can stand in one change, each path in one of them |
 | `make` | `{"<path>": value}`: a new object. Its name is `object`, if the owner does not give it one |
 | `remove` | the version of the whole object: it goes |
+
+A new secret, and a value that is taken from above again:
+
+```json
+{ "page": "ships", "set": { "map-key": { "value": "…", "version": "f31c-2" } }, "unset": { "passengers": "5" } }
+```
 
 **The owner does, in this order:**
 
@@ -325,9 +355,9 @@ Things that have an order, such as the items of a shop, get a number for it, and
 | Field | With | |
 |---|---|---|
 | `refused` | `text`, `at?` | [nothing has changed](#refusals) |
-| `ask` | `text` | nothing has changed: a person should agree first. The word is `confirm`. Then the same again with a new `id` and `asked: true` |
+| `ask` | `text` | nothing has changed: a person should agree first, to what the `text` says. The word is `confirm`. Then the same again with a new `id` and `asked: true` |
 | `order` | | it goes on; the text is the `id`, and [`order`](#what-became-of-it) says how far it is |
-| `done` | `saved` | it is in force. `saved: true`: and on the disk. `false`: `order` says when |
+| `done` | `saved` | it is in force, or will be as soon as `counts` of the value says. `saved: true`: and on the disk. `false`: `order` says when |
 | none | | **nobody knows.** Never ask for the same again: ask `order`, or read and compare |
 
 `done` is a list with an entry for each change:
@@ -336,7 +366,7 @@ Things that have an order, such as the items of a shop, get a number for it, and
 |---|---|
 | `page`, `object?` | of a new object the name it has got |
 | `values` | those that were named, as `read` would give them now. Empty for an object that is gone |
-| `before` | `{"<path>": value}`: what they were. Without secrets and what was not there |
+| `before` | `{"<path>": value}`: what they were. Without secrets, and without what had no value of its own, such as one from above |
 | `version?` | of the whole object, `none` if it is gone |
 
 **After a call without an answer** the same holds as for an answer nobody knows. `order` tells what became of the `id`; if that is `not-found`, reading tells it. How many requests an owner remembers is its own business. At least the last few belong there, since the same request can arrive twice.
@@ -425,10 +455,12 @@ Whoever lets people change things asks for more, the more power it gives. The ow
 | `careful` | can hurt many, or cannot be taken back |
 | `power` | can give rights, run commands, load or name files, or open the server to others |
 | `private` | tells something about people |
-| `locked` | cannot be changed here, only in the file or in the game; the owner refuses it |
+| `locked` | cannot be changed here, only in the file or in the game; the owner refuses it. `help` says why, and where it can be changed |
 | **missing or unknown** | **as `power`** |
 
-`needs-to-see` and `needs-to-change` are lists of words, all of which have to be fulfilled. **Whoever does not know a word does not fulfil it:** what needs it to be seen is not there, what needs it to be changed can only be read. 0.2 has no such word. Everything that makes something stricter will be one.
+**A value that is private and cannot be changed here** has the mark `private` and `needs-to-change: ["nobody"]`, since `locked` would take the place of `private`. `nobody` is a word nobody ever fulfils, and the owner refuses a change of it as with `locked`.
+
+`needs-to-see` and `needs-to-change` are lists of words, all of which have to be fulfilled. **Whoever does not know a word does not fulfil it:** what needs it to be seen is not there, what needs it to be changed can only be read. 0.2 has no word but `nobody`. Everything that makes something stricter will be one.
 
 ## Hints
 
@@ -438,13 +470,14 @@ Fields of a request that begin with `_`. Every request can have them, and whoeve
 |---|---|
 | `_by` | who asks: `{kind, name?, player?, for?}`. `kind` is `player`, `console`, `guest` or `agent`; missing or unknown it counts as `guest`, and never as more. `player` is a UUID, `for` who has let them in. Any plugin can write this; the server vouches only for the plugin that calls |
 | `_can` | abilities of the asking side, with every request. Only then an answer may be of a kind that came with one |
-| `_language` | such as `de`: [the language for texts](#languages). Missing: English |
+| `_language` | such as `de` or `pt-BR`: [the language for texts](#languages). Missing: English |
 | `_limits` | the asking side takes more than everybody has to |
 
 ## Languages
 
 `_language` stands in every request, and **every text for people in its answer** can be in that language: titles, explanations and choices of `describe` and `page`, the `text` of refusals, questions, results and progress, what stands `at` a value, previews of files.
 
+- **`_language` is a language tag** such as `de` or `pt-BR`, at most 35 letters. Capitals do not matter, and `_` counts as `-`. Whoever does not have exactly this one takes the language before the first `-`, then English.
 - **A plugin that does not have the language answers in English.** So does one that does not know the hint; there is nothing else to do for it. A text whose translation is missing is English alone.
 - **Only texts for people change.** Ids, paths, values, words such as `invalid`, versions and names of objects are the same in every language, so a change made on a German page fits an English one.
 - **`hash` of a page is another one in another language,** or whoever keeps pages would show the wrong one.
@@ -457,12 +490,15 @@ A panel in several languages sends the one its own pages are in, so that both fi
 
 | | | |
 |---|---|---|
-| **For ever** | names of pages, words, abilities, buttons, `id`, versions: 64 letters. Paths, ids of blocks, objects, places to go on: 256. Blocks and shapes lie at most 8 deep | |
+| **For ever** | names of pages, words, abilities, `id`, versions: 64 letters. Paths, ids of blocks, which a button is too, objects, places to go on: 256. `_language`: 35. Blocks and shapes lie at most 8 deep. A piece of a file has at most 65,536 bytes, `at` of a refusal 262,144 | |
 | **At least** | everybody takes 64 `pages`, 400 `blocks` and 262,144 `page-bytes` for a page; 100 `changes` and 262,144 `request-bytes` in a request; 100 `rows` and 50 `options` in an answer | whoever takes more says so with these names: the owner in `limits`, the asking side in `_limits`. A number below these counts as these |
+| **At least** | whoever asks waits 1 second for `describe`, 30 for `apply` and `do`, 5 for everything else. A file nobody asks for is kept for an hour | what takes longer answers `order` to `apply` and `do`, and `busy` to anything else, also while a plugin is not ready yet. `import` and `export` [say that they are still at it](#files) |
+
+**Letters are code points of Unicode,** in titles, texts, paths and names of objects, and not units as `length` counts them in Java and JavaScript: 🦁 is one.
 
 ## The event
 
-`<plugin>:panel-changed` with `{page, object?, paths?, by?}`: values are others now, or objects have come or gone, whoever has done it. Without `paths` anything may be different. It has fields, so plugins in every language hear it. A plugin that never tells it is right as well; then the panel asks from time to time.
+`<plugin>:panel-changed` with `{page, object?, paths?, by?}`: values are others now, or objects have come or gone, whoever has done it. `by` is who, in the form it has [in `at`](#refusals). Without `paths` anything may be different. It has fields, so plugins in every language hear it. A plugin that never tells it is right as well; then the panel asks from time to time.
 
 ## How it grows
 
@@ -473,6 +509,14 @@ A panel in several languages sends the one its own pages are in, so that both fi
 - **A new kind of answer** to `apply` or `do` gets one as well, and only goes to a request whose `_can` names it.
 - **What is new for convenience** names something simpler in `else`. **What is stricter** is a word in `needs-to-see` or `needs-to-change`.
 
+- **Names and words of this agreement never contain a point.** A plugin that adds something of its own puts one in: the refusal `shop.sold-out`, the field `shop.glow` of a block, the ability `shop.trade-1`. So nothing that comes later can mean something else. Whoever has an own word without a point can keep it, but a later version may give it a meaning. Ids and paths belong to the plugin anyway and may have points.
+
+For whoever extends this agreement:
+
+- **A new field never changes what those beside it mean.** If it would, it is a new kind with an `else`: a table inside an object as a field of `table` would list the wrong objects in an old panel.
+- **What makes an answer stricter** goes only to whoever names it in `_can`. From everybody else the owner holds back what it is about.
+- **`describe` never gets a field in its request,** only hints: what a plugin can do is known after it.
+
 What an unknown thing means:
 
 | Unknown | Meaning |
@@ -480,6 +524,7 @@ What an unknown thing means:
 | kind of block | its `else`; otherwise with `path` and `shape` a `field`, with `blocks` a `section`; otherwise title and help |
 | kind of shape | its `else`; otherwise the value is shown as text and is never part of a change |
 | such a part within a list, record or map | it stays as it is while what is known beside it can change |
+| value that does not fit its shape | shown as it is; it can be replaced by one that fits, and is never sent back |
 | mark | `power` |
 | word in `needs-…` | not fulfilled |
 | verb | not allowed |
@@ -788,7 +833,7 @@ final class ShopPanel {
                 if (values != null) {
                     throw new Refusal("exists", "There is already " + name, place);
                 }
-                if (name.isBlank() || name.length() > 64) {
+                if (name.isBlank() || name.codePointCount(0, name.length()) > 64) {
                     throw new Refusal("invalid", "A name has 1 to 64 letters", place);
                 }
                 values = fresh(page);
@@ -819,7 +864,8 @@ final class ShopPanel {
             throw new Refusal("conflict", "Somebody else has changed it", conflicts.toArray(Data[]::new));
         }
         if (!wrongs.isEmpty()) {
-            throw new Refusal("invalid", "A value is wrong", wrongs.toArray(Data[]::new));
+            String text = wrongs.size() == 1 ? wrongs.get(0).text("text") : "Some values are wrong";
+            throw new Refusal("invalid", text, wrongs.toArray(Data[]::new));
         }
         // First on the disk, then in force: so "saved" is always true.
         save(wanted);
@@ -939,7 +985,12 @@ final class ShopPanel {
 And in `onEnable`:
 
 ```java
-ShopPanel panel = new ShopPanel(getDataFolder().toPath().resolve("shop.properties"));
+ShopPanel panel;
+try {
+    panel = new ShopPanel(getDataFolder().toPath().resolve("shop.properties"));
+} catch (IOException error) {
+    throw new UncheckedIOException(error);
+}
 ApiOffer offer = PluginApis.of(this).offer("shop:panel", 0, 2)
         .openAsync("describe", call -> panel.answer(call.caller(), "describe", call.request()));
 for (String function : List.of("page", "read", "list", "apply", "order")) {
@@ -951,7 +1002,27 @@ offer.register();
 - **`restrictedAsync` runs beside the tick,** so a slow disk holds up nobody. `PluginApis.publish`, which tells the event, belongs on the main thread: `getServer().getScheduler().runTask(…)`.
 - **A number arrives as `Long` or `Double`,** whatever the shape is: a price of 5 as `Long`, one of 5.5 as `Double`. Read it as `Number`, as `fits` does.
 - **The name before `:panel` is the id of the plugin,** which the layer makes of the name in `plugin.yml`: in small letters, so `Shop-Java` becomes `shop-java`. More about offering functions in Java stands in [the documentation of the layer](https://github.com/hthoene/open-bukkit-layer/blob/main/docs/plugin-apis.md).
-- **An edit of the file by hand** counts here after a restart, and a change before that writes over it. A plugin that has a command to reload reads the file before a change, or refuses while the file is another one than it has written.
+- **An edit of the file by hand** counts here after a restart, and a change before that writes over it. A plugin that takes over such edits looks at the file **before `read` as well as before a change**: then a page shows the edit, and a change by somebody who has not seen it is a `conflict`. Looking only before a change is not enough, since a refused one would have changed something. If the file cannot be read, the change is refused with `closed` or `not-saved`, and nothing is written over it.
+- **What the example has not:** a secret, `unset`, and values that count later. A plugin that has them keeps two sets of values, that of the file and that it has started with, and makes the answer of both:
+
+```java
+/** Another one at each start, so that no version from before fits. */
+private final String run = UUID.randomUUID().toString().substring(0, 8);
+private long changes; // one more with every other secret
+
+private Data secret(Object started, Object stored) {
+    Data answer = new Data().with("set", started != null)
+            .with("version", started == null && stored == null ? "none" : run + "-" + changes);
+    return Objects.equals(started, stored) ? answer
+            : answer.with("set-stored", stored != null).with("counts", "restart");
+}
+
+/** Without a value of its own it is as many as the server has. */
+private Data passengers(Long own, long above) {
+    return own != null ? new Data().with("value", own).with("version", version(own))
+            : new Data().with("value", above).with("from", "above").with("version", "none");
+}
+```
 
 ## In Rust
 
@@ -1074,7 +1145,9 @@ let table = table
 
 Pieces, checksum, limits, the folder for what is not done yet, and deleting it after an hour, at a stop or after a crash come with it. `file.open()` reads a long one without having it in memory, `Bounds` stands around whatever unpacks one and counts bytes, entries and depth, and `file.plain_name()` makes a name of the one it had that is no path, no device and not hidden. What the plan does is on the disk when the plugin's `saving` says so, as after a button. A plugin that answers the functions of its pages by hand uses `Files`.
 
-**In a test** `Trial::new(&pages).settled(|| state.saving.finish()).run()` plays a panel, with the feature `testing` of `soulkit-api`: old versions, the same request twice, a wrong value among right ones, unknown fields, a full disk, a stop and an edit by hand. It names what does not keep to this page, and takes a plugin in any language that answers a function. `Trial::on_server("shop")` tries one on a running server, from a native plugin and on a thread of its own: values are changed there and put back. What it cannot know, such as whether a rule of the plugin looks at other pages, needs a test of its own.
+**In a test** `Trial::new(&pages).settled(|| state.saving.finish()).run()` plays a panel, with the feature `testing` of `soulkit-api`: old versions, the same request twice, a wrong value among right ones, unknown fields, a full disk, a stop and an edit by hand. It names what does not keep to this page, and takes a plugin in any language that answers a function. `Trial::on_server("shop")` tries one on a running server, from a native plugin and on a thread of its own: values are changed there and put back, and secrets are left alone. **`.secrets(true)` tries those as well, and each has a random value then:** nobody can put back what it was, except that one that was missing is taken away again. `Trial::with` and `Trial::new` try them without being asked, so on a server whose secrets are needed add `.secrets(false)`. What it cannot know, such as whether a rule of the plugin looks at other pages, needs a test of its own.
+
+**`write_down(folder, "shop")`** keeps what is said while it tries, the first messages of each form as files. So a plugin, or a panel, can prove later that it still reads them.
 
 **On a server** a small plugin plays the panel for another one, also for one in Java. It waits for answers, so it runs beside the tick, and it needs the feature `testing` as well:
 
@@ -1087,6 +1160,8 @@ run_async(|| {
         // Longer than the plugin waits before it writes.
         .settled(|| std::thread::sleep(Duration::from_millis(1500)))
         .value("category", "food")
+        // It would change them for good.
+        .secrets(false)
         .faults();
     info!("{} faults: {faults:?}", faults.len());
 })?;
@@ -1094,4 +1169,4 @@ run_async(|| {
 
 `settled` lets happen what waits for later, and `value` names one that fits where the shape does not say enough. [`examples/shop-visitor`](https://github.com/hthoene/SoulPanel/tree/main/examples/shop-visitor) of SoulPanel is a whole one, which also fills the disk and edits files.
 
-Without `soulkit-server`, `soulkit_api::panel` has the types of both sides, `Reader` for whoever asks, and the check of a description.
+Without `soulkit-server`, `soulkit_api::panel` has the types of both sides, `Reader` for whoever asks, and the check of a description. `readable` says which of the versions a plugin offers can be read and which one to look for, `patience` how long to wait for an answer.

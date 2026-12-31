@@ -2,6 +2,16 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.11.0
+
+- **The interface for pages of a panel is ready for 1.0:** [docs/panel.md](docs/panel.md) says more exactly what was open, such as how long an answer may take, what a language is called and how words of a plugin's own are told from later ones, which is a point: `shop.sold-out`. It stays version 0.2, and plugins with pages change nothing.
+- **`panel::readable`** says which of the versions a plugin offers of its pages can be read, 0.2 and every 1.x, and which one to look for. A program that reads pages should use it in place of `panel::VERSION`, or it will miss every plugin on another version. `panel::patience` says how long it waits for an answer.
+- **A new password or another secret that counts only after a restart** says so on a page; until now it looked as if it counted at once. `Stamped::set_stored`, `set-stored` in the interface, says besides whether the file has one, so a page no longer has to say "not set" of a secret that was just saved.
+- **Private and not to be changed:** a block with the mark `Private` and `needs_to_change(panel::NOBODY)` is shown as private and refused like a locked one.
+- **`Trial::on_server` leaves secrets alone.** It replaced each with a random one. `Trial::secrets(true)` asks for that, `secrets(false)` spares them also with `Trial::with`. One that was missing is taken away again, values edited by hand or left behind by a mistake are put back, and a second trial on a running plugin no longer gets the answers of the first.
+- `Trial::write_down` keeps the messages between the test kit and a plugin as files.
+- A page asked for with a long language tag, such as one with a script and a variant, is in that language and no longer in English.
+
 ## 0.10.0 (2026-12-31)
 
 - Built with the SDK of Soulshale 0.1.0-beta.42, 2.3.0 on crates.io, which is the oldest server it works with. The WASM build needs WebAssembly layer 0.1.7, which that server brings along.

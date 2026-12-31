@@ -407,17 +407,25 @@ impl<S: Section> SettingsPage<S> {
 
     fn stamp(&self, setting: &Setting) -> Stamped {
         let version = self.version(setting);
-        if let Some(Shown::Secret { is_set, .. }) = setting.entry().map(Entry::shown) {
-            return Stamped::secret(is_set, version);
+        // Written by hand: as soon as it is read.
+        let counts = || setting.entry().and_then(counts).unwrap_or(Counts::Reload);
+        let later = (!setting.is_same()).then(counts);
+        if let Some(Shown::Secret { .. }) = setting.entry().map(Entry::shown) {
+            let is_set = |entry: &Option<Entry>| {
+                let shown = entry.as_ref().map(Entry::shown);
+                matches!(shown, Some(Shown::Secret { is_set: true, .. }))
+            };
+            let mut stamped = Stamped::secret(is_set(&setting.live), version);
+            stamped.set_stored = later.as_ref().map(|_| is_set(&setting.stored));
+            stamped.counts = later;
+            return stamped;
         }
         let mut stamped = Stamped::missing();
+        stamped.counts = later;
         stamped.version = version;
         stamped.value = setting.live.as_ref().map(Self::data);
         if !setting.is_same() {
             stamped.stored = setting.stored.as_ref().map(Self::data);
-            // Written by hand: as soon as it is read.
-            let counts = setting.entry().and_then(counts);
-            stamped.counts = Some(counts.unwrap_or(Counts::Reload));
         }
         let live = setting.live.as_ref().map(|entry| &entry.value);
         if setting.is_same() && live.is_some() && live == self.default_of(&setting.key) {
@@ -488,7 +496,7 @@ impl<S: Section> SettingsPage<S> {
                 };
                 all_seen.push(seen.clone());
                 let block = self.block(path, entry);
-                if block.power() == Mark::Locked {
+                if block.is_locked() {
                     wrongs.invalid(at.text(told(&Message::new("common.panel.only-file"))));
                     continue;
                 }

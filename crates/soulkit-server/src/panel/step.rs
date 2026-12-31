@@ -5,7 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use soulkit::message::Message;
-use soulkit_api::panel::{At, Block, Change, Changed, Kind, Mark, PageInfo, Verb};
+use soulkit_api::panel::{At, Block, Change, Changed, Kind, PageInfo, Verb};
 use soulkit_api::{Fields, Reason, Refused, Unknown, Version};
 use soulshale_plugin::calls::Data;
 
@@ -398,9 +398,7 @@ impl<O: Fields + Clone> Work<'_, O> {
     fn check(&mut self, index: usize, path: &str, value: &Data) {
         let checked = match self.rules.fields.get(path) {
             None => Err("there is no such value".to_owned()),
-            Some(block) if block.power() == Mark::Locked => {
-                Err(told(&Message::new("common.panel.locked")))
-            }
+            Some(block) if block.is_locked() => Err(told(&Message::new("common.panel.locked"))),
             Some(block) => block
                 .check_own(value)
                 .map_err(|wrong| told(&wrong.message())),

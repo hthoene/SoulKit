@@ -28,7 +28,7 @@ use crate::target::by_target;
 /// So many are on their way at the same time.
 const MOST: usize = 16;
 /// So long one is kept that nobody asks for.
-const KEPT: Duration = Duration::from_hours(1);
+const KEPT: Duration = panel::FILE_KEPT;
 /// A file that is given has at most so many bytes.
 const MOST_GIVEN: u64 = 256 << 20;
 /// How long an answer waits for the plugin, before it says that the plugin is still at it. In the

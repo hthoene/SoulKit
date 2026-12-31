@@ -302,7 +302,7 @@ mod tests {
     use std::fs;
     use std::sync::atomic::{AtomicU32, Ordering};
 
-    use soulkit::config::Whole;
+    use soulkit::config::{Text, Whole};
     use soulkit_api::panel::testing::Trial;
     use soulkit_api::panel::{
         Apply, Asked, Asks, Change, Counts, Mark, Noun, Origin, Outcome, Person, Reader,
@@ -320,6 +320,8 @@ mod tests {
             animals: i64 = 10 => Whole(-1, 100); none(-1) mark(careful),
             /// Memory for them.
             memory: u32 = 64 => Whole(1, 1024); restart unit "MB" mark(careful),
+            /// Opens the door of the group.
+            code: String = "sesame".to_owned() => Text; secret restart,
             rest: Rest,
         }
     }
@@ -441,7 +443,8 @@ mod tests {
         let seen = |path: &str| keepers.values[path].version.clone();
         let change = Change::on("groups", Some("keepers"))
             .unset("animals", seen("animals"))
-            .set("memory", 128, seen("memory"));
+            .set("memory", 128, seen("memory"))
+            .set("code", "open-sesame", seen("code"));
         let Ok(Outcome::Done {
             done, saved: true, ..
         }) = apply(vec![change])
@@ -459,6 +462,15 @@ mod tests {
             (Some(Data::Int(64)), Some(Data::Int(128)))
         );
         assert_eq!(memory.counts, Some(Counts::Restart));
+        // A secret says the same without telling what the file has.
+        let before = &keepers.values["code"];
+        assert_eq!((&before.counts, before.set_stored), (&None, None));
+        let code = &done[0].values["code"];
+        assert_eq!(
+            (&code.value, &code.stored, code.set, code.set_stored),
+            (&None, &None, Some(true), Some(true))
+        );
+        assert_eq!(code.counts, Some(Counts::Restart));
         assert_eq!(settings.stored().groups.get("keepers").unwrap().memory, 128);
         let text = fs::read_to_string(&path).unwrap();
         assert!(

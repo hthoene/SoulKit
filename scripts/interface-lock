@@ -12,7 +12,13 @@ import sys
 FOLDER = "crates/soulkit-api/recorded/panel"
 LOCK = f"{FOLDER}/interface.lock"
 # What a plugin or a panel is sent. A new line here has to be one the other side can do without.
-SENT = re.compile(r"(request|answer|done|refused|checked|event|hint|block|shape|column|sequence|address|noun|choice|part)\b")
+SENT = re.compile(r"(request|answer|outcome|done|refused|checked|event|hint|block|shape|column|sequence|address|noun|choice|part)\b")
+# What was so all along, and the list did not say it before 0.11.0 of SoulKit.
+FORGOTTEN = {
+    "outcome refused text: a text, always",
+    "outcome ask text: a text, always",
+    "outcome done saved: `true` or `false`, always",
+}
 
 
 def git(*command):
@@ -37,8 +43,9 @@ def wrong(old, new):
     before, now = version(old), version(new)
     if now < before:
         return [f"version {before} became {now}"]
-    # A draft may change with its number; from 1.0 on a break would be a second interface.
-    if before[0] == 0 and now != before:
+    # A draft may become another draft with its number. 1.0 is the last draft with additions, since
+    # whoever reads it reads the draft as well; from then on a break would be a second interface.
+    if before[0] == now[0] == 0 and now != before:
         return []
     there, known = set(new), {field(line) for line in old}
     found = [f"gone or changed: {line}" for line in old if line not in there and not line.startswith("version ")]
@@ -53,10 +60,11 @@ def wrong(old, new):
         return within or f"function {head[1] if len(head) > 1 else ''}" in names
 
     for line in fresh:
-        if is_inside_new(line):
+        if is_inside_new(line) or line in FORGOTTEN:
             continue
         has_ability = re.search(r" \[[a-z0-9-]+-\d+\]$", line)
-        if line.startswith(("request ", "outcome ")) and " = " not in line and not has_ability:
+        is_kind = line.startswith("outcome ") and ": " not in line
+        if (line.startswith("request ") or is_kind) and " = " not in line and not has_ability:
             found.append(f"new, and no ability is named for it: {line}")
         if SENT.match(line) and re.search(r", always\b", line):
             found.append(f"new, and yet always needed: {line}")
@@ -95,6 +103,8 @@ def test():
         (old + "\nfunction file: open\nrequest file id: a text, always", 0),
         (old + "\noutcome planned", 1),
         (old + "\noutcome planned [plan-1]", 0),
+        (old + "\noutcome done when: a text, optional", 0),
+        (old + "\noutcome done when: a text, always", 1),
         (old + "\nanswer list next: a text, always", 1),
         (old.replace("\nmark = power", ""), 1),
         (old.replace("page: a text", "page: a number"), 1),
@@ -106,6 +116,8 @@ def test():
     draft = old.replace("1.0", "0.1")
     if wrong(draft, "version 0.2\n") or not wrong(draft, "version 0.1\n"):
         failed.append("a draft may change with its number, and only then")
+    if wrong(draft, old) or not wrong(draft, old.replace("\nmark = power", "")):
+        failed.append("1.0 is the last draft with additions")
     return failed
 
 

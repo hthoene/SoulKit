@@ -1516,7 +1516,7 @@ A plugin can show and change its settings and contents in a panel, or let a prog
 - **Unknown never means more:** a mark counts as `power`, a condition as not fulfilled, a kind of answer as "nobody knows", somebody as a guest.
 - **A new field of a request has an ability,** listed in `ABILITIES`. `Reader` does not send it to an owner that has not named it. `jump-1` is the first one, and shows the way.
 - **A part of a value nobody knows goes back as it came.** `Shape::check_kept` compares old and new value. Where a loss could also be a wish, such as one record of a list gone and a new one there without that part, it refuses: rather two saves than a silent loss.
-- **`scripts/interface-lock`** compares the list with that of `main` and of the last release: only new lines, a new field of a request only with an ability, nothing new that is always needed. While the version is 0.x a change may raise the number behind the point instead.
+- **`scripts/interface-lock`** compares the list with that of `main` and of the last release: only new lines, a new field of a request only with an ability, nothing new that is always needed. A draft may become another draft with the number behind the point, but 1.0 has to be the last draft with additions, since whoever reads 1.0 reads that one as well.
 - **The Rust types grow, too:** `#[non_exhaustive]`, builders, methods with defaults.
 
 **A kit that finds nothing proves nothing.** So it is tried against an owner written by hand with 18 mistakes on purpose, each of which it has to find, and against the plugin in Java of panel.md.

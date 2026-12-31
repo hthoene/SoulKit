@@ -707,18 +707,25 @@ fn button(block: &Block, id: &str) -> Option<Block> {
 impl Made {
     fn stamp(&self, path: &str, block: &Block, own: Option<&Data>, beside: &Beside) -> Stamped {
         let own = own.or_else(|| beside.derived.get(path));
-        let mut stamped = self.rules.shared.stamp(block, own);
+        let above = beside.above.get(path);
+        let later = || counts(block).unwrap_or(Counts::Reload);
         if block.is_secret() {
+            let mut stamped = self.rules.shared.stamp(block, own);
+            if let Some(live) = beside.live.get(path) {
+                let live = live.as_ref().or(above);
+                stamped.set = self.rules.shared.stamp(block, live).set;
+                stamped.counts = Some(later());
+            }
             return stamped;
         }
-        let above = beside.above.get(path);
+        let mut stamped = self.rules.shared.stamp(block, own);
         if let (None, Some(above)) = (own, above) {
             stamped = Stamped::above(above.clone());
         }
         if let Some(live) = beside.live.get(path) {
             stamped.stored = stamped.value.take();
             stamped.value = live.as_ref().or(above).cloned();
-            stamped.counts = Some(counts(block).unwrap_or(Counts::Reload));
+            stamped.counts = Some(later());
         }
         stamped
     }

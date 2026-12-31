@@ -13,20 +13,21 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use soulkit::testing::Rng;
-use soulshale_plugin::calls::{Data, PluginApi};
+use soulshale_plugin::calls::{Data, PluginApi, apis};
 use soulshale_plugin::scheduler::run_async;
 use soulshale_plugin::{Error, Result as SdkResult};
 
 use super::answer::refusal;
 use super::{
-    Apply, Asked, Asks, Block, Change, Changed, Checked, Description, FUNCTIONS, Limits, Mark,
-    NAME, Order, Origin, Outcome, Owner, PageInfo, PageText, Person, Progress, Read, Reader,
-    Stamped, VERSION, Values, Verb, verify, verify_page,
+    Apply, Asked, Asks, Block, Change, Changed, Checked, Description, FUNCTIONS, Limits, NAME,
+    Order, Origin, Outcome, Owner, PageInfo, PageText, Person, Progress, Read, Reader, Stamped,
+    VERSION, Values, Verb, readable, verify, verify_page,
 };
 use crate::refused::{Fault, Reason, Refused};
 use crate::value::{Shown, Value};
@@ -37,10 +38,12 @@ mod files;
 mod objects;
 mod one;
 mod samples;
+mod written;
 
 use objects::Objects;
 use one::One;
 pub use samples::{other, wrong};
+use written::Written;
 
 /// So often a plugin on a server is asked whether it has written by now.
 const LOOKS: Duration = Duration::from_millis(50);
@@ -70,6 +73,7 @@ pub struct Trial<'a> {
     faults: RefCell<Vec<String>>,
     ids: Cell<u32>,
     tried: Cell<Tried>,
+    written: Option<Written>,
 }
 
 impl std::fmt::Debug for Trial<'_> {
@@ -143,6 +147,7 @@ impl<'a> Trial<'a> {
             faults: RefCell::default(),
             ids: Cell::new(0),
             tried: Cell::default(),
+            written: None,
         }
     }
 
@@ -150,7 +155,11 @@ impl<'a> Trial<'a> {
     /// for the disk, so run it on a thread of its own, in a native plugin: a call in the sandbox has not
     /// that much time.
     pub fn on_server(plugin: &str) -> Trial<'static> {
-        let api = Arc::new(PluginApi::named(format!("{plugin}:{NAME}"), VERSION));
+        let name = format!("{plugin}:{NAME}");
+        let all = apis().unwrap_or_default().into_iter();
+        let offered = all.filter(|api| api.name == name).map(|api| api.version);
+        let version = readable(offered).map_or(VERSION, |found| found.look_for);
+        let api = Arc::new(PluginApi::named(name, version));
         let has = FUNCTIONS.iter().map(|(name, _)| *name);
         let has = has.filter(|name| api.has(name)).collect();
         Trial::with(has, move |function, request| {
@@ -216,6 +225,15 @@ impl<'a> Trial<'a> {
         self
     }
 
+    /// Writes messages down while it tries, as files `<number>-<owner>.<function>.request.json` and
+    /// `….answer.json` in this folder: the first ones of each form, not every single one. Pieces of
+    /// files are left out, since text has no form for bytes, and so is what the owner did not
+    /// understand. If there are messages of this owner already, they stay and nothing is written.
+    pub fn write_down(mut self, folder: impl Into<PathBuf>, owner: &str) -> Self {
+        self.written = Some(Written::new(folder.into(), owner));
+        self
+    }
+
     /// Tries everything.
     ///
     /// # Panics
@@ -239,6 +257,9 @@ impl<'a> Trial<'a> {
             self.fault(why);
         }
         (self.settle)(());
+        if let Some(Err(why)) = self.written.as_ref().map(Written::save) {
+            self.fault(format!("the messages cannot be written down: {why}"));
+        }
         self.faults.take()
     }
 
@@ -270,8 +291,15 @@ impl<'a> Trial<'a> {
 
     /// Asks, and looks whether the answer gives a secret away.
     fn send(&self, function: &str, request: Data) -> SdkResult<Data> {
+        let kept = self
+            .written
+            .as_ref()
+            .map(|written| (written, request.clone()));
         let answer = (self.ask)(function, request);
         if let Ok(answer) = &answer {
+            if let Some((written, request)) = kept {
+                written.hear(function, request, answer);
+            }
             for secret in self.secrets.borrow().iter() {
                 if holds_text(answer, secret) {
                     self.fault(format!("the answer of {function} holds a secret"));
@@ -504,9 +532,7 @@ impl<'a> Trial<'a> {
     }
 
     fn locked(&self, place: &Place, fields: &BTreeMap<String, Block>, values: &Values) {
-        let mut locked = fields
-            .iter()
-            .filter(|(_, block)| block.power() == Mark::Locked);
+        let mut locked = fields.iter().filter(|(_, block)| block.is_locked());
         let Some((path, block)) = locked.next() else {
             return;
         };

@@ -266,6 +266,8 @@ fn an_unknown_word_never_allows_more() {
     assert_eq!(field.clone().with("mark", 7).power(), Mark::Power);
     assert!(normal.can_be_changed(nobody));
     assert!(!field.clone().mark(Mark::Locked).can_be_changed(|_| true));
+    let private = field.clone().mark(Mark::Private).needs_to_change(NOBODY);
+    assert!(private.is_locked() && !private.can_be_changed(|_| true));
     let read_only = normal.clone().needs_to_change("two-people");
     assert!(read_only.can_be_seen(nobody) && !read_only.can_be_changed(nobody));
     let hidden = normal.clone().needs_to_see("in-the-game");

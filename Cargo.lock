@@ -978,17 +978,17 @@ dependencies = [
 [[package]]
 name = "soulshale-abi"
 version = "0.1.0-beta.44"
-source = "git+https://github.com/hthoene/soulshale?rev=cca9fba37164141bc602d18d7a789dcf50269aec#cca9fba37164141bc602d18d7a789dcf50269aec"
+source = "git+https://github.com/hthoene/soulshale?rev=9cbb6425fbd8360fde99c094d0be313952fb56e4#9cbb6425fbd8360fde99c094d0be313952fb56e4"
 
 [[package]]
 name = "soulshale-keys"
 version = "1.0.0"
-source = "git+https://github.com/hthoene/soulshale?rev=cca9fba37164141bc602d18d7a789dcf50269aec#cca9fba37164141bc602d18d7a789dcf50269aec"
+source = "git+https://github.com/hthoene/soulshale?rev=9cbb6425fbd8360fde99c094d0be313952fb56e4#9cbb6425fbd8360fde99c094d0be313952fb56e4"
 
 [[package]]
 name = "soulshale-plugin"
 version = "2.4.0"
-source = "git+https://github.com/hthoene/soulshale?rev=cca9fba37164141bc602d18d7a789dcf50269aec#cca9fba37164141bc602d18d7a789dcf50269aec"
+source = "git+https://github.com/hthoene/soulshale?rev=9cbb6425fbd8360fde99c094d0be313952fb56e4#9cbb6425fbd8360fde99c094d0be313952fb56e4"
 dependencies = [
  "soulshale-abi",
  "soulshale-keys",
@@ -996,8 +996,8 @@ dependencies = [
 
 [[package]]
 name = "soulshale-wasm-gen"
-version = "0.1.8"
-source = "git+https://github.com/hthoene/soulshale-wasm?rev=ffd1fbf4863ac277946972c1ef56f0ab788d7906#ffd1fbf4863ac277946972c1ef56f0ab788d7906"
+version = "0.1.9"
+source = "git+https://github.com/hthoene/soulshale-wasm?rev=b12df5bea0ab0327a8b7ea7cde68efa98bc92102#b12df5bea0ab0327a8b7ea7cde68efa98bc92102"
 dependencies = [
  "soulshale-abi",
  "wit-parser 0.263.0",
@@ -1005,8 +1005,8 @@ dependencies = [
 
 [[package]]
 name = "soulshale-wasm-guest"
-version = "0.1.8"
-source = "git+https://github.com/hthoene/soulshale-wasm?rev=ffd1fbf4863ac277946972c1ef56f0ab788d7906#ffd1fbf4863ac277946972c1ef56f0ab788d7906"
+version = "0.1.9"
+source = "git+https://github.com/hthoene/soulshale-wasm?rev=b12df5bea0ab0327a8b7ea7cde68efa98bc92102#b12df5bea0ab0327a8b7ea7cde68efa98bc92102"
 dependencies = [
  "soulshale-abi",
  "soulshale-wasm-gen",

@@ -51,6 +51,7 @@ fn attempt<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut PreSpawnEvent<'
     });
 }
 
+/// What the plugin spawns itself comes here only if the server does it later: [`Handlers`].
 fn appear<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut EntitySpawnEvent<'_>) {
     let id = event.entity();
     let being = Being::new(&protects.kept().catalog(), event.kind(), id.to_u128());

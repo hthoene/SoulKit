@@ -37,8 +37,9 @@ where
     F: Follows,
     T: Copy + Debug + From<Topic>,
 {
+    // Whoever the plugin itself puts on something may be there.
     let on = load.on::<VehicleEnter>();
-    let on = on.priority(Priority::LOW).ignore_cancelled();
+    let on = on.priority(Priority::LOW).ignore_cancelled().skip_own();
     let subscription = on.handle(move |plugin, ctx, event| {
         let (follows, player) = (follows(plugin), event.passenger().to_u128());
         let Some(online) = follows.kept().players.get(player) else {

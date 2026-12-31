@@ -708,26 +708,29 @@ impl Made {
     fn stamp(&self, path: &str, block: &Block, own: Option<&Data>, beside: &Beside) -> Stamped {
         let own = own.or_else(|| beside.derived.get(path));
         let above = beside.above.get(path);
-        let later = || counts(block).unwrap_or(Counts::Reload);
+        let mut stamped = self.rules.shared.stamp(block, own);
         if block.is_secret() {
-            let mut stamped = self.rules.shared.stamp(block, own);
-            if let Some(live) = beside.live.get(path) {
-                let live = live.as_ref().or(above);
-                stamped.set = self.rules.shared.stamp(block, live).set;
-                stamped.counts = Some(later());
-            }
+            self.settle(&mut stamped, path, block, beside);
             return stamped;
         }
-        let mut stamped = self.rules.shared.stamp(block, own);
         if let (None, Some(above)) = (own, above) {
             stamped = Stamped::above(above.clone());
         }
         if let Some(live) = beside.live.get(path) {
             stamped.stored = stamped.value.take();
             stamped.value = live.as_ref().or(above).cloned();
-            stamped.counts = Some(later());
+            stamped.counts = Some(counts(block).unwrap_or(Counts::Reload));
         }
         stamped
+    }
+
+    /// Says of a secret whether there is one in force, and when that of the file counts.
+    fn settle(&self, stamped: &mut Stamped, path: &str, block: &Block, beside: &Beside) {
+        if let Some(live) = beside.live.get(path) {
+            let live = live.as_ref().or_else(|| beside.above.get(path));
+            stamped.set = self.rules.shared.stamp(block, live).set;
+            stamped.counts = Some(counts(block).unwrap_or(Counts::Reload));
+        }
     }
 
     /// These values of an object, or all of them.
@@ -932,7 +935,12 @@ impl<T: Objects> Page for TablePage<T> {
             if let (Some(name), Some(_)) = (&one.object, gone.peek()) {
                 let beside = objects.beside(name);
                 for (path, now) in gone {
-                    if let Some(block) = rules.fields.get(path).filter(|block| !block.is_secret()) {
+                    let Some(block) = rules.fields.get(path) else {
+                        continue;
+                    };
+                    if block.is_secret() {
+                        made.settle(now, path, block, &beside);
+                    } else {
                         let own = now.value.take();
                         *now = made.stamp(path, block, own.as_ref(), &beside);
                     }

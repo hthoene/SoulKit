@@ -965,7 +965,12 @@ final class ShopPanel {
 And in `onEnable`:
 
 ```java
-ShopPanel panel = new ShopPanel(getDataFolder().toPath().resolve("shop.properties"));
+ShopPanel panel;
+try {
+    panel = new ShopPanel(getDataFolder().toPath().resolve("shop.properties"));
+} catch (IOException error) {
+    throw new UncheckedIOException(error);
+}
 ApiOffer offer = PluginApis.of(this).offer("shop:panel", 0, 2)
         .openAsync("describe", call -> panel.answer(call.caller(), "describe", call.request()));
 for (String function : List.of("page", "read", "list", "apply", "order")) {

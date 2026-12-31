@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## 0.10.0
+## 0.10.0 (2026-12-31)
 
 - Built with the SDK of Soulshale 0.1.0-beta.42, 2.3.0 on crates.io, which is the oldest server it works with. The WASM build needs WebAssembly layer 0.1.7, which that server brings along.
 - **Large explosions take less time** in plugins with `soulkit-protect-server`: it reads the blocks of one in a single call.

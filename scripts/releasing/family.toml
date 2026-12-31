@@ -106,6 +106,7 @@ tests = [
     { run = "trial_people.py" },
     { run = "trial_order.py", beside = ["SoulGuard"], env = { SOULGUARD = "{family}/soulguard.soul" } },
     { run = "trial_shops.py" },
+    { run = "trial_versions.py" },
     { run = "safety.py", minutes = 120, env = { CADDY = "{tool:caddy}", PLAYWRIGHT = "{tool:playwright}" } },
 ]
 

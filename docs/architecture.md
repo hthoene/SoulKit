@@ -681,18 +681,18 @@ Whoever pays gets what they have paid for, or keeps what they had, also when the
 | not made | no | nothing |
 | nobody can say | either | nothing is repeated. The console names the payment and the plugin, and it is asked again at the next start; after 30 days the payment goes to `payments-open.log` |
 
-An entry that is decided stays until the plugin has saved the money too, so a crash in between is put right as well. The plugin may start after ours: what it does not say in `enable` is asked once more with the first tick.
+An entry that is decided stays until the plugin has saved the money too, so a crash in between is put right as well. `event::EconomyPaymentsSaved` (`soulshale.events` 1.106) tells when it has, and the entry goes with it. It only counts with the number and the id of the plugin of the entry, and it may come before the entry is decided or even before the payment has returned: then the entry goes as soon as it is decided. What was told is not in the file, since after a start the plugin is asked anyway. A plugin that does not tell is asked when the entry is decided and every 5 minutes from then on. The plugin may start after ours: what it does not say in `enable` is asked once more with the first tick.
 
 **Without numbers**, as with Vault, nobody knows after a crash whether the plugin with the money has saved. The ledger has, for each open payment, what the accounts held before it. The payments of an account follow one another, so its balance fits after exactly one of them: all before it have taken place, none after it. What has moved without need goes back, and nobody is charged a second time. If the balance fits nowhere, or in several places with different results, nothing moves; the payment is named on the console and kept in `payments-open.log` for an admin.
 
 - **Where it cannot tell:** another plugin changes the same balance between the payment and the crash. Usually that fits nowhere and goes to the admin; if the sums happen to match, the result can be wrong. Payments with a number rule that out.
 - **Items** count only without anything of their own, such as a name. They are taken from the inventory and the other hand, never from the armour. Who is dead or gone gets them back when they are there again.
-- **Threads:** items at the player's place, money and the file off the tick. For what is in a player's data `Paid::done` asks the server to save soon (`Player::save_soon`), and `PlayersSaved` ends the payment. The plugin looks every 15 seconds only while the economy has not saved a payment, or if the server cannot tell.
+- **Threads:** items at the player's place, money and the file off the tick. For what is in a player's data `Paid::done` asks the server to save soon (`Player::save_soon`), and `PlayersSaved` ends the payment. The plugin looks every 15 seconds only for players the server cannot tell about. `EconomyPaymentsSaved` costs the tick one look at our own numbers, under a lock that is never held while something is written; the file follows in the background.
 
 **What a plugin does:**
 
 - **For something in the player's data** (SoulWorlds: a journey, an entrance fee): `Till::open` and `Till::load` in `load`, `Till::enable` in `enable`, then `charge` and `Paid::done` or `back`. Numbers, saving and the start need no line of the plugin. If the server is killed on the way, the money is back after the start, unless the arrival was noted.
-- **For something in a file of its own** (SoulPlots: a plot): off the tick, `Till::pay` gives a number. The plugin writes it into the same file as the goods, in the same write. Once that is on the disk, `Till::done`; if nothing comes of it, `Till::back`. After a start it asks `Till::pending`, in a task two ticks after `enable`: `done` for each number that is in its file, `back` for the others. The number may leave the file once `done` has answered.
+- **For something in a file of its own** (SoulPlots: a plot): off the tick, `Till::pay` gives a number. `Till::load` in `load` lets the payments end as soon as they are saved. The plugin writes the number into the same file as the goods, in the same write. Once that is on the disk, `Till::done`; if nothing comes of it, `Till::back`. After a start it asks `Till::pending`, in a task two ticks after `enable`: `done` for each number that is in its file, `back` for the others. The number may leave the file once `done` has answered.
 - **Money a player gets for something they give** (a plot that is sold): `Till::begin` before, then the goods, then `done`, which pays.
 - Nobody calls `Economy` for a payment beside the `Till`: it would have no number.
 
@@ -750,8 +750,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = "0.9"
-soulkit-server = "0.9"
+soulkit = "0.10"
+soulkit-server = "0.10"
 ```
 
 - All crates have one version and one tag. Our own plugins name a commit (`rev`), since they share files with this repository (9.1) and follow Soulshale's `dev` between releases.
@@ -766,7 +766,7 @@ soulkit-server = "0.9"
 
 - **The SDK decides the oldest server a plugin runs on.** SoulKit therefore stays on the oldest release it can use and moves on only when a plugin needs something newer. README and changelog say which server each version needs.
 - **A plugin needs a newer SDK:** the library gets a new version with it, a change of two lines and a run of the checks. Other plugins stay where they are.
-- **On crates.io the SDK is a range:** 2.2.0 or a later 2.x, and the guest 0.1.6 or a later 0.1.x. With an exact version two libraries that ask for different ones could not be in one plugin. SDK and guest each name one ABI exactly, so Cargo only finds pairs that fit. A new project gets the newest SDK, and with it the need for a newer server; the plugin's `Cargo.lock` keeps what it has.
+- **On crates.io the SDK is a range:** 2.2.0 or a later 2.x, and the guest 0.1.7 or a later 0.1.x, whose ABI only the SDK 2.3.0 and later ones have. With an exact version two libraries that ask for different ones could not be in one plugin. SDK and guest each name one ABI exactly, so Cargo only finds pairs that fit. A new project gets the newest SDK, and with it the need for a newer server; the plugin's `Cargo.lock` keeps what it has.
 - `soulkit` does not depend on the SDK. Crates without a server are not affected by such a change.
 
 ### 8.3 What counts as breaking

@@ -16,7 +16,7 @@ Put **one** of the two files on the server and restart it:
 You need [Rust](https://rustup.rs), [git](https://git-scm.com) and the build tool:
 
 ```sh
-cargo install --locked --git https://github.com/hthoene/soulshale-wasm --tag v0.1.6 soulshale-wasm-pack
+cargo install --locked --git https://github.com/hthoene/soulshale-wasm --tag v0.1.7 soulshale-wasm-pack
 ```
 
 ```sh

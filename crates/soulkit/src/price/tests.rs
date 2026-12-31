@@ -513,6 +513,241 @@ fn what_the_economy_does_not_say_is_not_repeated() {
     assert!(folder.join(OPEN).exists());
 }
 
+/// An economy that tells what it has saved, some of it while it is asked.
+struct Telling<'a> {
+    bank: &'a Economy,
+    ledger: &'a Ledger,
+    /// Saves, and tells, right after the next answer.
+    is_quick: Cell<bool>,
+    asked: Cell<u32>,
+    /// So many payments it has told: each only once, and none from before a start.
+    told: Cell<usize>,
+}
+
+impl<'a> Telling<'a> {
+    fn new(bank: &'a Economy, ledger: &'a Ledger) -> Self {
+        Self {
+            bank,
+            ledger,
+            is_quick: Cell::new(false),
+            asked: Cell::new(0),
+            told: Cell::new(bank.states().pop().unwrap().1.len()),
+        }
+    }
+
+    fn save(&self) -> bool {
+        self.bank.save();
+        let made = self.bank.states().pop().unwrap().1;
+        let told = self.told.replace(made.len());
+        self.ledger.saved("bank", made[told..].iter().copied())
+    }
+}
+
+impl Bank for Telling<'_> {
+    fn balance(&self, player: u128) -> Option<f64> {
+        self.bank.balance(player)
+    }
+
+    fn pay(&self, from: Option<u128>, to: Option<u128>, amount: f64) -> Result<(), Unpaid> {
+        self.bank.pay(from, to, amount)
+    }
+
+    fn economy(&self, from: Option<u128>, to: Option<u128>) -> Option<String> {
+        self.bank.economy(from, to)
+    }
+
+    fn pay_once(
+        &self,
+        economy: &str,
+        id: u128,
+        accounts: (Option<u128>, Option<u128>),
+        amount: f64,
+    ) -> Once {
+        let paid = self.bank.pay_once(economy, id, accounts, amount);
+        if self.is_quick.take() {
+            self.save();
+        }
+        paid
+    }
+
+    fn state(&self, economy: &str, id: u128) -> PaymentState {
+        self.asked.set(self.asked.get() + 1);
+        let state = self.bank.state(economy, id);
+        if self.is_quick.take() {
+            self.save();
+        }
+        state
+    }
+}
+
+#[test]
+fn a_payment_goes_as_soon_as_the_economy_tells_that_it_is_saved() {
+    let folder = folder("price-told");
+    let economy = Economy::with(([100.0; 2], Vec::new()), u32::MAX, Some(Once::Paid));
+    let ledger = opened(&folder);
+    let bank = Telling::new(&economy, &ledger);
+    let pay = || {
+        let fee = Payment::new(10.0, "a fee").from(ANNA);
+        ledger.pay(&bank, NOW, fee).unwrap()
+    };
+
+    // Told after it is over: nobody is asked again.
+    let number = pay();
+    ledger.done(&bank, number).unwrap();
+    assert_eq!(bank.asked.take(), 1);
+    ledger.strike().unwrap();
+    assert!(!ledger.is_empty() && bank.save());
+    ledger.strike().unwrap();
+    assert!(ledger.is_empty() && !bank.save() && bank.asked.get() == 0);
+
+    // Told while it is still open: it stays until it is decided.
+    let number = pay();
+    assert!(bank.save());
+    ledger.strike().unwrap();
+    assert!(!ledger.is_empty());
+    ledger.done(&bank, number).unwrap();
+    assert!(ledger.is_empty() && bank.asked.get() == 0);
+
+    // Told before the payment has returned, and just after the economy has said "not yet".
+    bank.is_quick.set(true);
+    let number = pay();
+    ledger.done(&bank, number).unwrap();
+    assert!(ledger.is_empty() && bank.asked.get() == 0);
+    let number = pay();
+    bank.is_quick.set(true);
+    ledger.done(&bank, number).unwrap();
+    assert!(ledger.is_empty() && bank.asked.take() == 1);
+
+    // Paid and given back: both have to be saved.
+    let number = pay();
+    assert!(bank.save());
+    ledger.back(&bank, number).unwrap();
+    ledger.strike().unwrap();
+    assert!(!ledger.is_empty() && bank.save());
+    ledger.strike().unwrap();
+    assert!(ledger.is_empty());
+    assert_eq!(economy.now()[0], 60.0);
+
+    // Never told: then asking helps.
+    bank.asked.set(0);
+    let number = pay();
+    ledger.done(&bank, number).unwrap();
+    assert!(ledger.look(&bank) && !ledger.is_empty());
+    economy.save();
+    assert!(!ledger.look(&bank) && ledger.is_empty());
+    assert_eq!(bank.asked.get(), 3);
+}
+
+#[test]
+fn what_is_told_about_other_payments_changes_nothing() {
+    let folder = folder("price-told-others");
+    let bank = Economy::with(([100.0; 2], Vec::new()), u32::MAX, Some(Once::Paid));
+    let ledger = opened(&folder);
+    let fee = Payment::new(10.0, "a fee").from(ANNA);
+    let number = ledger.pay(&bank, NOW, fee).unwrap();
+    ledger.done(&bank, number).unwrap();
+    let id = bank.states().pop().unwrap().1[0];
+    // A number of another plugin, and ours at another economy.
+    assert!(!ledger.saved("bank", [id + 1]) && !ledger.saved("purses", [id]));
+    ledger.strike().unwrap();
+    assert!(!ledger.is_empty() && ledger.look(&bank));
+    assert!(ledger.saved("bank", [id + 1, id]));
+}
+
+#[test]
+fn an_economy_that_tells_loses_nothing_in_a_crash() {
+    let folder = folder("price-told-crash");
+    // Side by side, as most of the time goes to the disk.
+    std::thread::scope(|scope| {
+        for part in 0..4 {
+            let path = folder.join(part.to_string());
+            scope.spawn(move || told_with_crashes(&path, part * 75..(part + 1) * 75));
+        }
+    });
+}
+
+/// Payments of one player over several crashes, for each seed.
+fn told_with_crashes(path: &Path, seeds: std::ops::Range<u64>) {
+    for seed in seeds {
+        let mut rng = Rng::new(seed);
+        copy(&path.join("none"), path);
+        // Enough for all of it: who has spent what a crash gave back is not charged again.
+        let mut books = ([1000.0, 100.0], Vec::new());
+        // What has been bought and is on the disk.
+        let bought = Mutex::new(Vec::new());
+        for _ in 0..3 {
+            let bank = Economy::with(books, rng.below(40), Some(Once::Paid));
+            live(|| {
+                let ledger = opened(path);
+                let telling = Telling::new(&bank, &ledger);
+                assert_eq!(ledger.resolve(&telling).unwrap(), Resolved::default());
+                for (number, _) in ledger.pending() {
+                    let is_bought = bought.lock().unwrap().contains(&number);
+                    let settle = if is_bought {
+                        Ledger::done
+                    } else {
+                        Ledger::back
+                    };
+                    settle(&ledger, &telling, number).unwrap();
+                }
+                let mut open = Vec::new();
+                loop {
+                    telling.is_quick.set(rng.below(4) == 0);
+                    let one = rng.pick(&open).copied();
+                    match (rng.below(6), one) {
+                        (0, Some(number)) => {
+                            open.retain(|open| *open != number);
+                            ledger.back(&telling, number).unwrap();
+                        }
+                        (1, Some(number)) => {
+                            open.retain(|open| *open != number);
+                            bought.lock().unwrap().push(number);
+                            bank.step();
+                            ledger.done(&telling, number).unwrap();
+                        }
+                        (2, _) => {
+                            telling.save();
+                            bank.step();
+                            ledger.strike().unwrap();
+                            // Nothing it has told is asked again.
+                            telling.asked.set(0);
+                            assert!(!ledger.look(&telling) && telling.asked.get() == 0);
+                        }
+                        // Not every economy tells each time.
+                        (3, _) => bank.save(),
+                        _ => {
+                            let to = (rng.below(2) == 0).then_some(BEN);
+                            let payment = Payment::new(10.0, "a ride").from(ANNA);
+                            let payment = Payment { to, ..payment };
+                            open.push(ledger.pay(&telling, NOW, payment).unwrap());
+                        }
+                    }
+                }
+            });
+            let states = bank.states();
+            let from = bank.safe.get();
+            let left = u32::try_from(states.len() - from).unwrap();
+            books = states[from + rng.below(left) as usize].clone();
+        }
+        let bank = Economy::with(books, u32::MAX, Some(Once::Paid));
+        let ledger = opened(path);
+        assert_eq!(ledger.resolve(&bank).unwrap(), Resolved::default());
+        let bought = bought.into_inner().unwrap();
+        for (number, _) in ledger.pending() {
+            let settle = if bought.contains(&number) {
+                Ledger::done
+            } else {
+                Ledger::back
+            };
+            settle(&ledger, &bank, number).unwrap();
+        }
+        let price: f64 = bought.iter().map(|_| 10.0).sum();
+        assert_eq!(bank.now()[0], 1000.0 - price, "seed {seed}");
+        bank.save();
+        assert!(!ledger.look(&bank) && ledger.is_empty(), "seed {seed}");
+    }
+}
+
 #[test]
 fn what_cannot_be_put_right_after_a_crash_is_not_forgotten() {
     let folder = folder("price-retry");
@@ -529,6 +764,7 @@ fn what_cannot_be_put_right_after_a_crash_is_not_forgotten() {
     );
     let ledger = opened(&folder);
     assert_eq!(ledger.resolve(&busy).unwrap(), Resolved::default());
+    ledger.strike().unwrap();
     assert!(!ledger.look(&busy) && !ledger.is_empty());
     // At the next one it does.
     let bank = Economy::with(([100.0; 2], Vec::new()), u32::MAX, Some(Once::Paid));
@@ -556,4 +792,25 @@ fn a_payment_undone_by_a_crash_is_made_again_after_a_second_one() {
     let ledger = opened(&folder);
     ledger.done(&bank, number).unwrap();
     assert_eq!(bank.now()[0], 90.0);
+}
+
+#[test]
+fn what_was_saved_before_a_crash_is_not_waited_for() {
+    // From one player to another the same number stands with both sides.
+    for (name, to) in [("alone", None), ("both", Some(BEN))] {
+        let folder = folder(&format!("price-told-before-{name}"));
+        let bank = Economy::with(([100.0; 2], Vec::new()), u32::MAX, Some(Once::Paid));
+        let fee = Payment::new(10.0, "a fee").from(ANNA);
+        let fee = Payment { to, ..fee };
+        let number = opened(&folder).pay(&bank, NOW, fee).unwrap();
+        bank.save();
+        // After the start it goes back, and the economy only tells about that.
+        let ledger = opened(&folder);
+        assert_eq!(ledger.resolve(&bank).unwrap(), Resolved::default());
+        ledger.back(&bank, number).unwrap();
+        let made = bank.states().pop().unwrap().1;
+        assert!(made.len() == 2 && ledger.saved("bank", [made[1]]));
+        ledger.strike().unwrap();
+        assert!(ledger.is_empty());
+    }
 }

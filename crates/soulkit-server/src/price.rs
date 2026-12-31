@@ -59,7 +59,7 @@ use soulkit::command::Sender;
 use soulkit::message::Message;
 use soulkit::price::{Bank, FILE, Ledger, OPEN, Once, Payment, PaymentState, Price, Unpaid, take};
 use soulshale_plugin::abi::item_stack;
-use soulshale_plugin::event::{PlayerJoin, PlayerRespawn, PlayersSaved};
+use soulshale_plugin::event::{EconomyPaymentsSaved, PlayerJoin, PlayerRespawn, PlayersSaved};
 use soulshale_plugin::nbt::{Compound, Nbt};
 use soulshale_plugin::services::{self, Economy, Outcome, Refusal};
 use soulshale_plugin::{
@@ -81,8 +81,11 @@ const VALUES: &str = "BukkitValues";
 /// The slots of an inventory without the armour: what a player pays from, and the other hand.
 const SLOTS: u32 = 36;
 const OTHER_HAND: &str = "weapon.offhand";
-/// Between two looks at whether something is on the disk that nobody tells us about.
+/// Between two looks at whether a player is on the disk, where the server does not tell.
 const LOOK_TICKS: u64 = 15 * 20;
+/// Between two questions to an economy that has not told whether a payment is on the disk. Nothing
+/// depends on the answer but how long the payment stays in the file.
+const ASK_TICKS: u64 = 5 * 60 * 20;
 
 /// Takes prices, and gives back what was paid for nothing. Clones share it.
 #[derive(Clone)]
@@ -109,6 +112,7 @@ struct State {
     /// The payments from before the start that are settled or under way to it.
     settled: BTreeSet<u64>,
     is_looking: bool,
+    is_asking: bool,
     last_number: u64,
 }
 
@@ -203,7 +207,9 @@ impl Till {
         }))
     }
 
-    /// Follows who comes, since they may get something back. Belongs into `load`.
+    /// Follows who comes, since they may get something back, and what the economy has saved. Belongs
+    /// into `load`, also in a plugin that only uses [`pay`](Self::pay) and [`begin`](Self::begin):
+    /// without it their payments stay in the file until the economy is asked.
     pub fn load<P: Send + 'static, M: Mode<P>>(&self, load: &mut Load<P, M>) -> Result<()> {
         let shared = Arc::clone(&self.0);
         load.on::<PlayerJoin>().handle(move |_, _, event| {
@@ -220,11 +226,15 @@ impl Till {
             shared.saved(event.upto());
             Ok(())
         });
-        match saved {
-            // An older server: then we look ourselves.
-            Err(e) if e.code() == ErrorCode::Unsupported => Ok(()),
-            saved => saved.map(drop),
-        }
+        if_told(saved.map(drop))?;
+        let shared = Arc::clone(&self.0);
+        let saved = load
+            .on::<EconomyPaymentsSaved>()
+            .handle(move |_, _, event| {
+                shared.payments_saved(event.economy(), event.payments());
+                Ok(())
+            });
+        if_told(saved.map(drop))
     }
 
     /// Settles what was under way when the server stopped. Belongs into `enable`, before anybody
@@ -341,7 +351,7 @@ impl Till {
     /// What a payment is for is on the disk. Whoever has not got their money yet gets it now.
     pub fn done(&self, number: u64) -> std::result::Result<(), Unpaid> {
         self.0.ledger()?.done(&Purses, number)?;
-        self.0.look_soon();
+        self.0.ask_soon();
         Ok(())
     }
 
@@ -349,7 +359,7 @@ impl Till {
     /// [pending](Self::pending) after the next start.
     pub fn back(&self, number: u64) -> std::result::Result<(), Unpaid> {
         self.0.ledger()?.back(&Purses, number)?;
-        self.0.look_soon();
+        self.0.ask_soon();
         Ok(())
     }
 
@@ -500,7 +510,7 @@ impl Shared {
                 "payment {number} does not go back, which is tried again at the next start: {why:?}"
             );
         }
-        self.look_soon();
+        self.ask_soon();
     }
 
     /// Notes with the player that they have got what they paid for, and waits until it is saved.
@@ -573,7 +583,22 @@ impl Shared {
         for one in safe {
             self.end(one.number);
         }
-        self.look_soon();
+        self.ask_soon();
+    }
+
+    /// An economy has payments on the disk, ours or those of other plugins. Runs in the tick.
+    fn payments_saved(self: &Arc<Self>, economy: &str, ids: &[Uuid]) {
+        let ids = ids.iter().map(|id| id.to_u128());
+        let ledger = self.ledger.as_ref();
+        if ledger.is_some_and(|ledger| ledger.saved(economy, ids)) {
+            let shared = Arc::clone(self);
+            // If the plugin stops, the next start asks.
+            let _ = scheduler::run_async(move || {
+                if let Err(why) = shared.ledger().and_then(Ledger::strike) {
+                    error!("the end of saved payments is not written to {FILE}: {why:?}");
+                }
+            });
+        }
     }
 
     /// The purpose of a payment is on the disk.
@@ -593,14 +618,11 @@ impl Shared {
         self.look_soon();
     }
 
-    /// Looks from now on, until nothing waits any more.
+    /// Looks from now on, until no player waits any more whom the server does not tell about.
     fn look_soon(self: &Arc<Self>) {
-        if !std::mem::replace(&mut self.state().is_looking, true) {
-            self.look_later();
+        if std::mem::replace(&mut self.state().is_looking, true) {
+            return;
         }
-    }
-
-    fn look_later(self: &Arc<Self>) {
         let shared = Arc::clone(self);
         let task = scheduler::run_on(Owner::Background, LOOK_TICKS, move |_| {
             shared.look();
@@ -611,11 +633,19 @@ impl Shared {
         }
     }
 
-    /// Ends the payments whose purpose is on the disk, and forgets those the economy has saved.
+    /// Ends the payments whose purpose is on the disk.
     fn look(self: &Arc<Self>) {
-        let mut waiting = self.state().waiting.clone();
+        let mut waiting = {
+            let mut state = self.state();
+            // Whoever comes from now on starts the next look.
+            state.is_looking = false;
+            state.waiting.clone()
+        };
         // The server tells about the others.
         waiting.retain(|one| one.save.is_none());
+        if waiting.is_empty() {
+            return;
+        }
         let is_safe = |one: &Waiting| {
             let (number, player) = (one.number, one.player);
             let id = OfflinePlayer::of(Uuid::from_u128(player));
@@ -628,17 +658,36 @@ impl Shared {
         for one in &safe {
             self.end(one.number);
         }
-        let ledger = self.ledger.as_ref();
-        let is_unsaved = ledger.is_some_and(|ledger| ledger.look(&Purses));
-        let mut state = self.state();
-        let is_safe = |one: &Waiting| safe.iter().any(|safe| safe.number == one.number);
-        state.waiting.retain(|one| !is_safe(one));
-        let is_left = state.waiting.iter().any(|one| one.save.is_none());
-        state.is_looking = is_unsaved || is_left;
-        let goes_on = state.is_looking;
-        drop(state);
-        if goes_on {
-            self.look_later();
+        let is_left = {
+            let mut state = self.state();
+            let is_safe = |one: &Waiting| safe.iter().any(|safe| safe.number == one.number);
+            state.waiting.retain(|one| !is_safe(one));
+            state.waiting.iter().any(|one| one.save.is_none())
+        };
+        if is_left {
+            self.look_soon();
+        }
+        self.ask_soon();
+    }
+
+    /// Asks the economy now and then, until it has saved all payments that are over: not every one
+    /// tells. Those it tells about are gone by then.
+    fn ask_soon(self: &Arc<Self>) {
+        if std::mem::replace(&mut self.state().is_asking, true) {
+            return;
+        }
+        let shared = Arc::clone(self);
+        let task = scheduler::run_on(Owner::Background, ASK_TICKS, move |_| {
+            // Whatever ends from now on starts the next question.
+            shared.state().is_asking = false;
+            let ledger = shared.ledger.as_ref();
+            if ledger.is_some_and(|ledger| ledger.look(&Purses)) {
+                shared.ask_soon();
+            }
+            Ok(())
+        });
+        if task.is_err() {
+            self.state().is_asking = false;
         }
     }
 
@@ -691,7 +740,7 @@ impl Shared {
                 }
             }
         }
-        self.look_soon();
+        self.ask_soon();
         is_open
     }
 
@@ -710,6 +759,14 @@ impl Shared {
             }
             Ok(())
         });
+    }
+}
+
+/// An older server does not tell: then we look ourselves.
+fn if_told(listening: Result<()>) -> Result<()> {
+    match listening {
+        Err(e) if e.code() == ErrorCode::Unsupported => Ok(()),
+        listening => listening,
     }
 }
 

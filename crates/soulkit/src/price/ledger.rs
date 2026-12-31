@@ -6,7 +6,7 @@ use std::fs::{self, File, OpenOptions};
 use std::hash::BuildHasher as _;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
@@ -35,11 +35,51 @@ const KEPT_MS: u64 = 30 * 24 * 60 * 60 * 1000;
 ///
 /// Where the [`Bank`] takes payments with a number, each move of money gets one of its own, which is
 /// on the disk before the money moves, and a payment that is over stays in the file until all of
-/// them are [saved](PaymentState::Saved); see [`look`](Self::look).
+/// them are [saved](PaymentState::Saved): the economy tells it ([`saved`](Self::saved)), or is asked
+/// ([`look`](Self::look)).
 #[derive(Debug)]
 pub struct Ledger {
     folder: PathBuf,
     state: Mutex<State>,
+    numbers: Arc<Numbers>,
+}
+
+/// The numbers of all moves in the file. Its lock is never held while something is written, so that
+/// the tick can take it.
+#[derive(Debug, Default)]
+struct Numbers(Mutex<BTreeMap<u128, Number>>);
+
+#[derive(Debug)]
+struct Number {
+    economy: String,
+    /// The economy has told that it is on the disk.
+    is_saved: bool,
+}
+
+impl Numbers {
+    fn lock(&self) -> MutexGuard<'_, BTreeMap<u128, Number>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Has those of these payments, and what was told about them.
+    fn follow(&self, entries: &BTreeMap<u64, Entry>) {
+        let mut numbers = self.lock();
+        let mut former = std::mem::take(&mut *numbers);
+        for (economy, id) in entries.values().flat_map(Entry::ids) {
+            // Both sides of a payment between two players have the same one.
+            numbers.entry(id).or_insert_with(|| {
+                let known = former.remove(&id).filter(|one| one.economy == economy);
+                known.unwrap_or_else(|| Number {
+                    economy: economy.to_owned(),
+                    is_saved: false,
+                })
+            });
+        }
+    }
+
+    fn is_saved(&self, id: u128) -> bool {
+        self.lock().get(&id).is_some_and(|one| one.is_saved)
+    }
 }
 
 #[derive(Debug)]
@@ -52,6 +92,7 @@ struct State {
     last_number: u64,
     last_seq: u64,
     entries: BTreeMap<u64, Entry>,
+    numbers: Arc<Numbers>,
 }
 
 /// A payment, and what has happened to the money.
@@ -268,6 +309,7 @@ impl Ledger {
             last_number: 0,
             last_seq: 0,
             entries: BTreeMap::new(),
+            numbers: Arc::default(),
         };
         let text = String::from_utf8_lossy(&text);
         let mut damaged = None;
@@ -303,8 +345,10 @@ impl Ledger {
             });
             state.write(&[])?;
         }
+        state.numbers.follow(&state.entries);
         let ledger = Self {
             folder: folder.to_owned(),
+            numbers: Arc::clone(&state.numbers),
             state: Mutex::new(state),
         };
         Ok((ledger, problems))
@@ -447,8 +491,41 @@ impl Ledger {
         self.settle(bank, number, entry, [false; 2])
     }
 
-    /// Forgets the payments that are over, now that the economy has saved them. Answers whether
-    /// there are more it has still to save: then look again later.
+    /// The economy with this id tells that payments with these numbers are on the disk. Answers
+    /// whether one of them is from here: then call [`strike`](Self::strike), off the tick. This
+    /// itself touches no file and never waits for one. It may come at any time once a number is
+    /// written down, also before the payment has returned.
+    pub fn saved(&self, economy: &str, ids: impl IntoIterator<Item = u128>) -> bool {
+        let mut numbers = self.numbers.lock();
+        let mut is_ours = false;
+        if numbers.is_empty() {
+            return is_ours;
+        }
+        for id in ids {
+            if let Some(one) = numbers.get_mut(&id).filter(|one| one.economy == economy) {
+                one.is_saved = true;
+                is_ours = true;
+            }
+        }
+        is_ours
+    }
+
+    /// Forgets the payments that are over and that the economy has told to be
+    /// [`saved`](Self::saved). It asks nobody.
+    pub fn strike(&self) -> Result<(), Unpaid> {
+        let saved = |entry: &Entry| entry.ids().all(|(_, id)| self.numbers.is_saved(id));
+        let over: Vec<_> = {
+            let state = self.lock();
+            let over = state.entries.iter();
+            let over = over.filter(|(_, entry)| entry.is_over() && saved(entry));
+            over.map(|(&number, _)| number).collect()
+        };
+        self.end(&over)
+    }
+
+    /// Asks the economy about the payments that are over, and forgets those it has saved. Answers
+    /// whether there are more it has still to save: then look again later, but rarely, as most
+    /// economies [tell](Self::saved).
     pub fn look(&self, bank: &dyn Bank) -> bool {
         let over: Vec<_> = {
             let state = self.lock();
@@ -457,18 +534,34 @@ impl Ledger {
             over.map(|(&number, entry)| (number, entry.clone()))
                 .collect()
         };
-        let mut goes_on = false;
+        let (mut saved, mut goes_on) = (Vec::new(), false);
         for (number, entry) in over {
-            let states = entry.ids().map(|(economy, id)| bank.state(economy, id));
+            let states = entry
+                .ids()
+                .map(|(economy, id)| self.state(bank, economy, id));
             match states.max_by_key(|state| *state as u8) {
-                // If it cannot be written, the next start looks again.
-                None | Some(PaymentState::Saved) => drop(self.end(number)),
+                None | Some(PaymentState::Saved) => saved.push(number),
                 Some(PaymentState::Pending) => goes_on = true,
                 // The economy is gone or has lost it: the next start puts it right.
                 Some(PaymentState::No | PaymentState::Unknown) => {}
             }
         }
+        // If it cannot be written, the next start looks again.
+        let _ = self.end(&saved);
         goes_on
+    }
+
+    /// What the economy has told about a payment, or says now.
+    fn state(&self, bank: &dyn Bank, economy: &str, id: u128) -> PaymentState {
+        if self.numbers.is_saved(id) {
+            return PaymentState::Saved;
+        }
+        let state = bank.state(economy, id);
+        if state == PaymentState::Saved {
+            // It tells each only once, and has perhaps told this one before the start.
+            self.saved(economy, [id]);
+        }
+        state
     }
 
     /// Brings the money where it is to stay and ends the payment, once that is saved.
@@ -491,16 +584,21 @@ impl Ledger {
         brought?;
         let entry = self.entry(number);
         let Some(mut entry) = entry.filter(|entry| entry.ids().next().is_some()) else {
-            return self.end(number);
+            return self.end(&[number]);
         };
-        let is_saved = |(economy, id)| bank.state(economy, id) == PaymentState::Saved;
-        if entry.ids().all(is_saved) {
-            return self.end(number);
+        // All are asked, as each answer counts for later.
+        let open = entry
+            .ids()
+            .filter(|(economy, id)| self.state(bank, economy, *id) != PaymentState::Saved);
+        if open.count() == 0 {
+            return self.end(&[number]);
         }
         entry.wanted = Some(entry.moved());
         entry.is_lost = false;
         let written = self.lock().write(&[(number, Some(entry))]);
-        written.map_err(|_| Unpaid::NotNoted)
+        written.map_err(|_| Unpaid::NotNoted)?;
+        // It may have been told since it was asked, when this was not over yet.
+        self.strike()
     }
 
     /// Moves what has not moved as wanted. Before it does, that is on the disk.
@@ -623,20 +721,25 @@ impl Ledger {
         if is_whole { Ok(()) } else { Err(why) }
     }
 
-    /// The payment is over. It stays as an explanation while somebody in it has another open one.
-    fn end(&self, number: u64) -> Result<(), Unpaid> {
+    /// The payments are over. One stays as an explanation while somebody in it has another open one.
+    fn end(&self, numbers: &[u64]) -> Result<(), Unpaid> {
+        if numbers.is_empty() {
+            return Ok(());
+        }
         let mut state = self.lock();
-        if let Some(entry) = state.entries.get_mut(&number) {
-            entry.has_ended = true;
+        for number in numbers {
+            if let Some(entry) = state.entries.get_mut(number) {
+                entry.has_ended = true;
+            }
         }
-        let entries = state.entries.iter();
-        let over = entries.filter(|(_, entry)| entry.has_ended && !state.explains(entry));
-        let mut changes: Vec<_> = over.map(|(&over, _)| (over, None)).collect();
-        if let Some(entry) = state.entries.get(&number)
-            && state.explains(entry)
-        {
-            changes.push((number, Some(entry.clone())));
-        }
+        let ended = state.entries.iter().filter(|(_, entry)| entry.has_ended);
+        let changes: Vec<_> = ended
+            .filter_map(|(number, entry)| {
+                let stays = state.explains(entry);
+                let is_new = numbers.contains(number);
+                (!stays || is_new).then(|| (*number, stays.then(|| entry.clone())))
+            })
+            .collect();
         let written = state.write(&changes);
         written.map_err(|_| Unpaid::NotNoted)
     }
@@ -869,6 +972,7 @@ impl State {
                 };
             }
         }
+        self.numbers.follow(&self.entries);
         written
     }
 

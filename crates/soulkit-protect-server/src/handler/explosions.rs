@@ -19,7 +19,7 @@ use soulkit_server::sdk::event::{
 use soulkit_server::sdk::{Ctx, Key, Result, WorldHandle};
 use soulkit_server::worlds;
 
-use super::read::{block, state_at};
+use super::read::{block, state_at, states_at};
 use super::{Handlers, Topic};
 use crate::recent::Past;
 use crate::{Holds, Protects, Refusal, behind, refuse};
@@ -92,14 +92,17 @@ fn explode<P: Protects>(protects: &P, ctx: &Ctx<'_>, event: &mut ExplodeEvent<'_
         });
     }
     let mut case = Case::new(Action::Explode(blast), What::Nothing).from(center);
-    let mut places: Vec<_> = event.blocks().iter().copied().map(block).collect();
+    let blocks = event.blocks();
+    let mut places: Vec<_> = blocks.iter().copied().map(block).collect();
     if places.is_empty() {
         // In water it breaks nothing, but it can still be refused.
         places.push(center);
     }
     let states = LazyCell::new(|| {
-        let state = |&at: &BlockPos| state_at(ctx, world, at).unwrap_or_default();
-        places.iter().map(state).collect::<Vec<_>>()
+        if blocks.is_empty() {
+            return vec![state_at(ctx, world, center).unwrap_or_default()];
+        }
+        states_at(ctx, world, blocks)
     });
     let candles = if matches!(blast, Blast::Breeze | Blast::WindCharge | Blast::Gust) {
         candles(protects, &states)

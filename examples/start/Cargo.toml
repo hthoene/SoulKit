@@ -13,8 +13,8 @@ crate-type = ["cdylib"]
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 # SoulKit brings Soulshale's SDK along. `cargo update` fetches newer ones that fit.
-soulkit = "0.9"
-soulkit-server = "0.9"
+soulkit = "0.10"
+soulkit-server = "0.10"
 
 [dev-dependencies]
-soulkit = { version = "0.9", features = ["testing"] }
+soulkit = { version = "0.10", features = ["testing"] }

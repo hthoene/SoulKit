@@ -24,8 +24,8 @@ soulkit-web = { path = "crates/soulkit-web" }
 # The SDK and the WASM guest name the same Soulshale commit; `scripts/lint.py` checks it.
 # Builds from here take the commit, those from crates.io the version: any later one that is compatible,
 # so that a plugin and its libraries agree on one SDK. SDK and guest each name one ABI exactly.
-soulshale-plugin = { version = "2.2.0", git = "https://github.com/hthoene/soulshale", rev = "bc5943d2cc08b7011ff06ca4d426d3c296a09617" }
-soulshale-wasm-guest = { version = "0.1.7", git = "https://github.com/hthoene/soulshale-wasm", rev = "e633e43cc0f1a9ee95562eb0eec8b621a1e34f15" }
+soulshale-plugin = { version = "2.4.0", git = "https://github.com/hthoene/soulshale", rev = "cca9fba37164141bc602d18d7a789dcf50269aec" }
+soulshale-wasm-guest = { version = "0.1.8", git = "https://github.com/hthoene/soulshale-wasm", rev = "ffd1fbf4863ac277946972c1ef56f0ab788d7906" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 # Settings: the parser alone, since values are read with their line.

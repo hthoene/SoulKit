@@ -410,8 +410,13 @@ impl<S: Section> SettingsPage<S> {
         // Written by hand: as soon as it is read.
         let counts = || setting.entry().and_then(counts).unwrap_or(Counts::Reload);
         let later = (!setting.is_same()).then(counts);
-        if let Some(Shown::Secret { is_set, .. }) = setting.entry().map(Entry::shown) {
-            let mut stamped = Stamped::secret(is_set, version);
+        if let Some(Shown::Secret { .. }) = setting.entry().map(Entry::shown) {
+            let is_set = |entry: &Option<Entry>| {
+                let shown = entry.as_ref().map(Entry::shown);
+                matches!(shown, Some(Shown::Secret { is_set: true, .. }))
+            };
+            let mut stamped = Stamped::secret(is_set(&setting.live), version);
+            stamped.set_stored = later.as_ref().map(|_| is_set(&setting.stored));
             stamped.counts = later;
             return stamped;
         }

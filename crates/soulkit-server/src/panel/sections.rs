@@ -463,11 +463,12 @@ mod tests {
         );
         assert_eq!(memory.counts, Some(Counts::Restart));
         // A secret says the same without telling what the file has.
-        assert_eq!(keepers.values["code"].counts, None);
+        let before = &keepers.values["code"];
+        assert_eq!((&before.counts, before.set_stored), (&None, None));
         let code = &done[0].values["code"];
         assert_eq!(
-            (&code.value, &code.stored, code.set),
-            (&None, &None, Some(true))
+            (&code.value, &code.stored, code.set, code.set_stored),
+            (&None, &None, Some(true), Some(true))
         );
         assert_eq!(code.counts, Some(Counts::Restart));
         assert_eq!(settings.stored().groups.get("keepers").unwrap().memory, 128);

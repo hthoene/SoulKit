@@ -12,11 +12,11 @@
 //! ```
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::channel;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use soulkit::testing::Rng;
 use soulshale_plugin::calls::{Data, PluginApi, apis};
@@ -56,8 +56,9 @@ type Found<T = ()> = Result<T, String>;
 /// ones, unknown fields, objects that come and go. With the hooks also a full disk, a stop, and an
 /// edit by hand.
 ///
-/// It changes values and puts them back, except secrets. So it gets an owner of its own, with at
-/// least one object on each page that has objects.
+/// It changes values and puts them back, also those edited by hand. A secret cannot be put back, since
+/// nobody is told what it was: see [`Trial::secrets`]. So it gets an owner of its own, with at least one
+/// object on each page that has objects.
 #[must_use = "nothing is tried before `run`"]
 pub struct Trial<'a> {
     ask: Box<Ask<'a>>,
@@ -68,9 +69,16 @@ pub struct Trial<'a> {
     by_hand: Vec<(Place, String, Hook<'a>)>,
     examples: BTreeMap<String, (String, BTreeMap<String, Data>)>,
     values: BTreeMap<String, Data>,
+    /// Whether secrets are changed.
+    is_secrets_too: bool,
+    /// The values of the place it is at that a change has named.
+    touched: RefCell<BTreeSet<String>>,
     /// Texts that must not be in any answer.
     secrets: RefCell<Vec<String>>,
     faults: RefCell<Vec<String>>,
+    /// New for each trial, so that a plugin that goes on running does not take its requests for those
+    /// of the last one.
+    run: u128,
     ids: Cell<u32>,
     tried: Cell<Tried>,
     written: Option<Written>,
@@ -143,8 +151,13 @@ impl<'a> Trial<'a> {
             by_hand: Vec::new(),
             examples: BTreeMap::new(),
             values: BTreeMap::new(),
+            is_secrets_too: true,
+            touched: RefCell::default(),
             secrets: RefCell::default(),
             faults: RefCell::default(),
+            run: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |since| since.as_nanos()),
             ids: Cell::new(0),
             tried: Cell::default(),
             written: None,
@@ -153,7 +166,7 @@ impl<'a> Trial<'a> {
 
     /// Tries the pages of a plugin on this server: `Trial::on_server("shop")`. It waits
     /// for the disk, so run it on a thread of its own, in a native plugin: a call in the sandbox has not
-    /// that much time.
+    /// that much time. It leaves [secrets](Self::secrets) alone, which may be in use there.
     pub fn on_server(plugin: &str) -> Trial<'static> {
         let name = format!("{plugin}:{NAME}");
         let all = apis().unwrap_or_default().into_iter();
@@ -173,11 +186,20 @@ impl<'a> Trial<'a> {
             answer.recv().map_err(gone)?
         })
         .settled(|| std::thread::sleep(LOOKS))
+        .secrets(false)
     }
 
     /// Lets everything happen that waits for later, such as saving. `Soon::finish` does.
     pub fn settled(mut self, settle: impl Fn() + 'a) -> Self {
         self.settle = Box::new(move |()| settle());
+        self
+    }
+
+    /// Whether secrets are tried as well. **Each gets a random value, and what it was is lost.** Only one
+    /// that was missing before is taken away again. [`on_server`](Self::on_server) leaves them alone
+    /// without this, everything else tries them.
+    pub fn secrets(mut self, is_tried: bool) -> Self {
+        self.is_secrets_too = is_tried;
         self
     }
 
@@ -282,7 +304,7 @@ impl<'a> Trial<'a> {
 
     fn id(&self) -> String {
         self.ids.set(self.ids.get() + 1);
-        format!("trial-{}", self.ids.get())
+        format!("trial-{:x}-{}", self.run, self.ids.get())
     }
 
     fn has(&self, function: &str) -> bool {
@@ -410,8 +432,60 @@ impl<'a> Trial<'a> {
         Ok(values)
     }
 
-    /// Tries everything with the values of a place.
+    /// Tries everything with the values of a place, and puts back what is another value then, also
+    /// after a mistake.
     fn place(
+        &self,
+        place: &Place,
+        description: &Description,
+        info: &PageInfo,
+        text: &PageText,
+    ) -> Found {
+        let fields = text.values();
+        let before = self.read(place, &fields)?;
+        self.touched.take();
+        let tried = self.tries(place, description, info, text);
+        if info.allows(&Verb::Change) {
+            self.note("putting the values back", {
+                self.put_back(place, &fields, &before)
+            });
+        }
+        tried
+    }
+
+    fn put_back(&self, place: &Place, fields: &BTreeMap<String, Block>, before: &Values) -> Found {
+        let now = self.read(place, fields)?.values;
+        let mut change = Change::on(&*place.page, place.object.as_deref());
+        let mut is_empty = true;
+        for path in self.touched.take() {
+            let block = fields.get(&path);
+            let is_open = |block: &Block| block.can_be_changed(|_| false) && !block.is_secret();
+            let (true, Some(now)) = (block.is_some_and(is_open), now.get(&path)) else {
+                continue;
+            };
+            let old = before.values.get(&path).and_then(stands);
+            if stands(now) != old {
+                is_empty = false;
+                change = match old {
+                    Some(old) => change.set(path, old.clone(), now.version.clone()),
+                    None => change.unset(path, now.version.clone()),
+                };
+            }
+        }
+        if is_empty {
+            return Ok(());
+        }
+        self.apply(vec![change]).map(drop)
+    }
+
+    /// Remembers what may be another value now.
+    fn touch(&self, changes: &[Change]) {
+        let set = changes.iter().filter_map(|change| change.set.as_ref());
+        let paths = set.flat_map(|set| set.keys().cloned());
+        self.touched.borrow_mut().extend(paths);
+    }
+
+    fn tries(
         &self,
         place: &Place,
         description: &Description,
@@ -451,7 +525,9 @@ impl<'a> Trial<'a> {
             return Ok(());
         }
         self.locked(place, &fields, &values);
-        self.secrets(place, &fields, &values);
+        if self.is_secrets_too {
+            self.all_secrets(place, &fields, &values);
+        }
         let Some((path, old, new)) = self.candidate(place, &fields, &values)? else {
             let is_open = |block: &Block| block.can_be_changed(|_| false) && !block.is_secret();
             return if fields.values().any(is_open) {
@@ -547,7 +623,7 @@ impl<'a> Trial<'a> {
         self.note(&format!("{path}, which is locked"), refused.map(drop));
     }
 
-    fn secrets(&self, place: &Place, fields: &BTreeMap<String, Block>, values: &Values) {
+    fn all_secrets(&self, place: &Place, fields: &BTreeMap<String, Block>, values: &Values) {
         for (path, block) in fields.iter().filter(|(_, block)| block.is_secret()) {
             let Some(now) = values.values.get(path) else {
                 continue;
@@ -594,9 +670,22 @@ impl<'a> Trial<'a> {
         // Whoever guesses must not learn from the answer that it was right.
         let refused = self.refused_change(&change(&first, &now.version), Some(&Reason::Conflict));
         refused.map_err(|why| format!("set to what it is, from an old version: {why}"))?;
-        self.apply(change(&second, &version))?;
+        let done = self.apply(change(&second, &version))?;
         self.count(|tried| tried.secrets += 1);
-        Ok(())
+        let was_missing = now.set == Some(false) && now.set_stored != Some(true);
+        if !was_missing || !(block.is_optional() || least == 0) {
+            return Ok(());
+        }
+        let version = version_in(&done.done, path)?;
+        let gone = if block.is_optional() {
+            let gone = Change::on(&*place.page, place.object.as_deref());
+            vec![gone.unset(path, version)]
+        } else {
+            change("", &version)
+        };
+        let gone = self.apply(gone);
+        gone.map(drop)
+            .map_err(|why| format!("taking it away again: {why}"))
     }
 
     fn edited(
@@ -608,6 +697,7 @@ impl<'a> Trial<'a> {
     ) -> Found {
         let seen = self.read(place, fields)?.values.remove(path);
         let seen = seen.ok_or("read does not have it")?;
+        self.touched.borrow_mut().insert(path.to_owned());
         edit(());
         let block = fields.get(path).ok_or("it is not on the page")?;
         let shape = block.shape().ok_or("it has no shape")?;
@@ -622,6 +712,7 @@ impl<'a> Trial<'a> {
 
     /// Applies changes, answers a question with yes, and follows it to its end.
     fn apply(&self, changes: Vec<Change>) -> Found<Applied> {
+        self.touch(&changes);
         let id = self.id();
         let apply = Apply::new(&*id, changes.clone());
         let done = self.applied(&id, self.reader().apply(apply.clone()));
@@ -704,6 +795,7 @@ impl<'a> Trial<'a> {
 
     /// Whether a change is refused and has changed nothing.
     fn refused_change(&self, changes: &[Change], reason: Option<&Reason>) -> Found<Refused> {
+        self.touch(changes);
         let places: Vec<_> = changes
             .iter()
             .map(|change| (&change.page, &change.object))
@@ -800,7 +892,9 @@ fn check_values(values: &BTreeMap<String, Stamped>, fields: &BTreeMap<String, Bl
             checked.map_err(|wrong| format!("{path} = {}: {wrong}", Shown(value)))?;
         }
         let is_above = value.from == Some(Origin::Above);
-        if value.value.is_some() && !is_above && value.version == Version::none() {
+        // One that was taken away can be in force for a while.
+        let is_there = value.value.is_some() && value.counts.is_none();
+        if is_there && !is_above && value.version == Version::none() {
             return Err(format!("{path} is there, and its version is `none`"));
         }
     }

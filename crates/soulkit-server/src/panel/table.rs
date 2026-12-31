@@ -724,11 +724,18 @@ impl Made {
         stamped
     }
 
-    /// Says of a secret whether there is one in force, and when that of the file counts.
+    /// Says of a secret whether there is one in force, and whether the file has one and when that
+    /// counts. `stamped` is as in the file.
     fn settle(&self, stamped: &mut Stamped, path: &str, block: &Block, beside: &Beside) {
         if let Some(live) = beside.live.get(path) {
-            let live = live.as_ref().or_else(|| beside.above.get(path));
-            stamped.set = self.rules.shared.stamp(block, live).set;
+            let above = beside.above.get(path);
+            let is_set = |own| self.rules.shared.stamp(block, own).set;
+            stamped.set_stored = if stamped.set == Some(true) {
+                stamped.set
+            } else {
+                is_set(above)
+            };
+            stamped.set = is_set(live.as_ref().or(above));
             stamped.counts = Some(counts(block).unwrap_or(Counts::Reload));
         }
     }

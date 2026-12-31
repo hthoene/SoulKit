@@ -57,8 +57,11 @@ crate::record! {
         state: Option<State>,
         /// More about that, for people.
         text: Option<String>,
-        /// Of a secret: whether there is one.
+        /// Of a secret: whether there is one in force.
         set: Option<bool>,
+        /// Of a secret: whether the file has one, as long as that is something else than what is in
+        /// force. `counts` says when it counts.
+        set_stored: Option<bool>,
         /// Of a value that is too long: its bytes. It is never sent back.
         long: Option<u64>,
     }
@@ -85,6 +88,7 @@ impl Stamped {
             state: None,
             text: None,
             set: None,
+            set_stored: None,
             long: None,
         }
     }

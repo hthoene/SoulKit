@@ -426,6 +426,8 @@ fn both_kinds_of_pages_keep_to_the_interface() {
         .run();
     assert_eq!((tried.pages, tried.secrets), (2, 2));
     assert!(tried.values >= 2 && tried.objects >= 1, "{tried:?}");
+    // Also what was edited by hand.
+    assert_eq!(zoo.now().settings.stored().most_animals, 10);
 }
 
 #[test]
@@ -459,6 +461,28 @@ fn a_page_says_what_the_settings_say() {
     assert_eq!(done.text.as_deref(), Some("Ding dong."));
 }
 
+soulkit::settings! {
+    /// Settings of a hut.
+    struct Hut {
+        /// Whether there is light.
+        light: bool = true => Switch; mark(normal),
+        /// The key of the weather service.
+        key: String = String::new() => Text; secret restart,
+    }
+}
+
+#[test]
+fn the_kit_takes_away_a_secret_that_was_missing() {
+    let folder = folder("panel-secret-missing");
+    let (settings, _) = Current::<Hut>::open(folder.join("config.toml"));
+    let settings = Arc::new(settings);
+    let page = Settings::new("settings", "Settings", &settings);
+    let tried = Trial::new(&Panel::new("hut").settings(page).pages()).run();
+    assert_eq!((tried.values, tried.secrets), (1, 1));
+    assert_eq!(settings.stored().key, "");
+    assert!(settings.get().light);
+}
+
 #[test]
 fn a_new_secret_says_that_it_counts_later() {
     let zoo = Plugin::new("panel-secret-later");
@@ -468,15 +492,18 @@ fn a_new_secret_says_that_it_counts_later() {
         values.remove("door.password").unwrap()
     };
     let before = read();
-    assert_eq!(before.counts, None);
-    let change = Change::on("settings", None);
-    let change = change.set("door.password", "open-sesame", before.version);
-    let Outcome::Done { done, .. } = reader.apply(Apply::new("1", vec![change])).unwrap() else {
-        panic!("not done");
-    };
-    for now in [read(), done[0].values["door.password"].clone()] {
-        assert_eq!((now.value, now.stored, now.set), (None, None, Some(true)));
-        assert_eq!(now.counts, Some(Counts::Restart));
+    assert_eq!((before.counts, before.set_stored), (None, None));
+    // Another one, and then none: the old one is in force until the restart.
+    for (id, new, is_stored) in [("1", "open-sesame", true), ("2", "", false)] {
+        let change = Change::on("settings", None).set("door.password", new, read().version);
+        let Outcome::Done { done, .. } = reader.apply(Apply::new(id, vec![change])).unwrap() else {
+            panic!("not done");
+        };
+        for now in [read(), done[0].values["door.password"].clone()] {
+            assert_eq!((now.value, now.stored, now.set), (None, None, Some(true)));
+            assert_eq!(now.set_stored, Some(is_stored));
+            assert_eq!(now.counts, Some(Counts::Restart));
+        }
     }
 }
 

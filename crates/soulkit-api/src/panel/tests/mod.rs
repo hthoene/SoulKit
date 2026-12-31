@@ -34,6 +34,24 @@ fn an_owner_written_by_hand_passes() {
 }
 
 #[test]
+fn the_kit_leaves_the_values_as_they_were_and_secrets_alone_if_told_so() {
+    let read = |shop: &Shop| {
+        let answer = shop.answer("read", &Read::new("shop", None).into_data());
+        let values = answer.field("values").cloned().unwrap();
+        let of = |path: &str, name: &str| values.field(path)?.field(name).cloned();
+        (of("price", "value"), of(shop::PASSWORD, "version"))
+    };
+    let shop = Shop::new(Flaw::None);
+    let before = read(&shop);
+    let tried = trial(&shop).secrets(false).run();
+    assert_eq!((tried.values, tried.secrets), (2, 0));
+    assert_eq!(read(&shop), before);
+    assert_eq!(trial(&shop).run().secrets, 1);
+    let after = read(&shop);
+    assert!(after.0 == before.0 && after.1 != before.1, "{after:?}");
+}
+
+#[test]
 fn the_kit_finds_every_mistake() {
     let missed: Vec<_> = FLAWS
         .into_iter()

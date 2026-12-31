@@ -92,7 +92,7 @@ pub struct Shop {
     inner: Mutex<Inner>,
 }
 
-const PASSWORD: &str = "door.password";
+pub const PASSWORD: &str = "door.password";
 /// Is made of the price.
 const TWICE: &str = "twice";
 

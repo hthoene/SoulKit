@@ -21,12 +21,11 @@ soulkit-server = { version = "=0.10.0", path = "crates/soulkit-server" }
 soulkit-protect = { path = "crates/soulkit-protect" }
 soulkit-protect-server = { path = "crates/soulkit-protect-server" }
 soulkit-web = { path = "crates/soulkit-web" }
-# The SDK and the WASM guest name the same Soulshale commit; `scripts/lint.py` checks it, unless
-# `wasm-waits` below says that there is no guest for the SDK yet.
+# The SDK and the WASM guest name the same Soulshale commit; `scripts/lint.py` checks it.
 # Builds from here take the commit, those from crates.io the version: any later one that is compatible,
 # so that a plugin and its libraries agree on one SDK. SDK and guest each name one ABI exactly.
-soulshale-plugin = { version = "2.2.0", git = "https://github.com/hthoene/soulshale", rev = "c620097fbc0120f8792457e9d5307e8f01473136" }
-soulshale-wasm-guest = { version = "0.1.6", git = "https://github.com/hthoene/soulshale-wasm", rev = "026afa1a2e3cc240071cc4179eae4f0c8966eb15" }
+soulshale-plugin = { version = "2.2.0", git = "https://github.com/hthoene/soulshale", rev = "bc5943d2cc08b7011ff06ca4d426d3c296a09617" }
+soulshale-wasm-guest = { version = "0.1.7", git = "https://github.com/hthoene/soulshale-wasm", rev = "e633e43cc0f1a9ee95562eb0eec8b621a1e34f15" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 # Settings: the parser alone, since values are read with their line.
@@ -45,11 +44,6 @@ rustls = { version = "0.23.49", default-features = false, features = ["ring", "s
 rustls-native-certs = "0.8.5"
 rcgen = { version = "0.14.12", default-features = false, features = ["ring", "pem"] }
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
-
-# Only on a branch ahead of Soulshale: the SDK is newer than any WASM layer, so nothing is built or
-# checked for WASM. `scripts/lint.py` asks for this line to go once the guest fits again.
-[workspace.metadata.soulshale]
-wasm-waits = true
 
 # `examples/start` is a template and names SoulKit as a plugin outside of this repository does. Here it
 # is built with the crates beside it.

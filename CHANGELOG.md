@@ -4,7 +4,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## 0.10.0
 
-- Built with the SDK 2.2.0 of a commit after Soulshale 0.1.0-beta.41, which needs a server of the same state. There is no WebAssembly layer for it yet, so this state has no WASM build.
+- Built with the SDK of Soulshale 0.1.0-beta.42, 2.3.0 on crates.io, which is the oldest server it works with. The WASM build needs WebAssembly layer 0.1.7, which that server brings along.
 - **Large explosions take less time** in plugins with `soulkit-protect-server`: it reads the blocks of one in a single call.
 - **`Till` forgets a payment as soon as the plugin with the money tells that it is saved** (`event::EconomyPaymentsSaved`, `soulshale.events` 1.106), instead of asking every 15 seconds. A plugin that does not tell is asked every 5 minutes. Plugins that call `Till::load` change nothing; one that only uses `Till::pay` and `begin` should call it now. Whoever uses `price::Ledger` without it can call the new `Ledger::saved` and `Ledger::strike`.
 

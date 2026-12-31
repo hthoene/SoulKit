@@ -11,6 +11,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **`Trial::on_server` leaves secrets alone.** It replaced each with a random one. `Trial::secrets(true)` asks for that, `secrets(false)` spares them also with `Trial::with`. One that was missing is taken away again, values edited by hand or left behind by a mistake are put back, and a second trial on a running plugin no longer gets the answers of the first.
 - `Trial::write_down` keeps the messages between the test kit and a plugin as files.
 - A page asked for with a long language tag, such as one with a script and a variant, is in that language and no longer in English.
+- **No more warning "was called again while in a call"** when a plugin with `soulkit-protect-server` spawns a being, opens a menu, does damage or puts somebody on a vehicle itself. As before, its own rules are not asked for that, and what other plugins do is. `Handlers` in the reference of the crate has the rule.
 
 ## 0.10.0 (2026-12-31)
 

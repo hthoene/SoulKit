@@ -34,6 +34,24 @@ fn an_owner_written_by_hand_passes() {
 }
 
 #[test]
+fn the_kit_leaves_the_values_as_they_were_and_secrets_alone_if_told_so() {
+    let read = |shop: &Shop| {
+        let answer = shop.answer("read", &Read::new("shop", None).into_data());
+        let values = answer.field("values").cloned().unwrap();
+        let of = |path: &str, name: &str| values.field(path)?.field(name).cloned();
+        (of("price", "value"), of(shop::PASSWORD, "version"))
+    };
+    let shop = Shop::new(Flaw::None);
+    let before = read(&shop);
+    let tried = trial(&shop).secrets(false).run();
+    assert_eq!((tried.values, tried.secrets), (2, 0));
+    assert_eq!(read(&shop), before);
+    assert_eq!(trial(&shop).run().secrets, 1);
+    let after = read(&shop);
+    assert!(after.0 == before.0 && after.1 != before.1, "{after:?}");
+}
+
+#[test]
 fn the_kit_finds_every_mistake() {
     let missed: Vec<_> = FLAWS
         .into_iter()
@@ -266,6 +284,8 @@ fn an_unknown_word_never_allows_more() {
     assert_eq!(field.clone().with("mark", 7).power(), Mark::Power);
     assert!(normal.can_be_changed(nobody));
     assert!(!field.clone().mark(Mark::Locked).can_be_changed(|_| true));
+    let private = field.clone().mark(Mark::Private).needs_to_change(NOBODY);
+    assert!(private.is_locked() && !private.can_be_changed(|_| true));
     let read_only = normal.clone().needs_to_change("two-people");
     assert!(read_only.can_be_seen(nobody) && !read_only.can_be_changed(nobody));
     let hidden = normal.clone().needs_to_see("in-the-game");

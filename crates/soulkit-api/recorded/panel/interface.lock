@@ -68,6 +68,7 @@ answer read values.<name>.state = saving
 answer read values.<name>.state = not-saved
 answer read values.<name>.text: a text, optional
 answer read values.<name>.set: `true` or `false`, optional
+answer read values.<name>.set-stored: `true` or `false`, optional
 answer read values.<name>.long: a whole number, optional
 answer read version: a version as text, optional
 answer read next: a text, optional
@@ -108,6 +109,7 @@ answer list rows[].values.<name>.state = saving
 answer list rows[].values.<name>.state = not-saved
 answer list rows[].values.<name>.text: a text, optional
 answer list rows[].values.<name>.set: `true` or `false`, optional
+answer list rows[].values.<name>.set-stored: `true` or `false`, optional
 answer list rows[].values.<name>.long: a whole number, optional
 answer list rows[].version: a version as text, optional
 answer list next: a text, optional
@@ -211,10 +213,17 @@ answer export file.bytes: a whole number, always
 answer export file.checksum: a text, always
 answer export piece: bytes, optional
 outcome refused
+outcome refused text: a text, always
+outcome refused field: a text, optional
+outcome refused at: a list of places, optional
+outcome refused left-out: a whole number, optional
 outcome ask
+outcome ask text: a text, always
 outcome order
 outcome done
+outcome done saved: `true` or `false`, always
 outcome checked
+outcome ask = confirm
 done apply page: a text, always
 done apply object: a text, optional
 done apply values: fields with names of any kind, each fields, always
@@ -233,6 +242,7 @@ done apply values.<name>.state = saving
 done apply values.<name>.state = not-saved
 done apply values.<name>.text: a text, optional
 done apply values.<name>.set: `true` or `false`, optional
+done apply values.<name>.set-stored: `true` or `false`, optional
 done apply values.<name>.long: a whole number, optional
 done apply before: fields with names of any kind, each anything, always
 done apply version: a version as text, optional
@@ -530,3 +540,23 @@ number changes: 100
 number request-bytes: 262144
 number rows: 100
 number options: 50
+number piece-bytes: 65536
+number places-bytes: 262144
+number file-seconds: 3600
+number language: 35
+number describe-seconds: 1
+number page-seconds: 5
+number read-seconds: 5
+number list-seconds: 5
+number options-seconds: 5
+number check-seconds: 5
+number apply-seconds: 30
+number order-seconds: 5
+number do-seconds: 30
+number import-seconds: 5
+number export-seconds: 5
+tone = info
+tone = good
+tone = warning
+tone = bad
+needs = nobody

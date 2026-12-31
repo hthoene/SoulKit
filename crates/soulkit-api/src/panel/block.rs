@@ -45,6 +45,9 @@ const PATH: &str = "path";
 const SHAPE: &str = "shape";
 const SEE: &str = "needs-to-see";
 const CHANGE: &str = "needs-to-change";
+/// The word for [`Block::needs_to_change`] that nobody ever fulfils. So a value can be
+/// [`Mark::Private`] and yet not be changed here.
+pub const NOBODY: &str = "nobody";
 /// The kinds every side knows.
 pub(super) const FIELD: &str = "field";
 pub(super) const SECTION: &str = "section";
@@ -788,11 +791,16 @@ impl Block {
         self.words(SEE).iter().all(|word| fulfils(word))
     }
 
+    /// Whether nobody can change it here: it has the mark for that, or needs [`NOBODY`].
+    pub fn is_locked(&self) -> bool {
+        self.power() == Mark::Locked || self.words(CHANGE).iter().any(|word| word == NOBODY)
+    }
+
     /// Whether somebody may change it who fulfils all these words, as far as that depends on the
     /// block: its mark does not lock it, and this version understands its value.
     pub fn can_be_changed(&self, fulfils: impl Fn(&str) -> bool) -> bool {
         let is_known = self.shape().is_none_or(|shape| shape.usable().is_some());
-        let is_open = is_known && self.power() != Mark::Locked;
+        let is_open = is_known && !self.is_locked();
         is_open && self.can_be_seen(&fulfils) && self.words(CHANGE).iter().all(|word| fulfils(word))
     }
 

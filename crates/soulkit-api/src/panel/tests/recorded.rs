@@ -53,7 +53,10 @@ fn again(kind: &str, data: &Data) -> Data {
         "export.answer" => answer::<Given>(data),
         "refused.answer" => {
             let refused = crate::Refused::find(data).unwrap();
-            assert_eq!(refused.places().len(), 1);
+            let Some(Data::List(places)) = data.field("at") else {
+                return refused.into_data();
+            };
+            assert_eq!(refused.places().len(), places.len());
             refused.into_data()
         }
         "event" => answer::<News>(data),
@@ -211,4 +214,48 @@ fn record(folder: &Path) {
     typed.paths = Some(vec!["twice".to_owned()]);
     typed.with = Some([("price".to_owned(), 7.into())].into());
     reader.read(typed).unwrap();
+}
+
+#[test]
+fn a_trial_writes_down_what_it_hears() {
+    use crate::panel::testing::Trial;
+
+    let folder = soulkit::testing::folder("panel-written");
+    let shop = Shop::new(Flaw::None);
+    let try_it = || {
+        Trial::new(&shop)
+            .value("kind", "ape")
+            .write_down(&folder, "shop")
+            .faults()
+    };
+    try_it();
+    let look = || -> Vec<_> {
+        let files = std::fs::read_dir(&folder).unwrap();
+        let mut files: Vec<_> = files.map(|file| file.unwrap().path()).collect();
+        files.sort();
+        files
+    };
+    let files = look();
+    let mut kinds = std::collections::BTreeSet::new();
+    for path in &files {
+        let name = path.file_stem().unwrap().to_str().unwrap();
+        let kind = name.split_once('.').unwrap().1;
+        let text = std::fs::read_to_string(path).unwrap();
+        let data = json::to_data(serde_json::from_str(&text).unwrap()).unwrap();
+        assert!(holds(&again(kind, &data), &data), "{name}");
+        kinds.insert(kind.to_owned());
+    }
+    for kind in [
+        "describe.answer",
+        "page.answer",
+        "list.answer",
+        "apply.request",
+        "apply.answer",
+        "refused.answer",
+    ] {
+        assert!(kinds.contains(kind), "{kind} is not in {kinds:?}");
+    }
+    // Those that are there are for ever.
+    try_it();
+    assert_eq!(look(), files);
 }

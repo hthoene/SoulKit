@@ -1,0 +1,29 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "asked": true,
+  "changes": [
+    {
+      "page": "harbor",
+      "set": {
+        "least-fare": {
+          "value": 6,
+          "version": "e4da3b7f-bbce-3345-9777-2b0674a318d5"
+        }
+      }
+    },
+    {
+      "page": "no-such-page",
+      "set": {
+        "any": {
+          "value": 1,
+          "version": "none"
+        }
+      }
+    }
+  ],
+  "id": "trial-18f680d08c44364f-15"
+}

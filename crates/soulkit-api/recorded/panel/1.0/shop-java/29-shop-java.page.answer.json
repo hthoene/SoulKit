@@ -1,0 +1,73 @@
+{
+  "blocks": [
+    {
+      "columns": [
+        {
+          "edit": true,
+          "path": "title",
+          "shape": {
+            "kind": "text",
+            "least": 1,
+            "most": 32
+          },
+          "sort": true,
+          "title": "Title"
+        },
+        {
+          "edit": true,
+          "path": "place",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 10000
+          },
+          "sort": true,
+          "title": "Place"
+        }
+      ],
+      "empty": "There are no categories.",
+      "filters": [
+        "title",
+        "place"
+      ],
+      "id": "all",
+      "kind": "table",
+      "noun": {
+        "many": "categories",
+        "one": "category"
+      },
+      "order": {
+        "path": "place"
+      }
+    }
+  ],
+  "object": [
+    {
+      "id": "title",
+      "kind": "field",
+      "mark": "normal",
+      "path": "title",
+      "shape": {
+        "kind": "text",
+        "least": 1,
+        "most": 32
+      },
+      "title": "Title"
+    },
+    {
+      "default": 0,
+      "help": "The lowest comes first.",
+      "id": "place",
+      "kind": "field",
+      "mark": "normal",
+      "path": "place",
+      "shape": {
+        "from": 0,
+        "kind": "whole",
+        "to": 10000
+      },
+      "title": "Place"
+    }
+  ],
+  "removal": "Only an empty category can go."
+}

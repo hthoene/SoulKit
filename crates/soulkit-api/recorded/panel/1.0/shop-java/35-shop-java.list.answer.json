@@ -1,0 +1,19 @@
+{
+  "rows": [
+    {
+      "object": "food",
+      "values": {
+        "place": {
+          "value": 20,
+          "version": "f5ca38f748a1d6eaf726b8a4"
+        },
+        "title": {
+          "value": "Food",
+          "version": "e4eb18069d65aaa901cecb66"
+        }
+      },
+      "version": "944d6dfd1c2dac4a581907b2"
+    }
+  ],
+  "total": 2
+}

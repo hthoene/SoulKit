@@ -1,0 +1,91 @@
+{
+  "blocks": [
+    {
+      "default": true,
+      "help": "Whether players can buy and sell.",
+      "id": "open",
+      "kind": "field",
+      "mark": "normal",
+      "path": "open",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Open"
+    },
+    {
+      "default": 0.0,
+      "help": "Is taken off what players get for their items.",
+      "id": "tax",
+      "kind": "field",
+      "mark": "normal",
+      "path": "tax",
+      "shape": {
+        "from": 0.0,
+        "kind": "decimal",
+        "to": 100.0
+      },
+      "title": "Tax on sales",
+      "unit": "%"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether other plugins may use the functions of this one, and add things to it. Without them it still answers whether something is allowed, fills in placeholders and tells its events.",
+          "id": "api.enabled",
+          "kind": "field",
+          "path": "api.enabled",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Enabled"
+        },
+        {
+          "default": [],
+          "help": "The ids of plugins that may not, each in quotes.",
+          "id": "api.denied-plugins",
+          "kind": "field",
+          "path": "api.denied-plugins",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text"
+            }
+          },
+          "title": "Denied plugins"
+        },
+        {
+          "default": 64,
+          "help": "How many orders of one plugin may wait or run at a time. An order is what takes longer than a moment.",
+          "id": "api.max-open-orders",
+          "kind": "field",
+          "mark": "careful",
+          "path": "api.max-open-orders",
+          "shape": {
+            "from": 1,
+            "kind": "whole",
+            "to": 10000
+          },
+          "title": "Max open orders"
+        },
+        {
+          "default": false,
+          "help": "Whether each change another plugin makes is a line in the log.",
+          "id": "api.log-changes",
+          "kind": "field",
+          "mark": "normal",
+          "path": "api.log-changes",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Log changes"
+        }
+      ],
+      "help": "What other plugins may do with this one.",
+      "id": "api",
+      "kind": "section",
+      "title": "Api"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "page": "categories",
+  "paths": [
+    "title"
+  ],
+  "where": [
+    {
+      "is": [
+        "Ores"
+      ],
+      "path": "title"
+    }
+  ]
+}

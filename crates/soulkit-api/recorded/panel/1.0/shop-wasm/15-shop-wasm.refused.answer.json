@@ -1,0 +1,12 @@
+{
+  "at": [
+    {
+      "change": 0,
+      "path": "tax",
+      "value": 12.5,
+      "version": "810cf4ba5b7f50eb05e9f641"
+    }
+  ],
+  "refused": "conflict",
+  "text": "somebody else has changed this meanwhile"
+}

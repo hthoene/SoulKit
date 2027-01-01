@@ -65,12 +65,14 @@ fn again(kind: &str, data: &Data) -> Data {
     }
 }
 
-/// Everything of the message is still there; what comes besides are defaults.
+/// Everything of the message is still there; what comes besides are defaults. An empty map says the
+/// same as none, so that one may be left out.
 fn holds(new: &Data, old: &Data) -> bool {
     match (new, old) {
-        (Data::Fields(new), Data::Fields(old)) => old
-            .iter()
-            .all(|(name, old)| new.get(name).is_some_and(|new| holds(new, old))),
+        (Data::Fields(new), Data::Fields(old)) => old.iter().all(|(name, old)| {
+            let is_empty = matches!(old, Data::Fields(all) if all.is_empty());
+            new.get(name).map_or(is_empty, |new| holds(new, old))
+        }),
         (Data::List(new), Data::List(old)) => {
             new.len() == old.len() && new.iter().zip(old).all(|(new, old)| holds(new, old))
         }

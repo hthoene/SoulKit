@@ -1,0 +1,37 @@
+{
+  "can": [
+    "jump-1"
+  ],
+  "pages": [
+    {
+      "hash": "aa16a762956addcd4456b429",
+      "help": "Settings of the shop.",
+      "id": "shop",
+      "title": "Shop"
+    },
+    {
+      "hash": "6678448d181d5138bdc380b9",
+      "id": "categories",
+      "kind": "objects",
+      "mark": "normal",
+      "title": "Categories",
+      "verbs": [
+        "change",
+        "make",
+        "remove"
+      ]
+    },
+    {
+      "hash": "f616c18552d774a98eaad4a7",
+      "id": "items",
+      "kind": "objects",
+      "mark": "normal",
+      "title": "Items",
+      "verbs": [
+        "change",
+        "make",
+        "remove"
+      ]
+    }
+  ]
+}

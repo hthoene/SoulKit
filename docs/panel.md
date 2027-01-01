@@ -543,7 +543,7 @@ What an unknown thing means:
 
 **Names are for ever:** page, path, object, button, word. What is renamed says what it was in `was`; what is gone stands in `gone`.
 
-The whole interface as a list is [`interface.lock`](../crates/soulkit-api/recorded/panel/interface.lock), and beside it are messages of each version. `scripts/interface-lock` compares it with the last release.
+The whole interface as a list is [`interface.lock`](../crates/soulkit-api/recorded/panel/interface.lock), and beside it are messages of each version: those of 1.0 in a folder for each plugin that has said them. `scripts/interface-lock` compares it with the last release.
 
 ## In Java
 

@@ -1,0 +1,17 @@
+{
+  "done": [
+    {
+      "before": {
+        "open": true
+      },
+      "page": "shop",
+      "values": {
+        "open": {
+          "value": false,
+          "version": "fcbcf165908dd18a9e49f7ff"
+        }
+      }
+    }
+  ],
+  "saved": true
+}

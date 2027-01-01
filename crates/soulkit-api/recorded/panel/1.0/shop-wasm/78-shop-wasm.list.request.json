@@ -1,0 +1,19 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "page": "items",
+  "paths": [
+    "category"
+  ],
+  "where": [
+    {
+      "is": [
+        "ores"
+      ],
+      "path": "category"
+    }
+  ]
+}

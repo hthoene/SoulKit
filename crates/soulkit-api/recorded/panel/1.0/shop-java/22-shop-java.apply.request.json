@@ -1,0 +1,26 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "asked": true,
+  "changes": [
+    {
+      "page": "shop",
+      "set": {
+        "open": {
+          "value": false,
+          "version": "b5bea41b6c623f7c09f1bf24"
+        },
+        "tax": {
+          "value": [
+            null
+          ],
+          "version": "8aed642bf5118b9d3c859bd4"
+        }
+      }
+    }
+  ],
+  "id": "trial-18f6807d3b5ef3ad-7"
+}

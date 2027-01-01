@@ -1,0 +1,20 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "changes": [
+    {
+      "object": "trial-18f6807d3b5ef3ad-12",
+      "page": "categories",
+      "set": {
+        "place": {
+          "value": 11,
+          "version": "4a44dc15364204a80fe80e90"
+        }
+      }
+    }
+  ],
+  "id": "trial-18f6807d3b5ef3ad-17"
+}

@@ -1,0 +1,21 @@
+{
+  "done": [
+    {
+      "before": {},
+      "object": "trial-18f6807b9410528f-14",
+      "page": "categories",
+      "values": {
+        "place": {
+          "value": 10,
+          "version": "01ba4719c80b6fe911b091a7"
+        },
+        "title": {
+          "value": "Ores",
+          "version": "3cba5c714aad9076044e04e7"
+        }
+      },
+      "version": "c566becbf4b66c5396455ad3"
+    }
+  ],
+  "saved": false
+}

@@ -1,0 +1,25 @@
+{
+  "rows": [
+    {
+      "object": "ores",
+      "values": {
+        "place": {
+          "value": 10,
+          "version": "4a44dc15364204a80fe80e90"
+        }
+      },
+      "version": "a4dba76d6f64d8527e7d9462"
+    },
+    {
+      "object": "food",
+      "values": {
+        "place": {
+          "value": 20,
+          "version": "f5ca38f748a1d6eaf726b8a4"
+        }
+      },
+      "version": "944d6dfd1c2dac4a581907b2"
+    }
+  ],
+  "total": 2
+}

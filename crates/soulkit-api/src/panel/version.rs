@@ -20,7 +20,7 @@ pub struct Readable {
 /// ```
 /// use soulkit_api::panel::readable;
 ///
-/// // A plugin may offer the draft beside 1.x, for panels that know nothing else.
+/// // A plugin may offer the draft 0.2 beside 1.x, for panels that know nothing else.
 /// let found = readable([(0, 2), (1, 7)]).unwrap();
 /// assert_eq!((found.offered, found.look_for), ((1, 7), (1, 0)));
 /// assert!(readable([(2, 0)]).is_none());

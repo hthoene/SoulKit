@@ -275,7 +275,7 @@ fn what_stands_beside_the_end_of_a_request_is_in_the_lock() {
 
 #[test]
 fn a_panel_reads_the_last_draft_and_every_1_x() {
-    use crate::panel::readable;
+    use crate::panel::{DRAFT, readable};
 
     let found = |all: &[(u32, u32)]| {
         readable(all.iter().copied()).map(|found| (found.offered, found.look_for))
@@ -288,5 +288,5 @@ fn a_panel_reads_the_last_draft_and_every_1_x() {
     for other in [&[][..], &[(0, 1)], &[(0, 3)], &[(2, 0)]] {
         assert_eq!(found(other), None, "{other:?}");
     }
-    assert!(readable([VERSION]).is_some());
+    assert!(readable([VERSION]).is_some() && readable([DRAFT]).is_some());
 }

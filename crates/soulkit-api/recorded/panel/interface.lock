@@ -1,6 +1,6 @@
 # The interface <plugin>:panel, written by a test. `scripts/interface-lock` compares
 # it with the last one. UPDATE_REFERENCE=1 cargo test --package=soulkit-api lock
-version 0.2
+version 1.0
 function describe: open
 answer describe pages: a list, each fields, always
 answer describe pages[].id: a text, always

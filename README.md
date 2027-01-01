@@ -188,7 +188,7 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 | [README design](docs/readme-design.md) | One look for the front pages of our repositories |
 | [Releases](docs/releases.md) | How this library and all plugins are released |
 | [Functions for agents](docs/tools.md) | The agreement by which a plugin offers functions to AI agents, in any language |
-| [Pages for a panel](docs/panel.md) | The agreement by which a plugin shows and changes its settings and contents in a panel, in any language. A draft |
+| [Pages for a panel](docs/panel.md) | The agreement by which a plugin shows and changes its settings and contents in a panel, in any language |
 | [Changelog](CHANGELOG.md) | What each version has brought |
 
 These pages describe `main`.

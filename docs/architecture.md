@@ -1490,7 +1490,7 @@ Two callers who change the same thing must not overwrite each other unnoticed, a
 
 ### 13.18 Pages for a panel
 
-A plugin can show and change its settings and contents in a panel, or let a program do it, with an interface `<its id>:panel`. [panel.md](panel.md) is the agreement, so that it can be followed without SoulKit; it is a draft, version 0.2. This is how the library follows it and why it is so.
+A plugin can show and change its settings and contents in a panel, or let a program do it, with an interface `<its id>:panel`. [panel.md](panel.md) is the agreement, so that it can be followed without SoulKit: version 1.0, which only grows. This is how the library follows it and why it is so.
 
 | Where | What |
 |---|---|
@@ -1516,7 +1516,7 @@ A plugin can show and change its settings and contents in a panel, or let a prog
 - **Unknown never means more:** a mark counts as `power`, a condition as not fulfilled, a kind of answer as "nobody knows", somebody as a guest.
 - **A new field of a request has an ability,** listed in `ABILITIES`. `Reader` does not send it to an owner that has not named it. `jump-1` is the first one, and shows the way.
 - **A part of a value nobody knows goes back as it came.** `Shape::check_kept` compares old and new value. Where a loss could also be a wish, such as one record of a list gone and a new one there without that part, it refuses: rather two saves than a silent loss.
-- **`scripts/interface-lock`** compares the list with that of `main` and of the last release: only new lines, a new field of a request only with an ability, nothing new that is always needed. A draft may become another draft with the number behind the point, but 1.0 has to be the last draft with additions, since whoever reads 1.0 reads that one as well.
+- **`scripts/interface-lock`** compares the list with that of `main` and of the last release: only new lines, a new field of a request only with an ability, nothing new that is always needed. 1.0 had to be the last draft with additions, since whoever reads 1.0 reads 0.2 as well. `Pages::offer` therefore offers both, with the same functions behind them, so that operators can update plugins and panels in any order; from the first SoulKit after 30 June 2027 on only 1.x.
 - **The Rust types grow, too:** `#[non_exhaustive]`, builders, methods with defaults.
 
 **A kit that finds nothing proves nothing.** So it is tried against an owner written by hand with 18 mistakes on purpose, each of which it has to find, and against the plugin in Java of panel.md.

@@ -225,8 +225,6 @@ Keep the test `descriptions_texts_and_settings_are_complete`. It finds missing a
 
 ## 8. A page for SoulPanel
 
-> **Draft.** The agreement behind this can still change until its version 1.0. Then you may have to build your plugin with a newer SoulKit.
-
 [SoulPanel](https://github.com/hthoene/SoulPanel) lets operators change plugins in the browser. We recommend a page for it. It is optional: without SoulPanel your plugin runs the same, and the page does nothing until somebody asks for it.
 
 **1. The settings.** `api` is a section in which the operator can shut other plugins out. `mark(normal)` says that a setting is harmless; without a mark SoulPanel treats it as one that gives power.

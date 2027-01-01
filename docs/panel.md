@@ -2,15 +2,17 @@
 
 A plugin can offer its settings and its contents, such as warps or regions, so that somebody can change them in a browser without the plugin knowing the browser. It says which pages it has, what each value may be, and changes them when it is asked to. A panel finds such plugins and draws the pages; a program for AI agents can read the same. Nobody has to know the other one, and without a reader nothing happens.
 
-This page is the agreement, **version 0.2, a draft**. It stands on [the functions plugins call of each other](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-calls.md) and nothing else, so it can be followed in any language: [a whole one in Java](#in-java) is at the end. In Rust `soulkit_server::panel` does nearly all of it.
+This page is the agreement, **version 1.0**. It stands on [the functions plugins call of each other](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-calls.md) and nothing else, so it can be followed in any language: [a whole one in Java](#in-java) is at the end. In Rust `soulkit_server::panel` does nearly all of it.
 
-**Versions:** 1.0 will be 0.2 with additions. Whoever reads 1.0 reads 0.2 as well, for as long as there is a 1.x, so a plugin with 0.2 stays readable. Should something turn up before 1.0 that is no addition, there will be a 0.3 first, which only panels made for it read. From 1.0 on there are [only additions](#how-it-grows). 0.1 was never published.
+**Versions:** from 1.0 on there are [only additions](#how-it-grows), for good: whatever follows is a 1.x that every panel for 1.0 reads. 1.0 itself is the draft 0.2 with additions, so whoever reads 1.0 reads 0.2 as well, for as long as there is a 1.x, and a plugin that offers only 0.2 stays readable. 0.1 was never published.
 
-**Whoever asks looks for the interface in version 1.0, or 0.2,** never for the newest one it knows: the server does not find an offer whose second number is lower than the one asked for. That number only says which page the author has read. What a plugin can do beyond 1.0 stands in `can` and in the list of its functions.
+**Whoever asks looks for the interface in version 1.0, and for 0.2 if that is not there,** never for the newest one it knows: the server does not find an offer whose second number is lower than the one asked for. That number only says which page the author has read. What a plugin can do beyond 1.0 stands in `can` and in the list of its functions.
+
+**A plugin offers 1.0.** SoulPanel 0.1 and SoulMCP 0.2 to 0.4 look for 0.2 alone. Who wants to be seen by them, too, offers both with the same functions behind them: the server keeps one offer for each first number side by side, and everybody takes the newest one they read. The requests are the same, so a request answered in one version is known in the other. SoulKit does so by itself until 30 June 2027; the first version after that offers 1.x alone.
 
 ## In short
 
-1. The plugin `shop` offers an interface `shop:panel` in version `0.2`. That is the only place where the version stands.
+1. The plugin `shop` offers an interface `shop:panel` in version `1.0`. That is the only place where the version stands.
 2. `describe` is **open**. All other functions are **restricted**: the server lets only native plugins, plugins in Java and those the operator allows call them.
 3. The owner refuses a request with anything in it that it does not know, before anything happens. Only names that begin with `_` are passed over.
 4. Whoever reads an answer passes over what it does not know, and never takes it as permission.
@@ -117,7 +119,7 @@ If `at` would be longer than 256 KiB, the rest is left out, and `left-out` says 
 | Field of the answer | If missing | |
 |---|---|---|
 | `pages` | not allowed | in the order of the menu |
-| `can` | nothing | [abilities](#how-it-grows) of this plugin. In 0.2 there are `jump-1`, `file-1`, `chosen-1` and `unsaved-1` |
+| `can` | nothing | [abilities](#how-it-grows) of this plugin. In 1.0 there are `jump-1`, `file-1`, `chosen-1` and `unsaved-1` |
 | `limits` | [as much as everybody](#numbers) | how much it takes in a request |
 | `gone` | | pages that no longer exist: `{"<id>": "why"}` |
 
@@ -261,10 +263,10 @@ A shape can have an `else` as well: a simpler shape **that every value of it fit
 | Field of a value | |
 |---|---|
 | `value` | what is in force. Missing if it is not there, secret or too long |
-| `version` | 1 to 64 letters. Only the owner knows what they mean; everybody else compares them. `none` is that of a value that is not there |
+| `version` | 1 to 64 letters. Only the owner knows what they mean; everybody else compares them. `none` is that of a value with nothing of its own. With a `value` beside it there is one all the same |
 | `stored?` | what the file has, if that is something else |
 | `counts?` | when what is stored counts, if that is not now: `reload`, `restart`. A secret has it without `stored`, which would tell it |
-| `from?` | `default`: nobody has set it; it has a `version` like any other. `above`: it is as in what this falls back on. `value` is that then, and `version` is `none`, because nothing of its own is there: `set` gives it one, `unset` takes it away again. What is above can change without a conflict here |
+| `from?` | `default`: nobody has set it. Its `version` is one like any other, or `none`; both are right. `above`: it is as in what this falls back on. `value` is that then, and `version` is `none`, because nothing of its own is there: `set` gives it one, `unset` takes it away again. What is above can change without a conflict here |
 | `state?` | `saving`: it will be on the disk in a moment. `not-saved`: it could not be written. `text?` says more |
 | `set?` | of a secret, instead of the value: whether there is one in force |
 | `set-stored?` | of a secret: whether the file has one. Only together with `counts`, as long as the file has something else than what is in force. Without it nobody knows which, and only `counts` says that a change waits |
@@ -460,7 +462,7 @@ Whoever lets people change things asks for more, the more power it gives. The ow
 
 **A value that is private and cannot be changed here** has the mark `private` and `needs-to-change: ["nobody"]`, since `locked` would take the place of `private`. `nobody` is a word nobody ever fulfils, and the owner refuses a change of it as with `locked`.
 
-`needs-to-see` and `needs-to-change` are lists of words, all of which have to be fulfilled. **Whoever does not know a word does not fulfil it:** what needs it to be seen is not there, what needs it to be changed can only be read. 0.2 has no word but `nobody`. Everything that makes something stricter will be one.
+`needs-to-see` and `needs-to-change` are lists of words, all of which have to be fulfilled. **Whoever does not know a word does not fulfil it:** what needs it to be seen is not there, what needs it to be changed can only be read. 1.0 has no word but `nobody`. Everything that makes something stricter will be one.
 
 ## Hints
 
@@ -991,14 +993,19 @@ try {
 } catch (IOException error) {
     throw new UncheckedIOException(error);
 }
-ApiOffer offer = PluginApis.of(this).offer("shop:panel", 0, 2)
-        .openAsync("describe", call -> panel.answer(call.caller(), "describe", call.request()));
-for (String function : List.of("page", "read", "list", "apply", "order")) {
-    offer.restrictedAsync(function, call -> panel.answer(call.caller(), function, call.request()));
+PluginApis apis = PluginApis.of(this);
+// 1.0, and the draft 0.2 for panels from before it. Without them `offer("shop:panel", 1, 0)` is enough.
+for (int[] version : new int[][] {{1, 0}, {0, 2}}) {
+    ApiOffer offer = apis.offer("shop:panel", version[0], version[1])
+            .openAsync("describe", call -> panel.answer(call.caller(), "describe", call.request()));
+    for (String function : List.of("page", "read", "list", "apply", "order")) {
+        offer.restrictedAsync(function, call -> panel.answer(call.caller(), function, call.request()));
+    }
+    offer.register();
 }
-offer.register();
 ```
 
+- **Both versions go to the same `panel`,** which remembers the last requests: one that arrives in the other version as well is not carried out twice.
 - **`restrictedAsync` runs beside the tick,** so a slow disk holds up nobody. `PluginApis.publish`, which tells the event, belongs on the main thread: `getServer().getScheduler().runTask(…)`.
 - **A number arrives as `Long` or `Double`,** whatever the shape is: a price of 5 as `Long`, one of 5.5 as `Double`. Read it as `Number`, as `fits` does.
 - **The name before `:panel` is the id of the plugin,** which the layer makes of the name in `plugin.yml`: in small letters, so `Shop-Java` becomes `shop-java`. More about offering functions in Java stands in [the documentation of the layer](https://github.com/hthoene/open-bukkit-layer/blob/main/docs/plugin-apis.md).
@@ -1152,7 +1159,7 @@ Pieces, checksum, limits, the folder for what is not done yet, and deleting it a
 **On a server** a small plugin plays the panel for another one, also for one in Java. It waits for answers, so it runs beside the tick, and it needs the feature `testing` as well:
 
 ```rust
-static SHOP: PluginApi = PluginApi::new("shop:panel", (0, 2));
+static SHOP: PluginApi = PluginApi::new("shop:panel", (1, 0));
 
 run_async(|| {
     let has = ["describe", "page", "read", "list", "apply", "order"].into();

@@ -1,0 +1,32 @@
+{
+  "rows": [
+    {
+      "help": "What holds in the whole world where no region says anything else.",
+      "object": "minecraft:overworld __global__",
+      "title": "Everywhere in world",
+      "values": {
+        "flag-count": {
+          "value": 0,
+          "version": "6e340b9cffb37a989ca544e6"
+        },
+        "owners": {
+          "value": [],
+          "version": "76be8b528d0075f7aae98d6f"
+        },
+        "priority": {
+          "value": 0,
+          "version": "6e340b9cffb37a989ca544e6"
+        },
+        "size": {
+          "version": "none"
+        },
+        "world": {
+          "value": "minecraft:overworld",
+          "version": "8f90d77a386517e1fbe327dd"
+        }
+      },
+      "version": "248eeceda4c85c3abcae405e"
+    }
+  ],
+  "total": 4
+}

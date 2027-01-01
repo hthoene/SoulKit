@@ -1,0 +1,39 @@
+{
+  "can": [
+    "jump-1"
+  ],
+  "pages": [
+    {
+      "hash": "dab0c97dd4950ad51a4814fb",
+      "help": "Protected places. In the game /rg define makes one of the selected area.",
+      "id": "regions",
+      "kind": "objects",
+      "mark": "careful",
+      "title": "Regions",
+      "verbs": [
+        "change",
+        "make",
+        "remove"
+      ]
+    },
+    {
+      "hash": "1ee1c47f95df32a72d19393d",
+      "help": "SoulGuard's settings. A wrong value is reported with its line, and its default stays in force.\n\nThey hold for all worlds. What differs in one world goes into worlds/<world>/config.toml below this folder, under the same names; everything that is not there stays as it is here.",
+      "id": "settings",
+      "title": "Settings"
+    },
+    {
+      "hash": "b5f5338d16513e62e7f3ebe7",
+      "help": "What differs in single worlds. Everything else is as in the settings of the server.",
+      "id": "worlds",
+      "kind": "objects",
+      "mark": "careful",
+      "title": "Settings of worlds",
+      "verbs": [
+        "change",
+        "make",
+        "remove"
+      ]
+    }
+  ]
+}

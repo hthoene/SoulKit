@@ -1,0 +1,730 @@
+{
+  "title": "end",
+  "values": {
+    "blacklist.logging.console.enable": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "blacklist.logging.file.enable": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "blacklist.logging.file.max-size-mb": {
+      "from": "above",
+      "value": 100,
+      "version": "none"
+    },
+    "blacklist.logging.file.path": {
+      "from": "above",
+      "value": "\"logs/%Y-%m-%d.log\"",
+      "version": "none"
+    },
+    "blacklist.repeat-after-ms": {
+      "from": "above",
+      "value": 3000,
+      "version": "none"
+    },
+    "blacklist.use-as-whitelist": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "build-permission-nodes.deny-message": {
+      "from": "above",
+      "value": "",
+      "version": "none"
+    },
+    "build-permission-nodes.enable": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "build-permission-nodes.keep-answers-ms": {
+      "from": "above",
+      "value": 3000,
+      "version": "none"
+    },
+    "count": {
+      "value": 1,
+      "version": "4bf5122f344554c53bde2ebb"
+    },
+    "crops.disable-creature-trampling": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "crops.disable-player-trampling": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "default.disable-health-regain": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "default.pumpkin-scuba": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-copper-block-fade": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-coral-block-fade": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-crop-growth": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-grass-growth": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-ice-formation": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-ice-melting": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-lava-harden": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-leaf-decay": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-mushroom-spread": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-mycelium-spread": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-rock-growth": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-sculk-growth": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-snow-formation": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-snow-melting": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-soil-dehydration": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-soil-moisture-change": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.disable-vine-growth": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "dynamics.snow-fall-blocks": {
+      "from": "above",
+      "value": [],
+      "version": "none"
+    },
+    "event-handling.break-hoppers-on-denied-move": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "event-handling.ignore-hopper-item-move-events": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "event-handling.interaction-whitelist": {
+      "from": "above",
+      "value": [],
+      "version": "none"
+    },
+    "extra-flags.chat-texts-around-lines": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "extra-flags.permit-all-includes-enderchest": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "extra-flags.permit-workbenches-also-placing": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "extra-flags.teleport-on-exit-ignores-teleports": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "fire.disable-all-fire-spread": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "fire.disable-fire-spread-blocks": {
+      "from": "above",
+      "value": [],
+      "version": "none"
+    },
+    "fire.disable-lava-fire-spread": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "fire.lava-spread-blocks": {
+      "from": "above",
+      "value": [],
+      "version": "none"
+    },
+    "gameplay.block-potions": {
+      "from": "above",
+      "value": [],
+      "version": "none"
+    },
+    "gameplay.block-potions-overly-reliably": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "gameplay.disable-conduit-effects": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "ignition.block-lighter": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "ignition.block-tnt": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "ignition.block-tnt-block-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "messages.default-language": {
+      "from": "above",
+      "value": "\"en_us\"",
+      "version": "none"
+    },
+    "mobs.allow-tamed-spawns": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "mobs.anti-wolf-dumbness": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-above-ground-slimes": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-armor-stand-destroy": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-creature-spawn": {
+      "from": "above",
+      "value": [],
+      "version": "none"
+    },
+    "mobs.block-creeper-block-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-creeper-explosions": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-enderdragon-block-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-enderdragon-portal-creation": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-fireball-block-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-fireball-explosions": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-item-frame-destroy": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-other-explosions": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-painting-destroy": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-plugin-spawning": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "mobs.block-vehicle-entry": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-windcharge-explosions": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-wither-block-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-wither-explosions": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-wither-skull-block-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-wither-skull-explosions": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.block-zombie-door-destruction": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.disable-enderman-griefing": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mobs.disable-snowman-trails": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "physics.allow-portal-anywhere": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "physics.disable-water-damage-blocks": {
+      "from": "above",
+      "value": [],
+      "version": "none"
+    },
+    "physics.no-physics-gravel": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "physics.no-physics-sand": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "physics.vine-like-rope-ladders": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.disable-contact-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.disable-death-messages": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.disable-drowning-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.disable-explosion-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.disable-fall-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.disable-fire-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.disable-lava-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.disable-lightning-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.disable-mob-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.disable-suffocation-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.disable-void-damage": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.reset-fall-on-void-teleport": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.teleport-on-suffocation": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "player-damage.teleport-on-void-falling": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "protection.disable-xp-orb-drops": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "protection.item-durability": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "protection.use-max-priority-association": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "refusals.repeat-after-ms": {
+      "from": "above",
+      "value": 500,
+      "version": "none"
+    },
+    "refusals.repeat-entry-after-ms": {
+      "from": "above",
+      "value": 2000,
+      "version": "none"
+    },
+    "refusals.show": {
+      "from": "above",
+      "value": "chat",
+      "version": "none"
+    },
+    "regions.cancel-chat-without-recipients": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "regions.claim-only-inside-existing-regions": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "regions.edits-only-inside-regions": {
+      "from": "above",
+      "value": "off",
+      "version": "none"
+    },
+    "regions.enable": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "regions.explosion-flags-block-entity-damage": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "regions.high-frequency-flags": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "regions.invincibility-removes-mobs": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "regions.location-flags-only-inside-regions": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "regions.max-claim-volume": {
+      "from": "above",
+      "value": 30000,
+      "version": "none"
+    },
+    "regions.max-region-count-per-player": {
+      "from": "above",
+      "value": {
+        "default": 7
+      },
+      "version": "none"
+    },
+    "regions.nether-portal-protection": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "regions.new-world-starts-empty": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "regions.protect-against-liquid-flow": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "regions.set-parent-on-claim": {
+      "from": "above",
+      "value": "",
+      "version": "none"
+    },
+    "regions.titles-always-use-default-times": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "regions.use-entity-origin": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "regions.wand": {
+      "value": "minecraft:stick",
+      "version": "f983d45ccbf12cf6deb87a60"
+    },
+    "sniffer-egg.disable-creature-trampling": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "sniffer-egg.disable-player-trampling": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.copper-golems": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.double-chests": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.dragon-eggs": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.explosions": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.hoppers-taking-items": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.jukeboxes": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.lighting-creepers": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.limit-added-owners": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.pushing-vehicles": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.spawn-eggs-on-fluids": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.sponges": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.spreading": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.trading": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "turtle-egg.disable-creature-trampling": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "turtle-egg.disable-player-trampling": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "use-particle-effects": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "use-player-teleports": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "weather.always-raining": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "weather.always-thundering": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "weather.disable-lightning-strike-fire": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "weather.disable-pig-zombification": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "weather.disable-powered-creepers": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "weather.disable-thunderstorm": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "weather.disable-villager-witchification": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "weather.disable-weather": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "weather.prevent-lightning-strike-blocks": {
+      "from": "above",
+      "value": [],
+      "version": "none"
+    },
+    "world": {
+      "value": "minecraft:end",
+      "version": "493a341d21806f3cf14529c2"
+    }
+  },
+  "version": "cf5bb6fdcb41fbeff3cd9c6b"
+}

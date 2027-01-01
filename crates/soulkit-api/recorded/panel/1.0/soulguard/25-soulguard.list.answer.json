@@ -1,0 +1,53 @@
+{
+  "rows": [
+    {
+      "help": "In world",
+      "object": "minecraft:overworld r0",
+      "title": "r0",
+      "values": {
+        "world": {
+          "value": "minecraft:overworld",
+          "version": "8f90d77a386517e1fbe327dd"
+        }
+      },
+      "version": "c3567a50d1f69efb5786587c"
+    },
+    {
+      "help": "In world",
+      "object": "minecraft:overworld r1",
+      "title": "r1",
+      "values": {
+        "world": {
+          "value": "minecraft:overworld",
+          "version": "8f90d77a386517e1fbe327dd"
+        }
+      },
+      "version": "df579f77f864465aa6a5c685"
+    },
+    {
+      "help": "In world",
+      "object": "minecraft:overworld r2",
+      "title": "r2",
+      "values": {
+        "world": {
+          "value": "minecraft:overworld",
+          "version": "8f90d77a386517e1fbe327dd"
+        }
+      },
+      "version": "1220cc386b380c0f98e4820f"
+    },
+    {
+      "help": "What holds in the whole world where no region says anything else.",
+      "object": "minecraft:overworld __global__",
+      "title": "Everywhere in world",
+      "values": {
+        "world": {
+          "value": "minecraft:overworld",
+          "version": "8f90d77a386517e1fbe327dd"
+        }
+      },
+      "version": "248eeceda4c85c3abcae405e"
+    }
+  ],
+  "total": 4
+}

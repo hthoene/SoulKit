@@ -1,0 +1,16 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "page": "regions",
+  "paths": [
+    "world"
+  ],
+  "sort": [
+    {
+      "path": "world"
+    }
+  ]
+}

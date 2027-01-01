@@ -1,0 +1,18 @@
+{
+  "done": [
+    {
+      "before": {
+        "flags.block-break": "allow"
+      },
+      "object": "minecraft:overworld trial-18f6819a8da5d28a-1",
+      "page": "regions",
+      "values": {
+        "flags.block-break": {
+          "version": "none"
+        }
+      },
+      "version": "c3567a50d1f69efb5786587c"
+    }
+  ],
+  "saved": false
+}

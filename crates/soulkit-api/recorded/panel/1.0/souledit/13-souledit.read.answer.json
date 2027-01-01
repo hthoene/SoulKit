@@ -1,0 +1,9 @@
+{
+  "values": {
+    "api.clipboard-minutes": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    }
+  }
+}

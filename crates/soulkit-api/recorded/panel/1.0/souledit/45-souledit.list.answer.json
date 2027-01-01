@@ -1,0 +1,16 @@
+{
+  "rows": [
+    {
+      "help": "For players with the right souledit.limit.builder.",
+      "object": "builder",
+      "values": {
+        "max-changes": {
+          "value": 50000000,
+          "version": "34fdeb5d7590ec1cecd08909"
+        }
+      },
+      "version": "c2bf9abd755ea9e0f598bb60"
+    }
+  ],
+  "total": 1
+}

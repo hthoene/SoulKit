@@ -1,0 +1,20 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "asked": true,
+  "changes": [
+    {
+      "page": "settings",
+      "set": {
+        "api.clipboard-minutes": {
+          "value": 11,
+          "version": "an-old-one"
+        }
+      }
+    }
+  ],
+  "id": "trial-18f682d44e83e238-5"
+}

@@ -1,0 +1,27 @@
+{
+  "can": [
+    "jump-1"
+  ],
+  "pages": [
+    {
+      "hash": "f687d74c4ecda362c057fba1",
+      "help": "How SoulEdit works on this server, from its config.toml.",
+      "id": "settings",
+      "title": "Settings"
+    },
+    {
+      "hash": "52c02744835e47a714708d32",
+      "help": "A player with the right souledit.limit.<name> has the limits of that group instead of those for everybody, also stricter ones. With several groups the most generous value counts.",
+      "id": "limits",
+      "kind": "objects",
+      "mark": "careful",
+      "settings": true,
+      "title": "Limits for groups",
+      "verbs": [
+        "change",
+        "make",
+        "remove"
+      ]
+    }
+  ]
+}

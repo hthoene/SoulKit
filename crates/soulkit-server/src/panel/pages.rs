@@ -7,12 +7,12 @@ use std::sync::{Arc, OnceLock};
 
 use soulkit::message::Message;
 use soulkit_api::panel::{
-    Apply, Asked, Asks, At, CHOSEN, Change, Changed, Check, Checked, Description, End, FILES, JUMP,
-    Limits, List, MOST_NAME, NAME, News, Options, Order, Outcome, PageAsk, Press, Pressed,
-    Progress, Read, UNSAVED, VERSION, Verb, Would, not_understood, offer, refused,
+    Apply, Asked, Asks, At, CHOSEN, Change, Changed, Check, Checked, DRAFT, Description, End,
+    FILES, JUMP, Limits, List, MOST_NAME, NAME, News, Options, Order, Outcome, PageAsk, Press,
+    Pressed, Progress, Read, UNSAVED, VERSION, Verb, Would, not_understood, offer, refused,
 };
 use soulkit_api::{Called, Event, Offer, Reason, Refused, Threading, Value, Watch};
-use soulshale_plugin::calls::{ApiHandle, Data, PluginKind};
+use soulshale_plugin::calls::{Data, PluginKind};
 use soulshale_plugin::scheduler::run_async;
 use soulshale_plugin::{Load, Owner, Result as SdkResult, error, info};
 
@@ -142,12 +142,14 @@ impl Pages {
         &self.0.files
     }
 
-    /// Offers `<id>:panel` to the plugins the gate lets in. In `load`.
+    /// Offers `<id>:panel` to the plugins the gate lets in, in version 1.0 and in the draft 0.2 for
+    /// [older panels](DRAFT). Both are the same pages: a request answered in one is known in the
+    /// other. In `load`.
     pub fn offer<P: Send + 'static, M: Threading<P>>(
         &self,
         load: &mut Load<P, M>,
         gate: &Gate,
-    ) -> SdkResult<ApiHandle> {
+    ) -> SdkResult<()> {
         if self.0.tell.get().is_none() {
             let name = format!("{}:{}", self.0.id, soulkit_api::panel::CHANGED);
             // Once for each start of the plugin; the server wants it for ever.
@@ -157,21 +159,24 @@ impl Pages {
         }
         let name = format!("{}:{NAME}", self.0.id);
         self.0.files.clean();
-        let functions = Offer::new(load, &name, VERSION)
-            .watched(Door(gate.clone()))
-            .in_background();
-        let (this, gate) = (self.clone(), gate.clone());
-        let has = |function: &str| soulkit_api::panel::Owner::has(self, function);
-        let functions = offer(functions, has, move |function, ctx, call| {
-            let caller = Caller {
-                plugin: call.caller().to_owned(),
-                kind: call.caller_kind(),
-                is_on_tick: !matches!(ctx.owner(), Ok(Owner::Background)),
-                gate: Some(gate.clone()),
-            };
-            this.answered(function, call.data(), &caller)
-        });
-        functions.register()
+        for version in [VERSION, DRAFT] {
+            let functions = Offer::new(load, &name, version)
+                .watched(Door(gate.clone()))
+                .in_background();
+            let (this, gate) = (self.clone(), gate.clone());
+            let has = |function: &str| soulkit_api::panel::Owner::has(self, function);
+            let functions = offer(functions, has, move |function, ctx, call| {
+                let caller = Caller {
+                    plugin: call.caller().to_owned(),
+                    kind: call.caller_kind(),
+                    is_on_tick: !matches!(ctx.owner(), Ok(Owner::Background)),
+                    gate: Some(gate.clone()),
+                };
+                this.answered(function, call.data(), &caller)
+            });
+            functions.register()?;
+        }
+        Ok(())
     }
 
     /// Says that something on a page is another one now, after a command or when files were read

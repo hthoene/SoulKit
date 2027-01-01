@@ -4,7 +4,7 @@
 //! they may be, and changes them. Whoever wants to can read it; without a reader nothing happens.
 //! [`docs/panel.md`](https://github.com/hthoene/SoulKit/blob/main/docs/panel.md) holds the agreement, for plugins in any language; here is the Rust side of it.
 //!
-//! **It is a draft.** Until version 1.0 a later one may differ in more than additions.
+//! **It only grows.** Every later 1.x is this one with additions, and so is 1.0 over the draft 0.2.
 //!
 //! | | For |
 //! |---|---|
@@ -71,7 +71,12 @@ pub const NAME: &str = "panel";
 
 /// The version of the agreement, which is that of the interface. Whoever looks for pages asks
 /// [`readable`] instead.
-pub const VERSION: (u32, u32) = (0, 2);
+pub const VERSION: (u32, u32) = (1, 0);
+
+/// The draft before 1.0, which has nothing 1.0 has not. Offered beside [`VERSION`], with the same
+/// functions, for panels that know nothing newer. The first version of this library after
+/// 30 June 2027 no longer offers it. It stays [`readable`].
+pub const DRAFT: (u32, u32) = (0, 2);
 
 /// How deep blocks and shapes lie in each other at most.
 pub const MOST_LEVELS: usize = 8;
@@ -279,7 +284,8 @@ pub(crate) const FUNCTIONS: [(&str, Access); 11] = [
     (EXPORT.name(), EXPORT.access()),
 ];
 
-/// Adds the functions of the interface to an offer named `<plugin>:panel` in version [`VERSION`].
+/// Adds the functions of the interface to an offer named `<plugin>:panel` in version [`VERSION`]. The
+/// same once more in version [`DRAFT`] lets older panels read the pages.
 /// `answer` gets the name of the function; `has` says which of them there are.
 pub fn offer<P: Send + 'static, M: Threading<P>>(
     offer: Offer<'_, P, M>,

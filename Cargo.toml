@@ -84,6 +84,15 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 1
 
+# Macros run in the compiler only and never come from the cache: optimizing them takes longer than it
+# saves. Each has to be named, since `build-override` comes after the "*" above.
+[profile.dev.package]
+rustversion.opt-level = 0
+serde_derive.opt-level = 0
+thiserror-impl.opt-level = 0
+wit-bindgen-rust-macro.opt-level = 0
+zerocopy-derive.opt-level = 0
+
 [profile.release]
 lto = "fat"
 codegen-units = 1

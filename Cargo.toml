@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "examples/*"]
 
 [workspace.package]
-version = "0.10.0"
+version = "0.11.0"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
@@ -15,9 +15,9 @@ publish = false
 # The crates on crates.io are released together and name each other by the exact version, so Cargo
 # refuses a number that was forgotten here.
 # Without its features, so that a crate that needs the positions alone does not bring them along.
-soulkit = { version = "=0.10.0", path = "crates/soulkit", default-features = false }
-soulkit-api = { version = "=0.10.0", path = "crates/soulkit-api" }
-soulkit-server = { version = "=0.10.0", path = "crates/soulkit-server" }
+soulkit = { version = "=0.11.0", path = "crates/soulkit", default-features = false }
+soulkit-api = { version = "=0.11.0", path = "crates/soulkit-api" }
+soulkit-server = { version = "=0.11.0", path = "crates/soulkit-server" }
 soulkit-protect = { path = "crates/soulkit-protect" }
 soulkit-protect-server = { path = "crates/soulkit-protect-server" }
 soulkit-web = { path = "crates/soulkit-web" }

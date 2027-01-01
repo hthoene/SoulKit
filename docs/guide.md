@@ -269,7 +269,7 @@ use soulkit_server::panel::{Pages, Panel, Settings as SettingsPage};
 **5. A test** that plays the panel: it changes values, also wrong and old ones, and checks what comes back. It needs one more line below `[dev-dependencies]` in `Cargo.toml`:
 
 ```toml
-soulkit-api = { version = "0.10", features = ["testing"] }
+soulkit-api = { version = "0.11", features = ["testing"] }
 ```
 
 Both go into `mod tests` at the end of `src/lib.rs`:

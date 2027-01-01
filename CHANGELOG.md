@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## 0.11.0
+## 0.11.0 (2027-01-01)
 
 - **The interface for pages of a panel is version 1.0** and no longer a draft: from now on there are only additions. It is 0.2 with additions, and [docs/panel.md](docs/panel.md) says more exactly what was open, such as how long an answer may take, what a language is called and how words of a plugin's own are told from later ones, which is a point: `shop.sold-out`.
 - **`Pages::offer` offers 1.0 and, for older panels, 0.2 as well,** with the same functions, so plugins, SoulPanel and SoulMCP can be updated in any order. The first version after 30 June 2027 offers only 1.x. **Breaking:** it answers `()` and no handle, and `panel::VERSION` is `(1, 0)`. A plugin that calls `panel::offer` itself offers the same once more with `panel::DRAFT`, or SoulPanel 0.1 and SoulMCP up to 0.4 no longer see its pages.

@@ -1,0 +1,12 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "object": "minecraft:end",
+  "page": "worlds",
+  "paths": [
+    "blacklist.logging.console.enable"
+  ]
+}

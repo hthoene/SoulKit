@@ -1,0 +1,875 @@
+{
+  "help": "In world",
+  "title": "r0",
+  "values": {
+    "area": {
+      "value": "cuboid minecraft:overworld 0,60,0 0,70,9",
+      "version": "9baf72b4a684a2794040ba30"
+    },
+    "flag-count": {
+      "value": 1,
+      "version": "4bf5122f344554c53bde2ebb"
+    },
+    "flags.allow-block-break": {
+      "version": "none"
+    },
+    "flags.allow-block-place": {
+      "version": "none"
+    },
+    "flags.allowed-cmds": {
+      "version": "none"
+    },
+    "flags.block-break": {
+      "version": "none"
+    },
+    "flags.block-place": {
+      "version": "none"
+    },
+    "flags.block-trampling": {
+      "version": "none"
+    },
+    "flags.blocked-cmds": {
+      "version": "none"
+    },
+    "flags.blocked-effects": {
+      "version": "none"
+    },
+    "flags.breeze-charge-explosion": {
+      "version": "none"
+    },
+    "flags.build": {
+      "version": "none"
+    },
+    "flags.chambered-enderpearl": {
+      "version": "none"
+    },
+    "flags.chat-prefix": {
+      "version": "none"
+    },
+    "flags.chat-suffix": {
+      "version": "none"
+    },
+    "flags.chest-access": {
+      "version": "none"
+    },
+    "flags.chorus-fruit-teleport": {
+      "version": "none"
+    },
+    "flags.chunk-unload": {
+      "version": "none"
+    },
+    "flags.command-on-entry": {
+      "version": "none"
+    },
+    "flags.command-on-exit": {
+      "version": "none"
+    },
+    "flags.console-command-on-entry": {
+      "version": "none"
+    },
+    "flags.console-command-on-exit": {
+      "version": "none"
+    },
+    "flags.console-command-repeat": {
+      "version": "none"
+    },
+    "flags.console-command-timer": {
+      "version": "none"
+    },
+    "flags.copper-fade": {
+      "version": "none"
+    },
+    "flags.coral-fade": {
+      "version": "none"
+    },
+    "flags.creeper-explosion": {
+      "version": "none"
+    },
+    "flags.crop-growth": {
+      "version": "none"
+    },
+    "flags.damage-animals": {
+      "version": "none"
+    },
+    "flags.deny-block-break": {
+      "version": "none"
+    },
+    "flags.deny-block-place": {
+      "version": "none"
+    },
+    "flags.deny-item-drops": {
+      "version": "none"
+    },
+    "flags.deny-item-pickup": {
+      "version": "none"
+    },
+    "flags.deny-message": {
+      "version": "none"
+    },
+    "flags.deny-mobspawn": {
+      "version": "none"
+    },
+    "flags.deny-spawn": {
+      "version": "none"
+    },
+    "flags.disable-collision": {
+      "version": "none"
+    },
+    "flags.disable-completely": {
+      "version": "none"
+    },
+    "flags.disable-throw": {
+      "version": "none"
+    },
+    "flags.enderchest-access": {
+      "version": "none"
+    },
+    "flags.enderdragon-block-damage": {
+      "version": "none"
+    },
+    "flags.enderman-grief": {
+      "version": "none"
+    },
+    "flags.enderpearl": {
+      "version": "none"
+    },
+    "flags.entity-item-frame-destroy": {
+      "version": "none"
+    },
+    "flags.entity-painting-destroy": {
+      "version": "none"
+    },
+    "flags.entry": {
+      "version": "none"
+    },
+    "flags.entry-deny-message": {
+      "version": "none"
+    },
+    "flags.entry-deny-permission": {
+      "version": "none"
+    },
+    "flags.entry-max-level": {
+      "version": "none"
+    },
+    "flags.entry-min-level": {
+      "version": "none"
+    },
+    "flags.entry-permission": {
+      "version": "none"
+    },
+    "flags.exit": {
+      "version": "none"
+    },
+    "flags.exit-deny-message": {
+      "version": "none"
+    },
+    "flags.exit-override": {
+      "version": "none"
+    },
+    "flags.exit-via-teleport": {
+      "version": "none"
+    },
+    "flags.exp-drops": {
+      "version": "none"
+    },
+    "flags.fall-damage": {
+      "version": "none"
+    },
+    "flags.farewell": {
+      "version": "none"
+    },
+    "flags.farewell-title": {
+      "version": "none"
+    },
+    "flags.feed-amount": {
+      "version": "none"
+    },
+    "flags.feed-delay": {
+      "version": "none"
+    },
+    "flags.feed-max-hunger": {
+      "version": "none"
+    },
+    "flags.feed-min-hunger": {
+      "version": "none"
+    },
+    "flags.fire-spread": {
+      "version": "none"
+    },
+    "flags.firework-damage": {
+      "version": "none"
+    },
+    "flags.fly": {
+      "version": "none"
+    },
+    "flags.fly-speed": {
+      "version": "none"
+    },
+    "flags.frosted-ice-form": {
+      "version": "none"
+    },
+    "flags.frosted-ice-melt": {
+      "version": "none"
+    },
+    "flags.frostwalker": {
+      "version": "none"
+    },
+    "flags.game-mode": {
+      "version": "none"
+    },
+    "flags.ghast-fireball": {
+      "version": "none"
+    },
+    "flags.give-effects": {
+      "version": "none"
+    },
+    "flags.glide": {
+      "version": "none"
+    },
+    "flags.godmode": {
+      "version": "none"
+    },
+    "flags.grass-growth": {
+      "version": "none"
+    },
+    "flags.greeting": {
+      "version": "none"
+    },
+    "flags.greeting-title": {
+      "version": "none"
+    },
+    "flags.heal-amount": {
+      "version": "none"
+    },
+    "flags.heal-delay": {
+      "version": "none"
+    },
+    "flags.heal-max-health": {
+      "version": "none"
+    },
+    "flags.heal-min-health": {
+      "version": "none"
+    },
+    "flags.hide-players": {
+      "version": "none"
+    },
+    "flags.ice-form": {
+      "version": "none"
+    },
+    "flags.ice-melt": {
+      "version": "none"
+    },
+    "flags.interact": {
+      "version": "none"
+    },
+    "flags.inventory-craft": {
+      "version": "none"
+    },
+    "flags.invincible": {
+      "version": "none"
+    },
+    "flags.item-drop": {
+      "version": "none"
+    },
+    "flags.item-durability": {
+      "version": "none"
+    },
+    "flags.item-frame-rotation": {
+      "version": "none"
+    },
+    "flags.item-pickup": {
+      "version": "none"
+    },
+    "flags.join-location": {
+      "version": "none"
+    },
+    "flags.keep-exp": {
+      "version": "none"
+    },
+    "flags.keep-inventory": {
+      "version": "none"
+    },
+    "flags.lava-fire": {
+      "version": "none"
+    },
+    "flags.lava-flow": {
+      "version": "none"
+    },
+    "flags.lava-harden": {
+      "version": "none"
+    },
+    "flags.leaf-decay": {
+      "version": "none"
+    },
+    "flags.lighter": {
+      "version": "none"
+    },
+    "flags.lightning": {
+      "version": "none"
+    },
+    "flags.lightning-damage": {
+      "version": "none"
+    },
+    "flags.mob-damage": {
+      "version": "none"
+    },
+    "flags.mob-spawning": {
+      "version": "none"
+    },
+    "flags.moisture-change": {
+      "version": "none"
+    },
+    "flags.mushroom-growth": {
+      "version": "none"
+    },
+    "flags.mycelium-spread": {
+      "version": "none"
+    },
+    "flags.natural-health-regen": {
+      "version": "none"
+    },
+    "flags.natural-hunger-drain": {
+      "version": "none"
+    },
+    "flags.nether-portals": {
+      "version": "none"
+    },
+    "flags.nonplayer-protection-domains": {
+      "version": "none"
+    },
+    "flags.notify-enter": {
+      "version": "none"
+    },
+    "flags.notify-leave": {
+      "version": "none"
+    },
+    "flags.other-explosion": {
+      "version": "none"
+    },
+    "flags.passthrough": {
+      "version": "none"
+    },
+    "flags.permit-workbenches": {
+      "version": "none"
+    },
+    "flags.pistons": {
+      "version": "none"
+    },
+    "flags.play-sounds": {
+      "version": "none"
+    },
+    "flags.player-count-limit": {
+      "version": "none"
+    },
+    "flags.potion-splash": {
+      "version": "none"
+    },
+    "flags.pvp": {
+      "value": "deny",
+      "version": "8bce7edc4a451dc873b4d562"
+    },
+    "flags.ravager-grief": {
+      "version": "none"
+    },
+    "flags.receive-chat": {
+      "version": "none"
+    },
+    "flags.respawn-anchors": {
+      "version": "none"
+    },
+    "flags.respawn-location": {
+      "version": "none"
+    },
+    "flags.ride": {
+      "version": "none"
+    },
+    "flags.rock-growth": {
+      "version": "none"
+    },
+    "flags.sculk-growth": {
+      "version": "none"
+    },
+    "flags.send-chat": {
+      "version": "none"
+    },
+    "flags.sleep": {
+      "version": "none"
+    },
+    "flags.snow-fall": {
+      "version": "none"
+    },
+    "flags.snow-melt": {
+      "version": "none"
+    },
+    "flags.snowman-trails": {
+      "version": "none"
+    },
+    "flags.soil-dry": {
+      "version": "none"
+    },
+    "flags.spawn": {
+      "version": "none"
+    },
+    "flags.teleport": {
+      "version": "none"
+    },
+    "flags.teleport-message": {
+      "version": "none"
+    },
+    "flags.teleport-on-entry": {
+      "version": "none"
+    },
+    "flags.teleport-on-exit": {
+      "version": "none"
+    },
+    "flags.time-lock": {
+      "version": "none"
+    },
+    "flags.tnt": {
+      "version": "none"
+    },
+    "flags.use": {
+      "version": "none"
+    },
+    "flags.use-anvil": {
+      "version": "none"
+    },
+    "flags.use-dripleaf": {
+      "version": "none"
+    },
+    "flags.vehicle-destroy": {
+      "version": "none"
+    },
+    "flags.vehicle-place": {
+      "version": "none"
+    },
+    "flags.villager-trade": {
+      "version": "none"
+    },
+    "flags.vine-growth": {
+      "version": "none"
+    },
+    "flags.walk-speed": {
+      "version": "none"
+    },
+    "flags.water-flow": {
+      "version": "none"
+    },
+    "flags.weather-lock": {
+      "version": "none"
+    },
+    "flags.wind-charge-burst": {
+      "version": "none"
+    },
+    "flags.wither-damage": {
+      "version": "none"
+    },
+    "flags.worldedit": {
+      "version": "none"
+    },
+    "groups.allow-block-break": {
+      "version": "none"
+    },
+    "groups.allow-block-place": {
+      "version": "none"
+    },
+    "groups.allowed-cmds": {
+      "version": "none"
+    },
+    "groups.block-break": {
+      "version": "none"
+    },
+    "groups.block-place": {
+      "version": "none"
+    },
+    "groups.block-trampling": {
+      "version": "none"
+    },
+    "groups.blocked-cmds": {
+      "version": "none"
+    },
+    "groups.blocked-effects": {
+      "version": "none"
+    },
+    "groups.breeze-charge-explosion": {
+      "version": "none"
+    },
+    "groups.build": {
+      "version": "none"
+    },
+    "groups.chambered-enderpearl": {
+      "version": "none"
+    },
+    "groups.chat-prefix": {
+      "version": "none"
+    },
+    "groups.chat-suffix": {
+      "version": "none"
+    },
+    "groups.chest-access": {
+      "version": "none"
+    },
+    "groups.chorus-fruit-teleport": {
+      "version": "none"
+    },
+    "groups.command-on-entry": {
+      "version": "none"
+    },
+    "groups.command-on-exit": {
+      "version": "none"
+    },
+    "groups.console-command-on-entry": {
+      "version": "none"
+    },
+    "groups.console-command-on-exit": {
+      "version": "none"
+    },
+    "groups.console-command-repeat": {
+      "version": "none"
+    },
+    "groups.console-command-timer": {
+      "version": "none"
+    },
+    "groups.creeper-explosion": {
+      "version": "none"
+    },
+    "groups.damage-animals": {
+      "version": "none"
+    },
+    "groups.deny-block-break": {
+      "version": "none"
+    },
+    "groups.deny-block-place": {
+      "version": "none"
+    },
+    "groups.deny-item-drops": {
+      "version": "none"
+    },
+    "groups.deny-item-pickup": {
+      "version": "none"
+    },
+    "groups.deny-message": {
+      "version": "none"
+    },
+    "groups.disable-collision": {
+      "version": "none"
+    },
+    "groups.disable-completely": {
+      "version": "none"
+    },
+    "groups.disable-throw": {
+      "version": "none"
+    },
+    "groups.enderchest-access": {
+      "version": "none"
+    },
+    "groups.enderdragon-block-damage": {
+      "version": "none"
+    },
+    "groups.enderman-grief": {
+      "version": "none"
+    },
+    "groups.enderpearl": {
+      "version": "none"
+    },
+    "groups.entity-item-frame-destroy": {
+      "version": "none"
+    },
+    "groups.entity-painting-destroy": {
+      "version": "none"
+    },
+    "groups.entry": {
+      "version": "none"
+    },
+    "groups.entry-deny-message": {
+      "version": "none"
+    },
+    "groups.entry-deny-permission": {
+      "version": "none"
+    },
+    "groups.entry-max-level": {
+      "version": "none"
+    },
+    "groups.entry-min-level": {
+      "version": "none"
+    },
+    "groups.entry-permission": {
+      "version": "none"
+    },
+    "groups.exit": {
+      "version": "none"
+    },
+    "groups.exit-deny-message": {
+      "version": "none"
+    },
+    "groups.exit-override": {
+      "version": "none"
+    },
+    "groups.exit-via-teleport": {
+      "version": "none"
+    },
+    "groups.exp-drops": {
+      "version": "none"
+    },
+    "groups.fall-damage": {
+      "version": "none"
+    },
+    "groups.farewell": {
+      "version": "none"
+    },
+    "groups.farewell-title": {
+      "version": "none"
+    },
+    "groups.feed-amount": {
+      "version": "none"
+    },
+    "groups.feed-delay": {
+      "version": "none"
+    },
+    "groups.feed-max-hunger": {
+      "version": "none"
+    },
+    "groups.feed-min-hunger": {
+      "version": "none"
+    },
+    "groups.firework-damage": {
+      "version": "none"
+    },
+    "groups.fly": {
+      "version": "none"
+    },
+    "groups.fly-speed": {
+      "version": "none"
+    },
+    "groups.frosted-ice-form": {
+      "version": "none"
+    },
+    "groups.frostwalker": {
+      "version": "none"
+    },
+    "groups.game-mode": {
+      "version": "none"
+    },
+    "groups.ghast-fireball": {
+      "version": "none"
+    },
+    "groups.give-effects": {
+      "version": "none"
+    },
+    "groups.glide": {
+      "version": "none"
+    },
+    "groups.godmode": {
+      "version": "none"
+    },
+    "groups.greeting": {
+      "version": "none"
+    },
+    "groups.greeting-title": {
+      "version": "none"
+    },
+    "groups.heal-amount": {
+      "version": "none"
+    },
+    "groups.heal-delay": {
+      "version": "none"
+    },
+    "groups.heal-max-health": {
+      "version": "none"
+    },
+    "groups.heal-min-health": {
+      "version": "none"
+    },
+    "groups.hide-players": {
+      "version": "none"
+    },
+    "groups.interact": {
+      "version": "none"
+    },
+    "groups.inventory-craft": {
+      "version": "none"
+    },
+    "groups.invincible": {
+      "version": "none"
+    },
+    "groups.item-drop": {
+      "version": "none"
+    },
+    "groups.item-durability": {
+      "version": "none"
+    },
+    "groups.item-frame-rotation": {
+      "version": "none"
+    },
+    "groups.item-pickup": {
+      "version": "none"
+    },
+    "groups.join-location": {
+      "version": "none"
+    },
+    "groups.keep-exp": {
+      "version": "none"
+    },
+    "groups.keep-inventory": {
+      "version": "none"
+    },
+    "groups.lighter": {
+      "version": "none"
+    },
+    "groups.lightning-damage": {
+      "version": "none"
+    },
+    "groups.mob-damage": {
+      "version": "none"
+    },
+    "groups.natural-health-regen": {
+      "version": "none"
+    },
+    "groups.natural-hunger-drain": {
+      "version": "none"
+    },
+    "groups.nether-portals": {
+      "version": "none"
+    },
+    "groups.notify-enter": {
+      "version": "none"
+    },
+    "groups.notify-leave": {
+      "version": "none"
+    },
+    "groups.other-explosion": {
+      "version": "none"
+    },
+    "groups.passthrough": {
+      "version": "none"
+    },
+    "groups.permit-workbenches": {
+      "version": "none"
+    },
+    "groups.pistons": {
+      "version": "none"
+    },
+    "groups.play-sounds": {
+      "version": "none"
+    },
+    "groups.player-count-limit": {
+      "version": "none"
+    },
+    "groups.potion-splash": {
+      "version": "none"
+    },
+    "groups.pvp": {
+      "version": "none"
+    },
+    "groups.ravager-grief": {
+      "version": "none"
+    },
+    "groups.receive-chat": {
+      "version": "none"
+    },
+    "groups.respawn-anchors": {
+      "version": "none"
+    },
+    "groups.respawn-location": {
+      "version": "none"
+    },
+    "groups.ride": {
+      "version": "none"
+    },
+    "groups.send-chat": {
+      "version": "none"
+    },
+    "groups.sleep": {
+      "version": "none"
+    },
+    "groups.snowman-trails": {
+      "version": "none"
+    },
+    "groups.spawn": {
+      "version": "none"
+    },
+    "groups.teleport": {
+      "version": "none"
+    },
+    "groups.teleport-message": {
+      "version": "none"
+    },
+    "groups.teleport-on-entry": {
+      "version": "none"
+    },
+    "groups.teleport-on-exit": {
+      "version": "none"
+    },
+    "groups.time-lock": {
+      "version": "none"
+    },
+    "groups.tnt": {
+      "version": "none"
+    },
+    "groups.use": {
+      "version": "none"
+    },
+    "groups.use-anvil": {
+      "version": "none"
+    },
+    "groups.use-dripleaf": {
+      "version": "none"
+    },
+    "groups.vehicle-destroy": {
+      "version": "none"
+    },
+    "groups.vehicle-place": {
+      "version": "none"
+    },
+    "groups.villager-trade": {
+      "version": "none"
+    },
+    "groups.walk-speed": {
+      "version": "none"
+    },
+    "groups.weather-lock": {
+      "version": "none"
+    },
+    "groups.wind-charge-burst": {
+      "version": "none"
+    },
+    "groups.wither-damage": {
+      "version": "none"
+    },
+    "groups.worldedit": {
+      "version": "none"
+    },
+    "members": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "owners": {
+      "value": [
+        "00000000-0000-0000-0000-000000000009"
+      ],
+      "version": "397088aa6a3fddde6fdb7f20"
+    },
+    "parent": {
+      "version": "none"
+    },
+    "priority": {
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "set-flags": {
+      "value": [
+        "pvp"
+      ],
+      "version": "ab643363924615e35887f9a6"
+    },
+    "size": {
+      "value": 110,
+      "version": "9f9432efe78dd0687e0b5a13"
+    },
+    "world": {
+      "value": "minecraft:overworld",
+      "version": "8f90d77a386517e1fbe327dd"
+    }
+  },
+  "version": "c3567a50d1f69efb5786587c"
+}

@@ -1,0 +1,16 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "page": "limits",
+  "paths": [
+    "max-changes"
+  ],
+  "sort": [
+    {
+      "path": "max-changes"
+    }
+  ]
+}

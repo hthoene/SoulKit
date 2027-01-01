@@ -1,0 +1,89 @@
+{
+  "help": "For players with the right souledit.limit.builder.",
+  "values": {
+    "max-block-entities": {
+      "from": "above",
+      "value": 50000,
+      "version": "none"
+    },
+    "max-brush-radius": {
+      "from": "above",
+      "value": 6,
+      "version": "none"
+    },
+    "max-changes": {
+      "value": 50000000,
+      "version": "34fdeb5d7590ec1cecd08909"
+    },
+    "max-clipboard": {
+      "from": "above",
+      "value": 50000000,
+      "version": "none"
+    },
+    "max-clipboards": {
+      "from": "above",
+      "value": 100,
+      "version": "none"
+    },
+    "max-delete-chunks": {
+      "from": "above",
+      "value": 1000,
+      "version": "none"
+    },
+    "max-entities": {
+      "from": "above",
+      "value": 1000,
+      "version": "none"
+    },
+    "max-history-days": {
+      "value": 30,
+      "version": "cf9727309c457cc9ea76b82f"
+    },
+    "max-history-mb": {
+      "from": "above",
+      "value": 1024,
+      "version": "none"
+    },
+    "max-iterations": {
+      "from": "above",
+      "value": 20,
+      "version": "none"
+    },
+    "max-points": {
+      "from": "above",
+      "value": 20,
+      "version": "none"
+    },
+    "max-radius": {
+      "from": "above",
+      "value": 256,
+      "version": "none"
+    },
+    "max-regen-chunks": {
+      "from": "above",
+      "value": 4096,
+      "version": "none"
+    },
+    "max-schematic-mb": {
+      "from": "above",
+      "value": 200,
+      "version": "none"
+    },
+    "max-schematics": {
+      "from": "above",
+      "value": 200,
+      "version": "none"
+    },
+    "max-volume": {
+      "from": "above",
+      "value": 50000000,
+      "version": "none"
+    },
+    "max-waiting": {
+      "from": "above",
+      "value": 10,
+      "version": "none"
+    }
+  },
+  "version": "c2bf9abd755ea9e0f598bb60"
+}

@@ -1,0 +1,11 @@
+{
+  "at": [
+    {
+      "change": 0,
+      "path": "area",
+      "text": "it is a list, not an area as text"
+    }
+  ],
+  "refused": "invalid",
+  "text": "a value is not allowed"
+}

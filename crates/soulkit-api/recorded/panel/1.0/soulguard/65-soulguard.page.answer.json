@@ -1,0 +1,2465 @@
+{
+  "blocks": [
+    {
+      "counts": "restart",
+      "default": true,
+      "help": "Whether operators have all permissions of SoulGuard as long as a plugin for permissions says nothing about them. Only here, not for single worlds.",
+      "id": "op-permissions",
+      "kind": "field",
+      "path": "op-permissions",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Op permissions"
+    },
+    {
+      "default": true,
+      "help": "Whether a player sees a little smoke at the block or being that was refused to them.",
+      "id": "use-particle-effects",
+      "kind": "field",
+      "mark": "normal",
+      "path": "use-particle-effects",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Use particle effects"
+    },
+    {
+      "default": false,
+      "help": "Only here, not for single worlds. Whether everybody with the permission soulguard.auto-invincible has god mode from joining on.",
+      "id": "auto-invincible",
+      "kind": "field",
+      "path": "auto-invincible",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Auto invincible"
+    },
+    {
+      "default": false,
+      "help": "Only here, not for single worlds. The same for everybody in the group wg-invincible.",
+      "id": "auto-invincible-group",
+      "kind": "field",
+      "path": "auto-invincible-group",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Auto invincible group"
+    },
+    {
+      "default": true,
+      "help": "Whether SoulGuard follows players at all. false: no entry and exit, no greetings, titles, game modes, healing, time or weather of regions. Only here, not for single worlds.",
+      "id": "use-player-move-event",
+      "kind": "field",
+      "mark": "careful",
+      "path": "use-player-move-event",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Use player move event"
+    },
+    {
+      "default": true,
+      "help": "Whether the flags entry and exit, and those for ender pearls and chorus fruits, also hold for teleports to this world.",
+      "id": "use-player-teleports",
+      "kind": "field",
+      "mark": "careful",
+      "path": "use-player-teleports",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Use player teleports"
+    },
+    {
+      "default": false,
+      "help": "Whether everybody in the group wg-amphibious breathes under water. Only here, not for single worlds.",
+      "id": "auto-no-drowning-group",
+      "kind": "field",
+      "mark": "normal",
+      "path": "auto-no-drowning-group",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Auto no drowning group"
+    },
+    {
+      "help": "Which address somebody has to join with, by name or UUID; from any other one they are sent away. For admins, so that nobody gets far with a stolen account: host-keys = { \"069a79f4-44e9-4726-a5be-fca90e38aaf5\" = \"secret.example.com\" } UUIDs are safer, since names change hands. The port does not count. Behind a proxy it is the address the proxy passes on, with an SRV record the one it leads to. Only here, not for single worlds.",
+      "id": "host-keys",
+      "kind": "field",
+      "path": "host-keys",
+      "secret": true,
+      "shape": {
+        "kind": "map",
+        "most": 1000,
+        "of": {
+          "kind": "text"
+        }
+      },
+      "title": "Host keys"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether everybody who joins loses the rights of an operator. In the WASM build only with /wasm grant soulguard server.access.",
+          "id": "security.deop-everyone-on-join",
+          "kind": "field",
+          "path": "security.deop-everyone-on-join",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Deop everyone on join"
+        },
+        {
+          "default": false,
+          "help": "Whether players cannot make anybody an operator with /op. The console still can. In the WASM build only with /wasm grant soulguard commands.watch.",
+          "id": "security.block-in-game-op-command",
+          "kind": "field",
+          "path": "security.block-in-game-op-command",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block in game op command"
+        }
+      ],
+      "help": "Only here, not for single worlds.",
+      "id": "security",
+      "kind": "section",
+      "title": "Security"
+    },
+    {
+      "blocks": [
+        {
+          "default": "chat",
+          "help": "Where the text stands: \"chat\", \"action-bar\" (above the hotbar) or \"nowhere\".",
+          "id": "refusals.show",
+          "kind": "field",
+          "mark": "normal",
+          "path": "refusals.show",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "chat"
+              },
+              {
+                "value": "action-bar"
+              },
+              {
+                "value": "nowhere"
+              }
+            ]
+          },
+          "title": "Show"
+        },
+        {
+          "default": 500,
+          "help": "After how many thousandths of a second a player is told again at the earliest. 0: every time.",
+          "id": "refusals.repeat-after-ms",
+          "kind": "field",
+          "mark": "normal",
+          "path": "refusals.repeat-after-ms",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 600000
+          },
+          "title": "Repeat after ms",
+          "unit": "ms"
+        },
+        {
+          "default": 2000,
+          "help": "The same for whoever keeps walking against a region they may not enter or leave.",
+          "id": "refusals.repeat-entry-after-ms",
+          "kind": "field",
+          "mark": "normal",
+          "path": "refusals.repeat-entry-after-ms",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 600000
+          },
+          "title": "Repeat entry after ms",
+          "unit": "ms"
+        }
+      ],
+      "help": "How a player learns that something was refused. The text itself is in the language files, for single regions in the flag deny-message.",
+      "id": "refusals",
+      "kind": "section",
+      "title": "Refusals"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether tools, weapons and armour of players wear out.",
+          "id": "protection.item-durability",
+          "kind": "field",
+          "mark": "normal",
+          "path": "protection.item-durability",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Item durability"
+        },
+        {
+          "default": false,
+          "help": "Whether nothing gives experience any more: no being, block, furnace, grindstone, bottle, catch, breeding or trade. A grindstone takes the enchantment all the same.",
+          "id": "protection.disable-xp-orb-drops",
+          "kind": "field",
+          "mark": "normal",
+          "path": "protection.disable-xp-orb-drops",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable xp orb drops"
+        },
+        {
+          "default": false,
+          "help": "Where regions overlap, only those with the highest priority there say who is a member. Advisable for plots in a town, whose people shall not count as members of the plots.",
+          "id": "protection.use-max-priority-association",
+          "kind": "field",
+          "mark": "normal",
+          "path": "protection.use-max-priority-association",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Use max priority association"
+        }
+      ],
+      "help": "",
+      "id": "protection",
+      "kind": "section",
+      "title": "Protection"
+    },
+    {
+      "blocks": [
+        {
+          "default": [],
+          "help": "Blocks and beings everybody may use everywhere, such as [\"ender_chest\", \"oak_boat\"]. Breaking and placing them stays protected, and so does changing them with a tool.",
+          "id": "event-handling.interaction-whitelist",
+          "kind": "field",
+          "mark": "careful",
+          "path": "event-handling.interaction-whitelist",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "id"
+            }
+          },
+          "title": "Interaction whitelist"
+        },
+        {
+          "default": false,
+          "help": "Whether hoppers, hopper minecarts, droppers and crafters may move items over the border of a region. Not asking for each item saves time on servers with very many hoppers.",
+          "id": "event-handling.ignore-hopper-item-move-events",
+          "kind": "field",
+          "mark": "careful",
+          "path": "event-handling.ignore-hopper-item-move-events",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Ignore hopper item move events"
+        },
+        {
+          "default": true,
+          "help": "Whether a hopper that may not move an item breaks and drops what it holds. Otherwise it goes on trying, 2.5 times a second.",
+          "id": "event-handling.break-hoppers-on-denied-move",
+          "kind": "field",
+          "mark": "normal",
+          "path": "event-handling.break-hoppers-on-denied-move",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Break hoppers on denied move"
+        }
+      ],
+      "help": "",
+      "id": "event-handling",
+      "kind": "section",
+      "title": "Event handling"
+    },
+    {
+      "blocks": [
+        {
+          "default": [],
+          "help": "Effects nobody can drink, throw or shoot, such as [\"invisibility\", \"instant_damage\"]. Potions and arrows that have one of them do not work. Whoever has soulguard.override.potions may use them all the same.",
+          "id": "gameplay.block-potions",
+          "kind": "field",
+          "mark": "normal",
+          "path": "gameplay.block-potions",
+          "shape": {
+            "kind": "list",
+            "most": 100,
+            "of": {
+              "kind": "id"
+            }
+          },
+          "title": "Block potions"
+        },
+        {
+          "default": false,
+          "help": "Whether somebody who holds a potion with such an effect cannot use one of the same kind in the other hand either.",
+          "id": "gameplay.block-potions-overly-reliably",
+          "kind": "field",
+          "mark": "normal",
+          "path": "gameplay.block-potions-overly-reliably",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block potions overly reliably"
+        },
+        {
+          "default": false,
+          "help": "Whether conduits have no effect.",
+          "id": "gameplay.disable-conduit-effects",
+          "kind": "field",
+          "mark": "normal",
+          "path": "gameplay.disable-conduit-effects",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable conduit effects"
+        }
+      ],
+      "help": "",
+      "id": "gameplay",
+      "kind": "section",
+      "title": "Gameplay"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether a carved pumpkin on the head lets breathe under water.",
+          "id": "default.pumpkin-scuba",
+          "kind": "field",
+          "mark": "normal",
+          "path": "default.pumpkin-scuba",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Pumpkin scuba"
+        },
+        {
+          "default": false,
+          "help": "Whether players do not heal by themselves, neither with a full stomach nor in peaceful worlds.",
+          "id": "default.disable-health-regain",
+          "kind": "field",
+          "mark": "normal",
+          "path": "default.disable-health-regain",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable health regain"
+        }
+      ],
+      "help": "",
+      "id": "default",
+      "kind": "section",
+      "title": "Default"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether gravel stays where it is instead of falling.",
+          "id": "physics.no-physics-gravel",
+          "kind": "field",
+          "mark": "normal",
+          "path": "physics.no-physics-gravel",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "No physics gravel"
+        },
+        {
+          "default": false,
+          "help": "The same for sand and red sand.",
+          "id": "physics.no-physics-sand",
+          "kind": "field",
+          "mark": "normal",
+          "path": "physics.no-physics-sand",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "No physics sand"
+        },
+        {
+          "default": false,
+          "help": "Whether ladders hold without a wall as long as the topmost of them has one.",
+          "id": "physics.vine-like-rope-ladders",
+          "kind": "field",
+          "mark": "normal",
+          "path": "physics.vine-like-rope-ladders",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Vine like rope ladders"
+        },
+        {
+          "default": false,
+          "help": "Whether the blocks of a nether portal stay where they have no frame.",
+          "id": "physics.allow-portal-anywhere",
+          "kind": "field",
+          "mark": "normal",
+          "path": "physics.allow-portal-anywhere",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Allow portal anywhere"
+        },
+        {
+          "default": [],
+          "help": "Blocks water does not wash away, such as [\"redstone_wire\", \"torch\"].",
+          "id": "physics.disable-water-damage-blocks",
+          "kind": "field",
+          "mark": "normal",
+          "path": "physics.disable-water-damage-blocks",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "id"
+            }
+          },
+          "title": "Disable water damage blocks"
+        }
+      ],
+      "help": "",
+      "id": "physics",
+      "kind": "section",
+      "title": "Physics"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether flint and steel and fire charges light nothing. Whoever has soulguard.override.lighter may use them all the same.",
+          "id": "ignition.block-lighter",
+          "kind": "field",
+          "mark": "normal",
+          "path": "ignition.block-lighter",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block lighter"
+        },
+        {
+          "default": false,
+          "help": "Whether TNT, also in minecarts, vanishes without exploding.",
+          "id": "ignition.block-tnt",
+          "kind": "field",
+          "mark": "normal",
+          "path": "ignition.block-tnt",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block tnt"
+        },
+        {
+          "default": false,
+          "help": "Whether TNT explodes without breaking blocks.",
+          "id": "ignition.block-tnt-block-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "ignition.block-tnt-block-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block tnt block damage"
+        }
+      ],
+      "help": "",
+      "id": "ignition",
+      "kind": "section",
+      "title": "Ignition"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether lava lights nothing.",
+          "id": "fire.disable-lava-fire-spread",
+          "kind": "field",
+          "mark": "normal",
+          "path": "fire.disable-lava-fire-spread",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable lava fire spread"
+        },
+        {
+          "default": false,
+          "help": "Whether fire neither spreads nor burns blocks away.",
+          "id": "fire.disable-all-fire-spread",
+          "kind": "field",
+          "mark": "normal",
+          "path": "fire.disable-all-fire-spread",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable all fire spread"
+        },
+        {
+          "default": [],
+          "help": "Blocks that do not burn away, such as [\"oak_planks\", \"bookshelf\"].",
+          "id": "fire.disable-fire-spread-blocks",
+          "kind": "field",
+          "mark": "normal",
+          "path": "fire.disable-fire-spread-blocks",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "id"
+            }
+          },
+          "title": "Disable fire spread blocks"
+        },
+        {
+          "default": [],
+          "help": "If a block is named here, lava flows only over the ones named here.",
+          "id": "fire.lava-spread-blocks",
+          "kind": "field",
+          "mark": "normal",
+          "path": "fire.lava-spread-blocks",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "id"
+            }
+          },
+          "title": "Lava spread blocks"
+        }
+      ],
+      "help": "",
+      "id": "fire",
+      "kind": "section",
+      "title": "Fire"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether creepers do not explode.",
+          "id": "mobs.block-creeper-explosions",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-creeper-explosions",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block creeper explosions"
+        },
+        {
+          "default": false,
+          "help": "Whether creepers explode without breaking blocks.",
+          "id": "mobs.block-creeper-block-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-creeper-block-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block creeper block damage"
+        },
+        {
+          "default": false,
+          "help": "Whether a wither does not explode when it appears.",
+          "id": "mobs.block-wither-explosions",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-wither-explosions",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block wither explosions"
+        },
+        {
+          "default": false,
+          "help": "Whether a wither breaks no blocks, neither when it explodes nor when it flies through them.",
+          "id": "mobs.block-wither-block-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-wither-block-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block wither block damage"
+        },
+        {
+          "default": false,
+          "help": "Whether the skulls of a wither do not explode.",
+          "id": "mobs.block-wither-skull-explosions",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-wither-skull-explosions",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block wither skull explosions"
+        },
+        {
+          "default": false,
+          "help": "Whether they explode without breaking blocks.",
+          "id": "mobs.block-wither-skull-block-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-wither-skull-block-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block wither skull block damage"
+        },
+        {
+          "default": false,
+          "help": "Whether the fireballs of ghasts do not explode.",
+          "id": "mobs.block-fireball-explosions",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-fireball-explosions",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block fireball explosions"
+        },
+        {
+          "default": false,
+          "help": "Whether they explode without breaking blocks.",
+          "id": "mobs.block-fireball-block-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-fireball-block-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block fireball block damage"
+        },
+        {
+          "default": false,
+          "help": "Whether the ender dragon breaks no blocks where it flies.",
+          "id": "mobs.block-enderdragon-block-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-enderdragon-block-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block enderdragon block damage"
+        },
+        {
+          "default": false,
+          "help": "Whether the way out of the End stays closed when the ender dragon dies.",
+          "id": "mobs.block-enderdragon-portal-creation",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-enderdragon-portal-creation",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block enderdragon portal creation"
+        },
+        {
+          "default": false,
+          "help": "Whether wind charges do not burst.",
+          "id": "mobs.block-windcharge-explosions",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-windcharge-explosions",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block windcharge explosions"
+        },
+        {
+          "default": false,
+          "help": "Whether nothing else explodes either: beds, respawn anchors, end crystals and what other plugins let explode.",
+          "id": "mobs.block-other-explosions",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-other-explosions",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block other explosions"
+        },
+        {
+          "default": false,
+          "help": "Whether endermen neither take blocks nor put them down.",
+          "id": "mobs.disable-enderman-griefing",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.disable-enderman-griefing",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable enderman griefing"
+        },
+        {
+          "default": false,
+          "help": "Whether snow golems leave no snow behind.",
+          "id": "mobs.disable-snowman-trails",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.disable-snowman-trails",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable snowman trails"
+        },
+        {
+          "default": false,
+          "help": "Whether mobs and explosions leave paintings alone.",
+          "id": "mobs.block-painting-destroy",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-painting-destroy",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block painting destroy"
+        },
+        {
+          "default": false,
+          "help": "The same for item frames and what is in them.",
+          "id": "mobs.block-item-frame-destroy",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-item-frame-destroy",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block item frame destroy"
+        },
+        {
+          "default": false,
+          "help": "The same for armour stands.",
+          "id": "mobs.block-armor-stand-destroy",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-armor-stand-destroy",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block armor stand destroy"
+        },
+        {
+          "default": false,
+          "help": "Whether zombies and others do not break doors.",
+          "id": "mobs.block-zombie-door-destruction",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-zombie-door-destruction",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block zombie door destruction"
+        },
+        {
+          "default": false,
+          "help": "Whether mobs do not get into boats and minecarts.",
+          "id": "mobs.block-vehicle-entry",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-vehicle-entry",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block vehicle entry"
+        },
+        {
+          "default": [],
+          "help": "Types of beings that do not appear, such as [\"phantom\", \"wandering_trader\"].",
+          "id": "mobs.block-creature-spawn",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-creature-spawn",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "id"
+            }
+          },
+          "title": "Block creature spawn"
+        },
+        {
+          "default": true,
+          "help": "Whether this list and the flags mob-spawning and deny-spawn also hold for beings that commands and other plugins make.",
+          "id": "mobs.block-plugin-spawning",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-plugin-spawning",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block plugin spawning"
+        },
+        {
+          "default": true,
+          "help": "Whether tame beings may appear all the same.",
+          "id": "mobs.allow-tamed-spawns",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.allow-tamed-spawns",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Allow tamed spawns"
+        },
+        {
+          "default": false,
+          "help": "Whether slimes appear by themselves only below a height of 60.",
+          "id": "mobs.block-above-ground-slimes",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.block-above-ground-slimes",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Block above ground slimes"
+        },
+        {
+          "default": false,
+          "help": "Whether lava, fire, falling, cactus and being stuck in blocks do not hurt tame wolves.",
+          "id": "mobs.anti-wolf-dumbness",
+          "kind": "field",
+          "mark": "normal",
+          "path": "mobs.anti-wolf-dumbness",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Anti wolf dumbness"
+        }
+      ],
+      "help": "What mobs do in the whole world. In single regions flags do the same.",
+      "id": "mobs",
+      "kind": "section",
+      "title": "Mobs"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether falling does not hurt.",
+          "id": "player-damage.disable-fall-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.disable-fall-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable fall damage"
+        },
+        {
+          "default": false,
+          "help": "Whether lava does not hurt.",
+          "id": "player-damage.disable-lava-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.disable-lava-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable lava damage"
+        },
+        {
+          "default": false,
+          "help": "Whether fire, campfires and burning do not hurt.",
+          "id": "player-damage.disable-fire-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.disable-fire-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable fire damage"
+        },
+        {
+          "default": false,
+          "help": "Whether lightning does not hurt.",
+          "id": "player-damage.disable-lightning-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.disable-lightning-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable lightning damage"
+        },
+        {
+          "default": false,
+          "help": "Whether players do not drown.",
+          "id": "player-damage.disable-drowning-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.disable-drowning-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable drowning damage"
+        },
+        {
+          "default": false,
+          "help": "Whether being stuck in blocks does not hurt.",
+          "id": "player-damage.disable-suffocation-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.disable-suffocation-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable suffocation damage"
+        },
+        {
+          "default": false,
+          "help": "Whether cactus, berry bushes and dripstone do not hurt.",
+          "id": "player-damage.disable-contact-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.disable-contact-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable contact damage"
+        },
+        {
+          "default": false,
+          "help": "Whether the void does not hurt.",
+          "id": "player-damage.disable-void-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.disable-void-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable void damage"
+        },
+        {
+          "default": false,
+          "help": "Whether explosions do not hurt.",
+          "id": "player-damage.disable-explosion-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.disable-explosion-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable explosion damage"
+        },
+        {
+          "default": false,
+          "help": "Whether mobs do not hurt.",
+          "id": "player-damage.disable-mob-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.disable-mob-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable mob damage"
+        },
+        {
+          "default": false,
+          "help": "Whether nobody reads in the chat how somebody died.",
+          "id": "player-damage.disable-death-messages",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.disable-death-messages",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable death messages"
+        },
+        {
+          "default": false,
+          "help": "Whether somebody who is stuck in blocks is put on the nearest free place above.",
+          "id": "player-damage.teleport-on-suffocation",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.teleport-on-suffocation",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Teleport on suffocation"
+        },
+        {
+          "default": false,
+          "help": "Whether somebody who falls into the void is put on the highest safe place above it, or at the spawn of the world if there is none.",
+          "id": "player-damage.teleport-on-void-falling",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.teleport-on-void-falling",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Teleport on void falling"
+        },
+        {
+          "default": false,
+          "help": "Whether their fall ends with that, so that the next step does not hurt.",
+          "id": "player-damage.reset-fall-on-void-teleport",
+          "kind": "field",
+          "mark": "normal",
+          "path": "player-damage.reset-fall-on-void-teleport",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Reset fall on void teleport"
+        }
+      ],
+      "help": "What does not hurt players in the whole world, and what follows.",
+      "id": "player-damage",
+      "kind": "section",
+      "title": "Player damage"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether animals and monsters do no harm to it.",
+          "id": "crops.disable-creature-trampling",
+          "kind": "field",
+          "mark": "normal",
+          "path": "crops.disable-creature-trampling",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable creature trampling"
+        },
+        {
+          "default": false,
+          "help": "Whether players do no harm to it.",
+          "id": "crops.disable-player-trampling",
+          "kind": "field",
+          "mark": "normal",
+          "path": "crops.disable-player-trampling",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable player trampling"
+        }
+      ],
+      "help": "Farmland that becomes dirt, or eggs that break, when somebody walks or falls on them.",
+      "id": "crops",
+      "kind": "section",
+      "title": "Crops"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether animals and monsters do no harm to it.",
+          "id": "turtle-egg.disable-creature-trampling",
+          "kind": "field",
+          "mark": "normal",
+          "path": "turtle-egg.disable-creature-trampling",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable creature trampling"
+        },
+        {
+          "default": false,
+          "help": "Whether players do no harm to it.",
+          "id": "turtle-egg.disable-player-trampling",
+          "kind": "field",
+          "mark": "normal",
+          "path": "turtle-egg.disable-player-trampling",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable player trampling"
+        }
+      ],
+      "help": "Farmland that becomes dirt, or eggs that break, when somebody walks or falls on them.",
+      "id": "turtle-egg",
+      "kind": "section",
+      "title": "Turtle egg"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether animals and monsters do no harm to it.",
+          "id": "sniffer-egg.disable-creature-trampling",
+          "kind": "field",
+          "mark": "normal",
+          "path": "sniffer-egg.disable-creature-trampling",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable creature trampling"
+        },
+        {
+          "default": false,
+          "help": "Whether players do no harm to it.",
+          "id": "sniffer-egg.disable-player-trampling",
+          "kind": "field",
+          "mark": "normal",
+          "path": "sniffer-egg.disable-player-trampling",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable player trampling"
+        }
+      ],
+      "help": "Farmland that becomes dirt, or eggs that break, when somebody walks or falls on them.",
+      "id": "sniffer-egg",
+      "kind": "section",
+      "title": "Sniffer egg"
+    },
+    {
+      "blocks": [
+        {
+          "default": [],
+          "help": "Blocks lightning does not strike, such as [\"oak_log\", \"lightning_rod\"].",
+          "id": "weather.prevent-lightning-strike-blocks",
+          "kind": "field",
+          "mark": "normal",
+          "path": "weather.prevent-lightning-strike-blocks",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "id"
+            }
+          },
+          "title": "Prevent lightning strike blocks"
+        },
+        {
+          "default": false,
+          "help": "Whether lightning lights no fire.",
+          "id": "weather.disable-lightning-strike-fire",
+          "kind": "field",
+          "mark": "normal",
+          "path": "weather.disable-lightning-strike-fire",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable lightning strike fire"
+        },
+        {
+          "default": false,
+          "help": "Whether there are no thunderstorms. It can still rain.",
+          "id": "weather.disable-thunderstorm",
+          "kind": "field",
+          "mark": "normal",
+          "path": "weather.disable-thunderstorm",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable thunderstorm"
+        },
+        {
+          "default": false,
+          "help": "Whether it neither rains nor thunders.",
+          "id": "weather.disable-weather",
+          "kind": "field",
+          "mark": "normal",
+          "path": "weather.disable-weather",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable weather"
+        },
+        {
+          "default": false,
+          "help": "Whether pigs struck by lightning stay pigs.",
+          "id": "weather.disable-pig-zombification",
+          "kind": "field",
+          "mark": "normal",
+          "path": "weather.disable-pig-zombification",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable pig zombification"
+        },
+        {
+          "default": false,
+          "help": "Whether villagers struck by lightning stay villagers.",
+          "id": "weather.disable-villager-witchification",
+          "kind": "field",
+          "mark": "normal",
+          "path": "weather.disable-villager-witchification",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable villager witchification"
+        },
+        {
+          "default": false,
+          "help": "Whether creepers struck by lightning are not charged.",
+          "id": "weather.disable-powered-creepers",
+          "kind": "field",
+          "mark": "normal",
+          "path": "weather.disable-powered-creepers",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable powered creepers"
+        },
+        {
+          "default": false,
+          "help": "Whether it always rains. Where there is no weather, this does nothing.",
+          "id": "weather.always-raining",
+          "kind": "field",
+          "mark": "normal",
+          "path": "weather.always-raining",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Always raining"
+        },
+        {
+          "default": false,
+          "help": "Whether there is always a thunderstorm. Where there are none, this does nothing.",
+          "id": "weather.always-thundering",
+          "kind": "field",
+          "mark": "normal",
+          "path": "weather.always-thundering",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Always thundering"
+        }
+      ],
+      "help": "",
+      "id": "weather",
+      "kind": "section",
+      "title": "Weather"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether mushrooms do not spread.",
+          "id": "dynamics.disable-mushroom-spread",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-mushroom-spread",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable mushroom spread"
+        },
+        {
+          "default": false,
+          "help": "Whether ice does not melt.",
+          "id": "dynamics.disable-ice-melting",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-ice-melting",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable ice melting"
+        },
+        {
+          "default": false,
+          "help": "Whether layers of snow do not melt.",
+          "id": "dynamics.disable-snow-melting",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-snow-melting",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable snow melting"
+        },
+        {
+          "default": false,
+          "help": "Whether no snow settles when it snows.",
+          "id": "dynamics.disable-snow-formation",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-snow-formation",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable snow formation"
+        },
+        {
+          "default": false,
+          "help": "Whether water does not freeze.",
+          "id": "dynamics.disable-ice-formation",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-ice-formation",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable ice formation"
+        },
+        {
+          "default": false,
+          "help": "Whether leaves without a tree stay.",
+          "id": "dynamics.disable-leaf-decay",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-leaf-decay",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable leaf decay"
+        },
+        {
+          "default": false,
+          "help": "Whether grass does not spread.",
+          "id": "dynamics.disable-grass-growth",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-grass-growth",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable grass growth"
+        },
+        {
+          "default": false,
+          "help": "Whether mycelium does not spread.",
+          "id": "dynamics.disable-mycelium-spread",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-mycelium-spread",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable mycelium spread"
+        },
+        {
+          "default": false,
+          "help": "Whether vines of all kinds and kelp do not grow.",
+          "id": "dynamics.disable-vine-growth",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-vine-growth",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable vine growth"
+        },
+        {
+          "default": false,
+          "help": "Whether dripstone, icicles and amethyst do not grow.",
+          "id": "dynamics.disable-rock-growth",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-rock-growth",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable rock growth"
+        },
+        {
+          "default": false,
+          "help": "Whether sculk does not spread.",
+          "id": "dynamics.disable-sculk-growth",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-sculk-growth",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable sculk growth"
+        },
+        {
+          "default": false,
+          "help": "Whether crops, stems, sugar cane, cactus, bamboo, berries, cocoa, nether wart and chorus do not grow.",
+          "id": "dynamics.disable-crop-growth",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-crop-growth",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable crop growth"
+        },
+        {
+          "default": false,
+          "help": "Whether dry farmland does not become dirt.",
+          "id": "dynamics.disable-soil-dehydration",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-soil-dehydration",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable soil dehydration"
+        },
+        {
+          "default": false,
+          "help": "Whether water and lava make no stone.",
+          "id": "dynamics.disable-lava-harden",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-lava-harden",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable lava harden"
+        },
+        {
+          "default": false,
+          "help": "Whether farmland becomes neither wetter nor drier.",
+          "id": "dynamics.disable-soil-moisture-change",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-soil-moisture-change",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable soil moisture change"
+        },
+        {
+          "default": false,
+          "help": "Whether coral survives without water.",
+          "id": "dynamics.disable-coral-block-fade",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-coral-block-fade",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable coral block fade"
+        },
+        {
+          "default": false,
+          "help": "Whether copper does not weather.",
+          "id": "dynamics.disable-copper-block-fade",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.disable-copper-block-fade",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable copper block fade"
+        },
+        {
+          "default": [],
+          "help": "If a block is named here, snow settles only on the ones named here.",
+          "id": "dynamics.snow-fall-blocks",
+          "kind": "field",
+          "mark": "normal",
+          "path": "dynamics.snow-fall-blocks",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "id"
+            }
+          },
+          "title": "Snow fall blocks"
+        }
+      ],
+      "help": "What does not happen by itself in the whole world. In single regions flags do the same.",
+      "id": "dynamics",
+      "kind": "section",
+      "title": "Dynamics"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether the file is a whitelist: whatever has no action \"allow\" there is refused.",
+          "id": "blacklist.use-as-whitelist",
+          "kind": "field",
+          "mark": "careful",
+          "path": "blacklist.use-as-whitelist",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Use as whitelist"
+        },
+        {
+          "default": 3000,
+          "help": "After how many thousandths of a second the actions log and notify name the same deed of a player again at the earliest. What happens in between is counted. 0: every time.",
+          "id": "blacklist.repeat-after-ms",
+          "kind": "field",
+          "mark": "normal",
+          "path": "blacklist.repeat-after-ms",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 600000
+          },
+          "title": "Repeat after ms",
+          "unit": "ms"
+        }
+      ],
+      "help": "The file blacklist.txt in worlds/<world> names blocks and items nobody may use there, or whose use is noted. Without the file nothing here does anything.",
+      "id": "blacklist",
+      "kind": "section",
+      "title": "Blacklist"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether to the console.",
+          "id": "blacklist.logging.console.enable",
+          "kind": "field",
+          "mark": "normal",
+          "path": "blacklist.logging.console.enable",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Enable"
+        }
+      ],
+      "help": "",
+      "id": "blacklist.logging.console",
+      "kind": "section",
+      "title": "Console"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether to files.",
+          "id": "blacklist.logging.file.enable",
+          "kind": "field",
+          "mark": "careful",
+          "path": "blacklist.logging.file.enable",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Enable"
+        },
+        {
+          "default": "\"logs/%Y-%m-%d.log\"",
+          "help": "Which file, from this folder on. %Y is the year, %m the month, %d the day, %W the week, %H the hour, %h the same up to 12, %i the minute, %s the second, %u the player and %% the sign %.",
+          "id": "blacklist.logging.file.path",
+          "kind": "field",
+          "path": "blacklist.logging.file.path",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Path"
+        },
+        {
+          "default": 100,
+          "help": "How large a file can get, in MB. A full one is kept as <file>.old in place of an earlier one. 0: any size.",
+          "id": "blacklist.logging.file.max-size-mb",
+          "kind": "field",
+          "mark": "normal",
+          "path": "blacklist.logging.file.max-size-mb",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 1000000
+          },
+          "title": "Max size mb",
+          "unit": "MB"
+        }
+      ],
+      "help": "",
+      "id": "blacklist.logging.file",
+      "kind": "section",
+      "title": "File"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether players need them. Operators have all of them.",
+          "id": "build-permission-nodes.enable",
+          "kind": "field",
+          "mark": "careful",
+          "path": "build-permission-nodes.enable",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Enable"
+        },
+        {
+          "default": "",
+          "help": "What somebody reads who lacks one. It can have colours such as &e, and %what%, %name% and %world%. \"\": SoulGuard's own text, which names the block, being or item.",
+          "id": "build-permission-nodes.deny-message",
+          "kind": "field",
+          "mark": "normal",
+          "path": "build-permission-nodes.deny-message",
+          "shape": {
+            "kind": "text"
+          },
+          "title": "Deny message"
+        },
+        {
+          "default": 3000,
+          "help": "For how many thousandths of a second the answer for a player is kept. A change in a plugin for permissions counts at once if the plugin tells of it, otherwise after this at the latest. 0: it is asked for every time.",
+          "id": "build-permission-nodes.keep-answers-ms",
+          "kind": "field",
+          "mark": "normal",
+          "path": "build-permission-nodes.keep-answers-ms",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 60000
+          },
+          "title": "Keep answers ms",
+          "unit": "ms"
+        }
+      ],
+      "help": "Permissions for everything players place, break, use and hurt, whether a region is there or not, such as soulguard.build.block.place.stone. Which there are is in docs/reference.md.",
+      "id": "build-permission-nodes",
+      "kind": "section",
+      "title": "Build permission nodes"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether there are regions. false: none are read and everything they could forbid is permitted. The files stay as they are.",
+          "id": "regions.enable",
+          "kind": "field",
+          "mark": "careful",
+          "path": "regions.enable",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Enable"
+        },
+        {
+          "default": "minecraft:leather",
+          "help": "The item with which a right click on a block tells which regions are there. It needs the permission soulguard.region.wand. \"air\": none.",
+          "id": "regions.wand",
+          "kind": "field",
+          "mark": "normal",
+          "path": "regions.wand",
+          "shape": {
+            "kind": "id"
+          },
+          "title": "Wand"
+        },
+        {
+          "default": false,
+          "help": "Whether regions also hold up those who have the permission to pass them, such as operators, until they type /rg bypass. Only here, not for single worlds.",
+          "id": "regions.disable-bypass-by-default",
+          "kind": "field",
+          "mark": "careful",
+          "path": "regions.disable-bypass-by-default",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable bypass by default"
+        },
+        {
+          "default": false,
+          "help": "Whether those who may pass regions are told on joining if regions hold them up. Only here, not for single worlds.",
+          "id": "regions.announce-bypass-status",
+          "kind": "field",
+          "mark": "normal",
+          "path": "regions.announce-bypass-status",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Announce bypass status"
+        },
+        {
+          "default": false,
+          "help": "Whether the flags fire-spread, lava-fire, water-flow and lava-flow work. Asking for them at each step of fire and fluids costs time as soon as a region has one of them.",
+          "id": "regions.high-frequency-flags",
+          "kind": "field",
+          "mark": "careful",
+          "path": "regions.high-frequency-flags",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "High frequency flags"
+        },
+        {
+          "default": false,
+          "help": "Whether water and lava flow into a region only from places that belong to it, as with pistons. Works only together with high-frequency-flags.",
+          "id": "regions.protect-against-liquid-flow",
+          "kind": "field",
+          "mark": "normal",
+          "path": "regions.protect-against-liquid-flow",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Protect against liquid flow"
+        },
+        {
+          "default": true,
+          "help": "Whether the flag of an explosion also protects beings and things, such as minecarts and armour stands, where it is deny.",
+          "id": "regions.explosion-flags-block-entity-damage",
+          "kind": "field",
+          "mark": "normal",
+          "path": "regions.explosion-flags-block-entity-damage",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Explosion flags block entity damage"
+        },
+        {
+          "default": false,
+          "help": "Whether a mob that attacks somebody who cannot be hurt because of the flag invincible disappears.",
+          "id": "regions.invincibility-removes-mobs",
+          "kind": "field",
+          "mark": "normal",
+          "path": "regions.invincibility-removes-mobs",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Invincibility removes mobs"
+        },
+        {
+          "default": false,
+          "help": "Whether mobs belong to the regions of the place where they came into the world. Otherwise it is the place where they are, so one that walks into a region counts as a member.",
+          "id": "regions.use-entity-origin",
+          "kind": "field",
+          "mark": "normal",
+          "path": "regions.use-entity-origin",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Use entity origin"
+        },
+        {
+          "default": true,
+          "help": "Whether nobody comes through a nether portal who would make a new one where they may not build.",
+          "id": "regions.nether-portal-protection",
+          "kind": "field",
+          "mark": "normal",
+          "path": "regions.nether-portal-protection",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Nether portal protection"
+        },
+        {
+          "default": "off",
+          "help": "Whether players change blocks with SoulEdit and other editing tools only inside regions: \"off\" (also where no region is), \"member\" (only in regions they are a member or an owner of) or \"owner\" (only in their own). What they do by hand stays as it is.",
+          "id": "regions.edits-only-inside-regions",
+          "kind": "field",
+          "mark": "careful",
+          "path": "regions.edits-only-inside-regions",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "off"
+              },
+              {
+                "value": "member"
+              },
+              {
+                "value": "owner"
+              }
+            ]
+          },
+          "title": "Edits only inside regions"
+        },
+        {
+          "default": false,
+          "help": "Whether the places of the flags spawn and teleport must lie in their region. Whoever has soulguard.region.locationoverride may set others all the same.",
+          "id": "regions.location-flags-only-inside-regions",
+          "kind": "field",
+          "mark": "normal",
+          "path": "regions.location-flags-only-inside-regions",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Location flags only inside regions"
+        },
+        {
+          "default": true,
+          "help": "Whether a chat message that nobody is left to receive, because of the flag receive-chat, is not sent at all. Otherwise the console and other plugins still get it.",
+          "id": "regions.cancel-chat-without-recipients",
+          "kind": "field",
+          "mark": "normal",
+          "path": "regions.cancel-chat-without-recipients",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Cancel chat without recipients"
+        },
+        {
+          "default": true,
+          "help": "Whether the titles of regions stay as long as the game shows titles by itself. Otherwise they keep the times another plugin has set last.",
+          "id": "regions.titles-always-use-default-times",
+          "kind": "field",
+          "mark": "normal",
+          "path": "regions.titles-always-use-default-times",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Titles always use default times"
+        },
+        {
+          "default": 30000,
+          "help": "How many blocks a region can have that a player makes with /rg claim. Whoever has soulguard.region.unlimited needs to heed neither this nor the number of regions.",
+          "id": "regions.max-claim-volume",
+          "kind": "field",
+          "mark": "careful",
+          "path": "regions.max-claim-volume",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 4294967295
+          },
+          "title": "Max claim volume",
+          "unit": "blocks"
+        },
+        {
+          "default": false,
+          "help": "Whether /rg claim works only where it touches a region the player owns already.",
+          "id": "regions.claim-only-inside-existing-regions",
+          "kind": "field",
+          "mark": "normal",
+          "path": "regions.claim-only-inside-existing-regions",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Claim only inside existing regions"
+        },
+        {
+          "default": {
+            "default": 7
+          },
+          "help": "How many regions a player can own in a world and still claim another one, by permission group. Of several groups the largest number counts, \"default\" for those in none of them.",
+          "id": "regions.max-region-count-per-player",
+          "kind": "field",
+          "mark": "careful",
+          "path": "regions.max-region-count-per-player",
+          "shape": {
+            "kind": "map",
+            "most": 1000,
+            "of": {
+              "from": 0,
+              "kind": "whole",
+              "to": 4294967295
+            }
+          },
+          "title": "Max region count per player"
+        },
+        {
+          "default": "",
+          "help": "The region that becomes the parent of each claimed one, \"\" for none. If it does not exist, nobody can claim.",
+          "id": "regions.set-parent-on-claim",
+          "kind": "field",
+          "mark": "careful",
+          "path": "regions.set-parent-on-claim",
+          "shape": {
+            "kind": "text"
+          },
+          "title": "Set parent on claim"
+        },
+        {
+          "default": false,
+          "help": "Whether another world that is loaded under a known name begins without regions, such as one that was deleted and made anew. Those of the old one are put aside then, and are back once it is; /rg takeback brings them back, too. Otherwise regions go by the name of the world.",
+          "id": "regions.new-world-starts-empty",
+          "kind": "field",
+          "mark": "careful",
+          "path": "regions.new-world-starts-empty",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "New world starts empty"
+        }
+      ],
+      "help": "",
+      "id": "regions",
+      "kind": "section",
+      "title": "Regions"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether the next start replaces the names by UUIDs, as /rg migrateuuid does. Is false again afterwards.",
+          "id": "regions.uuid-migration.perform-on-next-start",
+          "kind": "field",
+          "mark": "careful",
+          "path": "regions.uuid-migration.perform-on-next-start",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Perform on next start"
+        },
+        {
+          "default": true,
+          "help": "Whether names stay that no player has. Otherwise they are removed.",
+          "id": "regions.uuid-migration.keep-names-that-lack-uuids",
+          "kind": "field",
+          "mark": "careful",
+          "path": "regions.uuid-migration.keep-names-that-lack-uuids",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Keep names that lack uuids"
+        }
+      ],
+      "help": "Only here, not for single worlds. Owners and members that regions name by name instead of UUID, such as those from old files.",
+      "id": "regions.uuid-migration",
+      "kind": "section",
+      "title": "Uuid migration"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether a chest beside one in a region is asked there as well, since both become a double chest. Whoever breaks the half outside takes what is in it. The same for breaking a half.",
+          "id": "strict.double-chests",
+          "kind": "field",
+          "mark": "normal",
+          "path": "strict.double-chests",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Double chests"
+        },
+        {
+          "default": false,
+          "help": "Whether a spawn egg aimed at water or lava needs the right to build there, as elsewhere.",
+          "id": "strict.spawn-eggs-on-fluids",
+          "kind": "field",
+          "mark": "normal",
+          "path": "strict.spawn-eggs-on-fluids",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Spawn eggs on fluids"
+        },
+        {
+          "default": false,
+          "help": "Whether trading with villagers asks the flag interact.",
+          "id": "strict.trading",
+          "kind": "field",
+          "mark": "normal",
+          "path": "strict.trading",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Trading"
+        },
+        {
+          "default": false,
+          "help": "Whether a sponge soaks up water only where the place it lies at may break blocks. What it may not take stays.",
+          "id": "strict.sponges",
+          "kind": "field",
+          "mark": "normal",
+          "path": "strict.sponges",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Sponges"
+        },
+        {
+          "default": false,
+          "help": "Whether hoppers and hopper minecarts take up items lying around only where the place they stand at may open containers.",
+          "id": "strict.hoppers-taking-items",
+          "kind": "field",
+          "mark": "normal",
+          "path": "strict.hoppers-taking-items",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Hoppers taking items"
+        },
+        {
+          "default": false,
+          "help": "Whether a copper golem carries items like a hopper that stands where the golem was built.",
+          "id": "strict.copper-golems",
+          "kind": "field",
+          "mark": "normal",
+          "path": "strict.copper-golems",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Copper golems"
+        },
+        {
+          "default": false,
+          "help": "Whether a jukebox swaps its disc with the chest above it only where the place it stands at may open containers.",
+          "id": "strict.jukeboxes",
+          "kind": "field",
+          "mark": "normal",
+          "path": "strict.jukeboxes",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Jukeboxes"
+        },
+        {
+          "default": false,
+          "help": "Whether a dragon egg somebody has touched jumps only to where the place it lay at may place blocks.",
+          "id": "strict.dragon-eggs",
+          "kind": "field",
+          "mark": "normal",
+          "path": "strict.dragon-eggs",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Dragon eggs"
+        },
+        {
+          "default": false,
+          "help": "Whether grass, mycelium, vines, mushrooms, sculk, melons and pumpkins stay on their side of a border: a region takes only what comes from a place that belongs to it.",
+          "id": "strict.spreading",
+          "kind": "field",
+          "mark": "normal",
+          "path": "strict.spreading",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Spreading"
+        },
+        {
+          "default": false,
+          "help": "Whether lighting a creeper is asked like lighting a fire: the flag lighter.",
+          "id": "strict.lighting-creepers",
+          "kind": "field",
+          "mark": "normal",
+          "path": "strict.lighting-creepers",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Lighting creepers"
+        },
+        {
+          "default": false,
+          "help": "Whether walking into a boat or minecart moves it only if one may ride it: the flags interact and ride.",
+          "id": "strict.pushing-vehicles",
+          "kind": "field",
+          "mark": "normal",
+          "path": "strict.pushing-vehicles",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Pushing vehicles"
+        },
+        {
+          "default": false,
+          "help": "Whether the flags tnt and wind-charge-burst, where they refuse, also keep an explosion from hurting and pushing anybody, and the flags of other explosions from pushing players in creative mode. Otherwise they are about blocks alone. Also whether the wind of breezes and the gust of a mace open doors and pull levers only for those who may use them.",
+          "id": "strict.explosions",
+          "kind": "field",
+          "mark": "normal",
+          "path": "strict.explosions",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Explosions"
+        },
+        {
+          "default": false,
+          "help": "Whether /rg addowner refuses players who own as many regions as they could claim with regions.max-region-count-per-player. Otherwise others can give them any number.",
+          "id": "strict.limit-added-owners",
+          "kind": "field",
+          "mark": "normal",
+          "path": "strict.limit-added-owners",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Limit added owners"
+        }
+      ],
+      "help": "What is allowed by default, as admins know it from elsewhere, although it gets around regions.",
+      "id": "strict",
+      "kind": "section",
+      "title": "Strict"
+    },
+    {
+      "blocks": [
+        {
+          "default": "[\"hide-players\", \"console-command-repeat\", \"console-command-timer\"]",
+          "help": "These flags do nothing. They can still be set, and regions keep them. Any of the extra flags may stand here.",
+          "id": "extra-flags.switched-off",
+          "kind": "field",
+          "mark": "careful",
+          "path": "extra-flags.switched-off",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Switched off"
+        },
+        {
+          "default": true,
+          "help": "Whether teleport-on-exit leaves whoever is teleported out of the region or comes back to life elsewhere where they are.",
+          "id": "extra-flags.teleport-on-exit-ignores-teleports",
+          "kind": "field",
+          "mark": "normal",
+          "path": "extra-flags.teleport-on-exit-ignores-teleports",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Teleport on exit ignores teleports"
+        },
+        {
+          "default": "allow-first",
+          "help": "What counts for a block that both allow-block-place and deny-block-place name, or both allow-block-break and deny-block-break: \"allow-first\" permits it, \"deny-first\" refuses it.",
+          "id": "extra-flags.check-order",
+          "kind": "field",
+          "mark": "normal",
+          "path": "extra-flags.check-order",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow-first"
+              },
+              {
+                "value": "deny-first"
+              }
+            ]
+          },
+          "title": "Check order"
+        },
+        {
+          "default": false,
+          "help": "Whether allow-block-place helps only owners and members of the region.",
+          "id": "extra-flags.allow-block-place-needs-membership",
+          "kind": "field",
+          "mark": "normal",
+          "path": "extra-flags.allow-block-place-needs-membership",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Allow block place needs membership"
+        },
+        {
+          "default": false,
+          "help": "Whether allow-block-break helps only owners and members of the region.",
+          "id": "extra-flags.allow-block-break-needs-membership",
+          "kind": "field",
+          "mark": "normal",
+          "path": "extra-flags.allow-block-break-needs-membership",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Allow block break needs membership"
+        },
+        {
+          "default": "both",
+          "help": "Which name these four flags look for where a block stands in water or takes it in from a bucket: \"host\" (the block), \"liquid\" (water) or \"both\" (one of them is enough).",
+          "id": "extra-flags.waterlogged-check",
+          "kind": "field",
+          "mark": "normal",
+          "path": "extra-flags.waterlogged-check",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "host"
+              },
+              {
+                "value": "liquid"
+              },
+              {
+                "value": "both"
+              }
+            ]
+          },
+          "title": "Waterlogged check"
+        },
+        {
+          "default": false,
+          "help": "Whether the workstations permit-workbenches forbids cannot be placed there either.",
+          "id": "extra-flags.permit-workbenches-also-placing",
+          "kind": "field",
+          "mark": "normal",
+          "path": "extra-flags.permit-workbenches-also-placing",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Permit workbenches also placing"
+        },
+        {
+          "default": false,
+          "help": "Whether ALL in permit-workbenches means ender chests as well.",
+          "id": "extra-flags.permit-all-includes-enderchest",
+          "kind": "field",
+          "mark": "normal",
+          "path": "extra-flags.permit-all-includes-enderchest",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Permit all includes enderchest"
+        },
+        {
+          "default": false,
+          "help": "Whether nobody and nothing goes through nether portals either where nether-portals is deny. Otherwise that only stops new ones.",
+          "id": "extra-flags.nether-portals-also-using",
+          "kind": "field",
+          "mark": "normal",
+          "path": "extra-flags.nether-portals-also-using",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Nether portals also using"
+        },
+        {
+          "default": 1024,
+          "help": "How many chunks of a world regions with chunk-unload deny keep loaded at most. A region that would go beyond that is not kept at all; those with the highest priority come first. 0: no limit but the memory of the server, up to 1000000.",
+          "id": "extra-flags.max-kept-chunks",
+          "kind": "field",
+          "mark": "careful",
+          "path": "extra-flags.max-kept-chunks",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 1000000
+          },
+          "title": "Max kept chunks",
+          "unit": "chunks"
+        },
+        {
+          "default": true,
+          "help": "Whether chat-prefix and chat-suffix stand around the chat lines by themselves. Set it to false if your chat plugin puts them into its line with the placeholders %soulguard_flag_chat-prefix% and %soulguard_flag_chat-suffix%; they would be there twice.",
+          "id": "extra-flags.chat-texts-around-lines",
+          "kind": "field",
+          "mark": "normal",
+          "path": "extra-flags.chat-texts-around-lines",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Chat texts around lines"
+        },
+        {
+          "default": false,
+          "help": "Whether somebody who had god mode gets it back on leaving regions where godmode is deny.",
+          "id": "extra-flags.godmode-returns",
+          "kind": "field",
+          "mark": "careful",
+          "path": "extra-flags.godmode-returns",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Godmode returns"
+        }
+      ],
+      "help": "Only here, not for single worlds. The flags many servers know from an add-on, such as villager-trade and godmode; docs/extra-flags.md describes them.",
+      "id": "extra-flags",
+      "kind": "section",
+      "title": "Extra flags"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether other plugins may use the functions of this one, and add things to it. Without them it still answers whether something is allowed, fills in placeholders and tells its events.",
+          "id": "api.enabled",
+          "kind": "field",
+          "path": "api.enabled",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Enabled"
+        },
+        {
+          "default": [],
+          "help": "The ids of plugins that may not, each in quotes.",
+          "id": "api.denied-plugins",
+          "kind": "field",
+          "path": "api.denied-plugins",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text"
+            }
+          },
+          "title": "Denied plugins"
+        },
+        {
+          "default": 64,
+          "help": "How many orders of one plugin may wait or run at a time. An order is what takes longer than a moment.",
+          "id": "api.max-open-orders",
+          "kind": "field",
+          "mark": "careful",
+          "path": "api.max-open-orders",
+          "shape": {
+            "from": 1,
+            "kind": "whole",
+            "to": 10000
+          },
+          "title": "Max open orders"
+        },
+        {
+          "default": false,
+          "help": "Whether each change another plugin makes is a line in the log.",
+          "id": "api.log-changes",
+          "kind": "field",
+          "mark": "normal",
+          "path": "api.log-changes",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Log changes"
+        },
+        {
+          "default": false,
+          "help": "Whether plugins in the sandbox (WASM) may give regions the flags that run commands, such as console-command-on-entry. Allowed to change regions, they could type anything on the console that way.",
+          "id": "api.commands-from-sandbox",
+          "kind": "field",
+          "mark": "locked",
+          "path": "api.commands-from-sandbox",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Commands from sandbox"
+        }
+      ],
+      "help": "Only here, not for single worlds. What other plugins may do through the functions SoulGuard offers them. There are no orders so far, so max-open-orders limits nothing yet.",
+      "id": "api",
+      "kind": "section",
+      "title": "Api"
+    },
+    {
+      "blocks": [
+        {
+          "default": "SoulGuard",
+          "help": "The name in front of messages to players; its colours are in the section \"colors\". Or a whole beginning with colours of its own, such as \"<gold>Name</gold> <gray>:\". \"\": none.",
+          "id": "messages.prefix",
+          "kind": "field",
+          "mark": "normal",
+          "path": "messages.prefix",
+          "shape": {
+            "kind": "text",
+            "markup": "minimessage"
+          },
+          "title": "Prefix"
+        },
+        {
+          "default": "\"en_us\"",
+          "help": "What players read whose own language has no texts, as its file is called: \"de\".",
+          "id": "messages.default-language",
+          "kind": "field",
+          "mark": "normal",
+          "path": "messages.default-language",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Default language"
+        }
+      ],
+      "help": "Only here, not for single worlds.",
+      "id": "messages",
+      "kind": "section",
+      "title": "Messages"
+    },
+    {
+      "blocks": [
+        {
+          "default": "gray",
+          "help": "Texts.",
+          "id": "colors.text",
+          "kind": "field",
+          "mark": "normal",
+          "none": "none",
+          "path": "colors.text",
+          "shape": {
+            "bold": true,
+            "kind": "color"
+          },
+          "title": "Text"
+        },
+        {
+          "default": "gray",
+          "help": "Hints, and the way out behind a refusal.",
+          "id": "colors.hint",
+          "kind": "field",
+          "mark": "normal",
+          "none": "none",
+          "path": "colors.hint",
+          "shape": {
+            "bold": true,
+            "kind": "color"
+          },
+          "title": "Hint"
+        },
+        {
+          "default": "white",
+          "help": "Values in texts: numbers, names, places.",
+          "id": "colors.value",
+          "kind": "field",
+          "mark": "normal",
+          "none": "none",
+          "path": "colors.value",
+          "shape": {
+            "bold": true,
+            "kind": "color"
+          },
+          "title": "Value"
+        },
+        {
+          "default": "white",
+          "help": "Titles of lists.",
+          "id": "colors.heading",
+          "kind": "field",
+          "mark": "normal",
+          "none": "none",
+          "path": "colors.heading",
+          "shape": {
+            "bold": true,
+            "kind": "color"
+          },
+          "title": "Heading"
+        },
+        {
+          "default": "#e6b04a",
+          "help": "The name in front of messages, and entries of lists that can be clicked.",
+          "id": "colors.name",
+          "kind": "field",
+          "mark": "normal",
+          "none": "none",
+          "path": "colors.name",
+          "shape": {
+            "bold": true,
+            "kind": "color"
+          },
+          "title": "Name"
+        },
+        {
+          "default": "#e6b04a",
+          "help": "Commands and words to type or click.",
+          "id": "colors.command",
+          "kind": "field",
+          "mark": "normal",
+          "none": "none",
+          "path": "colors.command",
+          "shape": {
+            "bold": true,
+            "kind": "color"
+          },
+          "title": "Command"
+        },
+        {
+          "default": "dark_gray",
+          "help": "What separates parts: the sign behind the name, dots, arrows beside pages.",
+          "id": "colors.separator",
+          "kind": "field",
+          "mark": "normal",
+          "none": "none",
+          "path": "colors.separator",
+          "shape": {
+            "bold": true,
+            "kind": "color"
+          },
+          "title": "Separator"
+        },
+        {
+          "default": "red",
+          "help": "Refusals and mistakes. The faulty word is underlined as well.",
+          "id": "colors.error",
+          "kind": "field",
+          "mark": "normal",
+          "none": "none",
+          "path": "colors.error",
+          "shape": {
+            "bold": true,
+            "kind": "color"
+          },
+          "title": "Error"
+        }
+      ],
+      "help": "Only here, not for single worlds. The colours of messages. Each is black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow, white, any other as \"#ffaa00\", or \"none\" for the colour of the text around it. With \" bold\" behind it the text is bold.",
+      "id": "colors",
+      "kind": "section",
+      "title": "Colors"
+    }
+  ]
+}

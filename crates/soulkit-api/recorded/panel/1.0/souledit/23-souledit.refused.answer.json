@@ -1,0 +1,16 @@
+{
+  "at": [
+    {
+      "by": {
+        "id": "trial",
+        "kind": "plugin"
+      },
+      "change": 0,
+      "path": "api.clipboard-minutes",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    }
+  ],
+  "refused": "conflict",
+  "text": "somebody else has changed this meanwhile"
+}

@@ -1,0 +1,24 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "asked": true,
+  "changes": [
+    {
+      "page": "settings",
+      "set": {
+        "api.clipboard-minutes": {
+          "value": 11,
+          "version": "01ba4719c80b6fe911b091a7"
+        },
+        "api.denied-plugins": {
+          "value": 1,
+          "version": "76be8b528d0075f7aae98d6f"
+        }
+      }
+    }
+  ],
+  "id": "trial-18f682d44e83e238-7"
+}

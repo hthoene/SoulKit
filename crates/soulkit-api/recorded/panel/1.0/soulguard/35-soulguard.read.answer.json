@@ -1,0 +1,11 @@
+{
+  "help": "In world",
+  "title": "trial-18f6819a8da5d28a-1",
+  "values": {
+    "area": {
+      "value": "cuboid minecraft:overworld 0,60,0 0,70,9",
+      "version": "9baf72b4a684a2794040ba30"
+    }
+  },
+  "version": "c3567a50d1f69efb5786587c"
+}

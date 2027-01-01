@@ -1,0 +1,11 @@
+{
+  "at": [
+    {
+      "change": 0,
+      "path": "api.denied-plugins",
+      "text": "it is a whole number, not a list"
+    }
+  ],
+  "refused": "invalid",
+  "text": "a value is not allowed"
+}

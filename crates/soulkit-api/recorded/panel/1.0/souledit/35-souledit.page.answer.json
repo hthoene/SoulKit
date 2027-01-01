@@ -1,0 +1,357 @@
+{
+  "blocks": [
+    {
+      "id": "everybody",
+      "kind": "link",
+      "title": "Limits for everybody",
+      "to": {
+        "block": "limits.default",
+        "page": "settings"
+      }
+    },
+    {
+      "columns": [
+        {
+          "path": "max-changes",
+          "shape": {
+            "from": -1,
+            "kind": "whole",
+            "to": 9223372036854775807
+          },
+          "sort": true,
+          "title": "Changed blocks",
+          "unit": "blocks"
+        },
+        {
+          "path": "max-volume",
+          "shape": {
+            "from": -1,
+            "kind": "whole",
+            "to": 9223372036854775807
+          },
+          "sort": true,
+          "title": "Blocks looked at",
+          "unit": "blocks"
+        },
+        {
+          "path": "max-brush-radius",
+          "shape": {
+            "from": -1,
+            "kind": "whole",
+            "to": 9223372036854775807
+          },
+          "sort": true,
+          "title": "Brush size",
+          "unit": "blocks"
+        },
+        {
+          "path": "max-radius",
+          "shape": {
+            "from": -1,
+            "kind": "whole",
+            "to": 9223372036854775807
+          },
+          "sort": true,
+          "title": "Radius",
+          "unit": "blocks"
+        }
+      ],
+      "empty": "The limits for everybody hold.",
+      "id": "all",
+      "kind": "table",
+      "noun": {
+        "many": "groups",
+        "one": "group"
+      }
+    }
+  ],
+  "making": {
+    "help": "Of a-z, 0-9, _ and -. Players of the group need the right souledit.limit.<name>, which your plugin for rights gives.",
+    "title": "Group"
+  },
+  "object": [
+    {
+      "above-title": "everybody",
+      "help": "Changed blocks of an edit.",
+      "id": "max-changes",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-changes",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Changed blocks",
+      "unit": "blocks"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Blocks an edit may look at: the volume of the selection or shape.",
+      "id": "max-volume",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-volume",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Blocks looked at",
+      "unit": "blocks"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Edits of a player that wait behind the running one.",
+      "id": "max-waiting",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-waiting",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Waiting edits"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Radius of generation and utility commands.",
+      "id": "max-radius",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-radius",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Radius",
+      "unit": "blocks"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Size of brushes.",
+      "id": "max-brush-radius",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-brush-radius",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Brush size",
+      "unit": "blocks"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Passes of smoothing.",
+      "id": "max-iterations",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-iterations",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Passes of smoothing"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Volume of a clipboard or a loaded schematic.",
+      "id": "max-clipboard",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-clipboard",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Clipboard",
+      "unit": "blocks"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Clipboards that /schem loadall fills at once.",
+      "id": "max-clipboards",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-clipboards",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Clipboards at once"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Entities an edit creates.",
+      "id": "max-entities",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-entities",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Entities"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Block entities an edit creates.",
+      "id": "max-block-entities",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-block-entities",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Block entities"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Points of polygon, convex and curve selections.",
+      "id": "max-points",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-points",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Points of a selection"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Chunks that /delchunks deletes at once.",
+      "id": "max-delete-chunks",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-delete-chunks",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Deleted chunks",
+      "unit": "chunks"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Chunks that //regen generates at once.",
+      "id": "max-regen-chunks",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-regen-chunks",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Regenerated chunks",
+      "unit": "chunks"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Days of history kept per player.",
+      "id": "max-history-days",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-history-days",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "History kept",
+      "unit": "days"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Megabytes of history kept per player.",
+      "id": "max-history-mb",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-history-mb",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "History on disk",
+      "unit": "MB"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Number of schematics stored per player.",
+      "id": "max-schematics",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-schematics",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Schematics"
+    },
+    {
+      "above-title": "everybody",
+      "help": "Megabytes of schematics stored per player.",
+      "id": "max-schematic-mb",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "max-schematic-mb",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 9223372036854775807
+      },
+      "title": "Schematics on disk",
+      "unit": "MB"
+    }
+  ],
+  "removal": "The limits for everybody hold for its players then. The right itself stays with them."
+}

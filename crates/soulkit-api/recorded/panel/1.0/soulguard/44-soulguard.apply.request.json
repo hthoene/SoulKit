@@ -1,0 +1,17 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "changes": [
+    {
+      "object": "minecraft:overworld trial-18f6819a8da5d28a-1",
+      "page": "regions",
+      "unset": {
+        "flags.block-break": "930397de2c5fb1e8001b309f"
+      }
+    }
+  ],
+  "id": "trial-18f6819a8da5d28a-7"
+}

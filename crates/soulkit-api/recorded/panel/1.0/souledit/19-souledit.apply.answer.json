@@ -1,0 +1,17 @@
+{
+  "done": [
+    {
+      "before": {
+        "api.clipboard-minutes": 10
+      },
+      "page": "settings",
+      "values": {
+        "api.clipboard-minutes": {
+          "value": 11,
+          "version": "e7cf46a078fed4fafd0b5e3a"
+        }
+      }
+    }
+  ],
+  "saved": true
+}

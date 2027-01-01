@@ -1,0 +1,35 @@
+{
+  "done": [
+    {
+      "before": {},
+      "object": "minecraft:overworld trial-18f6819a8da5d28a-1",
+      "page": "regions",
+      "values": {
+        "area": {
+          "value": "cuboid minecraft:overworld 0,60,0 0,70,9",
+          "version": "9baf72b4a684a2794040ba30"
+        },
+        "flags.pvp": {
+          "value": "deny",
+          "version": "8bce7edc4a451dc873b4d562"
+        },
+        "members": {
+          "value": [],
+          "version": "76be8b528d0075f7aae98d6f"
+        },
+        "owners": {
+          "value": [
+            "00000000-0000-0000-0000-000000000009"
+          ],
+          "version": "397088aa6a3fddde6fdb7f20"
+        },
+        "priority": {
+          "value": 0,
+          "version": "6e340b9cffb37a989ca544e6"
+        }
+      },
+      "version": "c3567a50d1f69efb5786587c"
+    }
+  ],
+  "saved": false
+}

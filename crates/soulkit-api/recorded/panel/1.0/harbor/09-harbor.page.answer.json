@@ -1,0 +1,103 @@
+{
+  "blocks": [
+    {
+      "default": true,
+      "help": "Whether ships may leave.",
+      "id": "open",
+      "kind": "field",
+      "mark": "normal",
+      "path": "open",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Open"
+    },
+    {
+      "default": 5,
+      "help": "Not more than the highest fare.",
+      "id": "least-fare",
+      "kind": "field",
+      "mark": "normal",
+      "path": "least-fare",
+      "shape": {
+        "from": 0,
+        "kind": "whole",
+        "to": 10000
+      },
+      "title": "Lowest fare",
+      "unit": "coins"
+    },
+    {
+      "default": 50,
+      "help": "Not less than the lowest fare.",
+      "id": "most-fare",
+      "kind": "field",
+      "mark": "normal",
+      "path": "most-fare",
+      "shape": {
+        "from": 0,
+        "kind": "whole",
+        "to": 10000
+      },
+      "title": "Highest fare",
+      "unit": "coins"
+    },
+    {
+      "default": "<gold>Welcome to the harbor!",
+      "help": "Every player gets it who joins.",
+      "id": "welcome",
+      "kind": "field",
+      "mark": "normal",
+      "path": "welcome",
+      "shape": {
+        "kind": "text",
+        "markup": "minimessage",
+        "most": 200
+      },
+      "title": "Welcome"
+    },
+    {
+      "above-title": "the server",
+      "help": "How many fit on a ship. As many as on the server if nothing is set.",
+      "id": "passengers",
+      "kind": "field",
+      "mark": "normal",
+      "optional": true,
+      "path": "passengers",
+      "shape": {
+        "from": 1,
+        "kind": "whole",
+        "to": 1000
+      },
+      "title": "Passengers"
+    },
+    {
+      "counts": "restart",
+      "id": "map-key",
+      "kind": "field",
+      "mark": "power",
+      "optional": true,
+      "path": "map-key",
+      "secret": true,
+      "shape": {
+        "kind": "text",
+        "least": 8,
+        "most": 100
+      },
+      "title": "Key of the map service"
+    },
+    {
+      "default": "north",
+      "help": "Ships are stored by dock. Change it in harbor.yml while the server is stopped.",
+      "id": "dock",
+      "kind": "field",
+      "mark": "locked",
+      "path": "dock",
+      "shape": {
+        "kind": "text",
+        "most": 32
+      },
+      "title": "Dock"
+    }
+  ]
+}

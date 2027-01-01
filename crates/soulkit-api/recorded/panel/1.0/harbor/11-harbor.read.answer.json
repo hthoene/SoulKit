@@ -1,0 +1,33 @@
+{
+  "values": {
+    "dock": {
+      "value": "north",
+      "version": "8d8d1437-907b-3a79-900a-c5f0ea1f5c73"
+    },
+    "least-fare": {
+      "value": 5,
+      "version": "e4da3b7f-bbce-3345-9777-2b0674a318d5"
+    },
+    "map-key": {
+      "set": false,
+      "version": "none"
+    },
+    "most-fare": {
+      "value": 50,
+      "version": "c0c7c76d-30bd-3dca-afc9-6f40275bdc0a"
+    },
+    "open": {
+      "value": true,
+      "version": "b326b506-2b2f-3e69-8468-10717534cb09"
+    },
+    "passengers": {
+      "from": "above",
+      "value": 20,
+      "version": "none"
+    },
+    "welcome": {
+      "value": "<gold>Welcome to the harbor!",
+      "version": "d0545c0a-fdeb-33dc-9f3a-1b325d4b0c00"
+    }
+  }
+}

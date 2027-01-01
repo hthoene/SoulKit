@@ -1,0 +1,17 @@
+{
+  "values": {
+    "category": {
+      "value": "ores",
+      "version": "ed0c9ddc2288cf464b6b2039"
+    },
+    "place": {
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "price": {
+      "value": 121.0,
+      "version": "a6a28e02cd0bc802f30c13f2"
+    }
+  },
+  "version": "cc7319213bb1295f4f7133e4"
+}

@@ -1,0 +1,32 @@
+{
+  "blocks": [
+    {
+      "default": true,
+      "help": "Whether players can buy and sell.",
+      "id": "open",
+      "kind": "field",
+      "mark": "normal",
+      "path": "open",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Open"
+    },
+    {
+      "default": 0.0,
+      "help": "Is taken off what players get.",
+      "id": "tax",
+      "kind": "field",
+      "mark": "normal",
+      "path": "tax",
+      "shape": {
+        "decimals": 1,
+        "from": 0.0,
+        "kind": "decimal",
+        "to": 100.0
+      },
+      "title": "Tax on sales",
+      "unit": "%"
+    }
+  ]
+}

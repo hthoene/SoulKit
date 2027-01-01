@@ -1,0 +1,35 @@
+{
+  "rows": [
+    {
+      "object": "ores",
+      "title": "Ores",
+      "values": {
+        "place": {
+          "value": 10,
+          "version": "01ba4719c80b6fe911b091a7"
+        },
+        "title": {
+          "value": "Ores",
+          "version": "3cba5c714aad9076044e04e7"
+        }
+      },
+      "version": "c566becbf4b66c5396455ad3"
+    },
+    {
+      "object": "food",
+      "title": "Food",
+      "values": {
+        "place": {
+          "value": 20,
+          "version": "83891d7fe85c33e52c8b4e58"
+        },
+        "title": {
+          "value": "Food",
+          "version": "ef8992706213211a9217a1c6"
+        }
+      },
+      "version": "be56666edd688b7934256318"
+    }
+  ],
+  "total": 2
+}

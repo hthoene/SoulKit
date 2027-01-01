@@ -1,0 +1,4 @@
+{
+  "refused": "not-saved",
+  "text": "harbor.yml cannot be written: plugins/Harbor/harbor.yml.part (Permission denied)"
+}

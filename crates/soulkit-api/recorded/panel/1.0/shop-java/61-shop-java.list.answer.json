@@ -1,0 +1,24 @@
+{
+  "next": "2",
+  "rows": [
+    {
+      "object": "coal",
+      "values": {
+        "category": {
+          "value": "ores",
+          "version": "6a7baf82a6c1667586bdb2dd"
+        },
+        "place": {
+          "value": 20,
+          "version": "f5ca38f748a1d6eaf726b8a4"
+        },
+        "price": {
+          "value": 1.5,
+          "version": "9f29a130438b81170b92a426"
+        }
+      },
+      "version": "c00fde01da9a0db7e66fdc34"
+    }
+  ],
+  "total": 3
+}

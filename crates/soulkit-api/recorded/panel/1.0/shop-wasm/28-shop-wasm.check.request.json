@@ -1,0 +1,26 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "changes": [
+    {
+      "page": "shop",
+      "set": {
+        "api.denied-plugins": {
+          "value": [
+            "aaaaa"
+          ],
+          "version": "76be8b528d0075f7aae98d6f"
+        },
+        "api.enabled": {
+          "value": [
+            null
+          ],
+          "version": "27abdeddfe8503496adeb623"
+        }
+      }
+    }
+  ]
+}

@@ -12,7 +12,6 @@ import re
 import resource
 import shutil
 import signal
-import socket
 import subprocess
 import tarfile
 import tempfile
@@ -32,8 +31,8 @@ BUILD_MINUTES = 150
 LANDING_MINUTES = 90
 # What compiling for all systems takes at most, with some left for others on the machine.
 FREE_GB = 40
-# The compiled crates of two releases, with room for another Soulshale.
-CACHE_SIZE = "10G"
+# How sccache says that its server was gone in the middle of a compile, which says nothing about the code.
+BROKE_OFF = re.compile(r"^\s*sccache: caused by: Failed to (send data to or receive data from server|read response header)", re.MULTILINE)
 SAYS_WHY = re.compile(r"^(FAIL|error|MISSING|missing)|panicked at|not ok\b|^Traceback|^\w*Error\b")
 
 
@@ -89,7 +88,6 @@ class Work:
         self.trouble = None
         # Packages are built beside the tests, so a run that ends has more than one command to end.
         self.running, self.ending, self.starting = set(), False, threading.Lock()
-        self.cache = {}
         # Tests and builds run the code of others.
         tokens = ["CARGO_REGISTRY_TOKEN", *(r.config["crates"] for r in repositories.values() if r.config.get("crates"))]
         self.env = {name: value for name, value in os.environ.items() if name not in [*FOREIGN, *tokens]} | more_env
@@ -107,8 +105,6 @@ class Work:
         log = FOLDER / "logs" / f"{repository.name}-{re.sub(r'[^A-Za-z0-9]+', '-', what).strip('-')[:80]}.log"
         log.parent.mkdir(exist_ok=True)
         gate = [os.environ["HEAVY_RUN_GATE"], "run"] if os.environ.get("HEAVY_RUN_GATE") else []
-        # The check finds its crates where the check before landing has left them.
-        cache = {} if what == "check.sh" else self.cache
         began = time.monotonic()
         with log.open("w") as file:
             with self.starting:
@@ -116,7 +112,7 @@ class Work:
                     raise Problem("the run has ended")
                 print(f"{time.strftime('%H:%M')}  {repository.name}: {what} …", flush=True)
                 process = subprocess.Popen(
-                    [*gate, *command], cwd=repository.folder, env=self.env | cache | env, stdin=subprocess.DEVNULL,
+                    [*gate, *command], cwd=repository.folder, env=self.env | env, stdin=subprocess.DEVNULL,
                     stdout=file, stderr=subprocess.STDOUT, start_new_session=True,
                 )  # fmt: skip
                 self.running.add(process)
@@ -148,34 +144,19 @@ class Work:
         self.steps.append(step)
         return step["ok"]
 
-    @contextlib.contextmanager
-    def own_cache(self):
-        """A compiler cache that only releases use. One that is shared with the daily work has long
-        dropped the crates of the last release when the next one comes."""
-        sccache = os.environ.get("RUSTC_WRAPPER", shutil.which("sccache"))
-        if not sccache or "sccache" not in subprocess.run([sccache, "--version"], capture_output=True, text=True).stdout:
-            yield
-            return
-        with socket.socket() as free:
-            free.bind(("127.0.0.1", 0))
-            port = free.getsockname()[1]
-        cache = {"SCCACHE_DIR": str(FOLDER / "cache"), "SCCACHE_CACHE_SIZE": CACHE_SIZE, "SCCACHE_SERVER_PORT": str(port)}
-        # Its server ends with this run, and nothing may start it again. No script may read a profile that
-        # names the shared cache.
-        cache |= {"SCCACHE_IDLE_TIMEOUT": "0", "SCCACHE_KEEPER": "none", "BASH_ENV": ""}
-
-        def server(word):
-            # Compilers have the level of their server, and builds go behind the work of people.
-            return subprocess.run(["nice", "-n", "10", sccache, word], env=self.env | cache, capture_output=True).returncode
-
-        if server("--start-server") == 0:
-            self.cache = cache
-        try:
-            yield
-        finally:
-            if self.cache:
-                server("--stop-server")
-            self.cache = {}
+    def compile(self, repository, what, command, env):
+        """`command` for what only compiles: done once more if the compiler cache broke off. A mistake in
+        the code is there again then. Nothing with a test in it goes this way, since a test that fails
+        now and then would pass unseen."""
+        ok, seconds, log = self.command(repository, what, command, env, BUILD_MINUTES)
+        if ok or not BROKE_OFF.search(log.read_text(errors="replace")):
+            return ok, seconds, log
+        first = log.with_suffix(".broke-off.log")
+        log.replace(first)
+        ok, more, log = self.command(repository, what, command, env, BUILD_MINUTES)
+        with log.open("a") as file:
+            file.write(f"\nwarning: see {first}: the compiler cache broke off, so this was done twice\n")
+        return ok, seconds + more, log
 
     # ---- packages
 
@@ -199,7 +180,7 @@ class Work:
         def act():
             repository.checkout(commit)
             shutil.rmtree(repository.folder / "dist", ignore_errors=True)
-            done = self.command(repository, "packages", ["scripts/release.sh"], {"PROFILE": self.profile}, BUILD_MINUTES)
+            done = self.compile(repository, "packages", ["scripts/release.sh"], {"PROFILE": self.profile})
             if done[0]:
                 shutil.rmtree(folder, ignore_errors=True)
                 with self.filled(folder) as part:
@@ -237,7 +218,7 @@ class Work:
             parts = ["set -e"]
             parts += [f"{f'PLUGIN={plugin} ' if plugin else ''}scripts/package.sh {' '.join(only)}" for plugin, only in builds]
             parts += [f"(. scripts/env.sh && cargo {words})" for words in config.get("cargo", [])]
-            done = self.command(repository, "what the tests need", ["bash", "-c", "\n".join(parts)], {"PROFILE": "trial"}, BUILD_MINUTES)
+            done = self.compile(repository, "what the tests need", ["bash", "-c", "\n".join(parts)], {"PROFILE": "trial"})
             if done[0]:
                 shutil.rmtree(folder, ignore_errors=True)
                 with self.filled(folder) as part:
@@ -310,7 +291,7 @@ class Work:
             root = FOLDER / "tools" / f"{name}-{pin[:12]}"
             if not (root / "bin" / crate).is_file():
                 command = ["cargo", "install", "--quiet", "--locked", "--debug", "--git", SOULSHALE, "--rev", pin, "--root", str(root), crate]
-                ok, _, log = self.command(repository, f"the program {name}", command, {}, BUILD_MINUTES)
+                ok, _, log = self.compile(repository, f"the program {name}", command, {})
                 if not ok:
                     raise Problem(f"{name} could not be built: {log}")
             return root / "bin" / crate
@@ -516,7 +497,7 @@ class Work:
             self.ending = False
 
     def test_all(self):
-        with self.own_cache(), self.ahead() as built:
+        with self.ahead() as built:
             return self.tested(built)
 
     def tested(self, built):

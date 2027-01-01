@@ -1,0 +1,11 @@
+{
+  "at": [
+    {
+      "change": 0,
+      "path": "area",
+      "version": "none"
+    }
+  ],
+  "refused": "conflict",
+  "text": "somebody else has changed this meanwhile"
+}

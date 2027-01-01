@@ -1,0 +1,28 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "changes": [
+    {
+      "object": "world 1;1",
+      "page": "plots",
+      "set": {
+        "alias": {
+          "value": "castle",
+          "version": "none"
+        }
+      }
+    },
+    {
+      "page": "no-such-page",
+      "set": {
+        "any": {
+          "value": 1,
+          "version": "none"
+        }
+      }
+    }
+  ]
+}

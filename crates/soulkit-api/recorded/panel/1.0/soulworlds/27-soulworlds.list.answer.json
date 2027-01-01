@@ -1,0 +1,16 @@
+{
+  "rows": [
+    {
+      "object": "minecraft:arena",
+      "title": "Arena",
+      "values": {
+        "loaded": {
+          "value": true,
+          "version": "27abdeddfe8503496adeb623"
+        }
+      },
+      "version": "8fdb60762845ef3a9cec6173"
+    }
+  ],
+  "total": 1
+}

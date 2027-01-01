@@ -1,0 +1,18 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "changes": [
+    {
+      "make": {
+        "added": [],
+        "denied": [],
+        "trusted": []
+      },
+      "object": "trial-18f682ca0f0a4809-1",
+      "page": "plots"
+    }
+  ]
+}

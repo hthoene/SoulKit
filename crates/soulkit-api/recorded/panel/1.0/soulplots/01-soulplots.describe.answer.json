@@ -1,0 +1,41 @@
+{
+  "can": [
+    "jump-1"
+  ],
+  "pages": [
+    {
+      "hash": "931b9efd6f0152f9527e626c",
+      "help": "All plots that belong to somebody. In the game /plot claim and /plot auto get a new one.",
+      "id": "plots",
+      "kind": "objects",
+      "title": "Plots"
+    },
+    {
+      "hash": "abb31257efed9c7c879d872c",
+      "help": "What differs in single areas from what the settings say for all. In the game /plot setup and /plot area create make new areas. One that was written into worlds.toml by hand is here after the next start.",
+      "id": "areas",
+      "kind": "objects",
+      "title": "Areas"
+    },
+    {
+      "hash": "c363888e1ae4e20323203fa6",
+      "help": "SoulPlots' settings. A wrong value is reported with its line, and its default stays in force.",
+      "id": "settings",
+      "title": "Settings"
+    },
+    {
+      "hash": "70014fcb1289c96492e6ecf4",
+      "help": "Several rules for when plots expire, such as for single worlds. A plot expires as soon as one of them says so. Without any, what stands in the settings below \"Plots that expire\" holds everywhere; with one or more, only these hold. Nothing expires while enabled-components.plot-expiry is off.",
+      "id": "expiry",
+      "kind": "objects",
+      "mark": "careful",
+      "settings": true,
+      "title": "Rules for plots that expire",
+      "verbs": [
+        "change",
+        "make",
+        "remove"
+      ]
+    }
+  ]
+}

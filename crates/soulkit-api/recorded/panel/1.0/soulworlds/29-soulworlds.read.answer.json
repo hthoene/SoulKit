@@ -1,0 +1,275 @@
+{
+  "title": "Arena",
+  "values": {
+    "adjust-spawn": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "alias": {
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "allow-advancement-grant": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "allow-flight": {
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "allow-weather": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "anchor-respawn": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "auto-heal": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "auto-load": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "bed-respawn": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "difficulty": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "entryfee-amount": {
+      "value": 0.0,
+      "version": "f88292cc89bf0c81060d6012"
+    },
+    "entryfee-currency": {
+      "value": "@economy",
+      "version": "1dcc448eb0481c196e448b45"
+    },
+    "entryfee-enabled": {
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "environment": {
+      "value": "normal",
+      "version": "12f038a9677da3bb834b3318"
+    },
+    "gamemode": {
+      "value": "survival",
+      "version": "29c5ca9872658051c555bed4"
+    },
+    "generator": {
+      "version": "none"
+    },
+    "groups": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "hidden": {
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "hunger": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "identity": {
+      "version": "none"
+    },
+    "keep-spawn-in-memory": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "load-on-visit": {
+      "value": "auto",
+      "version": "4a0d188500743dd91055e21f"
+    },
+    "loaded": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "name": {
+      "value": "Arena",
+      "version": "e4bdd22c2d76c7afce28ac69"
+    },
+    "player-limit": {
+      "value": -1,
+      "version": "36a9e7f1c95b82ffb99743e0"
+    },
+    "players": {
+      "value": 2,
+      "version": "dbc1b4c900ffe48d575b5da5"
+    },
+    "portal-form": {
+      "value": "all",
+      "version": "7edb360f06acaef2cc80dba1"
+    },
+    "pvp": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "respawn-world": {
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "scale": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "seed": {
+      "version": "none"
+    },
+    "simulation-distance": {
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "spawning.ambient.exceptions": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "spawning.ambient.spawn": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "spawning.ambient.spawn-limit": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.ambient.tick-rate": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.animal.exceptions": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "spawning.animal.spawn": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "spawning.animal.spawn-limit": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.animal.tick-rate": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.axolotl.exceptions": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "spawning.axolotl.spawn": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "spawning.axolotl.spawn-limit": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.axolotl.tick-rate": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.misc.exceptions": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "spawning.misc.spawn": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "spawning.misc.spawn-limit": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.misc.tick-rate": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.monster.exceptions": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "spawning.monster.spawn": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "spawning.monster.spawn-limit": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.monster.tick-rate": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.water_ambient.exceptions": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "spawning.water_ambient.spawn": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "spawning.water_ambient.spawn-limit": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.water_ambient.tick-rate": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.water_animal.exceptions": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "spawning.water_animal.spawn": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "spawning.water_animal.spawn-limit": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.water_animal.tick-rate": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.water_underground_creature.exceptions": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "spawning.water_underground_creature.spawn": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "spawning.water_underground_creature.spawn-limit": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "spawning.water_underground_creature.tick-rate": {
+      "value": "@unset",
+      "version": "f8b883926d9930d8dd33873e"
+    },
+    "structures": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "unload-empty-after": {
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "view-distance": {
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "world-blacklist": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    }
+  },
+  "version": "8fdb60762845ef3a9cec6173"
+}

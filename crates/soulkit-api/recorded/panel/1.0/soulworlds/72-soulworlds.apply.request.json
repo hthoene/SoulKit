@@ -1,0 +1,15 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "changes": [
+    {
+      "object": "games",
+      "page": "groups",
+      "remove": "1f160da8059c008261157919"
+    }
+  ],
+  "id": "trial-18f681703fa26abd-47"
+}

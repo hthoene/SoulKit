@@ -1,0 +1,17 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "changes": [
+    {
+      "object": "world 1;1",
+      "page": "plots",
+      "unset": {
+        "alias": "d0bcd45a0ee74af0e9b4d30b"
+      }
+    }
+  ],
+  "id": "trial-18f682ca0f0a4809-7"
+}

@@ -1,0 +1,351 @@
+{
+  "help": "In world, of Anna",
+  "title": "1;1",
+  "values": {
+    "added": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "alias": {
+      "version": "none"
+    },
+    "area": {
+      "value": "world",
+      "version": "29651e195de25dead9de33f3"
+    },
+    "busy": {
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "claimed": {
+      "value": "1970-01-01 00:00",
+      "version": "1f041236b19fa6b623101a03"
+    },
+    "denied": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "finished": {
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "flags.animal-attack": {
+      "version": "none"
+    },
+    "flags.animal-cap": {
+      "version": "none"
+    },
+    "flags.animal-interact": {
+      "version": "none"
+    },
+    "flags.beacon-effects": {
+      "version": "none"
+    },
+    "flags.block-burn": {
+      "version": "none"
+    },
+    "flags.block-ignition": {
+      "version": "none"
+    },
+    "flags.blocked-cmds": {
+      "version": "none"
+    },
+    "flags.break": {
+      "version": "none"
+    },
+    "flags.chat": {
+      "version": "none"
+    },
+    "flags.concrete-harden": {
+      "version": "none"
+    },
+    "flags.copper-oxide": {
+      "version": "none"
+    },
+    "flags.coral-dry": {
+      "version": "none"
+    },
+    "flags.crop-grow": {
+      "version": "none"
+    },
+    "flags.deny-exit": {
+      "version": "none"
+    },
+    "flags.deny-portal-travel": {
+      "version": "none"
+    },
+    "flags.deny-portals": {
+      "version": "none"
+    },
+    "flags.deny-teleport": {
+      "version": "none"
+    },
+    "flags.description": {
+      "version": "none"
+    },
+    "flags.device-interact": {
+      "version": "none"
+    },
+    "flags.disable-physics": {
+      "version": "none"
+    },
+    "flags.drop-protection": {
+      "version": "none"
+    },
+    "flags.edit-sign": {
+      "version": "none"
+    },
+    "flags.entity-cap": {
+      "version": "none"
+    },
+    "flags.entity-change-block": {
+      "version": "none"
+    },
+    "flags.explosion": {
+      "version": "none"
+    },
+    "flags.farewell": {
+      "version": "none"
+    },
+    "flags.feed": {
+      "version": "none"
+    },
+    "flags.fishing": {
+      "version": "none"
+    },
+    "flags.fly": {
+      "version": "none"
+    },
+    "flags.forcefield": {
+      "version": "none"
+    },
+    "flags.gamemode": {
+      "version": "none"
+    },
+    "flags.grass-grow": {
+      "version": "none"
+    },
+    "flags.greeting": {
+      "version": "none"
+    },
+    "flags.guest-gamemode": {
+      "version": "none"
+    },
+    "flags.hanging-break": {
+      "version": "none"
+    },
+    "flags.hanging-place": {
+      "version": "none"
+    },
+    "flags.heal": {
+      "version": "none"
+    },
+    "flags.hide-info": {
+      "version": "none"
+    },
+    "flags.hostile-attack": {
+      "version": "none"
+    },
+    "flags.hostile-cap": {
+      "version": "none"
+    },
+    "flags.hostile-interact": {
+      "version": "none"
+    },
+    "flags.ice-form": {
+      "version": "none"
+    },
+    "flags.ice-melt": {
+      "version": "none"
+    },
+    "flags.instabreak": {
+      "version": "none"
+    },
+    "flags.interaction-interact": {
+      "version": "none"
+    },
+    "flags.invincible": {
+      "version": "none"
+    },
+    "flags.item-drop": {
+      "version": "none"
+    },
+    "flags.keep": {
+      "version": "none"
+    },
+    "flags.keep-inventory": {
+      "version": "none"
+    },
+    "flags.kelp-grow": {
+      "version": "none"
+    },
+    "flags.leaf-decay": {
+      "version": "none"
+    },
+    "flags.lectern-read-book": {
+      "version": "none"
+    },
+    "flags.liquid-flow": {
+      "version": "none"
+    },
+    "flags.misc-break": {
+      "version": "none"
+    },
+    "flags.misc-cap": {
+      "version": "none"
+    },
+    "flags.misc-interact": {
+      "version": "none"
+    },
+    "flags.misc-place": {
+      "version": "none"
+    },
+    "flags.mob-break": {
+      "version": "none"
+    },
+    "flags.mob-cap": {
+      "version": "none"
+    },
+    "flags.mob-place": {
+      "version": "none"
+    },
+    "flags.music": {
+      "version": "none"
+    },
+    "flags.mycel-grow": {
+      "version": "none"
+    },
+    "flags.no-worldedit": {
+      "version": "none"
+    },
+    "flags.notify-enter": {
+      "version": "none"
+    },
+    "flags.notify-leave": {
+      "version": "none"
+    },
+    "flags.place": {
+      "version": "none"
+    },
+    "flags.player-interact": {
+      "version": "none"
+    },
+    "flags.plot-title": {
+      "version": "none"
+    },
+    "flags.prevent-creative-copy": {
+      "version": "none"
+    },
+    "flags.price": {
+      "version": "none"
+    },
+    "flags.projectile-change-block": {
+      "version": "none"
+    },
+    "flags.projectiles": {
+      "version": "none"
+    },
+    "flags.pve": {
+      "version": "none"
+    },
+    "flags.pvp": {
+      "version": "none"
+    },
+    "flags.redstone": {
+      "version": "none"
+    },
+    "flags.sculk-sensor-interact": {
+      "version": "none"
+    },
+    "flags.server-plot": {
+      "version": "none"
+    },
+    "flags.snow-form": {
+      "version": "none"
+    },
+    "flags.snow-melt": {
+      "version": "none"
+    },
+    "flags.soil-dry": {
+      "version": "none"
+    },
+    "flags.tamed-attack": {
+      "version": "none"
+    },
+    "flags.tamed-interact": {
+      "version": "none"
+    },
+    "flags.tile-drop": {
+      "version": "none"
+    },
+    "flags.time": {
+      "version": "none"
+    },
+    "flags.titles": {
+      "version": "none"
+    },
+    "flags.untrusted-visit": {
+      "version": "none"
+    },
+    "flags.use": {
+      "version": "none"
+    },
+    "flags.vehicle-break": {
+      "version": "none"
+    },
+    "flags.vehicle-cap": {
+      "version": "none"
+    },
+    "flags.vehicle-place": {
+      "version": "none"
+    },
+    "flags.vehicle-use": {
+      "version": "none"
+    },
+    "flags.villager-interact": {
+      "version": "none"
+    },
+    "flags.vine-grow": {
+      "version": "none"
+    },
+    "flags.weather": {
+      "version": "none"
+    },
+    "flags.weaving-death-place": {
+      "version": "none"
+    },
+    "flags.wind-charge": {
+      "version": "none"
+    },
+    "home": {
+      "version": "none"
+    },
+    "merged": {
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "owners": {
+      "value": [
+        "00000000-0000-0000-0000-000000000001"
+      ],
+      "version": "3833b8f27cb4b27603660e4d"
+    },
+    "parts": {
+      "value": 1,
+      "version": "4bf5122f344554c53bde2ebb"
+    },
+    "plot": {
+      "value": "1;1",
+      "version": "33429b56ff3e220db7209278"
+    },
+    "set-flags": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "trusted": {
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    }
+  },
+  "version": "5c3472dfc26c4ace04abad55"
+}

@@ -1,0 +1,282 @@
+{
+  "values": {
+    "chat.enabled": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "chat.forced": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "count": {
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "economy.prices.claim": {
+      "from": "above",
+      "value": "100",
+      "version": "none"
+    },
+    "economy.prices.merge": {
+      "from": "above",
+      "value": "100",
+      "version": "none"
+    },
+    "economy.prices.sell": {
+      "from": "above",
+      "value": "100",
+      "version": "none"
+    },
+    "economy.use": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "event.spawn.breeding": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "event.spawn.custom": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "event.spawn.egg": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "flags": {
+      "from": "above",
+      "value": {},
+      "version": "none"
+    },
+    "generator.max": {
+      "from": "above",
+      "value": "\"1;1\"",
+      "version": "none"
+    },
+    "generator.min": {
+      "from": "above",
+      "value": "\"1;1\"",
+      "version": "none"
+    },
+    "generator.restore_terrain": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "generator.terrain": {
+      "value": "none",
+      "version": "2a89b2da667f282b0db3d3b0"
+    },
+    "generator.type": {
+      "value": "normal",
+      "version": "12f038a9677da3bb834b3318"
+    },
+    "home.default": {
+      "from": "above",
+      "value": "\"side\"",
+      "version": "none"
+    },
+    "home.nonmembers": {
+      "from": "above",
+      "value": "\"side\"",
+      "version": "none"
+    },
+    "in-world": {
+      "value": "a",
+      "version": "961b6dd3ede3cb8ecbaacbd6"
+    },
+    "kind": {
+      "value": "a whole world",
+      "version": "58cde28acbc999aa6fb3d4d0"
+    },
+    "misc_spawn_unowned": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "mob_spawner_spawning": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "natural_mob_spawning": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "new_world_starts_empty": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "plot.auto_merge": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "plot.bedrock": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "plot.biome": {
+      "value": "minecraft:forest",
+      "version": "b7ff7ff983256805a761849e"
+    },
+    "plot.create_signs": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    },
+    "plot.depth": {
+      "from": "above",
+      "value": 0,
+      "version": "none"
+    },
+    "plot.filling": {
+      "value": "minecraft:stone",
+      "version": "f7e150eead4a18f59afd2283"
+    },
+    "plot.floor": {
+      "value": "minecraft:grass_block",
+      "version": "26343a3fb9607333fc0bcc87"
+    },
+    "plot.height": {
+      "value": 62,
+      "version": "c4712bbb4ee9549d887bd183"
+    },
+    "plot.sign_material": {
+      "from": "above",
+      "value": "minecraft:oak_wall_sign",
+      "version": "none"
+    },
+    "plot.size": {
+      "value": 42,
+      "version": "7f83f7bda2d63959d3476768"
+    },
+    "plots": {
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "road.block": {
+      "value": "minecraft:quartz_block",
+      "version": "9cf339687335450d65bb7360"
+    },
+    "road.flags": {
+      "from": "above",
+      "value": {},
+      "version": "none"
+    },
+    "road.height": {
+      "value": 62,
+      "version": "c4712bbb4ee9549d887bd183"
+    },
+    "road.offset.x": {
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "road.offset.z": {
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "road.width": {
+      "value": 7,
+      "version": "ca358758f6d27e6cf4527293"
+    },
+    "schematic.file": {
+      "from": "above",
+      "value": "",
+      "version": "none"
+    },
+    "schematic.on_claim": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "schematic.schematics": {
+      "from": "above",
+      "value": [],
+      "version": "none"
+    },
+    "schematic.specify_on_claim": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.double-chests": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.mace-pushes": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "strict.pushing-vehicles": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "wall.block": {
+      "value": "minecraft:stone_slab",
+      "version": "09e646f7c6cb905938eaf9a4"
+    },
+    "wall.block_claimed": {
+      "from": "above",
+      "value": "minecraft:sandstone_slab",
+      "version": "none"
+    },
+    "wall.filling": {
+      "value": "minecraft:stone",
+      "version": "f7e150eead4a18f59afd2283"
+    },
+    "wall.height": {
+      "value": 62,
+      "version": "c4712bbb4ee9549d887bd183"
+    },
+    "wall.place_top_block": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "world.border": {
+      "from": "above",
+      "value": false,
+      "version": "none"
+    },
+    "world.border_size": {
+      "from": "above",
+      "value": 1,
+      "version": "none"
+    },
+    "world.gamemode": {
+      "from": "above",
+      "value": "creative",
+      "version": "none"
+    },
+    "world.max_gen_height": {
+      "value": 319,
+      "version": "244bed690bda844a440d1092"
+    },
+    "world.max_height": {
+      "from": "above",
+      "value": 320,
+      "version": "none"
+    },
+    "world.min_gen_height": {
+      "value": -64,
+      "version": "0b1102d8829c44b36f491c33"
+    },
+    "world.min_height": {
+      "from": "above",
+      "value": -63,
+      "version": "none"
+    }
+  },
+  "version": "95d682d77351f8b7f3d29a09"
+}

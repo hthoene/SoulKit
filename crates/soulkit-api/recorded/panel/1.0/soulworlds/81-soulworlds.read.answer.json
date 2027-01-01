@@ -1,0 +1,9 @@
+{
+  "values": {
+    "api.denied-plugins": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    }
+  }
+}

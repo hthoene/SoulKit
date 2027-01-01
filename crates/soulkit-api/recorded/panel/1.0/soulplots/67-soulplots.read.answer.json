@@ -1,0 +1,1008 @@
+{
+  "values": {
+    "api.denied-plugins": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "api.enabled": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "api.log-changes": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "api.max-open-orders": {
+      "from": "default",
+      "value": 64,
+      "version": "adc7b4a599fb572b51007a7f"
+    },
+    "area-defaults.chat.enabled": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "area-defaults.chat.forced": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.economy.prices.claim": {
+      "from": "default",
+      "value": "100",
+      "version": "35cc405950849d60a54833ad"
+    },
+    "area-defaults.economy.prices.merge": {
+      "from": "default",
+      "value": "100",
+      "version": "35cc405950849d60a54833ad"
+    },
+    "area-defaults.economy.prices.sell": {
+      "from": "default",
+      "value": "100",
+      "version": "35cc405950849d60a54833ad"
+    },
+    "area-defaults.economy.use": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.event.spawn.breeding": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.event.spawn.custom": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "area-defaults.event.spawn.egg": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.flags": {
+      "from": "default",
+      "value": {},
+      "version": "c19a797fa1fd590cd2e5b42d"
+    },
+    "area-defaults.generator.max": {
+      "from": "default",
+      "value": "\"1;1\"",
+      "version": "150a90cffdfa4bb5d42618f0"
+    },
+    "area-defaults.generator.min": {
+      "from": "default",
+      "value": "\"1;1\"",
+      "version": "150a90cffdfa4bb5d42618f0"
+    },
+    "area-defaults.generator.restore_terrain": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.generator.terrain": {
+      "from": "default",
+      "value": "none",
+      "version": "2a89b2da667f282b0db3d3b0"
+    },
+    "area-defaults.generator.type": {
+      "from": "default",
+      "value": "normal",
+      "version": "12f038a9677da3bb834b3318"
+    },
+    "area-defaults.home.default": {
+      "from": "default",
+      "value": "\"side\"",
+      "version": "5df4ce9edff271fd31697bb3"
+    },
+    "area-defaults.home.nonmembers": {
+      "from": "default",
+      "value": "\"side\"",
+      "version": "5df4ce9edff271fd31697bb3"
+    },
+    "area-defaults.misc_spawn_unowned": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.mob_spawner_spawning": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.natural_mob_spawning": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.new_world_starts_empty": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.plot.auto_merge": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.plot.bedrock": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "area-defaults.plot.biome": {
+      "from": "default",
+      "value": "minecraft:forest",
+      "version": "b7ff7ff983256805a761849e"
+    },
+    "area-defaults.plot.create_signs": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "area-defaults.plot.depth": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "area-defaults.plot.filling": {
+      "from": "default",
+      "value": "minecraft:stone",
+      "version": "f7e150eead4a18f59afd2283"
+    },
+    "area-defaults.plot.floor": {
+      "from": "default",
+      "value": "minecraft:grass_block",
+      "version": "26343a3fb9607333fc0bcc87"
+    },
+    "area-defaults.plot.height": {
+      "from": "default",
+      "value": 62,
+      "version": "c4712bbb4ee9549d887bd183"
+    },
+    "area-defaults.plot.sign_material": {
+      "from": "default",
+      "value": "minecraft:oak_wall_sign",
+      "version": "a6feb3396cabda8f74197576"
+    },
+    "area-defaults.plot.size": {
+      "from": "default",
+      "value": 42,
+      "version": "7f83f7bda2d63959d3476768"
+    },
+    "area-defaults.road.block": {
+      "from": "default",
+      "value": "minecraft:quartz_block",
+      "version": "9cf339687335450d65bb7360"
+    },
+    "area-defaults.road.flags": {
+      "from": "default",
+      "value": {},
+      "version": "c19a797fa1fd590cd2e5b42d"
+    },
+    "area-defaults.road.height": {
+      "from": "default",
+      "value": 62,
+      "version": "c4712bbb4ee9549d887bd183"
+    },
+    "area-defaults.road.offset.x": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "area-defaults.road.offset.z": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "area-defaults.road.width": {
+      "from": "default",
+      "value": 7,
+      "version": "ca358758f6d27e6cf4527293"
+    },
+    "area-defaults.schematic.file": {
+      "from": "default",
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "area-defaults.schematic.on_claim": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.schematic.schematics": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "area-defaults.schematic.specify_on_claim": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.strict.double-chests": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.strict.mace-pushes": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.strict.pushing-vehicles": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.wall.block": {
+      "from": "default",
+      "value": "minecraft:stone_slab",
+      "version": "09e646f7c6cb905938eaf9a4"
+    },
+    "area-defaults.wall.block_claimed": {
+      "from": "default",
+      "value": "minecraft:sandstone_slab",
+      "version": "2d24412259878818b690e6cf"
+    },
+    "area-defaults.wall.filling": {
+      "from": "default",
+      "value": "minecraft:stone",
+      "version": "f7e150eead4a18f59afd2283"
+    },
+    "area-defaults.wall.height": {
+      "from": "default",
+      "value": 62,
+      "version": "c4712bbb4ee9549d887bd183"
+    },
+    "area-defaults.wall.place_top_block": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "area-defaults.world.border": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "area-defaults.world.border_size": {
+      "from": "default",
+      "value": 1,
+      "version": "4bf5122f344554c53bde2ebb"
+    },
+    "area-defaults.world.gamemode": {
+      "from": "default",
+      "value": "creative",
+      "version": "84d9acae85933e5699a085d8"
+    },
+    "area-defaults.world.max_gen_height": {
+      "from": "default",
+      "value": 319,
+      "version": "244bed690bda844a440d1092"
+    },
+    "area-defaults.world.max_height": {
+      "from": "default",
+      "value": 320,
+      "version": "66d9e10ba25271fb210aa202"
+    },
+    "area-defaults.world.min_gen_height": {
+      "from": "default",
+      "value": -64,
+      "version": "0b1102d8829c44b36f491c33"
+    },
+    "area-defaults.world.min_height": {
+      "from": "default",
+      "value": -63,
+      "version": "f0030ecbb4430ac1aa5646ab"
+    },
+    "auto-clear-defaults.calibration.air": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "auto-clear-defaults.calibration.air-sd": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "auto-clear-defaults.calibration.changes": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "auto-clear-defaults.calibration.changes-sd": {
+      "from": "default",
+      "value": 1,
+      "version": "4bf5122f344554c53bde2ebb"
+    },
+    "auto-clear-defaults.calibration.data": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "auto-clear-defaults.calibration.data-sd": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "auto-clear-defaults.calibration.faces": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "auto-clear-defaults.calibration.faces-sd": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "auto-clear-defaults.calibration.variety": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "auto-clear-defaults.calibration.variety-sd": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "auto-clear-defaults.confirmation": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "auto-clear-defaults.days": {
+      "from": "default",
+      "value": 90,
+      "version": "997a9a3fdf5bcbad946c0be6"
+    },
+    "auto-clear-defaults.delete-if-owner-is-unknown": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "auto-clear-defaults.required-plots": {
+      "from": "default",
+      "value": -1,
+      "version": "36a9e7f1c95b82ffb99743e0"
+    },
+    "auto-clear-defaults.skip-account-age-days": {
+      "from": "default",
+      "value": -1,
+      "version": "36a9e7f1c95b82ffb99743e0"
+    },
+    "auto-clear-defaults.threshold": {
+      "from": "default",
+      "value": -1,
+      "version": "36a9e7f1c95b82ffb99743e0"
+    },
+    "auto-clear-defaults.worlds": {
+      "from": "default",
+      "value": [
+        "*"
+      ],
+      "version": "bcd5a0ed7cba3aaeb27ebb32"
+    },
+    "backup.arrived-megabytes": {
+      "from": "default",
+      "value": 1024,
+      "version": "cf255578f521c879fa6c34dc"
+    },
+    "backup.automatic-backups": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "backup.backup-limit": {
+      "from": "default",
+      "value": 3,
+      "version": "084fed08b978af4d7d196a74"
+    },
+    "backup.delete-on-unclaim": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "backup.keep-arrived-hours": {
+      "from": "default",
+      "value": 24,
+      "version": "7c6348f7ea8a4e831aafe688"
+    },
+    "backup.keep-deleted-hours": {
+      "from": "default",
+      "value": 24,
+      "version": "7c6348f7ea8a4e831aafe688"
+    },
+    "backup.most-days": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "chat.log-plotchat-to-console": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "chat.notification-as-actionbar": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "chunk-processor.auto-trim": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "chunk-processor.disable-physics": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "chunk-processor.max-entities": {
+      "from": "default",
+      "value": 512,
+      "version": "040fbcbbd0cc1281186f338a"
+    },
+    "chunk-processor.max-tiles": {
+      "from": "default",
+      "value": 4096,
+      "version": "16a2fb6285841c257a62103f"
+    },
+    "claim.max-auto-area": {
+      "from": "default",
+      "value": 4,
+      "version": "e52d9c508c502347344d8c07"
+    },
+    "colors.command": {
+      "from": "default",
+      "value": "#e6b04a",
+      "version": "32903c8e4f471a38c29b7755"
+    },
+    "colors.error": {
+      "from": "default",
+      "value": "red",
+      "version": "55d91a3561684b32df5e58a0"
+    },
+    "colors.heading": {
+      "from": "default",
+      "value": "white",
+      "version": "6bdfcdeb43e7add3fd1c652d"
+    },
+    "colors.hint": {
+      "from": "default",
+      "value": "gray",
+      "version": "2ea96e34849f4786ef0896b5"
+    },
+    "colors.name": {
+      "from": "default",
+      "value": "#e6b04a",
+      "version": "32903c8e4f471a38c29b7755"
+    },
+    "colors.separator": {
+      "from": "default",
+      "value": "dark_gray",
+      "version": "8ed7cfc017ac007024ebad1b"
+    },
+    "colors.sign-claimed": {
+      "from": "default",
+      "value": "dark_gray",
+      "version": "8ed7cfc017ac007024ebad1b"
+    },
+    "colors.sign-id": {
+      "from": "default",
+      "value": "gray",
+      "version": "2ea96e34849f4786ef0896b5"
+    },
+    "colors.sign-label": {
+      "from": "default",
+      "value": "gold",
+      "version": "2f258d73155c75cb6890cca0"
+    },
+    "colors.sign-owner": {
+      "from": "default",
+      "value": "gray",
+      "version": "2ea96e34849f4786ef0896b5"
+    },
+    "colors.text": {
+      "from": "default",
+      "value": "gray",
+      "version": "2ea96e34849f4786ef0896b5"
+    },
+    "colors.value": {
+      "from": "default",
+      "value": "white",
+      "version": "6bdfcdeb43e7add3fd1c652d"
+    },
+    "commands.familiar-names": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "comments.max-per-box": {
+      "from": "default",
+      "value": 100,
+      "version": "877b5d35933ab6aebfce305f"
+    },
+    "confirmation.confirmation-timeout-seconds": {
+      "from": "default",
+      "value": 20,
+      "version": "83891d7fe85c33e52c8b4e58"
+    },
+    "done.counts-towards-limit": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "done.required-for-download": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "done.required-for-ratings": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "done.restrict-building": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "downloads.address": {
+      "from": "default",
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "downloads.keep-days": {
+      "from": "default",
+      "value": 30,
+      "version": "cf9727309c457cc9ea76b82f"
+    },
+    "enabled-components.ban-deleter": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "enabled-components.chunk-processor": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "enabled-components.comment-notifier": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "enabled-components.component-presets": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "enabled-components.disable-beacon-effect-overflow": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "enabled-components.economy": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "enabled-components.external-placeholders": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "enabled-components.kill-named-road-mobs": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "enabled-components.kill-owned-road-mobs": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "enabled-components.kill-road-interval-ticks": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "enabled-components.kill-road-items": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "enabled-components.kill-road-mobs": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "enabled-components.kill-road-vehicles": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "enabled-components.plot-expiry": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "forcefield.radius": {
+      "from": "default",
+      "value": 5.0,
+      "version": "48409eaffa5baffde720e488"
+    },
+    "forcefield.strength": {
+      "from": "default",
+      "value": 0.5,
+      "version": "b6828a513f32c15068a3f766"
+    },
+    "general.invalid-blocks": {
+      "from": "default",
+      "value": [
+        "#doors",
+        "#trapdoors",
+        "#fence_gates",
+        "#buttons",
+        "#pressure_plates",
+        "#beds",
+        "#all_signs",
+        "#banners",
+        "#rails",
+        "#shulker_boxes",
+        "#flowers",
+        "#saplings",
+        "#crops",
+        "#candles",
+        "#corals",
+        "#wall_corals",
+        "#climbable",
+        "#fire",
+        "#portals",
+        "#anvil",
+        "#campfires",
+        "#cauldrons",
+        "short_grass",
+        "tall_grass",
+        "fern",
+        "large_fern",
+        "dead_bush",
+        "seagrass",
+        "tall_seagrass",
+        "kelp",
+        "kelp_plant",
+        "lily_pad",
+        "sugar_cane",
+        "bamboo",
+        "bamboo_sapling",
+        "cactus",
+        "brown_mushroom",
+        "red_mushroom",
+        "nether_wart",
+        "chorus_plant",
+        "chorus_flower",
+        "torch",
+        "wall_torch",
+        "soul_torch",
+        "soul_wall_torch",
+        "copper_torch",
+        "copper_wall_torch",
+        "redstone_torch",
+        "redstone_wall_torch",
+        "redstone_wire",
+        "repeater",
+        "comparator",
+        "lever",
+        "tripwire",
+        "tripwire_hook",
+        "chest",
+        "trapped_chest",
+        "ender_chest",
+        "barrel",
+        "furnace",
+        "blast_furnace",
+        "smoker",
+        "dispenser",
+        "dropper",
+        "hopper",
+        "crafter",
+        "brewing_stand",
+        "beacon",
+        "jukebox",
+        "lectern",
+        "spawner",
+        "trial_spawner",
+        "vault",
+        "tnt",
+        "observer",
+        "piston",
+        "sticky_piston",
+        "piston_head",
+        "moving_piston",
+        "command_block",
+        "chain_command_block",
+        "repeating_command_block",
+        "structure_block",
+        "jigsaw",
+        "dragon_egg",
+        "cake"
+      ],
+      "version": "5b35aa8e76b9ab95596b969c"
+    },
+    "general.merge-replace-wall": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "limit.global": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "limit.max-plots": {
+      "from": "default",
+      "value": 127,
+      "version": "0a5e985155a49842d37508ff"
+    },
+    "messages.default-language": {
+      "from": "default",
+      "value": "\"en_us\"",
+      "version": "a2889b27aae9300dfce83859"
+    },
+    "messages.prefix": {
+      "from": "default",
+      "value": "SoulPlots",
+      "version": "46afb7c01ec54f0e43685309"
+    },
+    "messages.repeat-after-ms": {
+      "from": "default",
+      "value": 5000,
+      "version": "41e98253ac5a188b2c5b5f20"
+    },
+    "op-permissions": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "paper-components.entity-pathing": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "paths.downloads": {
+      "from": "default",
+      "value": "downloads",
+      "version": "afab16c720623c832fe8acdd"
+    },
+    "paths.schematics": {
+      "from": "default",
+      "value": "schematics",
+      "version": "f3fdb81738a17385fd7fe1a6"
+    },
+    "paths.templates": {
+      "from": "default",
+      "value": "templates",
+      "version": "f277d3aa1c492f3318006764"
+    },
+    "queue.disk-warning": {
+      "from": "default",
+      "value": 120,
+      "version": "0572e74d18bddef457544b6c"
+    },
+    "queue.max-iteration-time": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "queue.notify-interval": {
+      "from": "default",
+      "value": 5000,
+      "version": "41e98253ac5a188b2c5b5f20"
+    },
+    "queue.notify-progress": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "queue.notify-wait": {
+      "from": "default",
+      "value": 5000,
+      "version": "41e98253ac5a188b2c5b5f20"
+    },
+    "ratings.block-0": {
+      "from": "default",
+      "value": "minecraft:brown_wool",
+      "version": "be2ad988039fda6532d94501"
+    },
+    "ratings.block-1": {
+      "from": "default",
+      "value": "minecraft:red_wool",
+      "version": "4cbbe1b1929055a799d1840e"
+    },
+    "ratings.block-2": {
+      "from": "default",
+      "value": "minecraft:orange_wool",
+      "version": "da582348a57aae052f230a6e"
+    },
+    "ratings.block-3": {
+      "from": "default",
+      "value": "minecraft:yellow_wool",
+      "version": "95703fd38be6d1e010640b8b"
+    },
+    "ratings.block-4": {
+      "from": "default",
+      "value": "minecraft:lime_wool",
+      "version": "2849ab0bad80ac60b461738a"
+    },
+    "ratings.block-5": {
+      "from": "default",
+      "value": "minecraft:cyan_wool",
+      "version": "037ab99450ecf5777f5ea630"
+    },
+    "ratings.block-6": {
+      "from": "default",
+      "value": "minecraft:blue_wool",
+      "version": "cd8339647ce3e4844999b21e"
+    },
+    "ratings.block-7": {
+      "from": "default",
+      "value": "minecraft:purple_wool",
+      "version": "11b3252cd39363611f93c893"
+    },
+    "ratings.block-8": {
+      "from": "default",
+      "value": "minecraft:magenta_wool",
+      "version": "2d8e05951d115b3dab575826"
+    },
+    "ratings.categories": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "ratings.use-likes": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "redstone.disable-offline": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "redstone.disable-unoccupied": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "schematics.max-megabytes": {
+      "from": "default",
+      "value": 64,
+      "version": "adc7b4a599fb572b51007a7f"
+    },
+    "schematics.paste-mismatches": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "schematics.paste-on-top": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "schematics.paste-road-on-top": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "schematics.upgrade-megabytes": {
+      "from": "default",
+      "value": 200,
+      "version": "e46bdf9c77e0dc7d5a614264"
+    },
+    "schematics.use-wall-in-road-schem-height": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "single-plots.max-size": {
+      "from": "default",
+      "value": 1000,
+      "version": "5e8f74961ede79063fa728a3"
+    },
+    "storage.daily-copies": {
+      "from": "default",
+      "value": 7,
+      "version": "ca358758f6d27e6cf4527293"
+    },
+    "teleport.delay": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "teleport.on-auto": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "teleport.on-claim": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "teleport.on-clear": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "teleport.on-death": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "teleport.on-delete": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "teleport.on-login": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "teleport.per-world-visit": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "teleport.visit-merged-owners": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "timeformat.time-format": {
+      "from": "default",
+      "value": "MM/dd/yyyy HH:mm",
+      "version": "e40a50cf66e781c88a77ecca"
+    },
+    "timeformat.time-zone": {
+      "from": "default",
+      "value": "\"GMT\"",
+      "version": "d1c4158829bcd24228263760"
+    },
+    "titles.display-default-on-server-plot": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "titles.display-titles": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "titles.titles-as-actionbar": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "titles.titles-fade-in": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "titles.titles-fade-out": {
+      "from": "default",
+      "value": 20,
+      "version": "83891d7fe85c33e52c8b4e58"
+    },
+    "titles.titles-stay": {
+      "from": "default",
+      "value": 50,
+      "version": "a850281559e70bba0758b407"
+    }
+  }
+}

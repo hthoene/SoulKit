@@ -1,0 +1,235 @@
+{
+  "blocks": [
+    {
+      "columns": [
+        {
+          "path": "area",
+          "search": true,
+          "shape": {
+            "kind": "area"
+          },
+          "sort": true,
+          "title": "Box"
+        },
+        {
+          "path": "action-type",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "destination"
+              },
+              {
+                "value": "command"
+              },
+              {
+                "value": "server"
+              }
+            ]
+          },
+          "sort": true,
+          "title": "Action type"
+        },
+        {
+          "path": "action",
+          "search": true,
+          "shape": {
+            "kind": "text",
+            "most": 256
+          },
+          "sort": true,
+          "title": "Action"
+        },
+        {
+          "path": "price",
+          "shape": {
+            "from": 0.0,
+            "kind": "decimal",
+            "to": 1000000000000000.0
+          },
+          "sort": true,
+          "title": "Price"
+        }
+      ],
+      "empty": "There is no portal yet.",
+      "filters": [
+        "action-type"
+      ],
+      "id": "all",
+      "kind": "table",
+      "noun": {
+        "many": "portals",
+        "one": "portal"
+      }
+    }
+  ],
+  "making": {
+    "help": "One word, such as to-the-arena.",
+    "title": "Name"
+  },
+  "object": [
+    {
+      "blocks": [
+        {
+          "help": "The world and two corners.",
+          "id": "area",
+          "kind": "field",
+          "mark": "careful",
+          "path": "area",
+          "shape": {
+            "kind": "area"
+          },
+          "title": "Box"
+        }
+      ],
+      "id": "where",
+      "kind": "section",
+      "title": "Where it is"
+    },
+    {
+      "blocks": [
+        {
+          "default": "destination",
+          "help": "What happens to whoever enters: \"destination\" takes them there, \"command\" runs a command, \"server\" sends them to another server behind the same proxy.",
+          "id": "action-type",
+          "kind": "field",
+          "mark": "power",
+          "path": "action-type",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "destination"
+              },
+              {
+                "value": "command"
+              },
+              {
+                "value": "server"
+              }
+            ]
+          },
+          "title": "Action type"
+        },
+        {
+          "default": "",
+          "help": "The destination, the command or the name of the server. Without one nothing happens. A command that begins with console: is run by the console; %player% and %world% stand for the player and their world, and placeholders of other plugins for one word.",
+          "id": "action",
+          "kind": "field",
+          "mark": "power",
+          "path": "action",
+          "shape": {
+            "kind": "text",
+            "most": 256
+          },
+          "title": "Action"
+        },
+        {
+          "default": true,
+          "help": "Whether a safe place is looked for at the destination. Only if safe-teleport is on as well.",
+          "id": "check-destination-safety",
+          "kind": "field",
+          "mark": "normal",
+          "path": "check-destination-safety",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Check destination safety"
+        },
+        {
+          "default": true,
+          "help": "The same; both have to be on.",
+          "id": "safe-teleport",
+          "kind": "field",
+          "mark": "normal",
+          "path": "safe-teleport",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Safe teleport"
+        },
+        {
+          "default": false,
+          "help": "Whether beings and vehicles without players go through as well. The settings teleport-entities and teleport-vehicles say which.",
+          "id": "teleport-non-players",
+          "kind": "field",
+          "mark": "normal",
+          "path": "teleport-non-players",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Teleport non players"
+        },
+        {
+          "default": 0.0,
+          "help": "How much it costs to go through.",
+          "id": "price",
+          "kind": "field",
+          "mark": "careful",
+          "path": "price",
+          "shape": {
+            "from": 0.0,
+            "kind": "decimal",
+            "to": 1000000000000000.0
+          },
+          "title": "Price"
+        },
+        {
+          "default": "@economy",
+          "help": "What is paid with: @economy for money, or an item such as minecraft:diamond.",
+          "id": "currency",
+          "kind": "field",
+          "mark": "careful",
+          "path": "currency",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Currency"
+        },
+        {
+          "default": "@disabled",
+          "help": "What a player is told who has gone through: a text with {player} and {portal}, @disabled for nothing, @default for the usual text, or @@ and a key of the language file.",
+          "id": "action-success-message",
+          "kind": "field",
+          "mark": "normal",
+          "path": "action-success-message",
+          "shape": {
+            "kind": "text",
+            "most": 256
+          },
+          "title": "Action success message"
+        },
+        {
+          "default": "@default",
+          "help": "The same for whoever may not use it.",
+          "id": "no-permission-message",
+          "kind": "field",
+          "mark": "normal",
+          "path": "no-permission-message",
+          "shape": {
+            "kind": "text",
+            "most": 256
+          },
+          "title": "No permission message"
+        },
+        {
+          "default": "",
+          "help": "Whose portal it is. Only shown.",
+          "id": "owner",
+          "kind": "field",
+          "mark": "normal",
+          "path": "owner",
+          "shape": {
+            "kind": "text",
+            "most": 256
+          },
+          "title": "Owner"
+        }
+      ],
+      "id": "does",
+      "kind": "section",
+      "title": "What it does"
+    }
+  ],
+  "removal": "The portal does nothing any more. What it was filled with goes as well."
+}

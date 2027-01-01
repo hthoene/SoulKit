@@ -1,0 +1,53 @@
+{
+  "can": [
+    "jump-1"
+  ],
+  "pages": [
+    {
+      "hash": "7336a79532dd82f9632e688c",
+      "help": "All worlds SoulWorlds knows, loaded or not. A deleted world stays among the deleted ones for a while and can come back.",
+      "id": "worlds",
+      "kind": "objects",
+      "title": "Worlds"
+    },
+    {
+      "hash": "878fe5a614e65d0cd790c986",
+      "help": "Worlds that were deleted, made anew or exchanged. Each is kept for a while, as the settings below deleted-worlds say, and can come back until then.",
+      "id": "deleted",
+      "kind": "objects",
+      "title": "Deleted worlds"
+    },
+    {
+      "hash": "c823c721ef0f0f53b94d9fa9",
+      "help": "Boxes that take whoever enters them somewhere, run a command or send them to another server. In the game /worlds portals wand selects a box, and /worlds portals create makes a portal of it.",
+      "id": "portals",
+      "kind": "objects",
+      "mark": "careful",
+      "title": "Portals",
+      "verbs": [
+        "change",
+        "make",
+        "remove"
+      ]
+    },
+    {
+      "hash": "dd1b660ced8f3a21fa718313",
+      "help": "Worlds in one group have the same inventory, health and so on, as far as the group shares it. A player who goes to a world of another group finds what they had there.",
+      "id": "groups",
+      "kind": "objects",
+      "mark": "careful",
+      "title": "Inventory groups",
+      "verbs": [
+        "change",
+        "make",
+        "remove"
+      ]
+    },
+    {
+      "hash": "a5f404bb718a3c78b6571fdd",
+      "help": "SoulWorlds' settings. A wrong value is reported with its line, and its default stays in force.",
+      "id": "settings",
+      "title": "Settings"
+    }
+  ]
+}

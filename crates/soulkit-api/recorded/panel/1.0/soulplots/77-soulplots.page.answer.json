@@ -1,0 +1,311 @@
+{
+  "blocks": [
+    {
+      "columns": [
+        {
+          "path": "worlds",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text"
+            }
+          },
+          "sort": true,
+          "title": "Worlds"
+        },
+        {
+          "path": "days",
+          "shape": {
+            "from": 1,
+            "kind": "whole",
+            "to": 36500
+          },
+          "sort": true,
+          "title": "Days",
+          "unit": "days"
+        },
+        {
+          "path": "confirmation",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "sort": true,
+          "title": "Confirmation"
+        }
+      ],
+      "empty": "There are no such rules: what the settings say holds everywhere.",
+      "id": "all",
+      "kind": "table",
+      "noun": {
+        "many": "rules",
+        "one": "rule"
+      }
+    }
+  ],
+  "making": {
+    "help": "Any name, such as creative.",
+    "title": "Name"
+  },
+  "object": [
+    {
+      "above-title": "the settings",
+      "help": "Days since the last of its owners was online.",
+      "id": "days",
+      "kind": "field",
+      "mark": "careful",
+      "optional": true,
+      "path": "days",
+      "shape": {
+        "from": 1,
+        "kind": "whole",
+        "to": 36500
+      },
+      "title": "Days",
+      "unit": "days"
+    },
+    {
+      "above-title": "the settings",
+      "help": "The worlds in which this holds; \"*\": all of them.",
+      "id": "worlds",
+      "kind": "field",
+      "mark": "careful",
+      "optional": true,
+      "path": "worlds",
+      "shape": {
+        "kind": "list",
+        "most": 1000,
+        "of": {
+          "kind": "text"
+        }
+      },
+      "title": "Worlds"
+    },
+    {
+      "above-title": "the settings",
+      "help": "Plots of owners who came to the server for the first time at least so many days ago do not expire. -1: the age of an account does not matter.",
+      "id": "skip-account-age-days",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "skip-account-age-days",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 36500
+      },
+      "title": "Skip account age days",
+      "unit": "days"
+    },
+    {
+      "above-title": "the settings",
+      "help": "Whether owners the server knows neither a name nor any data of count as away. Leave this off after moving to another server without the data of the players, or every plot expires.",
+      "id": "delete-if-owner-is-unknown",
+      "kind": "field",
+      "mark": "careful",
+      "optional": true,
+      "path": "delete-if-owner-is-unknown",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Delete if owner is unknown"
+    },
+    {
+      "above-title": "the settings",
+      "help": "Plots expire only while an area has more plots than this, the oldest first. -1: always.",
+      "id": "required-plots",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "required-plots",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 2147483647
+      },
+      "title": "Required plots"
+    },
+    {
+      "above-title": "the settings",
+      "help": "Whether staff with the permission soulplots.admin.command.autoclear decide about each one on entering it. false: the plots are deleted by themselves, with everything on them.",
+      "id": "confirmation",
+      "kind": "field",
+      "mark": "careful",
+      "optional": true,
+      "path": "confirmation",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Confirmation"
+    },
+    {
+      "above-title": "the settings",
+      "help": "Only expired plots with less work in them than this go: the sum of what is measured with the weights in calibration. /plot debugexec analyze shows it for a plot. -1: every expired plot goes, whatever is built on it, and nothing is measured.",
+      "id": "threshold",
+      "kind": "field",
+      "mark": "careful",
+      "none": -1,
+      "optional": true,
+      "path": "threshold",
+      "shape": {
+        "from": -1,
+        "kind": "whole",
+        "to": 2147483647
+      },
+      "title": "Threshold"
+    },
+    {
+      "above-title": "the settings",
+      "help": "Different blocks in a column.",
+      "id": "calibration.variety",
+      "kind": "field",
+      "mark": "normal",
+      "optional": true,
+      "path": "calibration.variety",
+      "shape": {
+        "from": -1000000,
+        "kind": "whole",
+        "to": 1000000
+      },
+      "title": "Calibration: Variety"
+    },
+    {
+      "above-title": "the settings",
+      "help": "The standard deviation of that.",
+      "id": "calibration.variety-sd",
+      "kind": "field",
+      "mark": "normal",
+      "optional": true,
+      "path": "calibration.variety-sd",
+      "shape": {
+        "from": -1000000,
+        "kind": "whole",
+        "to": 1000000
+      },
+      "title": "Calibration: Variety sd"
+    },
+    {
+      "above-title": "the settings",
+      "help": "Blocks that untouched ground does not have there.",
+      "id": "calibration.changes",
+      "kind": "field",
+      "mark": "normal",
+      "optional": true,
+      "path": "calibration.changes",
+      "shape": {
+        "from": -1000000,
+        "kind": "whole",
+        "to": 1000000
+      },
+      "title": "Calibration: Changes"
+    },
+    {
+      "above-title": "the settings",
+      "help": "The standard deviation of that.",
+      "id": "calibration.changes-sd",
+      "kind": "field",
+      "mark": "normal",
+      "optional": true,
+      "path": "calibration.changes-sd",
+      "shape": {
+        "from": -1000000,
+        "kind": "whole",
+        "to": 1000000
+      },
+      "title": "Calibration: Changes sd"
+    },
+    {
+      "above-title": "the settings",
+      "help": "Sides of blocks that air touches.",
+      "id": "calibration.faces",
+      "kind": "field",
+      "mark": "normal",
+      "optional": true,
+      "path": "calibration.faces",
+      "shape": {
+        "from": -1000000,
+        "kind": "whole",
+        "to": 1000000
+      },
+      "title": "Calibration: Faces"
+    },
+    {
+      "above-title": "the settings",
+      "help": "The standard deviation of that.",
+      "id": "calibration.faces-sd",
+      "kind": "field",
+      "mark": "normal",
+      "optional": true,
+      "path": "calibration.faces-sd",
+      "shape": {
+        "from": -1000000,
+        "kind": "whole",
+        "to": 1000000
+      },
+      "title": "Calibration: Faces sd"
+    },
+    {
+      "above-title": "the settings",
+      "help": "Different states of blocks in a column.",
+      "id": "calibration.data",
+      "kind": "field",
+      "mark": "normal",
+      "optional": true,
+      "path": "calibration.data",
+      "shape": {
+        "from": -1000000,
+        "kind": "whole",
+        "to": 1000000
+      },
+      "title": "Calibration: Data"
+    },
+    {
+      "above-title": "the settings",
+      "help": "The standard deviation of that.",
+      "id": "calibration.data-sd",
+      "kind": "field",
+      "mark": "normal",
+      "optional": true,
+      "path": "calibration.data-sd",
+      "shape": {
+        "from": -1000000,
+        "kind": "whole",
+        "to": 1000000
+      },
+      "title": "Calibration: Data sd"
+    },
+    {
+      "above-title": "the settings",
+      "help": "Blocks of air.",
+      "id": "calibration.air",
+      "kind": "field",
+      "mark": "normal",
+      "optional": true,
+      "path": "calibration.air",
+      "shape": {
+        "from": -1000000,
+        "kind": "whole",
+        "to": 1000000
+      },
+      "title": "Calibration: Air"
+    },
+    {
+      "above-title": "the settings",
+      "help": "The standard deviation of that.",
+      "id": "calibration.air-sd",
+      "kind": "field",
+      "mark": "normal",
+      "optional": true,
+      "path": "calibration.air-sd",
+      "shape": {
+        "from": -1000000,
+        "kind": "whole",
+        "to": 1000000
+      },
+      "title": "Calibration: Air sd"
+    }
+  ],
+  "removal": "The rule does not hold any more. If it is the last one, what the settings say about plots that expire holds everywhere again."
+}

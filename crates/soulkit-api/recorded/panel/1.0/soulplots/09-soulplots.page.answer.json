@@ -1,0 +1,2649 @@
+{
+  "blocks": [
+    {
+      "columns": [
+        {
+          "path": "area",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "world"
+              }
+            ]
+          },
+          "sort": true,
+          "title": "Area"
+        },
+        {
+          "path": "owners",
+          "shape": {
+            "kind": "list",
+            "most": 16384,
+            "of": {
+              "kind": "player"
+            }
+          },
+          "sort": true,
+          "title": "Owners"
+        },
+        {
+          "path": "alias",
+          "shape": {
+            "kind": "text",
+            "least": 1,
+            "most": 49
+          },
+          "sort": true,
+          "title": "Name"
+        },
+        {
+          "path": "parts",
+          "shape": {
+            "from": 1,
+            "kind": "whole",
+            "to": 9223372036854775807
+          },
+          "sort": true,
+          "title": "Parts"
+        },
+        {
+          "path": "claimed",
+          "shape": {
+            "kind": "text",
+            "least": 1
+          },
+          "sort": true,
+          "title": "Claimed"
+        },
+        {
+          "path": "set-flags",
+          "shape": {
+            "kind": "list",
+            "most": 96,
+            "of": {
+              "kind": "word",
+              "words": [
+                {
+                  "value": "flags.break"
+                },
+                {
+                  "value": "flags.place"
+                },
+                {
+                  "value": "flags.use"
+                },
+                {
+                  "value": "flags.edit-sign"
+                },
+                {
+                  "value": "flags.device-interact"
+                },
+                {
+                  "value": "flags.sculk-sensor-interact"
+                },
+                {
+                  "value": "flags.interaction-interact"
+                },
+                {
+                  "value": "flags.lectern-read-book"
+                },
+                {
+                  "value": "flags.hanging-place"
+                },
+                {
+                  "value": "flags.hanging-break"
+                },
+                {
+                  "value": "flags.misc-place"
+                },
+                {
+                  "value": "flags.misc-interact"
+                },
+                {
+                  "value": "flags.misc-break"
+                },
+                {
+                  "value": "flags.vehicle-place"
+                },
+                {
+                  "value": "flags.vehicle-use"
+                },
+                {
+                  "value": "flags.vehicle-break"
+                },
+                {
+                  "value": "flags.animal-attack"
+                },
+                {
+                  "value": "flags.animal-interact"
+                },
+                {
+                  "value": "flags.tamed-attack"
+                },
+                {
+                  "value": "flags.tamed-interact"
+                },
+                {
+                  "value": "flags.hostile-attack"
+                },
+                {
+                  "value": "flags.hostile-interact"
+                },
+                {
+                  "value": "flags.villager-interact"
+                },
+                {
+                  "value": "flags.player-interact"
+                },
+                {
+                  "value": "flags.projectiles"
+                },
+                {
+                  "value": "flags.wind-charge"
+                },
+                {
+                  "value": "flags.fishing"
+                },
+                {
+                  "value": "flags.prevent-creative-copy"
+                },
+                {
+                  "value": "flags.drop-protection"
+                },
+                {
+                  "value": "flags.pvp"
+                },
+                {
+                  "value": "flags.pve"
+                },
+                {
+                  "value": "flags.invincible"
+                },
+                {
+                  "value": "flags.keep-inventory"
+                },
+                {
+                  "value": "flags.explosion"
+                },
+                {
+                  "value": "flags.block-burn"
+                },
+                {
+                  "value": "flags.block-ignition"
+                },
+                {
+                  "value": "flags.mob-break"
+                },
+                {
+                  "value": "flags.mob-place"
+                },
+                {
+                  "value": "flags.entity-change-block"
+                },
+                {
+                  "value": "flags.projectile-change-block"
+                },
+                {
+                  "value": "flags.tile-drop"
+                },
+                {
+                  "value": "flags.item-drop"
+                },
+                {
+                  "value": "flags.instabreak"
+                },
+                {
+                  "value": "flags.beacon-effects"
+                },
+                {
+                  "value": "flags.weaving-death-place"
+                },
+                {
+                  "value": "flags.redstone"
+                },
+                {
+                  "value": "flags.disable-physics"
+                },
+                {
+                  "value": "flags.liquid-flow"
+                },
+                {
+                  "value": "flags.crop-grow"
+                },
+                {
+                  "value": "flags.grass-grow"
+                },
+                {
+                  "value": "flags.kelp-grow"
+                },
+                {
+                  "value": "flags.mycel-grow"
+                },
+                {
+                  "value": "flags.vine-grow"
+                },
+                {
+                  "value": "flags.concrete-harden"
+                },
+                {
+                  "value": "flags.leaf-decay"
+                },
+                {
+                  "value": "flags.copper-oxide"
+                },
+                {
+                  "value": "flags.coral-dry"
+                },
+                {
+                  "value": "flags.soil-dry"
+                },
+                {
+                  "value": "flags.ice-form"
+                },
+                {
+                  "value": "flags.ice-melt"
+                },
+                {
+                  "value": "flags.snow-form"
+                },
+                {
+                  "value": "flags.snow-melt"
+                },
+                {
+                  "value": "flags.entity-cap"
+                },
+                {
+                  "value": "flags.mob-cap"
+                },
+                {
+                  "value": "flags.animal-cap"
+                },
+                {
+                  "value": "flags.hostile-cap"
+                },
+                {
+                  "value": "flags.misc-cap"
+                },
+                {
+                  "value": "flags.vehicle-cap"
+                },
+                {
+                  "value": "flags.greeting"
+                },
+                {
+                  "value": "flags.farewell"
+                },
+                {
+                  "value": "flags.plot-title"
+                },
+                {
+                  "value": "flags.titles"
+                },
+                {
+                  "value": "flags.notify-enter"
+                },
+                {
+                  "value": "flags.notify-leave"
+                },
+                {
+                  "value": "flags.gamemode"
+                },
+                {
+                  "value": "flags.guest-gamemode"
+                },
+                {
+                  "value": "flags.fly"
+                },
+                {
+                  "value": "flags.time"
+                },
+                {
+                  "value": "flags.weather"
+                },
+                {
+                  "value": "flags.music"
+                },
+                {
+                  "value": "flags.feed"
+                },
+                {
+                  "value": "flags.heal"
+                },
+                {
+                  "value": "flags.deny-exit"
+                },
+                {
+                  "value": "flags.forcefield"
+                },
+                {
+                  "value": "flags.untrusted-visit"
+                },
+                {
+                  "value": "flags.deny-teleport"
+                },
+                {
+                  "value": "flags.deny-portals"
+                },
+                {
+                  "value": "flags.deny-portal-travel"
+                },
+                {
+                  "value": "flags.blocked-cmds"
+                },
+                {
+                  "value": "flags.chat"
+                },
+                {
+                  "value": "flags.description"
+                },
+                {
+                  "value": "flags.price"
+                },
+                {
+                  "value": "flags.hide-info"
+                },
+                {
+                  "value": "flags.no-worldedit"
+                },
+                {
+                  "value": "flags.server-plot"
+                },
+                {
+                  "value": "flags.keep"
+                }
+              ]
+            }
+          },
+          "sort": true,
+          "title": "Flags that are set"
+        }
+      ],
+      "empty": "Nobody has a plot yet.",
+      "filters": [
+        "area",
+        "owners",
+        "trusted",
+        "added",
+        "denied",
+        "set-flags",
+        "merged",
+        "finished",
+        "busy"
+      ],
+      "id": "all",
+      "kind": "table",
+      "noun": {
+        "many": "plots",
+        "one": "plot"
+      }
+    }
+  ],
+  "object": [
+    {
+      "blocks": [
+        {
+          "above-title": "the area",
+          "help": "Blocks strangers may break.",
+          "id": "flags.break",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.break",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "break"
+        },
+        {
+          "above-title": "the area",
+          "help": "Blocks strangers may place.",
+          "id": "flags.place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.place",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "place"
+        },
+        {
+          "above-title": "the area",
+          "help": "Blocks strangers may use.",
+          "id": "flags.use",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.use",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "use"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may write on signs and dye them.",
+          "id": "flags.edit-sign",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.edit-sign",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "edit-sign"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may step on pressure plates.",
+          "id": "flags.device-interact",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.device-interact",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "device-interact"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may set off sculk sensors.",
+          "id": "flags.sculk-sensor-interact",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.sculk-sensor-interact",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "sculk-sensor-interact"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may use interaction entities.",
+          "id": "flags.interaction-interact",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.interaction-interact",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "interaction-interact"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may not take books from lecterns, only read them.",
+          "id": "flags.lectern-read-book",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.lectern-read-book",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "lectern-read-book"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may put up paintings, frames and leash knots.",
+          "id": "flags.hanging-place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.hanging-place",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "hanging-place"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may take down paintings, frames and leash knots.",
+          "id": "flags.hanging-break",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.hanging-break",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "hanging-break"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may put down armour stands and the like.",
+          "id": "flags.misc-place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.misc-place",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "misc-place"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may use armour stands and the like, and turn what is in a frame.",
+          "id": "flags.misc-interact",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.misc-interact",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "misc-interact"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may break armour stands and the like.",
+          "id": "flags.misc-break",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.misc-break",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "misc-break"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may put down boats and minecarts.",
+          "id": "flags.vehicle-place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.vehicle-place",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "vehicle-place"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may use boats and minecarts.",
+          "id": "flags.vehicle-use",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.vehicle-use",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "vehicle-use"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may break boats and minecarts.",
+          "id": "flags.vehicle-break",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.vehicle-break",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "vehicle-break"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may hurt animals.",
+          "id": "flags.animal-attack",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.animal-attack",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "animal-attack"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may feed, breed, shear and milk animals.",
+          "id": "flags.animal-interact",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.animal-interact",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "animal-interact"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may hurt tamed animals.",
+          "id": "flags.tamed-attack",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.tamed-attack",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "tamed-attack"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may use tamed animals.",
+          "id": "flags.tamed-interact",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.tamed-interact",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "tamed-interact"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may hurt monsters.",
+          "id": "flags.hostile-attack",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.hostile-attack",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "hostile-attack"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may use monsters, such as naming them.",
+          "id": "flags.hostile-interact",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.hostile-interact",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "hostile-interact"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may trade with villagers.",
+          "id": "flags.villager-interact",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.villager-interact",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "villager-interact"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may right-click players.",
+          "id": "flags.player-interact",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.player-interact",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "player-interact"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may shoot and throw.",
+          "id": "flags.projectiles",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.projectiles",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "projectiles"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may throw wind charges, if they may shoot.",
+          "id": "flags.wind-charge",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.wind-charge",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "wind-charge"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may fish.",
+          "id": "flags.fishing",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.fishing",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "fishing"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may not copy blocks with their contents.",
+          "id": "flags.prevent-creative-copy",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.prevent-creative-copy",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "prevent-creative-copy"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may not pick up items.",
+          "id": "flags.drop-protection",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.drop-protection",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "drop-protection"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Players may hurt each other.",
+          "id": "flags.pvp",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.pvp",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "pvp"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers may hurt beings, and explosions do.",
+          "id": "flags.pve",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.pve",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "pve"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Players take no damage.",
+          "id": "flags.invincible",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.invincible",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "invincible"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Nothing is lost on dying.",
+          "id": "flags.keep-inventory",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.keep-inventory",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "keep-inventory"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Explosions break blocks.",
+          "id": "flags.explosion",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.explosion",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "explosion"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Fire destroys blocks.",
+          "id": "flags.block-burn",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.block-burn",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "block-burn"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Fire can be lit.",
+          "id": "flags.block-ignition",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.block-ignition",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "block-ignition"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Beings break blocks.",
+          "id": "flags.mob-break",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.mob-break",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "mob-break"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Beings place blocks.",
+          "id": "flags.mob-place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.mob-place",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "mob-place"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Beings change blocks.",
+          "id": "flags.entity-change-block",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.entity-change-block",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "entity-change-block"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "What is shot or thrown changes blocks.",
+          "id": "flags.projectile-change-block",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.projectile-change-block",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "projectile-change-block"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Broken blocks drop items.",
+          "id": "flags.tile-drop",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.tile-drop",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "tile-drop"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Players may drop items.",
+          "id": "flags.item-drop",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.item-drop",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "item-drop"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Blocks break at once in survival.",
+          "id": "flags.instabreak",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.instabreak",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "instabreak"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Beacons act.",
+          "id": "flags.beacon-effects",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.beacon-effects",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "beacon-effects"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Whoever dies with the effect \"weaving\" leaves cobwebs.",
+          "id": "flags.weaving-death-place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.weaving-death-place",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "weaving-death-place"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Redstone works.",
+          "id": "flags.redstone",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.redstone",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "redstone"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Blocks are not updated by their neighbours.",
+          "id": "flags.disable-physics",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.disable-physics",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "disable-physics"
+        },
+        {
+          "above-title": "the area",
+          "help": "Whether water and lava flow.",
+          "id": "flags.liquid-flow",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.liquid-flow",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "default"
+              },
+              {
+                "value": "enabled"
+              },
+              {
+                "value": "disabled"
+              }
+            ]
+          },
+          "title": "liquid-flow"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Crops grow.",
+          "id": "flags.crop-grow",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.crop-grow",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "crop-grow"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Grass spreads.",
+          "id": "flags.grass-grow",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.grass-grow",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "grass-grow"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Kelp grows.",
+          "id": "flags.kelp-grow",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.kelp-grow",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "kelp-grow"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Mycelium spreads.",
+          "id": "flags.mycel-grow",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.mycel-grow",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "mycel-grow"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Vines grow.",
+          "id": "flags.vine-grow",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.vine-grow",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "vine-grow"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Concrete powder hardens in water.",
+          "id": "flags.concrete-harden",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.concrete-harden",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "concrete-harden"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Leaves without a tree decay.",
+          "id": "flags.leaf-decay",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.leaf-decay",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "leaf-decay"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Copper weathers.",
+          "id": "flags.copper-oxide",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.copper-oxide",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "copper-oxide"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Coral dies without water.",
+          "id": "flags.coral-dry",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.coral-dry",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "coral-dry"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Farmland dries.",
+          "id": "flags.soil-dry",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.soil-dry",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "soil-dry"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Ice forms.",
+          "id": "flags.ice-form",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.ice-form",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "ice-form"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Ice melts.",
+          "id": "flags.ice-melt",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.ice-melt",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "ice-melt"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Snow settles.",
+          "id": "flags.snow-form",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.snow-form",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "snow-form"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Snow melts.",
+          "id": "flags.snow-melt",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.snow-melt",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "snow-melt"
+        },
+        {
+          "above-title": "the area",
+          "help": "Most beings and things of all kinds.",
+          "id": "flags.entity-cap",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.entity-cap",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 4294967295
+          },
+          "title": "entity-cap"
+        },
+        {
+          "above-title": "the area",
+          "help": "Most animals, villagers and monsters together.",
+          "id": "flags.mob-cap",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.mob-cap",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 4294967295
+          },
+          "title": "mob-cap"
+        },
+        {
+          "above-title": "the area",
+          "help": "Most animals and villagers.",
+          "id": "flags.animal-cap",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.animal-cap",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 4294967295
+          },
+          "title": "animal-cap"
+        },
+        {
+          "above-title": "the area",
+          "help": "Most monsters.",
+          "id": "flags.hostile-cap",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.hostile-cap",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 4294967295
+          },
+          "title": "hostile-cap"
+        },
+        {
+          "above-title": "the area",
+          "help": "Most projectiles, hanging and other things.",
+          "id": "flags.misc-cap",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.misc-cap",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 4294967295
+          },
+          "title": "misc-cap"
+        },
+        {
+          "above-title": "the area",
+          "help": "Most boats and minecarts.",
+          "id": "flags.vehicle-cap",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.vehicle-cap",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 4294967295
+          },
+          "title": "vehicle-cap"
+        },
+        {
+          "above-title": "the area",
+          "help": "A message on entering.",
+          "id": "flags.greeting",
+          "kind": "long-text",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.greeting",
+          "shape": {
+            "kind": "text",
+            "least": 1,
+            "markup": "legacy"
+          },
+          "title": "greeting"
+        },
+        {
+          "above-title": "the area",
+          "help": "A message on leaving.",
+          "id": "flags.farewell",
+          "kind": "long-text",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.farewell",
+          "shape": {
+            "kind": "text",
+            "least": 1,
+            "markup": "legacy"
+          },
+          "title": "farewell"
+        },
+        {
+          "above-title": "the area",
+          "help": "The title and the line below it on entering, both in quotes. Written \"title\" \"line below\", both in quotes.",
+          "id": "flags.plot-title",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.plot-title",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "plot-title"
+        },
+        {
+          "above-title": "the area",
+          "help": "Whether a title is shown on entering; none: as the server's settings say.",
+          "id": "flags.titles",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.titles",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "none"
+              },
+              {
+                "value": "true"
+              },
+              {
+                "value": "false"
+              }
+            ]
+          },
+          "title": "titles"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Owners are told who comes.",
+          "id": "flags.notify-enter",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.notify-enter",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "notify-enter"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Owners are told who goes.",
+          "id": "flags.notify-leave",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.notify-leave",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "notify-leave"
+        },
+        {
+          "above-title": "the area",
+          "help": "The game mode of everybody here.",
+          "id": "flags.gamemode",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.gamemode",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "survival"
+              },
+              {
+                "value": "creative"
+              },
+              {
+                "value": "adventure"
+              },
+              {
+                "value": "spectator"
+              }
+            ]
+          },
+          "title": "gamemode"
+        },
+        {
+          "above-title": "the area",
+          "help": "The game mode of strangers here.",
+          "id": "flags.guest-gamemode",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.guest-gamemode",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "survival"
+              },
+              {
+                "value": "creative"
+              },
+              {
+                "value": "adventure"
+              },
+              {
+                "value": "spectator"
+              }
+            ]
+          },
+          "title": "guest-gamemode"
+        },
+        {
+          "above-title": "the area",
+          "help": "Whether one can fly.",
+          "id": "flags.fly",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.fly",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "default"
+              },
+              {
+                "value": "enabled"
+              },
+              {
+                "value": "disabled"
+              }
+            ]
+          },
+          "title": "fly"
+        },
+        {
+          "above-title": "the area",
+          "help": "The time of day players see.",
+          "id": "flags.time",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.time",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 4294967295
+          },
+          "title": "time"
+        },
+        {
+          "above-title": "the area",
+          "help": "The weather players see.",
+          "id": "flags.weather",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.weather",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "clear"
+              },
+              {
+                "value": "rain"
+              }
+            ]
+          },
+          "title": "weather"
+        },
+        {
+          "above-title": "the area",
+          "help": "The disc that is played. The name of the disc, such as music_disc_cat.",
+          "id": "flags.music",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.music",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "music"
+        },
+        {
+          "above-title": "the area",
+          "help": "Food every so many seconds. Written as seconds and how much, such as 5 2.",
+          "id": "flags.feed",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.feed",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "feed"
+        },
+        {
+          "above-title": "the area",
+          "help": "Health every so many seconds. Written as seconds and how much, such as 5 2.",
+          "id": "flags.heal",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.heal",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "heal"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Nobody but owners can leave.",
+          "id": "flags.deny-exit",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.deny-exit",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "deny-exit"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers near an owner or a member are pushed away.",
+          "id": "flags.forcefield",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.forcefield",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "forcefield"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Strangers may visit by command.",
+          "id": "flags.untrusted-visit",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.untrusted-visit",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "untrusted-visit"
+        },
+        {
+          "above-title": "the area",
+          "help": "Who cannot teleport here.",
+          "id": "flags.deny-teleport",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.deny-teleport",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "trusted"
+              },
+              {
+                "value": "nontrusted"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "deny-teleport"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "No portals are made.",
+          "id": "flags.deny-portals",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.deny-portals",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "deny-portals"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Nobody travels through portals.",
+          "id": "flags.deny-portal-travel",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.deny-portal-travel",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "deny-portal-travel"
+        },
+        {
+          "above-title": "the area",
+          "help": "Commands strangers cannot use here. In the WASM build only with /wasm grant soulplots commands.watch.",
+          "id": "flags.blocked-cmds",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.blocked-cmds",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "blocked-cmds"
+        },
+        {
+          "above-title": "the area",
+          "default": true,
+          "help": "Plot chat is allowed.",
+          "id": "flags.chat",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.chat",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "chat"
+        },
+        {
+          "above-title": "the area",
+          "help": "Shown by the command info.",
+          "id": "flags.description",
+          "kind": "long-text",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.description",
+          "shape": {
+            "kind": "text",
+            "least": 1,
+            "markup": "legacy"
+          },
+          "title": "description"
+        },
+        {
+          "above-title": "the area",
+          "help": "The plot is for sale.",
+          "id": "flags.price",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.price",
+          "shape": {
+            "from": 0.0,
+            "kind": "decimal",
+            "to": 1.7976931348623157e+308
+          },
+          "title": "price"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Strangers learn nothing from the command info.",
+          "id": "flags.hide-info",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.hide-info",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "hide-info"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "Nobody edits with SoulEdit.",
+          "id": "flags.no-worldedit",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.no-worldedit",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "no-worldedit"
+        },
+        {
+          "above-title": "the area",
+          "default": false,
+          "help": "The plot belongs to the server.",
+          "id": "flags.server-plot",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.server-plot",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "server-plot"
+        },
+        {
+          "above-title": "the area",
+          "help": "The plot does not expire, for a time or forever. true: for ever. Or a time from now on, such as 5w3h, or milliseconds since 1970.",
+          "id": "flags.keep",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.keep",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "keep"
+        }
+      ],
+      "id": "flags",
+      "kind": "flags",
+      "noun": {
+        "many": "flags",
+        "one": "flag"
+      },
+      "title": "Flags"
+    },
+    {
+      "blocks": [
+        {
+          "help": "May build here at any time. The entry n:* stands for everybody.",
+          "id": "trusted",
+          "kind": "field",
+          "mark": "normal",
+          "options": true,
+          "path": "trusted",
+          "shape": {
+            "kind": "list",
+            "most": 16384,
+            "of": {
+              "kind": "player",
+              "names": true
+            }
+          },
+          "title": "Trusted"
+        },
+        {
+          "help": "May build here while an owner is in the game. The entry n:* stands for everybody.",
+          "id": "added",
+          "kind": "field",
+          "mark": "normal",
+          "options": true,
+          "path": "added",
+          "shape": {
+            "kind": "list",
+            "most": 16384,
+            "of": {
+              "kind": "player",
+              "names": true
+            }
+          },
+          "title": "Added"
+        },
+        {
+          "help": "May not come here. Whoever is there is brought out. The entry n:* stands for everybody.",
+          "id": "denied",
+          "kind": "field",
+          "mark": "normal",
+          "options": true,
+          "path": "denied",
+          "shape": {
+            "kind": "list",
+            "most": 16384,
+            "of": {
+              "kind": "player",
+              "names": true
+            }
+          },
+          "title": "Denied"
+        }
+      ],
+      "id": "people",
+      "kind": "section",
+      "title": "People"
+    },
+    {
+      "blocks": [
+        {
+          "help": "A name of its own, one word, for /plot visit and lists.",
+          "id": "alias",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "alias",
+          "shape": {
+            "kind": "text",
+            "least": 1,
+            "most": 49
+          },
+          "title": "Name"
+        },
+        {
+          "help": "Without any it belongs to the server.",
+          "id": "owners",
+          "kind": "field",
+          "mark": "locked",
+          "path": "owners",
+          "shape": {
+            "kind": "list",
+            "most": 16384,
+            "of": {
+              "kind": "player"
+            }
+          },
+          "title": "Owners"
+        },
+        {
+          "id": "area",
+          "kind": "field",
+          "mark": "locked",
+          "path": "area",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "world"
+              }
+            ]
+          },
+          "title": "Area"
+        },
+        {
+          "id": "plot",
+          "kind": "field",
+          "mark": "locked",
+          "path": "plot",
+          "shape": {
+            "kind": "text",
+            "least": 1
+          },
+          "title": "Plot"
+        },
+        {
+          "help": "From how many plots it was joined.",
+          "id": "parts",
+          "kind": "field",
+          "mark": "locked",
+          "path": "parts",
+          "shape": {
+            "from": 1,
+            "kind": "whole",
+            "to": 9223372036854775807
+          },
+          "title": "Parts"
+        },
+        {
+          "id": "merged",
+          "kind": "field",
+          "mark": "locked",
+          "path": "merged",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Joined"
+        },
+        {
+          "help": "By UTC.",
+          "id": "claimed",
+          "kind": "field",
+          "mark": "locked",
+          "path": "claimed",
+          "shape": {
+            "kind": "text",
+            "least": 1
+          },
+          "title": "Claimed"
+        },
+        {
+          "id": "finished",
+          "kind": "field",
+          "mark": "locked",
+          "path": "finished",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Finished"
+        },
+        {
+          "help": "Where one arrives, counted from the first corner. In the game /plot sethome sets it.",
+          "id": "home",
+          "kind": "field",
+          "mark": "locked",
+          "optional": true,
+          "path": "home",
+          "shape": {
+            "kind": "text",
+            "least": 1
+          },
+          "title": "Home"
+        },
+        {
+          "help": "While it goes on nothing else about the plot can be changed.",
+          "id": "busy",
+          "kind": "field",
+          "mark": "locked",
+          "path": "busy",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Work on the ground"
+        },
+        {
+          "id": "set-flags",
+          "kind": "field",
+          "mark": "locked",
+          "path": "set-flags",
+          "shape": {
+            "kind": "list",
+            "most": 96,
+            "of": {
+              "kind": "word",
+              "words": [
+                {
+                  "value": "flags.break"
+                },
+                {
+                  "value": "flags.place"
+                },
+                {
+                  "value": "flags.use"
+                },
+                {
+                  "value": "flags.edit-sign"
+                },
+                {
+                  "value": "flags.device-interact"
+                },
+                {
+                  "value": "flags.sculk-sensor-interact"
+                },
+                {
+                  "value": "flags.interaction-interact"
+                },
+                {
+                  "value": "flags.lectern-read-book"
+                },
+                {
+                  "value": "flags.hanging-place"
+                },
+                {
+                  "value": "flags.hanging-break"
+                },
+                {
+                  "value": "flags.misc-place"
+                },
+                {
+                  "value": "flags.misc-interact"
+                },
+                {
+                  "value": "flags.misc-break"
+                },
+                {
+                  "value": "flags.vehicle-place"
+                },
+                {
+                  "value": "flags.vehicle-use"
+                },
+                {
+                  "value": "flags.vehicle-break"
+                },
+                {
+                  "value": "flags.animal-attack"
+                },
+                {
+                  "value": "flags.animal-interact"
+                },
+                {
+                  "value": "flags.tamed-attack"
+                },
+                {
+                  "value": "flags.tamed-interact"
+                },
+                {
+                  "value": "flags.hostile-attack"
+                },
+                {
+                  "value": "flags.hostile-interact"
+                },
+                {
+                  "value": "flags.villager-interact"
+                },
+                {
+                  "value": "flags.player-interact"
+                },
+                {
+                  "value": "flags.projectiles"
+                },
+                {
+                  "value": "flags.wind-charge"
+                },
+                {
+                  "value": "flags.fishing"
+                },
+                {
+                  "value": "flags.prevent-creative-copy"
+                },
+                {
+                  "value": "flags.drop-protection"
+                },
+                {
+                  "value": "flags.pvp"
+                },
+                {
+                  "value": "flags.pve"
+                },
+                {
+                  "value": "flags.invincible"
+                },
+                {
+                  "value": "flags.keep-inventory"
+                },
+                {
+                  "value": "flags.explosion"
+                },
+                {
+                  "value": "flags.block-burn"
+                },
+                {
+                  "value": "flags.block-ignition"
+                },
+                {
+                  "value": "flags.mob-break"
+                },
+                {
+                  "value": "flags.mob-place"
+                },
+                {
+                  "value": "flags.entity-change-block"
+                },
+                {
+                  "value": "flags.projectile-change-block"
+                },
+                {
+                  "value": "flags.tile-drop"
+                },
+                {
+                  "value": "flags.item-drop"
+                },
+                {
+                  "value": "flags.instabreak"
+                },
+                {
+                  "value": "flags.beacon-effects"
+                },
+                {
+                  "value": "flags.weaving-death-place"
+                },
+                {
+                  "value": "flags.redstone"
+                },
+                {
+                  "value": "flags.disable-physics"
+                },
+                {
+                  "value": "flags.liquid-flow"
+                },
+                {
+                  "value": "flags.crop-grow"
+                },
+                {
+                  "value": "flags.grass-grow"
+                },
+                {
+                  "value": "flags.kelp-grow"
+                },
+                {
+                  "value": "flags.mycel-grow"
+                },
+                {
+                  "value": "flags.vine-grow"
+                },
+                {
+                  "value": "flags.concrete-harden"
+                },
+                {
+                  "value": "flags.leaf-decay"
+                },
+                {
+                  "value": "flags.copper-oxide"
+                },
+                {
+                  "value": "flags.coral-dry"
+                },
+                {
+                  "value": "flags.soil-dry"
+                },
+                {
+                  "value": "flags.ice-form"
+                },
+                {
+                  "value": "flags.ice-melt"
+                },
+                {
+                  "value": "flags.snow-form"
+                },
+                {
+                  "value": "flags.snow-melt"
+                },
+                {
+                  "value": "flags.entity-cap"
+                },
+                {
+                  "value": "flags.mob-cap"
+                },
+                {
+                  "value": "flags.animal-cap"
+                },
+                {
+                  "value": "flags.hostile-cap"
+                },
+                {
+                  "value": "flags.misc-cap"
+                },
+                {
+                  "value": "flags.vehicle-cap"
+                },
+                {
+                  "value": "flags.greeting"
+                },
+                {
+                  "value": "flags.farewell"
+                },
+                {
+                  "value": "flags.plot-title"
+                },
+                {
+                  "value": "flags.titles"
+                },
+                {
+                  "value": "flags.notify-enter"
+                },
+                {
+                  "value": "flags.notify-leave"
+                },
+                {
+                  "value": "flags.gamemode"
+                },
+                {
+                  "value": "flags.guest-gamemode"
+                },
+                {
+                  "value": "flags.fly"
+                },
+                {
+                  "value": "flags.time"
+                },
+                {
+                  "value": "flags.weather"
+                },
+                {
+                  "value": "flags.music"
+                },
+                {
+                  "value": "flags.feed"
+                },
+                {
+                  "value": "flags.heal"
+                },
+                {
+                  "value": "flags.deny-exit"
+                },
+                {
+                  "value": "flags.forcefield"
+                },
+                {
+                  "value": "flags.untrusted-visit"
+                },
+                {
+                  "value": "flags.deny-teleport"
+                },
+                {
+                  "value": "flags.deny-portals"
+                },
+                {
+                  "value": "flags.deny-portal-travel"
+                },
+                {
+                  "value": "flags.blocked-cmds"
+                },
+                {
+                  "value": "flags.chat"
+                },
+                {
+                  "value": "flags.description"
+                },
+                {
+                  "value": "flags.price"
+                },
+                {
+                  "value": "flags.hide-info"
+                },
+                {
+                  "value": "flags.no-worldedit"
+                },
+                {
+                  "value": "flags.server-plot"
+                },
+                {
+                  "value": "flags.keep"
+                }
+              ]
+            }
+          },
+          "title": "Flags that are set"
+        }
+      ],
+      "id": "about",
+      "kind": "section",
+      "title": "Plot"
+    },
+    {
+      "blocks": [
+        {
+          "asks": true,
+          "help": "Puts the untouched ground back. What is built is lost; owners, members and flags stay.",
+          "id": "clear",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Clear"
+        },
+        {
+          "asks": true,
+          "blocks": [
+            {
+              "id": "merge-way",
+              "kind": "field",
+              "mark": "normal",
+              "path": "merge-way",
+              "shape": {
+                "kind": "word",
+                "words": [
+                  {
+                    "title": "To the north",
+                    "value": "north"
+                  },
+                  {
+                    "title": "To the east",
+                    "value": "east"
+                  },
+                  {
+                    "title": "To the south",
+                    "value": "south"
+                  },
+                  {
+                    "title": "To the west",
+                    "value": "west"
+                  },
+                  {
+                    "title": "All around",
+                    "value": "all"
+                  }
+                ]
+              },
+              "title": "Which way"
+            }
+          ],
+          "help": "Joins it with the plots of the same owner beside it. The road between them goes.",
+          "id": "merge",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Join"
+        },
+        {
+          "asks": true,
+          "help": "Makes single plots of the parts again. What is built where the roads come back is lost.",
+          "id": "unlink",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Take apart",
+          "when": {
+            "field": "merged",
+            "is": [
+              true
+            ]
+          }
+        },
+        {
+          "asks": true,
+          "blocks": [
+            {
+              "id": "set-part",
+              "kind": "field",
+              "mark": "normal",
+              "path": "set-part",
+              "shape": {
+                "kind": "word",
+                "words": [
+                  {
+                    "title": "Floor",
+                    "value": "floor"
+                  },
+                  {
+                    "title": "Below the floor",
+                    "value": "main"
+                  },
+                  {
+                    "title": "Above the floor",
+                    "value": "air"
+                  },
+                  {
+                    "title": "Everything",
+                    "value": "all"
+                  },
+                  {
+                    "title": "Border",
+                    "value": "border"
+                  },
+                  {
+                    "title": "Wall",
+                    "value": "wall"
+                  },
+                  {
+                    "title": "Outline",
+                    "value": "outline"
+                  },
+                  {
+                    "title": "Middle",
+                    "value": "middle"
+                  }
+                ]
+              },
+              "title": "Part"
+            },
+            {
+              "help": "Such as stone, or 70%stone,30%dirt.",
+              "id": "set-blocks",
+              "kind": "field",
+              "mark": "normal",
+              "path": "set-blocks",
+              "shape": {
+                "kind": "text",
+                "least": 1,
+                "most": 500
+              },
+              "title": "Blocks"
+            }
+          ],
+          "help": "Puts blocks into a part of the plot, such as the wall or the border.",
+          "id": "set",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Fill a part"
+        },
+        {
+          "asks": true,
+          "blocks": [
+            {
+              "help": "Such as minecraft:plains.",
+              "id": "biome-name",
+              "kind": "field",
+              "mark": "normal",
+              "path": "biome-name",
+              "shape": {
+                "kind": "id",
+                "registry": "worldgen/biome"
+              },
+              "title": "Biome"
+            }
+          ],
+          "help": "Gives the whole plot another biome.",
+          "id": "biome",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Set the biome"
+        },
+        {
+          "asks": true,
+          "blocks": [
+            {
+              "help": "Its name, as /plot schematic list shows it.",
+              "id": "paste-name",
+              "kind": "field",
+              "mark": "normal",
+              "path": "paste-name",
+              "shape": {
+                "kind": "text",
+                "least": 1,
+                "most": 200
+              },
+              "title": "Schematic"
+            }
+          ],
+          "help": "Puts a schematic of the server onto the plot.",
+          "id": "paste",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Paste a schematic"
+        },
+        {
+          "asks": true,
+          "blocks": [
+            {
+              "help": "The id of the other plot, such as 3;4, with its area in front if that is another one: plots;3;4.",
+              "id": "copy-to",
+              "kind": "field",
+              "mark": "normal",
+              "path": "copy-to",
+              "shape": {
+                "kind": "text",
+                "least": 1,
+                "most": 100
+              },
+              "title": "Where to"
+            }
+          ],
+          "help": "Puts ground, flags and members onto a free plot, which gets the same owners.",
+          "id": "copy",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Copy"
+        },
+        {
+          "asks": true,
+          "blocks": [
+            {
+              "help": "The id of the other plot, such as 3;4, with its area in front if that is another one: plots;3;4.",
+              "id": "move-to",
+              "kind": "field",
+              "mark": "normal",
+              "path": "move-to",
+              "shape": {
+                "kind": "text",
+                "least": 1,
+                "most": 100
+              },
+              "title": "Where to"
+            }
+          ],
+          "help": "The plot goes to another place that is free, with everything on it.",
+          "id": "move",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Move"
+        },
+        {
+          "asks": true,
+          "blocks": [
+            {
+              "help": "The id of the other plot, such as 3;4, with its area in front if that is another one: plots;3;4.",
+              "id": "swap-to",
+              "kind": "field",
+              "mark": "normal",
+              "path": "swap-to",
+              "shape": {
+                "kind": "text",
+                "least": 1,
+                "most": 100
+              },
+              "title": "Where to"
+            }
+          ],
+          "help": "Changes places with another plot.",
+          "id": "swap",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Swap"
+        },
+        {
+          "help": "Says that the plot is finished, as /plot done does.",
+          "id": "finish",
+          "kind": "button",
+          "mark": "normal",
+          "title": "Mark as finished",
+          "when": {
+            "field": "finished",
+            "is": [
+              false
+            ]
+          }
+        },
+        {
+          "help": "Takes the mark away again.",
+          "id": "continue",
+          "kind": "button",
+          "mark": "normal",
+          "title": "Not finished after all",
+          "when": {
+            "field": "finished",
+            "is": [
+              true
+            ]
+          }
+        },
+        {
+          "asks": true,
+          "blocks": [
+            {
+              "id": "owner-new",
+              "kind": "field",
+              "mark": "normal",
+              "options": true,
+              "path": "owner-new",
+              "shape": {
+                "kind": "player",
+                "names": true
+              },
+              "title": "Player"
+            }
+          ],
+          "help": "Gives the whole plot to another player.",
+          "id": "owner",
+          "kind": "button",
+          "mark": "power",
+          "title": "Give away"
+        },
+        {
+          "asks": true,
+          "help": "Nobody owns the plot any more, and anybody can claim it. What is built stays.",
+          "id": "disown",
+          "kind": "button",
+          "mark": "power",
+          "title": "Take the owners away"
+        },
+        {
+          "asks": true,
+          "help": "Takes the plot away from its owners and puts the untouched ground back. Everything about it is lost, and anybody can claim it.",
+          "id": "delete",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Delete"
+        }
+      ],
+      "id": "works",
+      "kind": "section",
+      "title": "What can be done"
+    }
+  ]
+}

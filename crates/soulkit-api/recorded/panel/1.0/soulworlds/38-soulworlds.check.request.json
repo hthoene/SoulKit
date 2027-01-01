@@ -1,0 +1,19 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "changes": [
+    {
+      "object": "minecraft:arena",
+      "page": "worlds",
+      "set": {
+        "environment": {
+          "value": "nether",
+          "version": "12f038a9677da3bb834b3318"
+        }
+      }
+    }
+  ]
+}

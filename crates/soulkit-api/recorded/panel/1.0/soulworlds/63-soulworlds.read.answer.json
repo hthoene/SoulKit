@@ -1,0 +1,49 @@
+{
+  "values": {
+    "action": {
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "action-success-message": {
+      "value": "@disabled",
+      "version": "e2f251b9e5a8159546fb4e38"
+    },
+    "action-type": {
+      "value": "destination",
+      "version": "399fc43fb23a8cbfe0e6db61"
+    },
+    "area": {
+      "value": "cuboid minecraft:arena 0,60,0 2,63,0",
+      "version": "2fdd522e36bfdc157069d273"
+    },
+    "check-destination-safety": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "currency": {
+      "value": "@economy",
+      "version": "1dcc448eb0481c196e448b45"
+    },
+    "no-permission-message": {
+      "value": "@default",
+      "version": "b263a2cb5528924e52c70305"
+    },
+    "owner": {
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "price": {
+      "value": 0.0,
+      "version": "f88292cc89bf0c81060d6012"
+    },
+    "safe-teleport": {
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "teleport-non-players": {
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    }
+  },
+  "version": "d0ab09616a16e2229ce00f69"
+}

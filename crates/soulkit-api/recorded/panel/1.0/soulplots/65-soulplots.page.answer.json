@@ -1,0 +1,2916 @@
+{
+  "blocks": [
+    {
+      "counts": "restart",
+      "default": false,
+      "help": "Whether operators have all permissions of SoulPlots as long as a plugin for permissions says nothing about them. false: they need them like everybody else.",
+      "id": "op-permissions",
+      "kind": "field",
+      "path": "op-permissions",
+      "shape": {
+        "kind": "yes-no"
+      },
+      "title": "Op permissions"
+    },
+    {
+      "blocks": [
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether the plots of all areas count together. false: each area by itself.",
+              "id": "limit.global",
+              "kind": "field",
+              "mark": "careful",
+              "path": "limit.global",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Global"
+            },
+            {
+              "default": 127,
+              "help": "The highest number that is looked for in such a permission. More is only possible without a limit, with * instead of the number.",
+              "id": "limit.max-plots",
+              "kind": "field",
+              "mark": "careful",
+              "path": "limit.max-plots",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 10000
+              },
+              "title": "Max plots",
+              "unit": "plots"
+            }
+          ],
+          "help": "Permissions such as soulplots.plot.5 say how many plots a player can have, and soulplots.trust.5, soulplots.add.5 and soulplots.deny.5 how long the lists of a plot can be. Without any number it is 0.",
+          "id": "limit",
+          "kind": "section",
+          "title": "How many plots"
+        },
+        {
+          "blocks": [
+            {
+              "default": 4,
+              "help": "How many plots /plot auto 2,2 can claim at once, at most.",
+              "id": "claim.max-auto-area",
+              "kind": "field",
+              "mark": "careful",
+              "path": "claim.max-auto-area",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 1000
+              },
+              "title": "Max auto area",
+              "unit": "plots"
+            }
+          ],
+          "help": "",
+          "id": "claim",
+          "kind": "section",
+          "title": "Claiming"
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether only such plots can be rated.",
+              "id": "done.required-for-ratings",
+              "kind": "field",
+              "mark": "normal",
+              "path": "done.required-for-ratings",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Required for ratings"
+            },
+            {
+              "default": true,
+              "help": "Whether they count towards the number of plots a player can have.",
+              "id": "done.counts-towards-limit",
+              "kind": "field",
+              "mark": "careful",
+              "path": "done.counts-towards-limit",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Counts towards limit"
+            },
+            {
+              "default": false,
+              "help": "Whether nobody can build any more on them.",
+              "id": "done.restrict-building",
+              "kind": "field",
+              "mark": "careful",
+              "path": "done.restrict-building",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Restrict building"
+            },
+            {
+              "default": false,
+              "help": "Whether players can download only such plots.",
+              "id": "done.required-for-download",
+              "kind": "field",
+              "mark": "normal",
+              "path": "done.required-for-download",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Required for download"
+            }
+          ],
+          "help": "Plots their owner has marked with /plot done.",
+          "id": "done",
+          "kind": "section",
+          "title": "Finished plots"
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether players say with /plot like and /plot dislike what they think of a plot, instead of giving points with /plot rate.",
+              "id": "ratings.use-likes",
+              "kind": "field",
+              "mark": "normal",
+              "path": "ratings.use-likes",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Use likes"
+            },
+            {
+              "default": [],
+              "help": "What is rated, such as [\"Idea\", \"Style\"]: a menu asks for one after the other, each from 0 to 8 points. Without any, /plot rate takes a number from 1 to 10.",
+              "id": "ratings.categories",
+              "kind": "field",
+              "mark": "normal",
+              "path": "ratings.categories",
+              "shape": {
+                "kind": "list",
+                "most": 20,
+                "of": {
+                  "kind": "text"
+                }
+              },
+              "title": "Categories"
+            },
+            {
+              "default": "minecraft:brown_wool",
+              "help": "The item in the menu for 0 points.",
+              "id": "ratings.block-0",
+              "kind": "field",
+              "mark": "normal",
+              "path": "ratings.block-0",
+              "shape": {
+                "kind": "id"
+              },
+              "title": "Block 0"
+            },
+            {
+              "default": "minecraft:red_wool",
+              "help": "The same for 1 point.",
+              "id": "ratings.block-1",
+              "kind": "field",
+              "mark": "normal",
+              "path": "ratings.block-1",
+              "shape": {
+                "kind": "id"
+              },
+              "title": "Block 1"
+            },
+            {
+              "default": "minecraft:orange_wool",
+              "help": "For 2 points.",
+              "id": "ratings.block-2",
+              "kind": "field",
+              "mark": "normal",
+              "path": "ratings.block-2",
+              "shape": {
+                "kind": "id"
+              },
+              "title": "Block 2"
+            },
+            {
+              "default": "minecraft:yellow_wool",
+              "help": "For 3 points.",
+              "id": "ratings.block-3",
+              "kind": "field",
+              "mark": "normal",
+              "path": "ratings.block-3",
+              "shape": {
+                "kind": "id"
+              },
+              "title": "Block 3"
+            },
+            {
+              "default": "minecraft:lime_wool",
+              "help": "For 4 points.",
+              "id": "ratings.block-4",
+              "kind": "field",
+              "mark": "normal",
+              "path": "ratings.block-4",
+              "shape": {
+                "kind": "id"
+              },
+              "title": "Block 4"
+            },
+            {
+              "default": "minecraft:cyan_wool",
+              "help": "For 5 points.",
+              "id": "ratings.block-5",
+              "kind": "field",
+              "mark": "normal",
+              "path": "ratings.block-5",
+              "shape": {
+                "kind": "id"
+              },
+              "title": "Block 5"
+            },
+            {
+              "default": "minecraft:blue_wool",
+              "help": "For 6 points.",
+              "id": "ratings.block-6",
+              "kind": "field",
+              "mark": "normal",
+              "path": "ratings.block-6",
+              "shape": {
+                "kind": "id"
+              },
+              "title": "Block 6"
+            },
+            {
+              "default": "minecraft:purple_wool",
+              "help": "For 7 points.",
+              "id": "ratings.block-7",
+              "kind": "field",
+              "mark": "normal",
+              "path": "ratings.block-7",
+              "shape": {
+                "kind": "id"
+              },
+              "title": "Block 7"
+            },
+            {
+              "default": "minecraft:magenta_wool",
+              "help": "For 8 points.",
+              "id": "ratings.block-8",
+              "kind": "field",
+              "mark": "normal",
+              "path": "ratings.block-8",
+              "shape": {
+                "kind": "id"
+              },
+              "title": "Block 8"
+            }
+          ],
+          "help": "",
+          "id": "ratings",
+          "kind": "section",
+          "title": "Ratings"
+        },
+        {
+          "blocks": [
+            {
+              "default": 100,
+              "help": "How many comments each of the three boxes of a plot holds. The oldest one of a full box goes when another comes.",
+              "id": "comments.max-per-box",
+              "kind": "field",
+              "mark": "normal",
+              "path": "comments.max-per-box",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 1000
+              },
+              "title": "Max per box"
+            }
+          ],
+          "help": "",
+          "id": "comments",
+          "kind": "section",
+          "title": "Comments"
+        },
+        {
+          "blocks": [
+            {
+              "default": true,
+              "help": "Whether /plot claim takes the player to the plot.",
+              "id": "teleport.on-claim",
+              "kind": "field",
+              "mark": "normal",
+              "path": "teleport.on-claim",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "On claim"
+            },
+            {
+              "default": true,
+              "help": "The same for /plot auto.",
+              "id": "teleport.on-auto",
+              "kind": "field",
+              "mark": "normal",
+              "path": "teleport.on-auto",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "On auto"
+            },
+            {
+              "default": false,
+              "help": "Whether everybody on a plot is brought to the road when it is cleared.",
+              "id": "teleport.on-clear",
+              "kind": "field",
+              "mark": "normal",
+              "path": "teleport.on-clear",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "On clear"
+            },
+            {
+              "default": false,
+              "help": "The same for /plot delete.",
+              "id": "teleport.on-delete",
+              "kind": "field",
+              "mark": "normal",
+              "path": "teleport.on-delete",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "On delete"
+            },
+            {
+              "default": false,
+              "help": "Whether players come to their own first plot whenever they join the server.",
+              "id": "teleport.on-login",
+              "kind": "field",
+              "mark": "normal",
+              "path": "teleport.on-login",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "On login"
+            },
+            {
+              "default": false,
+              "help": "The same when they come back to life.",
+              "id": "teleport.on-death",
+              "kind": "field",
+              "mark": "normal",
+              "path": "teleport.on-death",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "On death"
+            },
+            {
+              "default": 0,
+              "help": "Seconds one has to stand still before a command takes one to a plot. Not for players with the permission soulplots.teleport.delay.bypass.",
+              "id": "teleport.delay",
+              "kind": "field",
+              "mark": "careful",
+              "path": "teleport.delay",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 3600
+              },
+              "title": "Delay",
+              "unit": "seconds"
+            },
+            {
+              "default": false,
+              "help": "Whether plots of several worlds are counted world by world instead of by age alone, as in /plot home 2.",
+              "id": "teleport.per-world-visit",
+              "kind": "field",
+              "mark": "normal",
+              "path": "teleport.per-world-visit",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Per world visit"
+            },
+            {
+              "default": true,
+              "help": "Whether a merged plot is found by the names of all of its owners. false: only by that of the owner of its lowest id.",
+              "id": "teleport.visit-merged-owners",
+              "kind": "field",
+              "mark": "normal",
+              "path": "teleport.visit-merged-owners",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Visit merged owners"
+            }
+          ],
+          "help": "",
+          "id": "teleport",
+          "kind": "section",
+          "title": "Ways to plots"
+        },
+        {
+          "blocks": [
+            {
+              "default": 20,
+              "help": "Seconds until a question does not count any more.",
+              "id": "confirmation.confirmation-timeout-seconds",
+              "kind": "field",
+              "mark": "careful",
+              "path": "confirmation.confirmation-timeout-seconds",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 3600
+              },
+              "title": "Confirmation timeout seconds",
+              "unit": "seconds"
+            }
+          ],
+          "help": "Whoever clears, deletes or unlinks a plot or gives it away is asked first, and agrees with /plot confirm. Not players with the permission soulplots.confirm.bypass.",
+          "id": "confirmation",
+          "kind": "section",
+          "title": "Questions before something is lost"
+        }
+      ],
+      "id": "group-players",
+      "kind": "section",
+      "title": "What players can do"
+    },
+    {
+      "blocks": [
+        {
+          "blocks": [
+            {
+              "default": true,
+              "help": "Whether plots show one.",
+              "id": "titles.display-titles",
+              "kind": "field",
+              "mark": "normal",
+              "path": "titles.display-titles",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Display titles"
+            },
+            {
+              "default": 10,
+              "help": "Ticks until it is there. A second has 20.",
+              "id": "titles.titles-fade-in",
+              "kind": "field",
+              "mark": "normal",
+              "path": "titles.titles-fade-in",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 72000
+              },
+              "title": "Titles fade in",
+              "unit": "ticks"
+            },
+            {
+              "default": 50,
+              "help": "Ticks it stays.",
+              "id": "titles.titles-stay",
+              "kind": "field",
+              "mark": "normal",
+              "path": "titles.titles-stay",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 72000
+              },
+              "title": "Titles stay",
+              "unit": "ticks"
+            },
+            {
+              "default": 20,
+              "help": "Ticks until it is gone.",
+              "id": "titles.titles-fade-out",
+              "kind": "field",
+              "mark": "normal",
+              "path": "titles.titles-fade-out",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 72000
+              },
+              "title": "Titles fade out",
+              "unit": "ticks"
+            },
+            {
+              "default": false,
+              "help": "Whether it is written above the hotbar instead of in the middle of the screen.",
+              "id": "titles.titles-as-actionbar",
+              "kind": "field",
+              "mark": "normal",
+              "path": "titles.titles-as-actionbar",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Titles as actionbar"
+            },
+            {
+              "default": false,
+              "help": "Whether plots of the server show one, too, if they have none of their own (plot-title).",
+              "id": "titles.display-default-on-server-plot",
+              "kind": "field",
+              "mark": "normal",
+              "path": "titles.display-default-on-server-plot",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Display default on server plot"
+            }
+          ],
+          "help": "The title players see when they enter a plot. The flag titles of a plot decides otherwise, and every player can turn titles off for themselves with /plot toggle titles.",
+          "id": "titles",
+          "kind": "section",
+          "title": "Titles"
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether greetings, farewells and the news who comes and goes are written above the hotbar instead of in the chat.",
+              "id": "chat.notification-as-actionbar",
+              "kind": "field",
+              "mark": "normal",
+              "path": "chat.notification-as-actionbar",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Notification as actionbar"
+            },
+            {
+              "default": true,
+              "help": "Whether the console shows what is said in plot chat.",
+              "id": "chat.log-plotchat-to-console",
+              "kind": "field",
+              "mark": "careful",
+              "path": "chat.log-plotchat-to-console",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Log plotchat to console"
+            }
+          ],
+          "help": "Whether there is plot chat at all, each area says for itself: chat.enabled and chat.forced.",
+          "id": "chat",
+          "kind": "section",
+          "title": "Chat"
+        },
+        {
+          "blocks": [
+            {
+              "default": "MM/dd/yyyy HH:mm",
+              "help": "yyyy, MM and dd stand for the date, HH, mm and ss for the time.",
+              "id": "timeformat.time-format",
+              "kind": "field",
+              "mark": "normal",
+              "path": "timeformat.time-format",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Time format"
+            },
+            {
+              "default": "\"GMT\"",
+              "help": "GMT, or how far a zone is ahead of it, such as GMT+2 or GMT-3:30.",
+              "id": "timeformat.time-zone",
+              "kind": "field",
+              "mark": "normal",
+              "path": "timeformat.time-zone",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Time zone"
+            }
+          ],
+          "help": "How the time is written at which a plot was claimed.",
+          "id": "timeformat",
+          "kind": "section",
+          "title": "Dates"
+        },
+        {
+          "blocks": [
+            {
+              "default": "SoulPlots",
+              "help": "The name in front of messages to players; its colours are in the section \"colors\". Or a whole beginning with colours of its own, such as \"<gold>Name</gold> <gray>:\". \"\": none.",
+              "id": "messages.prefix",
+              "kind": "field",
+              "mark": "normal",
+              "path": "messages.prefix",
+              "shape": {
+                "kind": "text",
+                "markup": "minimessage"
+              },
+              "title": "Prefix"
+            },
+            {
+              "default": "\"en_us\"",
+              "help": "What players read whose own language has no texts, as its file is called: \"de\".",
+              "id": "messages.default-language",
+              "kind": "field",
+              "mark": "normal",
+              "path": "messages.default-language",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Default language"
+            },
+            {
+              "counts": "restart",
+              "default": 5000,
+              "help": "After how many thousandths of a second a player reads the same line again at the earliest if nothing else came in between: refusals and answers to commands. Another line and answers of several lines come at once. 0: every time.",
+              "id": "messages.repeat-after-ms",
+              "kind": "field",
+              "mark": "normal",
+              "path": "messages.repeat-after-ms",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 600000
+              },
+              "title": "Repeat after ms",
+              "unit": "ms"
+            }
+          ],
+          "help": "",
+          "id": "messages",
+          "kind": "section",
+          "title": "Messages"
+        },
+        {
+          "blocks": [
+            {
+              "default": "gray",
+              "help": "Texts.",
+              "id": "colors.text",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.text",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Text"
+            },
+            {
+              "default": "gray",
+              "help": "Hints, and the way out behind a refusal.",
+              "id": "colors.hint",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.hint",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Hint"
+            },
+            {
+              "default": "white",
+              "help": "Values in texts: numbers, names, places.",
+              "id": "colors.value",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.value",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Value"
+            },
+            {
+              "default": "white",
+              "help": "Titles of lists.",
+              "id": "colors.heading",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.heading",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Heading"
+            },
+            {
+              "default": "#e6b04a",
+              "help": "The name in front of messages, and entries of lists that can be clicked.",
+              "id": "colors.name",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.name",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Name"
+            },
+            {
+              "default": "#e6b04a",
+              "help": "Commands and words to type or click.",
+              "id": "colors.command",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.command",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Command"
+            },
+            {
+              "default": "dark_gray",
+              "help": "What separates parts: the sign behind the name, dots, arrows beside pages.",
+              "id": "colors.separator",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.separator",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Separator"
+            },
+            {
+              "default": "red",
+              "help": "Refusals and mistakes. The faulty word is underlined as well.",
+              "id": "colors.error",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.error",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Error"
+            },
+            {
+              "default": "gold",
+              "help": "On the signs of plots: the words \"ID:\" and \"Owner:\". For signs \"none\" is black.",
+              "id": "colors.sign-label",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.sign-label",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Sign label"
+            },
+            {
+              "default": "gray",
+              "help": "On the signs of plots: the id.",
+              "id": "colors.sign-id",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.sign-id",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Sign id"
+            },
+            {
+              "default": "gray",
+              "help": "On the signs of plots: the names of the owners.",
+              "id": "colors.sign-owner",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.sign-owner",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Sign owner"
+            },
+            {
+              "default": "dark_gray",
+              "help": "On the signs of plots: the last line, \"Claimed\".",
+              "id": "colors.sign-claimed",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.sign-claimed",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Sign claimed"
+            }
+          ],
+          "help": "The colours of messages, and those of signs. Signs that hang already get another colour when SoulPlots writes them again. Each is black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow, white, any other as \"#ffaa00\", or \"none\" for the colour of the text around it. With \" bold\" behind it the text is bold.",
+          "id": "colors",
+          "kind": "section",
+          "title": "Colours"
+        }
+      ],
+      "id": "group-looks",
+      "kind": "section",
+      "title": "What players see"
+    },
+    {
+      "blocks": [
+        {
+          "blocks": [
+            {
+              "default": 4096,
+              "help": "Blocks with contents or data of their own, such as chests, signs, heads and hoppers. Players cannot place more of them, and /plot set takes none at all. Those there already stay.",
+              "id": "chunk-processor.max-tiles",
+              "kind": "field",
+              "mark": "careful",
+              "path": "chunk-processor.max-tiles",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Max tiles"
+            },
+            {
+              "default": 512,
+              "help": "Animals, monsters, vehicles, armour stands, frames and the like. More do not appear. If a chunk with more is loaded, animals, villagers, monsters and shots go until so many are left: none with a name, tame or on a leash. Items lying around do not count.",
+              "id": "chunk-processor.max-entities",
+              "kind": "field",
+              "mark": "careful",
+              "path": "chunk-processor.max-entities",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Max entities"
+            },
+            {
+              "default": false,
+              "help": "Whether blocks are not updated by their neighbours at all, as with the flag disable-physics on every plot and road.",
+              "id": "chunk-processor.disable-physics",
+              "kind": "field",
+              "mark": "careful",
+              "path": "chunk-processor.disable-physics",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Disable physics"
+            },
+            {
+              "default": false,
+              "help": "Whether chunks that no claimed plot needs, by the same rule as for /plot trim, are left out of the saves as long as nobody has changed anything in them: they are made again when somebody comes. That keeps the files of plot worlds small. What is on the disk already stays there. Needs a Soulshale that can leave chunks out of the saves; the console says if not.",
+              "id": "chunk-processor.auto-trim",
+              "kind": "field",
+              "mark": "careful",
+              "path": "chunk-processor.auto-trim",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Auto trim"
+            }
+          ],
+          "help": "What a single chunk may hold, once enabled-components.chunk-processor is on. Roads count as well. The flags for beings, such as entity-cap, limit whole plots and need none of this.",
+          "id": "chunk-processor",
+          "kind": "section",
+          "title": "What a chunk may hold"
+        },
+        {
+          "blocks": [
+            {
+              "default": true,
+              "help": "Whether mobs look for no way out of their plot. That keeps most animals and monsters in, but not those that fly or drift, such as ghasts, bats and squids, nor endermen.",
+              "id": "paper-components.entity-pathing",
+              "kind": "field",
+              "mark": "careful",
+              "path": "paper-components.entity-pathing",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Entity pathing"
+            }
+          ],
+          "help": "",
+          "id": "paper-components",
+          "kind": "section",
+          "title": "Ways of mobs"
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether redstone and pistons stand still on plots nobody is on at the moment.",
+              "id": "redstone.disable-unoccupied",
+              "kind": "field",
+              "mark": "careful",
+              "path": "redstone.disable-unoccupied",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Disable unoccupied"
+            },
+            {
+              "default": false,
+              "help": "Whether they stand still while neither an owner nor anybody trusted or added is online. Not on plots of the server.",
+              "id": "redstone.disable-offline",
+              "kind": "field",
+              "mark": "careful",
+              "path": "redstone.disable-offline",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Disable offline"
+            }
+          ],
+          "help": "",
+          "id": "redstone",
+          "kind": "section",
+          "title": "Redstone"
+        },
+        {
+          "blocks": [
+            {
+              "default": 5.0,
+              "help": "How near a stranger can come, in blocks.",
+              "id": "forcefield.radius",
+              "kind": "field",
+              "mark": "normal",
+              "path": "forcefield.radius",
+              "shape": {
+                "from": 0.5,
+                "kind": "decimal",
+                "to": 64.0
+              },
+              "title": "Radius",
+              "unit": "blocks"
+            },
+            {
+              "default": 0.5,
+              "help": "How hard they are pushed, in blocks per tick.",
+              "id": "forcefield.strength",
+              "kind": "field",
+              "mark": "normal",
+              "path": "forcefield.strength",
+              "shape": {
+                "from": 0.05,
+                "kind": "decimal",
+                "to": 4.0
+              },
+              "title": "Strength",
+              "unit": "blocks per tick"
+            }
+          ],
+          "help": "Plots with the flag forcefield push strangers away from everybody who belongs to them.",
+          "id": "forcefield",
+          "kind": "section",
+          "title": "Forcefield"
+        }
+      ],
+      "id": "group-acting",
+      "kind": "section",
+      "title": "Machines and beings"
+    },
+    {
+      "blocks": [
+        {
+          "blocks": [
+            {
+              "default": 1000,
+              "help": "How many blocks one can have along each side. All ground in it is written into a file.",
+              "id": "single-plots.max-size",
+              "kind": "field",
+              "mark": "careful",
+              "path": "single-plots.max-size",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 10000
+              },
+              "title": "Max size",
+              "unit": "blocks"
+            }
+          ],
+          "help": "Plots that /plot area single makes of what a player has selected.",
+          "id": "single-plots",
+          "kind": "section",
+          "title": "Single plots"
+        },
+        {
+          "blocks": [
+            {
+              "default": [
+                "#doors",
+                "#trapdoors",
+                "#fence_gates",
+                "#buttons",
+                "#pressure_plates",
+                "#beds",
+                "#all_signs",
+                "#banners",
+                "#rails",
+                "#shulker_boxes",
+                "#flowers",
+                "#saplings",
+                "#crops",
+                "#candles",
+                "#corals",
+                "#wall_corals",
+                "#climbable",
+                "#fire",
+                "#portals",
+                "#anvil",
+                "#campfires",
+                "#cauldrons",
+                "short_grass",
+                "tall_grass",
+                "fern",
+                "large_fern",
+                "dead_bush",
+                "seagrass",
+                "tall_seagrass",
+                "kelp",
+                "kelp_plant",
+                "lily_pad",
+                "sugar_cane",
+                "bamboo",
+                "bamboo_sapling",
+                "cactus",
+                "brown_mushroom",
+                "red_mushroom",
+                "nether_wart",
+                "chorus_plant",
+                "chorus_flower",
+                "torch",
+                "wall_torch",
+                "soul_torch",
+                "soul_wall_torch",
+                "copper_torch",
+                "copper_wall_torch",
+                "redstone_torch",
+                "redstone_wall_torch",
+                "redstone_wire",
+                "repeater",
+                "comparator",
+                "lever",
+                "tripwire",
+                "tripwire_hook",
+                "chest",
+                "trapped_chest",
+                "ender_chest",
+                "barrel",
+                "furnace",
+                "blast_furnace",
+                "smoker",
+                "dispenser",
+                "dropper",
+                "hopper",
+                "crafter",
+                "brewing_stand",
+                "beacon",
+                "jukebox",
+                "lectern",
+                "spawner",
+                "trial_spawner",
+                "vault",
+                "tnt",
+                "observer",
+                "piston",
+                "sticky_piston",
+                "piston_head",
+                "moving_piston",
+                "command_block",
+                "chain_command_block",
+                "repeating_command_block",
+                "structure_block",
+                "jigsaw",
+                "dragon_egg",
+                "cake"
+              ],
+              "help": "Blocks and tags of blocks that /plot set does not take, because they fall off, open something or bring machines to life. The permission soulplots.admin.unsafe allows them. What a version of the game does not have is passed over.",
+              "id": "general.invalid-blocks",
+              "kind": "field",
+              "mark": "careful",
+              "path": "general.invalid-blocks",
+              "shape": {
+                "kind": "list",
+                "most": 10000,
+                "of": {
+                  "kind": "text"
+                }
+              },
+              "title": "Invalid blocks"
+            },
+            {
+              "default": true,
+              "help": "Whether the wall around joined plots is closed with the blocks of the present one. false: with those of the area.",
+              "id": "general.merge-replace-wall",
+              "kind": "field",
+              "mark": "normal",
+              "path": "general.merge-replace-wall",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Merge replace wall"
+            }
+          ],
+          "help": "",
+          "id": "general",
+          "kind": "section",
+          "title": "Blocks"
+        },
+        {
+          "blocks": [
+            {
+              "default": true,
+              "help": "Whether players are told how far their work is.",
+              "id": "queue.notify-progress",
+              "kind": "field",
+              "mark": "normal",
+              "path": "queue.notify-progress",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Notify progress"
+            },
+            {
+              "default": 5000,
+              "help": "Milliseconds until the first such message.",
+              "id": "queue.notify-wait",
+              "kind": "field",
+              "mark": "normal",
+              "path": "queue.notify-wait",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 3600000
+              },
+              "title": "Notify wait",
+              "unit": "ms"
+            },
+            {
+              "default": 5000,
+              "help": "Milliseconds between two of them.",
+              "id": "queue.notify-interval",
+              "kind": "field",
+              "mark": "normal",
+              "path": "queue.notify-interval",
+              "shape": {
+                "from": 1000,
+                "kind": "whole",
+                "to": 3600000
+              },
+              "title": "Notify interval",
+              "unit": "ms"
+            },
+            {
+              "counts": "restart",
+              "default": 10,
+              "help": "Milliseconds of a tick that all works in a world may take together. When ticks are slow, they take less.",
+              "id": "queue.max-iteration-time",
+              "kind": "field",
+              "mark": "careful",
+              "path": "queue.max-iteration-time",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 45
+              },
+              "title": "Max iteration time",
+              "unit": "ms"
+            },
+            {
+              "default": 120,
+              "help": "Plots that were copied, moved or swapped stay closed until the server has their ground on the disk, usually for less than a minute. After so many seconds the console names those that still wait, and again each time that has doubled.",
+              "id": "queue.disk-warning",
+              "kind": "field",
+              "mark": "normal",
+              "path": "queue.disk-warning",
+              "shape": {
+                "from": 10,
+                "kind": "whole",
+                "to": 86400
+              },
+              "title": "Disk warning",
+              "unit": "seconds"
+            }
+          ],
+          "help": "How plots are cleared, deleted, joined and changed. That runs in the background, and the server goes on meanwhile.",
+          "id": "queue",
+          "kind": "section",
+          "title": "Speed"
+        },
+        {
+          "blocks": [
+            {
+              "default": 7,
+              "help": "How many daily copies of plots.log are kept in the folder copies. 0: none are made.",
+              "id": "storage.daily-copies",
+              "kind": "field",
+              "mark": "careful",
+              "path": "storage.daily-copies",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 10000
+              },
+              "title": "Daily copies",
+              "unit": "copies"
+            }
+          ],
+          "help": "",
+          "id": "storage",
+          "kind": "section",
+          "title": "Copies of all plots"
+        },
+        {
+          "blocks": [
+            {
+              "default": true,
+              "help": "Whether one is made before a plot is cleared, deleted or unlinked, and before /plot set.",
+              "id": "backup.automatic-backups",
+              "kind": "field",
+              "mark": "careful",
+              "path": "backup.automatic-backups",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Automatic backups"
+            },
+            {
+              "default": 3,
+              "help": "How many are kept for each plot. The oldest one goes.",
+              "id": "backup.backup-limit",
+              "kind": "field",
+              "mark": "careful",
+              "path": "backup.backup-limit",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 10000
+              },
+              "title": "Backup limit"
+            },
+            {
+              "default": 0,
+              "help": "Days until a backup is deleted. 0: never because of its age.",
+              "id": "backup.most-days",
+              "kind": "field",
+              "mark": "careful",
+              "path": "backup.most-days",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 100000
+              },
+              "title": "Most days",
+              "unit": "days"
+            },
+            {
+              "default": true,
+              "help": "Whether backups go when their plot is deleted or loses its owner. false: whoever claims it next can bring them back.",
+              "id": "backup.delete-on-unclaim",
+              "kind": "field",
+              "mark": "careful",
+              "path": "backup.delete-on-unclaim",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Delete on unclaim"
+            },
+            {
+              "default": 24,
+              "help": "Hours for which admins with the permission soulplots.admin.backup.other can still bring them back then. 0: they are deleted at once.",
+              "id": "backup.keep-deleted-hours",
+              "kind": "field",
+              "mark": "careful",
+              "path": "backup.keep-deleted-hours",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 100000
+              },
+              "title": "Keep deleted hours",
+              "unit": "hours"
+            },
+            {
+              "default": 24,
+              "help": "Hours for which the ground of a plot that was copied, moved, swapped or brought back is kept beside that, as it came. If the server crashes within that time, SoulPlots looks whether something of it is missing, and says so on the console. 0: not at all.",
+              "id": "backup.keep-arrived-hours",
+              "kind": "field",
+              "mark": "careful",
+              "path": "backup.keep-arrived-hours",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 100000
+              },
+              "title": "Keep arrived hours",
+              "unit": "hours"
+            },
+            {
+              "default": 1024,
+              "help": "How many megabytes that may take for all plots together. The oldest ones go.",
+              "id": "backup.arrived-megabytes",
+              "kind": "field",
+              "mark": "careful",
+              "path": "backup.arrived-megabytes",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 1048576
+              },
+              "title": "Arrived megabytes",
+              "unit": "MB"
+            }
+          ],
+          "help": "Backups of plots: their blocks with contents, biomes and beings. Players bring them back with /plot backup load.",
+          "id": "backup",
+          "kind": "section",
+          "title": "Backups of plots"
+        },
+        {
+          "blocks": [
+            {
+              "counts": "restart",
+              "default": true,
+              "help": "Whether a schematic begins at the height of the plot's floor. false: at the lowest layer that is not bedrock. One as tall as the whole area begins at its bottom in any case.",
+              "id": "schematics.paste-on-top",
+              "kind": "field",
+              "mark": "normal",
+              "path": "schematics.paste-on-top",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Paste on top"
+            },
+            {
+              "counts": "restart",
+              "default": true,
+              "help": "Whether schematics of roads begin at the height of the plots' floor, or of the road if that is lower. false: at the lowest layer that is not bedrock, so that they need the whole road below its surface.",
+              "id": "schematics.paste-road-on-top",
+              "kind": "field",
+              "mark": "normal",
+              "path": "schematics.paste-road-on-top",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Paste road on top"
+            },
+            {
+              "counts": "restart",
+              "default": false,
+              "help": "Whether the wall counts for that as well if it is lower.",
+              "id": "schematics.use-wall-in-road-schem-height",
+              "kind": "field",
+              "mark": "normal",
+              "path": "schematics.use-wall-in-road-schem-height",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Use wall in road schem height"
+            },
+            {
+              "default": true,
+              "help": "Whether schematics can be put on plots that have not their size. What is beyond the plot is left out.",
+              "id": "schematics.paste-mismatches",
+              "kind": "field",
+              "mark": "normal",
+              "path": "schematics.paste-mismatches",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Paste mismatches"
+            },
+            {
+              "default": 64,
+              "help": "Megabytes a schematic may take in the memory, and those of an area's roads together.",
+              "id": "schematics.max-megabytes",
+              "kind": "field",
+              "mark": "careful",
+              "path": "schematics.max-megabytes",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 4096
+              },
+              "title": "Max megabytes",
+              "unit": "MB"
+            },
+            {
+              "default": 200,
+              "help": "Megabytes of memory that the server may need at the same time to upgrade schematics and backups of older versions of the game. 200 are enough for the largest chest, sign or being that it takes, one with 2 MB of data. With less, the largest ones lose their data.",
+              "id": "schematics.upgrade-megabytes",
+              "kind": "field",
+              "mark": "careful",
+              "path": "schematics.upgrade-megabytes",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 65536
+              },
+              "title": "Upgrade megabytes",
+              "unit": "MB"
+            }
+          ],
+          "help": "Files with buildings: .schem and .nbt.",
+          "id": "schematics",
+          "kind": "section",
+          "title": "Schematics"
+        },
+        {
+          "blocks": [
+            {
+              "default": "schematics",
+              "help": "Schematics, also those of roads in GEN_ROAD_SCHEMATIC.",
+              "id": "paths.schematics",
+              "kind": "field",
+              "path": "paths.schematics",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Schematics"
+            },
+            {
+              "default": "templates",
+              "help": "What /plot template writes and reads.",
+              "id": "paths.templates",
+              "kind": "field",
+              "path": "paths.templates",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Templates"
+            },
+            {
+              "default": "downloads",
+              "help": "What /plot download writes.",
+              "id": "paths.downloads",
+              "kind": "field",
+              "path": "paths.downloads",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Downloads"
+            }
+          ],
+          "help": "Folders, below that of SoulPlots or as whole paths.",
+          "id": "paths",
+          "kind": "section",
+          "title": "Folders"
+        },
+        {
+          "blocks": [
+            {
+              "default": "",
+              "help": "Where a web server offers the folder of downloads, such as \"https://example.org/plots/\". The name of the file, which nobody can guess, comes behind it. \"\": the name of the file is told alone.",
+              "id": "downloads.address",
+              "kind": "field",
+              "path": "downloads.address",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Address"
+            },
+            {
+              "default": 30,
+              "help": "Days until files in that folder are deleted. 0: never.",
+              "id": "downloads.keep-days",
+              "kind": "field",
+              "mark": "careful",
+              "path": "downloads.keep-days",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 100000
+              },
+              "title": "Keep days",
+              "unit": "days"
+            }
+          ],
+          "help": "What /plot download tells the player.",
+          "id": "downloads",
+          "kind": "section",
+          "title": "Downloads"
+        }
+      ],
+      "id": "group-ground",
+      "kind": "section",
+      "title": "Work on the ground, and files"
+    },
+    {
+      "blocks": [
+        {
+          "blocks": [
+            {
+              "default": 90,
+              "help": "Days since the last of its owners was online.",
+              "id": "auto-clear-defaults.days",
+              "kind": "field",
+              "mark": "careful",
+              "path": "auto-clear-defaults.days",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 36500
+              },
+              "title": "Days",
+              "unit": "days"
+            },
+            {
+              "default": [
+                "*"
+              ],
+              "help": "The worlds in which this holds; \"*\": all of them.",
+              "id": "auto-clear-defaults.worlds",
+              "kind": "field",
+              "mark": "careful",
+              "path": "auto-clear-defaults.worlds",
+              "shape": {
+                "kind": "list",
+                "most": 1000,
+                "of": {
+                  "kind": "text"
+                }
+              },
+              "title": "Worlds"
+            },
+            {
+              "default": -1,
+              "help": "Plots of owners who came to the server for the first time at least so many days ago do not expire. -1: the age of an account does not matter.",
+              "id": "auto-clear-defaults.skip-account-age-days",
+              "kind": "field",
+              "mark": "careful",
+              "none": -1,
+              "path": "auto-clear-defaults.skip-account-age-days",
+              "shape": {
+                "from": -1,
+                "kind": "whole",
+                "to": 36500
+              },
+              "title": "Skip account age days",
+              "unit": "days"
+            },
+            {
+              "default": false,
+              "help": "Whether owners the server knows neither a name nor any data of count as away. Leave this off after moving to another server without the data of the players, or every plot expires.",
+              "id": "auto-clear-defaults.delete-if-owner-is-unknown",
+              "kind": "field",
+              "mark": "careful",
+              "path": "auto-clear-defaults.delete-if-owner-is-unknown",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Delete if owner is unknown"
+            },
+            {
+              "default": -1,
+              "help": "Plots expire only while an area has more plots than this, the oldest first. -1: always.",
+              "id": "auto-clear-defaults.required-plots",
+              "kind": "field",
+              "mark": "careful",
+              "none": -1,
+              "path": "auto-clear-defaults.required-plots",
+              "shape": {
+                "from": -1,
+                "kind": "whole",
+                "to": 2147483647
+              },
+              "title": "Required plots"
+            },
+            {
+              "default": true,
+              "help": "Whether staff with the permission soulplots.admin.command.autoclear decide about each one on entering it. false: the plots are deleted by themselves, with everything on them.",
+              "id": "auto-clear-defaults.confirmation",
+              "kind": "field",
+              "mark": "careful",
+              "path": "auto-clear-defaults.confirmation",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Confirmation"
+            },
+            {
+              "default": -1,
+              "help": "Only expired plots with less work in them than this go: the sum of what is measured with the weights in calibration. /plot debugexec analyze shows it for a plot. -1: every expired plot goes, whatever is built on it, and nothing is measured.",
+              "id": "auto-clear-defaults.threshold",
+              "kind": "field",
+              "mark": "careful",
+              "none": -1,
+              "path": "auto-clear-defaults.threshold",
+              "shape": {
+                "from": -1,
+                "kind": "whole",
+                "to": 2147483647
+              },
+              "title": "Threshold"
+            }
+          ],
+          "help": "Which plots expire, once enabled-components.plot-expiry is on. A plot expires when all of its owners have been away long enough; never while one of them is online, while the server does not know when they were there last, or while the flag keep holds, and never a plot of the server.",
+          "id": "auto-clear-defaults",
+          "kind": "section",
+          "title": "When"
+        },
+        {
+          "blocks": [
+            {
+              "default": 0,
+              "help": "Different blocks in a column.",
+              "id": "auto-clear-defaults.calibration.variety",
+              "kind": "field",
+              "mark": "normal",
+              "path": "auto-clear-defaults.calibration.variety",
+              "shape": {
+                "from": -1000000,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Variety"
+            },
+            {
+              "default": 0,
+              "help": "The standard deviation of that.",
+              "id": "auto-clear-defaults.calibration.variety-sd",
+              "kind": "field",
+              "mark": "normal",
+              "path": "auto-clear-defaults.calibration.variety-sd",
+              "shape": {
+                "from": -1000000,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Variety sd"
+            },
+            {
+              "default": 0,
+              "help": "Blocks that untouched ground does not have there.",
+              "id": "auto-clear-defaults.calibration.changes",
+              "kind": "field",
+              "mark": "normal",
+              "path": "auto-clear-defaults.calibration.changes",
+              "shape": {
+                "from": -1000000,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Changes"
+            },
+            {
+              "default": 1,
+              "help": "The standard deviation of that.",
+              "id": "auto-clear-defaults.calibration.changes-sd",
+              "kind": "field",
+              "mark": "normal",
+              "path": "auto-clear-defaults.calibration.changes-sd",
+              "shape": {
+                "from": -1000000,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Changes sd"
+            },
+            {
+              "default": 0,
+              "help": "Sides of blocks that air touches.",
+              "id": "auto-clear-defaults.calibration.faces",
+              "kind": "field",
+              "mark": "normal",
+              "path": "auto-clear-defaults.calibration.faces",
+              "shape": {
+                "from": -1000000,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Faces"
+            },
+            {
+              "default": 0,
+              "help": "The standard deviation of that.",
+              "id": "auto-clear-defaults.calibration.faces-sd",
+              "kind": "field",
+              "mark": "normal",
+              "path": "auto-clear-defaults.calibration.faces-sd",
+              "shape": {
+                "from": -1000000,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Faces sd"
+            },
+            {
+              "default": 0,
+              "help": "Different states of blocks in a column.",
+              "id": "auto-clear-defaults.calibration.data",
+              "kind": "field",
+              "mark": "normal",
+              "path": "auto-clear-defaults.calibration.data",
+              "shape": {
+                "from": -1000000,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Data"
+            },
+            {
+              "default": 0,
+              "help": "The standard deviation of that.",
+              "id": "auto-clear-defaults.calibration.data-sd",
+              "kind": "field",
+              "mark": "normal",
+              "path": "auto-clear-defaults.calibration.data-sd",
+              "shape": {
+                "from": -1000000,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Data sd"
+            },
+            {
+              "default": 0,
+              "help": "Blocks of air.",
+              "id": "auto-clear-defaults.calibration.air",
+              "kind": "field",
+              "mark": "normal",
+              "path": "auto-clear-defaults.calibration.air",
+              "shape": {
+                "from": -1000000,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Air"
+            },
+            {
+              "default": 0,
+              "help": "The standard deviation of that.",
+              "id": "auto-clear-defaults.calibration.air-sd",
+              "kind": "field",
+              "mark": "normal",
+              "path": "auto-clear-defaults.calibration.air-sd",
+              "shape": {
+                "from": -1000000,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Air sd"
+            }
+          ],
+          "help": "How much each value of a plot weighs when a threshold is set. Each is a hundred times what the columns of the plot have on average, or, with -sd, a hundred times the standard deviation. /plot debugexec calibrate-analysis finds weights and a threshold from what players have rated.",
+          "id": "auto-clear-defaults.calibration",
+          "kind": "section",
+          "title": "Calibration"
+        }
+      ],
+      "id": "group-expiring",
+      "kind": "section",
+      "title": "Plots that expire"
+    },
+    {
+      "blocks": [
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether animals and monsters appear by themselves.",
+              "id": "area-defaults.natural_mob_spawning",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.natural_mob_spawning",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Natural mob spawning"
+            },
+            {
+              "default": false,
+              "help": "Whether spawners make beings.",
+              "id": "area-defaults.mob_spawner_spawning",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.mob_spawner_spawning",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Mob spawner spawning"
+            },
+            {
+              "default": false,
+              "help": "Whether item frames, armour stands and the like can be put up on plots nobody owns.",
+              "id": "area-defaults.misc_spawn_unowned",
+              "kind": "field",
+              "mark": "normal",
+              "path": "area-defaults.misc_spawn_unowned",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Misc spawn unowned"
+            },
+            {
+              "default": false,
+              "help": "Whether another world that is loaded under a known name begins without plots, such as one that was deleted and made anew. Those of the old one are put aside then, and are back once it is; /plot takeback brings them back, too. Otherwise plots go by the name of the world.",
+              "id": "area-defaults.new_world_starts_empty",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.new_world_starts_empty",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "New world starts empty"
+            },
+            {
+              "default": {},
+              "help": "Flags for all plots that do not say otherwise, such as { pvp = true, use = \"stone_button\" }.",
+              "id": "area-defaults.flags",
+              "kind": "field",
+              "path": "area-defaults.flags",
+              "shape": {
+                "kind": "map",
+                "most": 200,
+                "of": {
+                  "kind": "text"
+                }
+              },
+              "title": "Flags"
+            }
+          ],
+          "help": "What shapes the ground (plot, wall, road, and the heights of generation) cannot change any more once the world exists: new chunks would not fit the old ones. Therefore it is written into the section of each area when its world is made. Everything else can change at any time.",
+          "id": "area-defaults",
+          "kind": "section",
+          "title": "All areas"
+        },
+        {
+          "blocks": [
+            {
+              "default": "normal",
+              "help": "\"normal\" for a world of its own, which has the name of the area. \"augmented\" for a whole world of the server's own generator, also with the name of the area: new chunks get what the terrain below says, and those that are there already stay as they are. \"partial\" for some plots in a world that is there already; such an area is called [worlds.\"world:name\"]. \"single\" for one plot in such a world, which /plot area single makes; the ground it had is kept in a file.",
+              "id": "area-defaults.generator.type",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.generator.type",
+              "shape": {
+                "kind": "word",
+                "words": [
+                  {
+                    "value": "normal"
+                  },
+                  {
+                    "value": "augmented"
+                  },
+                  {
+                    "value": "partial"
+                  },
+                  {
+                    "value": "single"
+                  }
+                ]
+              },
+              "title": "Type"
+            },
+            {
+              "default": "none",
+              "help": "\"none\": the ground is what the settings below say. \"ore\": the same, with the ores the world has there below the floor of the plots. \"road\": plots have the landscape of the world, with the roads and walls of the settings through it. \"all\": all of it stays as the world has it, and the plots are only borders in it. Everything but \"none\" is only for \"augmented\" and \"partial\".",
+              "id": "area-defaults.generator.terrain",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.generator.terrain",
+              "shape": {
+                "kind": "word",
+                "words": [
+                  {
+                    "value": "none"
+                  },
+                  {
+                    "value": "ore"
+                  },
+                  {
+                    "value": "road"
+                  },
+                  {
+                    "value": "all"
+                  }
+                ]
+              },
+              "title": "Terrain"
+            },
+            {
+              "default": false,
+              "help": "Only for the terrain \"all\": whether clearing and deleting a plot bring back the landscape as the generator of the world makes it. Otherwise what is there stays, since nobody knows whether the landscape was built by hand. Areas made with a command have this on. In the WASM build only with /wasm grant soulplots worldgen.areas.",
+              "id": "area-defaults.generator.restore_terrain",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.generator.restore_terrain",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Restore terrain"
+            },
+            {
+              "default": "\"1;1\"",
+              "help": "The lowest plot of a \"partial\" area.",
+              "id": "area-defaults.generator.min",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.generator.min",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Min"
+            },
+            {
+              "default": "\"1;1\"",
+              "help": "Its highest plot.",
+              "id": "area-defaults.generator.max",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.generator.max",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Max"
+            }
+          ],
+          "help": "Where the area lies.",
+          "id": "area-defaults.generator",
+          "kind": "section",
+          "title": "Generator"
+        },
+        {
+          "blocks": [
+            {
+              "default": 42,
+              "help": "Blocks along each side of a plot.",
+              "id": "area-defaults.plot.size",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.plot.size",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Size",
+              "unit": "blocks"
+            },
+            {
+              "default": 0,
+              "help": "Blocks along the sides from north to south, if there are not as many. 0: there are. Only for \"single\", whose north-west corner is road.offset.",
+              "id": "area-defaults.plot.depth",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.plot.depth",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Depth",
+              "unit": "blocks"
+            },
+            {
+              "default": 62,
+              "help": "The height of the floor.",
+              "id": "area-defaults.plot.height",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.plot.height",
+              "shape": {
+                "from": -2032,
+                "kind": "whole",
+                "to": 2031
+              },
+              "title": "Height"
+            },
+            {
+              "default": "minecraft:stone",
+              "help": "The blocks below the floor.",
+              "id": "area-defaults.plot.filling",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.plot.filling",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Filling"
+            },
+            {
+              "default": "minecraft:grass_block",
+              "help": "The blocks of the floor.",
+              "id": "area-defaults.plot.floor",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.plot.floor",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Floor"
+            },
+            {
+              "default": true,
+              "help": "Whether the lowest layer of the whole area is bedrock.",
+              "id": "area-defaults.plot.bedrock",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.plot.bedrock",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Bedrock"
+            },
+            {
+              "default": "minecraft:forest",
+              "help": "The biome of the whole area.",
+              "id": "area-defaults.plot.biome",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.plot.biome",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Biome"
+            },
+            {
+              "default": false,
+              "help": "Whether a plot is joined with those of the same owner beside it as soon as it is claimed, for economy.prices.merge and with at most as many as the player may join. If that is refused, the plot is claimed all the same.",
+              "id": "area-defaults.plot.auto_merge",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.plot.auto_merge",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Auto merge"
+            },
+            {
+              "default": true,
+              "help": "Whether a sign at the corner of each claimed plot names its owner.",
+              "id": "area-defaults.plot.create_signs",
+              "kind": "field",
+              "mark": "normal",
+              "path": "area-defaults.plot.create_signs",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Create signs"
+            },
+            {
+              "default": "minecraft:oak_wall_sign",
+              "help": "The block of that sign, one that hangs on a wall.",
+              "id": "area-defaults.plot.sign_material",
+              "kind": "field",
+              "mark": "normal",
+              "path": "area-defaults.plot.sign_material",
+              "shape": {
+                "kind": "id"
+              },
+              "title": "Sign material"
+            }
+          ],
+          "help": "Blocks are given as one, as several in equal parts (\"stone,andesite\"), or by weight (\"stone:50,andesite:30\"). Which one comes where depends only on the place. Chests, signs and other blocks with data stay without it in new chunks, so that a chest cannot be opened.",
+          "id": "area-defaults.plot",
+          "kind": "section",
+          "title": "Plot"
+        },
+        {
+          "blocks": [
+            {
+              "default": "minecraft:stone",
+              "help": "The blocks from the bottom up to the height.",
+              "id": "area-defaults.wall.filling",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.wall.filling",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Filling"
+            },
+            {
+              "default": 62,
+              "help": "Up to where the wall is filled.",
+              "id": "area-defaults.wall.height",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.wall.height",
+              "shape": {
+                "from": -2032,
+                "kind": "whole",
+                "to": 2031
+              },
+              "title": "Height"
+            },
+            {
+              "default": "minecraft:stone_slab",
+              "help": "The blocks on top of it while nobody owns the plot.",
+              "id": "area-defaults.wall.block",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.wall.block",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Block"
+            },
+            {
+              "default": "minecraft:sandstone_slab",
+              "help": "The same as soon as somebody owns it.",
+              "id": "area-defaults.wall.block_claimed",
+              "kind": "field",
+              "mark": "normal",
+              "path": "area-defaults.wall.block_claimed",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Block claimed"
+            },
+            {
+              "default": true,
+              "help": "Whether there is anything on top of it.",
+              "id": "area-defaults.wall.place_top_block",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.wall.place_top_block",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Place top block"
+            }
+          ],
+          "help": "The outermost line of the road around each plot.",
+          "id": "area-defaults.wall",
+          "kind": "section",
+          "title": "Wall"
+        },
+        {
+          "blocks": [
+            {
+              "default": "minecraft:quartz_block",
+              "help": "The blocks from the bottom up to the height.",
+              "id": "area-defaults.road.block",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.road.block",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Block"
+            },
+            {
+              "default": 62,
+              "help": "The height of its surface.",
+              "id": "area-defaults.road.height",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.road.height",
+              "shape": {
+                "from": -2032,
+                "kind": "whole",
+                "to": 2031
+              },
+              "title": "Height"
+            },
+            {
+              "default": 7,
+              "help": "Blocks from one plot to the next, walls included. 0: no roads and no walls.",
+              "id": "area-defaults.road.width",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.road.width",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Width",
+              "unit": "blocks"
+            },
+            {
+              "default": {},
+              "help": "Flags for the roads. Without them nothing is permitted there.",
+              "id": "area-defaults.road.flags",
+              "kind": "field",
+              "path": "area-defaults.road.flags",
+              "shape": {
+                "kind": "map",
+                "most": 200,
+                "of": {
+                  "kind": "text"
+                }
+              },
+              "title": "Flags"
+            }
+          ],
+          "help": "",
+          "id": "area-defaults.road",
+          "kind": "section",
+          "title": "Road"
+        },
+        {
+          "blocks": [
+            {
+              "default": 0,
+              "help": "To the east.",
+              "id": "area-defaults.road.offset.x",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.road.offset.x",
+              "shape": {
+                "from": -30000000,
+                "kind": "whole",
+                "to": 30000000
+              },
+              "title": "X"
+            },
+            {
+              "default": 0,
+              "help": "To the south.",
+              "id": "area-defaults.road.offset.z",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.road.offset.z",
+              "shape": {
+                "from": -30000000,
+                "kind": "whole",
+                "to": 30000000
+              },
+              "title": "Z"
+            }
+          ],
+          "help": "Where the grid begins, in blocks: 0, 0 is the outer corner of the road around plot 1;1.",
+          "id": "area-defaults.road.offset",
+          "kind": "section",
+          "title": "Offset"
+        },
+        {
+          "blocks": [
+            {
+              "default": -64,
+              "help": "The lowest layer that is generated.",
+              "id": "area-defaults.world.min_gen_height",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.world.min_gen_height",
+              "shape": {
+                "from": -2032,
+                "kind": "whole",
+                "to": 2031
+              },
+              "title": "Min gen height"
+            },
+            {
+              "default": 319,
+              "help": "The highest layer that may be generated.",
+              "id": "area-defaults.world.max_gen_height",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.world.max_gen_height",
+              "shape": {
+                "from": -2032,
+                "kind": "whole",
+                "to": 2031
+              },
+              "title": "Max gen height"
+            },
+            {
+              "default": -63,
+              "help": "The lowest layer where players may build.",
+              "id": "area-defaults.world.min_height",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.world.min_height",
+              "shape": {
+                "from": -2032,
+                "kind": "whole",
+                "to": 2032
+              },
+              "title": "Min height"
+            },
+            {
+              "default": 320,
+              "help": "The highest layer where players may build.",
+              "id": "area-defaults.world.max_height",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.world.max_height",
+              "shape": {
+                "from": -2032,
+                "kind": "whole",
+                "to": 2032
+              },
+              "title": "Max height"
+            },
+            {
+              "default": "creative",
+              "help": "The game mode of everybody in the area: \"survival\", \"creative\", \"adventure\" or \"spectator\". Whoever leaves gets back the one they had. \"none\": everybody keeps their own. Not for players with the permission soulplots.gamemode.bypass.",
+              "id": "area-defaults.world.gamemode",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.world.gamemode",
+              "shape": {
+                "kind": "word",
+                "words": [
+                  {
+                    "value": "survival"
+                  },
+                  {
+                    "value": "creative"
+                  },
+                  {
+                    "value": "adventure"
+                  },
+                  {
+                    "value": "spectator"
+                  },
+                  {
+                    "value": "none"
+                  }
+                ]
+              },
+              "title": "Gamemode"
+            },
+            {
+              "default": false,
+              "help": "Whether the world ends somewhere: it grows with the plots that are claimed. Players with the permission soulplots.admin.border.bypass can go further.",
+              "id": "area-defaults.world.border",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.world.border",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Border"
+            },
+            {
+              "default": 1,
+              "help": "How many plots there are between the farthest one that has an owner and the end.",
+              "id": "area-defaults.world.border_size",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.world.border_size",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "Border size",
+              "unit": "plots"
+            }
+          ],
+          "help": "",
+          "id": "area-defaults.world",
+          "kind": "section",
+          "title": "World"
+        },
+        {
+          "blocks": [
+            {
+              "default": "\"side\"",
+              "help": "For its owner and members.",
+              "id": "area-defaults.home.default",
+              "kind": "field",
+              "mark": "normal",
+              "path": "area-defaults.home.default",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Default"
+            },
+            {
+              "default": "\"side\"",
+              "help": "For everybody else.",
+              "id": "area-defaults.home.nonmembers",
+              "kind": "field",
+              "mark": "normal",
+              "path": "area-defaults.home.nonmembers",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Nonmembers"
+            }
+          ],
+          "help": "Where one arrives at a plot without a home of its own: \"side\" for the road in front of it, \"center\" for its middle, or a place such as \"5,5\" or \"5,63,5\". That is x and z from its corner in the north-west, and the height between them. Without a height it is the highest block.",
+          "id": "area-defaults.home",
+          "kind": "section",
+          "title": "Home"
+        },
+        {
+          "blocks": [
+            {
+              "default": true,
+              "help": "Whether players can turn it on for themselves, with /plot toggle chat.",
+              "id": "area-defaults.chat.enabled",
+              "kind": "field",
+              "mark": "normal",
+              "path": "area-defaults.chat.enabled",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Enabled"
+            },
+            {
+              "default": false,
+              "help": "Whether it is on for everybody. Not for players with the permission soulplots.admin.chat.bypass.",
+              "id": "area-defaults.chat.forced",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.chat.forced",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Forced"
+            }
+          ],
+          "help": "Plot chat: what somebody says is heard only in the same plot.",
+          "id": "area-defaults.chat",
+          "kind": "section",
+          "title": "Chat"
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "From spawn eggs, also out of dispensers.",
+              "id": "area-defaults.event.spawn.egg",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.event.spawn.egg",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Egg"
+            },
+            {
+              "default": false,
+              "help": "By breeding.",
+              "id": "area-defaults.event.spawn.breeding",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.event.spawn.breeding",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Breeding"
+            },
+            {
+              "default": true,
+              "help": "Made by plugins.",
+              "id": "area-defaults.event.spawn.custom",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.event.spawn.custom",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Custom"
+            }
+          ],
+          "help": "Which other beings may appear.",
+          "id": "area-defaults.event.spawn",
+          "kind": "section",
+          "title": "Spawn"
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether plots cost something here. It also needs enabled-components.economy in config.toml.",
+              "id": "area-defaults.economy.use",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.economy.use",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Use"
+            }
+          ],
+          "help": "",
+          "id": "area-defaults.economy",
+          "kind": "section",
+          "title": "Economy"
+        },
+        {
+          "blocks": [
+            {
+              "default": "100",
+              "help": "What a plot costs.",
+              "id": "area-defaults.economy.prices.claim",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.economy.prices.claim",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Claim"
+            },
+            {
+              "default": "100",
+              "help": "What joining costs, for each plot that is joined.",
+              "id": "area-defaults.economy.prices.merge",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.economy.prices.merge",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Merge"
+            },
+            {
+              "default": "100",
+              "help": "What its owner gets for each plot given up.",
+              "id": "area-defaults.economy.prices.sell",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.economy.prices.sell",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Sell"
+            }
+          ],
+          "help": "Each one is a number, or a formula such as \"100 * {plots}\", where {plots} is the number of plots the player has.",
+          "id": "area-defaults.economy.prices",
+          "kind": "section",
+          "title": "Prices"
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether each plot gets a schematic when it is claimed. Not those of /plot auto 2,2, which are joined at once.",
+              "id": "area-defaults.schematic.on_claim",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.schematic.on_claim",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "On claim"
+            },
+            {
+              "default": "",
+              "help": "That schematic.",
+              "id": "area-defaults.schematic.file",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.schematic.file",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "File"
+            },
+            {
+              "default": false,
+              "help": "Whether players can choose one of those below with /plot claim <schematic>. Each needs the permission soulplots.claim.<schematic>.",
+              "id": "area-defaults.schematic.specify_on_claim",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.schematic.specify_on_claim",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Specify on claim"
+            },
+            {
+              "default": [],
+              "help": "The schematics to choose from.",
+              "id": "area-defaults.schematic.schematics",
+              "kind": "field",
+              "mark": "careful",
+              "path": "area-defaults.schematic.schematics",
+              "shape": {
+                "kind": "list",
+                "most": 1000,
+                "of": {
+                  "kind": "text"
+                }
+              },
+              "title": "Schematics"
+            }
+          ],
+          "help": "Schematics on new plots. They lie in the folder of schematics, and are given here by their names.",
+          "id": "area-defaults.schematic",
+          "kind": "section",
+          "title": "Schematic"
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether walking into a boat or minecart moves it only if one may use it (vehicle-use).",
+              "id": "area-defaults.strict.pushing-vehicles",
+              "kind": "field",
+              "mark": "normal",
+              "path": "area-defaults.strict.pushing-vehicles",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Pushing vehicles"
+            },
+            {
+              "default": false,
+              "help": "Whether placing a chest beside one of another plot, and breaking one half of a double chest, are asked at the other half, too. Matters only without a road between the plots.",
+              "id": "area-defaults.strict.double-chests",
+              "kind": "field",
+              "mark": "normal",
+              "path": "area-defaults.strict.double-chests",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Double chests"
+            },
+            {
+              "default": false,
+              "help": "Whether the smash of a mace pushes only those beside its target whom the player may hurt.",
+              "id": "area-defaults.strict.mace-pushes",
+              "kind": "field",
+              "mark": "normal",
+              "path": "area-defaults.strict.mace-pushes",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Mace pushes"
+            }
+          ],
+          "help": "Switches that close gaps PlotSquared has as well.",
+          "id": "area-defaults.strict",
+          "kind": "section",
+          "title": "Strict"
+        }
+      ],
+      "id": "group-all-areas",
+      "kind": "section",
+      "title": "Where an area says nothing itself"
+    },
+    {
+      "blocks": [
+        {
+          "counts": "restart",
+          "default": true,
+          "help": "Whether /plot also answers to /plots and /p. A name another plugin has already taken stays with it.",
+          "id": "commands.familiar-names",
+          "kind": "field",
+          "mark": "careful",
+          "path": "commands.familiar-names",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Familiar names"
+        }
+      ],
+      "help": "",
+      "id": "commands",
+      "kind": "section",
+      "title": "Commands"
+    },
+    {
+      "blocks": [
+        {
+          "default": false,
+          "help": "Whether plots can cost money. It needs a plugin that provides an economy, and economy.use of the area.",
+          "id": "enabled-components.economy",
+          "kind": "field",
+          "mark": "careful",
+          "path": "enabled-components.economy",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Economy"
+        },
+        {
+          "default": true,
+          "help": "Whether /plot components offers the entries of components.toml.",
+          "id": "enabled-components.component-presets",
+          "kind": "field",
+          "mark": "normal",
+          "path": "enabled-components.component-presets",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Component presets"
+        },
+        {
+          "default": true,
+          "help": "Whether a beacon acts only on players in its own plot.",
+          "id": "enabled-components.disable-beacon-effect-overflow",
+          "kind": "field",
+          "mark": "normal",
+          "path": "enabled-components.disable-beacon-effect-overflow",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Disable beacon effect overflow"
+        },
+        {
+          "default": true,
+          "help": "Whether owners hear on entering their plot how many new comments there are, if they have the permission soulplots.comments.notifications.enabled.",
+          "id": "enabled-components.comment-notifier",
+          "kind": "field",
+          "mark": "normal",
+          "path": "enabled-components.comment-notifier",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Comment notifier"
+        },
+        {
+          "default": false,
+          "help": "Whether plots of players who stay away expire: [auto-clear-defaults].",
+          "id": "enabled-components.plot-expiry",
+          "kind": "field",
+          "mark": "careful",
+          "path": "enabled-components.plot-expiry",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Plot expiry"
+        },
+        {
+          "default": false,
+          "help": "Whether chunks of plot worlds and areas hold only so many blocks and beings: [chunk-processor].",
+          "id": "enabled-components.chunk-processor",
+          "kind": "field",
+          "mark": "careful",
+          "path": "enabled-components.chunk-processor",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Chunk processor"
+        },
+        {
+          "default": false,
+          "help": "Whether staff are asked about the plots of banned players on entering them, as about expired ones. A plot of several owners counts when all of them are banned. The WebAssembly package has to be allowed to read the list: /wasm grant soulplots server.lists.",
+          "id": "enabled-components.ban-deleter",
+          "kind": "field",
+          "mark": "careful",
+          "path": "enabled-components.ban-deleter",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Ban deleter"
+        },
+        {
+          "default": false,
+          "help": "Whether animals, villagers and monsters on roads are removed. Looked at is what is near players. Whoever carries a player stays.",
+          "id": "enabled-components.kill-road-mobs",
+          "kind": "field",
+          "mark": "careful",
+          "path": "enabled-components.kill-road-mobs",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Kill road mobs"
+        },
+        {
+          "default": false,
+          "help": "The same for items lying around.",
+          "id": "enabled-components.kill-road-items",
+          "kind": "field",
+          "mark": "careful",
+          "path": "enabled-components.kill-road-items",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Kill road items"
+        },
+        {
+          "default": false,
+          "help": "The same for boats and minecarts without a player. What lies in their chests goes with them.",
+          "id": "enabled-components.kill-road-vehicles",
+          "kind": "field",
+          "mark": "careful",
+          "path": "enabled-components.kill-road-vehicles",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Kill road vehicles"
+        },
+        {
+          "default": false,
+          "help": "Whether that includes tamed and leashed mobs.",
+          "id": "enabled-components.kill-owned-road-mobs",
+          "kind": "field",
+          "mark": "careful",
+          "path": "enabled-components.kill-owned-road-mobs",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Kill owned road mobs"
+        },
+        {
+          "default": false,
+          "help": "Whether that includes mobs with a name of their own.",
+          "id": "enabled-components.kill-named-road-mobs",
+          "kind": "field",
+          "mark": "careful",
+          "path": "enabled-components.kill-named-road-mobs",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Kill named road mobs"
+        },
+        {
+          "default": 10,
+          "help": "Ticks between two such looks at the roads.",
+          "id": "enabled-components.kill-road-interval-ticks",
+          "kind": "field",
+          "mark": "careful",
+          "path": "enabled-components.kill-road-interval-ticks",
+          "shape": {
+            "from": 1,
+            "kind": "whole",
+            "to": 12000
+          },
+          "title": "Kill road interval ticks",
+          "unit": "ticks"
+        },
+        {
+          "default": true,
+          "help": "Whether placeholders are filled in: those of SoulPlots, such as %soulplots_currentplot_owner%, in the texts of other plugins, and those of other plugins in greetings, farewells and titles of plots.",
+          "id": "enabled-components.external-placeholders",
+          "kind": "field",
+          "mark": "careful",
+          "path": "enabled-components.external-placeholders",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "External placeholders"
+        }
+      ],
+      "help": "",
+      "id": "enabled-components",
+      "kind": "section",
+      "title": "Enabled components"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether other plugins may use the functions of this one, and add things to it. Without them it still answers whether something is allowed, fills in placeholders and tells its events.",
+          "id": "api.enabled",
+          "kind": "field",
+          "path": "api.enabled",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Enabled"
+        },
+        {
+          "default": [],
+          "help": "The ids of plugins that may not, each in quotes.",
+          "id": "api.denied-plugins",
+          "kind": "field",
+          "path": "api.denied-plugins",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text"
+            }
+          },
+          "title": "Denied plugins"
+        },
+        {
+          "default": 64,
+          "help": "How many orders of one plugin may wait or run at a time. An order is what takes longer than a moment.",
+          "id": "api.max-open-orders",
+          "kind": "field",
+          "mark": "careful",
+          "path": "api.max-open-orders",
+          "shape": {
+            "from": 1,
+            "kind": "whole",
+            "to": 10000
+          },
+          "title": "Max open orders"
+        },
+        {
+          "default": false,
+          "help": "Whether each change another plugin makes is a line in the log.",
+          "id": "api.log-changes",
+          "kind": "field",
+          "mark": "normal",
+          "path": "api.log-changes",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Log changes"
+        }
+      ],
+      "help": "What other plugins may do with this one.",
+      "id": "api",
+      "kind": "section",
+      "title": "Api"
+    }
+  ]
+}

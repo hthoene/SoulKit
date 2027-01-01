@@ -1,0 +1,18 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "asked": true,
+  "changes": [
+    {
+      "make": {
+        "area": "cuboid minecraft:arena 0,60,0 2,63,0"
+      },
+      "object": "gate",
+      "page": "portals"
+    }
+  ],
+  "id": "trial-18f681703fa26abd-18"
+}

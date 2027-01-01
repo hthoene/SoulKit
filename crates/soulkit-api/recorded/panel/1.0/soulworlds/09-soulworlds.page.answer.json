@@ -1,0 +1,1556 @@
+{
+  "blocks": [
+    {
+      "blocks": [
+        {
+          "help": "One word, such as arena. Players type it.",
+          "id": "new-name",
+          "kind": "field",
+          "mark": "normal",
+          "path": "new-name",
+          "shape": {
+            "kind": "text",
+            "least": 1,
+            "most": 100
+          },
+          "title": "Name"
+        },
+        {
+          "default": "normal",
+          "id": "new-environment",
+          "kind": "field",
+          "mark": "normal",
+          "path": "new-environment",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "title": "Normal",
+                "value": "normal"
+              },
+              {
+                "title": "Nether",
+                "value": "nether"
+              },
+              {
+                "title": "End",
+                "value": "the_end"
+              }
+            ]
+          },
+          "title": "Kind"
+        },
+        {
+          "help": "A number or any text. Without one it is random.",
+          "id": "new-seed",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "new-seed",
+          "shape": {
+            "kind": "text",
+            "least": 1,
+            "most": 100
+          },
+          "title": "Seed"
+        },
+        {
+          "help": "What makes the ground, as /worlds generators lists it. Without one: the usual ground.",
+          "id": "new-generator",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "new-generator",
+          "shape": {
+            "kind": "text",
+            "least": 1,
+            "most": 200
+          },
+          "title": "Generator"
+        },
+        {
+          "default": true,
+          "id": "new-structures",
+          "kind": "field",
+          "mark": "normal",
+          "path": "new-structures",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Villages, temples and the like"
+        }
+      ],
+      "help": "Makes a new world, as /worlds create does.",
+      "id": "new",
+      "kind": "button",
+      "mark": "careful",
+      "title": "New world"
+    },
+    {
+      "columns": [
+        {
+          "path": "loaded",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "sort": true,
+          "title": "Loaded"
+        },
+        {
+          "path": "players",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 9223372036854775807
+          },
+          "sort": true,
+          "title": "Players"
+        },
+        {
+          "path": "environment",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "title": "Normal",
+                "value": "normal"
+              },
+              {
+                "title": "Nether",
+                "value": "nether"
+              },
+              {
+                "title": "End",
+                "value": "the_end"
+              }
+            ]
+          },
+          "sort": true,
+          "title": "Kind"
+        },
+        {
+          "path": "alias",
+          "search": true,
+          "shape": {
+            "kind": "text",
+            "markup": "legacy",
+            "most": 256
+          },
+          "sort": true,
+          "title": "Alias"
+        },
+        {
+          "path": "groups",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "sort": true,
+          "title": "Inventory groups"
+        }
+      ],
+      "empty": "There is no world yet.",
+      "filters": [
+        "loaded",
+        "environment",
+        "groups",
+        "hidden"
+      ],
+      "id": "all",
+      "kind": "table",
+      "noun": {
+        "many": "worlds",
+        "one": "world"
+      }
+    }
+  ],
+  "object": [
+    {
+      "blocks": [
+        {
+          "id": "name",
+          "kind": "field",
+          "mark": "locked",
+          "path": "name",
+          "shape": {
+            "kind": "text",
+            "least": 1
+          },
+          "title": "Name"
+        },
+        {
+          "id": "loaded",
+          "kind": "field",
+          "mark": "locked",
+          "path": "loaded",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Loaded"
+        },
+        {
+          "id": "players",
+          "kind": "field",
+          "mark": "locked",
+          "path": "players",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 9223372036854775807
+          },
+          "title": "Players"
+        },
+        {
+          "id": "environment",
+          "kind": "field",
+          "mark": "locked",
+          "path": "environment",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "title": "Normal",
+                "value": "normal"
+              },
+              {
+                "title": "Nether",
+                "value": "nether"
+              },
+              {
+                "title": "End",
+                "value": "the_end"
+              }
+            ]
+          },
+          "title": "Kind"
+        },
+        {
+          "id": "generator",
+          "kind": "field",
+          "mark": "locked",
+          "optional": true,
+          "path": "generator",
+          "shape": {
+            "kind": "text",
+            "least": 1
+          },
+          "title": "Generator"
+        },
+        {
+          "id": "seed",
+          "kind": "field",
+          "mark": "locked",
+          "optional": true,
+          "path": "seed",
+          "shape": {
+            "kind": "text",
+            "least": 1
+          },
+          "title": "Seed"
+        },
+        {
+          "id": "structures",
+          "kind": "field",
+          "mark": "locked",
+          "path": "structures",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Villages, temples and the like"
+        },
+        {
+          "id": "groups",
+          "kind": "field",
+          "mark": "locked",
+          "path": "groups",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "Inventory groups"
+        },
+        {
+          "help": "Stays the same when the world is renamed, made anew, or deleted and restored.",
+          "id": "identity",
+          "kind": "field",
+          "mark": "locked",
+          "optional": true,
+          "path": "identity",
+          "shape": {
+            "kind": "text",
+            "least": 1
+          },
+          "title": "Identity"
+        }
+      ],
+      "id": "about",
+      "kind": "section",
+      "title": "World"
+    },
+    {
+      "blocks": [
+        {
+          "default": "",
+          "help": "The name players see, with colours such as &a or &#ffaa00.",
+          "id": "alias",
+          "kind": "field",
+          "mark": "normal",
+          "path": "alias",
+          "shape": {
+            "kind": "text",
+            "markup": "legacy",
+            "most": 256
+          },
+          "title": "Alias"
+        },
+        {
+          "default": false,
+          "help": "Whether the world is left out of lists for players and in front of their messages.",
+          "id": "hidden",
+          "kind": "field",
+          "mark": "normal",
+          "path": "hidden",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Hidden"
+        }
+      ],
+      "id": "look",
+      "kind": "section",
+      "title": "How it is shown"
+    },
+    {
+      "blocks": [
+        {
+          "default": "survival",
+          "help": "The game mode everybody gets who arrives.",
+          "id": "gamemode",
+          "kind": "field",
+          "mark": "careful",
+          "path": "gamemode",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "survival"
+              },
+              {
+                "value": "creative"
+              },
+              {
+                "value": "adventure"
+              },
+              {
+                "value": "spectator"
+              }
+            ]
+          },
+          "title": "Gamemode"
+        },
+        {
+          "default": "@unset",
+          "help": "How hard it is. @unset: as the server says.",
+          "id": "difficulty",
+          "kind": "field",
+          "mark": "normal",
+          "none": "@unset",
+          "none-title": "Leave it as it is",
+          "path": "difficulty",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "peaceful"
+              },
+              {
+                "value": "easy"
+              },
+              {
+                "value": "normal"
+              },
+              {
+                "value": "hard"
+              }
+            ]
+          },
+          "title": "Difficulty"
+        },
+        {
+          "default": true,
+          "help": "Whether players can hurt each other.",
+          "id": "pvp",
+          "kind": "field",
+          "mark": "normal",
+          "path": "pvp",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Pvp"
+        },
+        {
+          "default": false,
+          "help": "Whether players may fly in other modes than creative and spectator.",
+          "id": "allow-flight",
+          "kind": "field",
+          "mark": "careful",
+          "path": "allow-flight",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Allow flight"
+        },
+        {
+          "default": true,
+          "help": "Whether players get hungry.",
+          "id": "hunger",
+          "kind": "field",
+          "mark": "normal",
+          "path": "hunger",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Hunger"
+        },
+        {
+          "default": true,
+          "help": "Whether health comes back by itself in peaceful.",
+          "id": "auto-heal",
+          "kind": "field",
+          "mark": "normal",
+          "path": "auto-heal",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Auto heal"
+        },
+        {
+          "default": true,
+          "help": "Whether there is rain, snow and thunder.",
+          "id": "allow-weather",
+          "kind": "field",
+          "mark": "normal",
+          "path": "allow-weather",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Allow weather"
+        },
+        {
+          "default": true,
+          "help": "Whether advancements can be earned here.",
+          "id": "allow-advancement-grant",
+          "kind": "field",
+          "mark": "normal",
+          "path": "allow-advancement-grant",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Allow advancement grant"
+        }
+      ],
+      "id": "play",
+      "kind": "section",
+      "title": "Playing there"
+    },
+    {
+      "blocks": [
+        {
+          "default": -1,
+          "help": "How many players may be here at a time. -1: any number.",
+          "id": "player-limit",
+          "kind": "field",
+          "mark": "careful",
+          "path": "player-limit",
+          "shape": {
+            "from": -1,
+            "kind": "whole",
+            "to": 2147483647
+          },
+          "title": "Player limit"
+        },
+        {
+          "default": [],
+          "help": "Worlds nobody can go to from here.",
+          "id": "world-blacklist",
+          "kind": "field",
+          "mark": "careful",
+          "options": true,
+          "path": "world-blacklist",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "World blacklist"
+        },
+        {
+          "default": false,
+          "help": "Whether coming here costs something.",
+          "id": "entryfee-enabled",
+          "kind": "field",
+          "mark": "careful",
+          "path": "entryfee-enabled",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Entryfee enabled"
+        },
+        {
+          "default": 0.0,
+          "help": "How much of it.",
+          "id": "entryfee-amount",
+          "kind": "field",
+          "mark": "careful",
+          "path": "entryfee-amount",
+          "shape": {
+            "from": 0.0,
+            "kind": "decimal",
+            "to": 1000000000000000.0
+          },
+          "title": "Entryfee amount"
+        },
+        {
+          "default": "@economy",
+          "help": "What is paid with: @economy for money, or an item such as minecraft:diamond.",
+          "id": "entryfee-currency",
+          "kind": "field",
+          "mark": "careful",
+          "options": true,
+          "path": "entryfee-currency",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Entryfee currency"
+        }
+      ],
+      "id": "access",
+      "kind": "section",
+      "title": "Who may go there"
+    },
+    {
+      "blocks": [
+        {
+          "default": "",
+          "help": "The world somebody comes back in who has died here, by name or key. Empty: the settings decide.",
+          "id": "respawn-world",
+          "kind": "field",
+          "mark": "normal",
+          "options": true,
+          "path": "respawn-world",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Respawn world"
+        },
+        {
+          "default": true,
+          "help": "Whether somebody who has died here comes back at their bed.",
+          "id": "bed-respawn",
+          "kind": "field",
+          "mark": "normal",
+          "path": "bed-respawn",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Bed respawn"
+        },
+        {
+          "default": true,
+          "help": "Whether somebody who has died here comes back at their respawn anchor.",
+          "id": "anchor-respawn",
+          "kind": "field",
+          "mark": "normal",
+          "path": "anchor-respawn",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Anchor respawn"
+        },
+        {
+          "default": true,
+          "help": "Whether an unsafe spawn is moved to the nearest safe place.",
+          "id": "adjust-spawn",
+          "kind": "field",
+          "mark": "normal",
+          "path": "adjust-spawn",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Adjust spawn"
+        }
+      ],
+      "id": "respawn",
+      "kind": "section",
+      "title": "Dying and beds"
+    },
+    {
+      "blocks": [
+        {
+          "default": "all",
+          "help": "Which of the game's portals can be lit or completed here: all, none, nether or end.",
+          "id": "portal-form",
+          "kind": "field",
+          "mark": "normal",
+          "path": "portal-form",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "all"
+              },
+              {
+                "value": "none"
+              },
+              {
+                "value": "nether"
+              },
+              {
+                "value": "end"
+              }
+            ]
+          },
+          "title": "Portal form"
+        },
+        {
+          "default": "@unset",
+          "help": "What one block here is worth on the way through a Nether portal. @unset: 8 in a Nether, 1 elsewhere.",
+          "id": "scale",
+          "kind": "field",
+          "mark": "careful",
+          "none": "@unset",
+          "none-title": "Leave it as it is",
+          "path": "scale",
+          "shape": {
+            "from": 0.00001,
+            "kind": "decimal",
+            "to": 30000000.0
+          },
+          "title": "Scale"
+        }
+      ],
+      "id": "travel",
+      "kind": "section",
+      "title": "Portals"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether the world is loaded when the server starts.",
+          "id": "auto-load",
+          "kind": "field",
+          "mark": "careful",
+          "path": "auto-load",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Auto load"
+        },
+        {
+          "default": 0,
+          "help": "Minutes without players, and without chunks a plugin or an operator holds, until the world is unloaded. Its clocks stand still then, and nothing grows. 0: never.",
+          "id": "unload-empty-after",
+          "kind": "field",
+          "mark": "careful",
+          "path": "unload-empty-after",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 525600
+          },
+          "title": "Unload empty after"
+        },
+        {
+          "default": "auto",
+          "help": "Whether somebody who wants to go there loads the world: true, false, or auto for yes if it was unloaded because it was empty.",
+          "id": "load-on-visit",
+          "kind": "field",
+          "mark": "normal",
+          "path": "load-on-visit",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "auto"
+              },
+              {
+                "value": "true"
+              },
+              {
+                "value": "false"
+              }
+            ]
+          },
+          "title": "Load on visit"
+        },
+        {
+          "default": true,
+          "help": "Kept as it is, without effect: the game holds no chunks at the spawn any more.",
+          "id": "keep-spawn-in-memory",
+          "kind": "field",
+          "mark": "normal",
+          "path": "keep-spawn-in-memory",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Keep spawn in memory"
+        },
+        {
+          "default": 0,
+          "help": "How many chunks far players see. 0: as the server says.",
+          "id": "view-distance",
+          "kind": "field",
+          "mark": "careful",
+          "none": 0,
+          "none-title": "As the server has it",
+          "path": "view-distance",
+          "shape": {
+            "from": 2,
+            "kind": "whole",
+            "to": 32
+          },
+          "title": "View distance"
+        },
+        {
+          "default": 0,
+          "help": "How many chunks around players are alive. 0: as the server says.",
+          "id": "simulation-distance",
+          "kind": "field",
+          "mark": "careful",
+          "none": 0,
+          "none-title": "As the server has it",
+          "path": "simulation-distance",
+          "shape": {
+            "from": 2,
+            "kind": "whole",
+            "to": 32
+          },
+          "title": "Simulation distance"
+        }
+      ],
+      "id": "loading",
+      "kind": "section",
+      "title": "Loading"
+    },
+    {
+      "blocks": [
+        {
+          "help": "Lists all of them with their values.",
+          "id": "rules",
+          "kind": "button",
+          "mark": "normal",
+          "title": "Show the game rules",
+          "when": {
+            "field": "loaded",
+            "is": [
+              true
+            ]
+          }
+        },
+        {
+          "blocks": [
+            {
+              "id": "rule-name",
+              "kind": "field",
+              "mark": "normal",
+              "options": true,
+              "path": "rule-name",
+              "shape": {
+                "kind": "text",
+                "least": 1,
+                "most": 100
+              },
+              "title": "Game rule"
+            },
+            {
+              "help": "true, false or a number.",
+              "id": "rule-value",
+              "kind": "field",
+              "mark": "normal",
+              "path": "rule-value",
+              "shape": {
+                "kind": "text",
+                "least": 1,
+                "most": 100
+              },
+              "title": "Value"
+            }
+          ],
+          "id": "rule",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Set a game rule",
+          "when": {
+            "field": "loaded",
+            "is": [
+              true
+            ]
+          }
+        },
+        {
+          "blocks": [
+            {
+              "help": "x,y,z such as 0.5,64,0.5. In the game /worlds setspawn takes where you stand.",
+              "id": "spawn-at",
+              "kind": "field",
+              "mark": "normal",
+              "path": "spawn-at",
+              "shape": {
+                "kind": "text",
+                "least": 1,
+                "most": 100
+              },
+              "title": "Where to"
+            }
+          ],
+          "id": "spawn",
+          "kind": "button",
+          "mark": "normal",
+          "title": "Move the spawn",
+          "when": {
+            "field": "loaded",
+            "is": [
+              true
+            ]
+          }
+        }
+      ],
+      "id": "server",
+      "kind": "section",
+      "title": "Game rules and spawn"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether beings of this kind may appear.",
+          "id": "spawning.monster.spawn",
+          "kind": "field",
+          "mark": "normal",
+          "path": "spawning.monster.spawn",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Spawn"
+        },
+        {
+          "default": [],
+          "help": "Beings for which the opposite holds, such as minecraft:zombie.",
+          "id": "spawning.monster.exceptions",
+          "kind": "field",
+          "mark": "normal",
+          "options": true,
+          "path": "spawning.monster.exceptions",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "Exceptions"
+        },
+        {
+          "default": "@unset",
+          "help": "Ticks from one round in which the game lets some appear to the next. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.monster.tick-rate",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.monster.tick-rate",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Tick rate"
+        },
+        {
+          "default": "@unset",
+          "help": "How many of the kind there may be. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.monster.spawn-limit",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.monster.spawn-limit",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Spawn limit"
+        }
+      ],
+      "id": "spawning-monster",
+      "kind": "section",
+      "title": "Spawning: monster"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether beings of this kind may appear.",
+          "id": "spawning.animal.spawn",
+          "kind": "field",
+          "mark": "normal",
+          "path": "spawning.animal.spawn",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Spawn"
+        },
+        {
+          "default": [],
+          "help": "Beings for which the opposite holds, such as minecraft:zombie.",
+          "id": "spawning.animal.exceptions",
+          "kind": "field",
+          "mark": "normal",
+          "options": true,
+          "path": "spawning.animal.exceptions",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "Exceptions"
+        },
+        {
+          "default": "@unset",
+          "help": "Ticks from one round in which the game lets some appear to the next. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.animal.tick-rate",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.animal.tick-rate",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Tick rate"
+        },
+        {
+          "default": "@unset",
+          "help": "How many of the kind there may be. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.animal.spawn-limit",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.animal.spawn-limit",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Spawn limit"
+        }
+      ],
+      "id": "spawning-animal",
+      "kind": "section",
+      "title": "Spawning: animal"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether beings of this kind may appear.",
+          "id": "spawning.water_animal.spawn",
+          "kind": "field",
+          "mark": "normal",
+          "path": "spawning.water_animal.spawn",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Spawn"
+        },
+        {
+          "default": [],
+          "help": "Beings for which the opposite holds, such as minecraft:zombie.",
+          "id": "spawning.water_animal.exceptions",
+          "kind": "field",
+          "mark": "normal",
+          "options": true,
+          "path": "spawning.water_animal.exceptions",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "Exceptions"
+        },
+        {
+          "default": "@unset",
+          "help": "Ticks from one round in which the game lets some appear to the next. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.water_animal.tick-rate",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.water_animal.tick-rate",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Tick rate"
+        },
+        {
+          "default": "@unset",
+          "help": "How many of the kind there may be. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.water_animal.spawn-limit",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.water_animal.spawn-limit",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Spawn limit"
+        }
+      ],
+      "id": "spawning-water_animal",
+      "kind": "section",
+      "title": "Spawning: water animal"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether beings of this kind may appear.",
+          "id": "spawning.water_ambient.spawn",
+          "kind": "field",
+          "mark": "normal",
+          "path": "spawning.water_ambient.spawn",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Spawn"
+        },
+        {
+          "default": [],
+          "help": "Beings for which the opposite holds, such as minecraft:zombie.",
+          "id": "spawning.water_ambient.exceptions",
+          "kind": "field",
+          "mark": "normal",
+          "options": true,
+          "path": "spawning.water_ambient.exceptions",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "Exceptions"
+        },
+        {
+          "default": "@unset",
+          "help": "Ticks from one round in which the game lets some appear to the next. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.water_ambient.tick-rate",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.water_ambient.tick-rate",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Tick rate"
+        },
+        {
+          "default": "@unset",
+          "help": "How many of the kind there may be. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.water_ambient.spawn-limit",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.water_ambient.spawn-limit",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Spawn limit"
+        }
+      ],
+      "id": "spawning-water_ambient",
+      "kind": "section",
+      "title": "Spawning: water ambient"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether beings of this kind may appear.",
+          "id": "spawning.water_underground_creature.spawn",
+          "kind": "field",
+          "mark": "normal",
+          "path": "spawning.water_underground_creature.spawn",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Spawn"
+        },
+        {
+          "default": [],
+          "help": "Beings for which the opposite holds, such as minecraft:zombie.",
+          "id": "spawning.water_underground_creature.exceptions",
+          "kind": "field",
+          "mark": "normal",
+          "options": true,
+          "path": "spawning.water_underground_creature.exceptions",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "Exceptions"
+        },
+        {
+          "default": "@unset",
+          "help": "Ticks from one round in which the game lets some appear to the next. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.water_underground_creature.tick-rate",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.water_underground_creature.tick-rate",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Tick rate"
+        },
+        {
+          "default": "@unset",
+          "help": "How many of the kind there may be. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.water_underground_creature.spawn-limit",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.water_underground_creature.spawn-limit",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Spawn limit"
+        }
+      ],
+      "id": "spawning-water_underground_creature",
+      "kind": "section",
+      "title": "Spawning: water underground creature"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether beings of this kind may appear.",
+          "id": "spawning.ambient.spawn",
+          "kind": "field",
+          "mark": "normal",
+          "path": "spawning.ambient.spawn",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Spawn"
+        },
+        {
+          "default": [],
+          "help": "Beings for which the opposite holds, such as minecraft:zombie.",
+          "id": "spawning.ambient.exceptions",
+          "kind": "field",
+          "mark": "normal",
+          "options": true,
+          "path": "spawning.ambient.exceptions",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "Exceptions"
+        },
+        {
+          "default": "@unset",
+          "help": "Ticks from one round in which the game lets some appear to the next. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.ambient.tick-rate",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.ambient.tick-rate",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Tick rate"
+        },
+        {
+          "default": "@unset",
+          "help": "How many of the kind there may be. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.ambient.spawn-limit",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.ambient.spawn-limit",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Spawn limit"
+        }
+      ],
+      "id": "spawning-ambient",
+      "kind": "section",
+      "title": "Spawning: ambient"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether beings of this kind may appear.",
+          "id": "spawning.axolotl.spawn",
+          "kind": "field",
+          "mark": "normal",
+          "path": "spawning.axolotl.spawn",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Spawn"
+        },
+        {
+          "default": [],
+          "help": "Beings for which the opposite holds, such as minecraft:zombie.",
+          "id": "spawning.axolotl.exceptions",
+          "kind": "field",
+          "mark": "normal",
+          "options": true,
+          "path": "spawning.axolotl.exceptions",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "Exceptions"
+        },
+        {
+          "default": "@unset",
+          "help": "Ticks from one round in which the game lets some appear to the next. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.axolotl.tick-rate",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.axolotl.tick-rate",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Tick rate"
+        },
+        {
+          "default": "@unset",
+          "help": "How many of the kind there may be. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.axolotl.spawn-limit",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.axolotl.spawn-limit",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Spawn limit"
+        }
+      ],
+      "id": "spawning-axolotl",
+      "kind": "section",
+      "title": "Spawning: axolotl"
+    },
+    {
+      "blocks": [
+        {
+          "default": true,
+          "help": "Whether beings of this kind may appear.",
+          "id": "spawning.misc.spawn",
+          "kind": "field",
+          "mark": "normal",
+          "path": "spawning.misc.spawn",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "Spawn"
+        },
+        {
+          "default": [],
+          "help": "Beings for which the opposite holds, such as minecraft:zombie.",
+          "id": "spawning.misc.exceptions",
+          "kind": "field",
+          "mark": "normal",
+          "options": true,
+          "path": "spawning.misc.exceptions",
+          "shape": {
+            "kind": "list",
+            "most": 1000,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "Exceptions"
+        },
+        {
+          "default": "@unset",
+          "help": "Ticks from one round in which the game lets some appear to the next. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.misc.tick-rate",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.misc.tick-rate",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Tick rate"
+        },
+        {
+          "default": "@unset",
+          "help": "How many of the kind there may be. @unset: not touched, @bukkit: the server's number. Without effect for misc.",
+          "id": "spawning.misc.spawn-limit",
+          "kind": "field",
+          "mark": "careful",
+          "path": "spawning.misc.spawn-limit",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Spawn limit"
+        }
+      ],
+      "id": "spawning-misc",
+      "kind": "section",
+      "title": "Spawning: misc"
+    },
+    {
+      "blocks": [
+        {
+          "help": "Opens the world.",
+          "id": "load",
+          "kind": "button",
+          "mark": "normal",
+          "title": "Load",
+          "when": {
+            "field": "loaded",
+            "is": [
+              false
+            ]
+          }
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Players who are there go to the main world. Without it nothing is done while somebody is there.",
+              "id": "unload-away",
+              "kind": "field",
+              "mark": "normal",
+              "path": "unload-away",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Send players away first"
+            }
+          ],
+          "help": "Closes the world. It stays in the list and can be loaded again.",
+          "id": "unload",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Unload",
+          "when": {
+            "field": "loaded",
+            "is": [
+              true
+            ]
+          }
+        },
+        {
+          "blocks": [
+            {
+              "id": "clone-name",
+              "kind": "field",
+              "mark": "normal",
+              "path": "clone-name",
+              "shape": {
+                "kind": "text",
+                "least": 1,
+                "most": 100
+              },
+              "title": "Name of the copy"
+            },
+            {
+              "id": "clone-reset",
+              "kind": "field",
+              "mark": "normal",
+              "optional": true,
+              "path": "clone-reset",
+              "shape": {
+                "kind": "list",
+                "most": 3,
+                "of": {
+                  "kind": "word",
+                  "words": [
+                    {
+                      "title": "The properties",
+                      "value": "config"
+                    },
+                    {
+                      "title": "The game rules",
+                      "value": "gamerules"
+                    },
+                    {
+                      "title": "The world border",
+                      "value": "border"
+                    }
+                  ]
+                }
+              },
+              "title": "Not taken over"
+            }
+          ],
+          "help": "Makes a copy with a name of its own. Players stay where they are.",
+          "id": "clone",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Copy"
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Without it the ground is the same as at the beginning.",
+              "id": "regen-new",
+              "kind": "field",
+              "mark": "normal",
+              "path": "regen-new",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Another seed"
+            },
+            {
+              "help": "With another seed: which one. Without one it is random.",
+              "id": "regen-seed",
+              "kind": "field",
+              "mark": "normal",
+              "optional": true,
+              "path": "regen-seed",
+              "shape": {
+                "kind": "text",
+                "least": 1,
+                "most": 100
+              },
+              "title": "This seed",
+              "when": {
+                "field": "regen-new",
+                "is": [
+                  true
+                ]
+              }
+            },
+            {
+              "id": "regen-reset",
+              "kind": "field",
+              "mark": "normal",
+              "optional": true,
+              "path": "regen-reset",
+              "shape": {
+                "kind": "list",
+                "most": 3,
+                "of": {
+                  "kind": "word",
+                  "words": [
+                    {
+                      "title": "The properties",
+                      "value": "config"
+                    },
+                    {
+                      "title": "The game rules",
+                      "value": "gamerules"
+                    },
+                    {
+                      "title": "The world border",
+                      "value": "border"
+                    }
+                  ]
+                }
+              },
+              "title": "Reset as well"
+            },
+            {
+              "default": false,
+              "help": "Players who are there go to the main world. Without it nothing is done while somebody is there.",
+              "id": "regen-away",
+              "kind": "field",
+              "mark": "normal",
+              "path": "regen-away",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Send players away first"
+            }
+          ],
+          "help": "Gives the world new ground. What is built there is gone; how it was is kept for a while.",
+          "id": "regen",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Make anew"
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Does not keep it: nothing brings it back.",
+              "id": "delete-now",
+              "kind": "field",
+              "mark": "normal",
+              "path": "delete-now",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "For good"
+            },
+            {
+              "default": false,
+              "help": "Players who are there go to the main world. Without it nothing is done while somebody is there.",
+              "id": "delete-away",
+              "kind": "field",
+              "mark": "normal",
+              "path": "delete-away",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Send players away first"
+            }
+          ],
+          "help": "Deletes the world. It is kept for a while and can come back.",
+          "id": "delete",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Delete"
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Players who are there go to the main world. Without it nothing is done while somebody is there.",
+              "id": "remove-away",
+              "kind": "field",
+              "mark": "normal",
+              "path": "remove-away",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Send players away first"
+            }
+          ],
+          "help": "SoulWorlds forgets the world with its properties. Its folder stays, and /worlds import takes it in again.",
+          "id": "remove",
+          "kind": "button",
+          "mark": "careful",
+          "title": "Take off the list"
+        }
+      ],
+      "id": "works",
+      "kind": "section",
+      "title": "What can be done"
+    }
+  ]
+}

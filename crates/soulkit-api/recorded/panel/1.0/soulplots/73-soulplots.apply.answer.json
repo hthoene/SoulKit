@@ -1,0 +1,19 @@
+{
+  "done": [
+    {
+      "before": {
+        "api.denied-plugins": []
+      },
+      "page": "settings",
+      "values": {
+        "api.denied-plugins": {
+          "value": [
+            "aaaaa"
+          ],
+          "version": "80cfe81e51cf13e870a876d8"
+        }
+      }
+    }
+  ],
+  "saved": true
+}

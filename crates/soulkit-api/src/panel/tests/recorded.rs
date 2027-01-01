@@ -1,6 +1,6 @@
 //! Messages of every version there was. A file is never changed again once its version is out.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use soulshale_plugin::calls::Data;
 
@@ -78,36 +78,45 @@ fn holds(new: &Data, old: &Data) -> bool {
     }
 }
 
+/// All there are: those of a version, or in a folder of its own for each plugin.
+fn messages(folder: &Path) -> Vec<PathBuf> {
+    let all = std::fs::read_dir(folder).unwrap();
+    all.map(|one| one.unwrap().path())
+        .flat_map(|path| {
+            if path.is_dir() {
+                messages(&path)
+            } else {
+                Vec::from_iter(
+                    path.extension()
+                        .is_some_and(|is| is == "json")
+                        .then_some(path),
+                )
+            }
+        })
+        .collect()
+}
+
 #[test]
 fn messages_of_every_version_can_be_read() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("recorded/panel");
     if std::env::var_os("UPDATE_REFERENCE").is_some() {
         record(&folder.join("0.2"));
     }
-    let mut count = 0;
-    for version in std::fs::read_dir(folder)
-        .unwrap()
-        .map(|version| version.unwrap().path())
-    {
-        if !version.is_dir() {
-            continue;
-        }
-        for file in std::fs::read_dir(version).unwrap() {
-            let path = file.unwrap().path();
-            let text = std::fs::read_to_string(&path).unwrap();
-            let data = json::to_data(serde_json::from_str(&text).unwrap()).unwrap();
-            // `<number>-<owner>.<kind>.json`
-            let name = path.file_stem().unwrap().to_str().unwrap();
-            let kind = name.split_once('.').unwrap().1;
-            let again = again(kind, &data);
-            assert!(
-                holds(&again, &data),
-                "{}:\n{again:?}\n{data:?}",
-                path.display()
-            );
-            count += 1;
-        }
+    let files = messages(&folder);
+    for path in &files {
+        let text = std::fs::read_to_string(path).unwrap();
+        let data = json::to_data(serde_json::from_str(&text).unwrap()).unwrap();
+        // `<number>-<owner>.<kind>.json`
+        let name = path.file_stem().unwrap().to_str().unwrap();
+        let kind = name.split_once('.').unwrap().1;
+        let again = again(kind, &data);
+        assert!(
+            holds(&again, &data),
+            "{}:\n{again:?}\n{data:?}",
+            path.display()
+        );
     }
+    let count = files.len();
     assert!(count >= 20, "{count}");
 }
 

@@ -83,7 +83,7 @@ def obstacles(state, repositories, repository, commit, coming=()):
                     found.append(f"names {library.name} {pin[:9]}, which is not released")
             elif address.startswith(SOULSHALE) and not released_soulshale(state, address, pin):
                 found.append(f"names {address.rsplit('/', 1)[1]} {pin[:9]}, which is not released")
-    if red := [step["name"] for step in state["steps"].values() if step["commit"] == commit and not step["ok"]]:
+    if red := [step["name"] for step in list(state["steps"].values()) if step["commit"] == commit and not step["ok"]]:
         found.append(f"{', '.join(red)} failed on {commit[:9]}")
     return found
 

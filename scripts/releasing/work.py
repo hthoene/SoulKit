@@ -15,9 +15,11 @@ import signal
 import subprocess
 import tarfile
 import tempfile
+import threading
 import time
 import tomllib
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 from .changes import obstacles
 from .family import CONFIG, FOLDER, SOULSHALE, Problem, run
@@ -29,6 +31,8 @@ BUILD_MINUTES = 150
 LANDING_MINUTES = 90
 # What compiling for all systems takes at most, with some left for others on the machine.
 FREE_GB = 40
+# How sccache says that its server was gone in the middle of a compile, which says nothing about the code.
+BROKE_OFF = re.compile(r"^\s*sccache: caused by: Failed to (send data to or receive data from server|read response header)", re.MULTILINE)
 SAYS_WHY = re.compile(r"^(FAIL|error|MISSING|missing)|panicked at|not ok\b|^Traceback|^\w*Error\b")
 
 
@@ -82,6 +86,8 @@ class Work:
         self.steps = []
         # Why the plugins could not be tried together.
         self.trouble = None
+        # Packages are built beside the tests, so a run that ends has more than one command to end.
+        self.running, self.ending, self.starting = set(), False, threading.Lock()
         # Tests and builds run the code of others.
         tokens = ["CARGO_REGISTRY_TOKEN", *(r.config["crates"] for r in repositories.values() if r.config.get("crates"))]
         self.env = {name: value for name, value in os.environ.items() if name not in [*FOREIGN, *tokens]} | more_env
@@ -99,13 +105,17 @@ class Work:
         log = FOLDER / "logs" / f"{repository.name}-{re.sub(r'[^A-Za-z0-9]+', '-', what).strip('-')[:80]}.log"
         log.parent.mkdir(exist_ok=True)
         gate = [os.environ["HEAVY_RUN_GATE"], "run"] if os.environ.get("HEAVY_RUN_GATE") else []
-        print(f"{time.strftime('%H:%M')}  {repository.name}: {what} …", flush=True)
         began = time.monotonic()
         with log.open("w") as file:
-            process = subprocess.Popen(
-                [*gate, *command], cwd=repository.folder, env=self.env | env, stdin=subprocess.DEVNULL,
-                stdout=file, stderr=subprocess.STDOUT, start_new_session=True,
-            )  # fmt: skip
+            with self.starting:
+                if self.ending:
+                    raise Problem("the run has ended")
+                print(f"{time.strftime('%H:%M')}  {repository.name}: {what} …", flush=True)
+                process = subprocess.Popen(
+                    [*gate, *command], cwd=repository.folder, env=self.env | env, stdin=subprocess.DEVNULL,
+                    stdout=file, stderr=subprocess.STDOUT, start_new_session=True,
+                )  # fmt: skip
+                self.running.add(process)
             try:
                 code = process.wait(minutes * 60)
             except subprocess.TimeoutExpired:
@@ -113,6 +123,9 @@ class Work:
                 code = None
             finally:
                 end_group(process)
+                self.running.discard(process)
+        if self.ending:
+            raise Problem("the run has ended")
         seconds = round(time.monotonic() - began)
         print(f"{time.strftime('%H:%M')}  {repository.name}: {what}: {'ok' if code == 0 else 'FAILED'} ({seconds} s)", flush=True)
         return code == 0, seconds, log
@@ -130,6 +143,20 @@ class Work:
             self.state.save()
         self.steps.append(step)
         return step["ok"]
+
+    def compile(self, repository, what, command, env):
+        """`command` for what only compiles: done once more if the compiler cache broke off. A mistake in
+        the code is there again then. Nothing with a test in it goes this way, since a test that fails
+        now and then would pass unseen."""
+        ok, seconds, log = self.command(repository, what, command, env, BUILD_MINUTES)
+        if ok or not BROKE_OFF.search(log.read_text(errors="replace")):
+            return ok, seconds, log
+        first = log.with_suffix(".broke-off.log")
+        log.replace(first)
+        ok, more, log = self.command(repository, what, command, env, BUILD_MINUTES)
+        with log.open("a") as file:
+            file.write(f"\nwarning: see {first}: the compiler cache broke off, so this was done twice\n")
+        return ok, seconds + more, log
 
     # ---- packages
 
@@ -149,15 +176,18 @@ class Work:
         """The packages for all systems, from exactly this commit. Returns whether they are there."""
         folder = self.shelf(repository, commit, self.profile)
 
+        @holding(repository)
         def act():
             repository.checkout(commit)
             shutil.rmtree(repository.folder / "dist", ignore_errors=True)
-            done = self.command(repository, "packages", ["scripts/release.sh"], {"PROFILE": self.profile}, BUILD_MINUTES)
+            done = self.compile(repository, "packages", ["scripts/release.sh"], {"PROFILE": self.profile})
             if done[0]:
                 shutil.rmtree(folder, ignore_errors=True)
                 with self.filled(folder) as part:
                     shutil.copytree(repository.folder / "dist/release", part, dirs_exist_ok=True)
                     (part / "TITLE").write_text(run("python3", "scripts/release.py", "title", cwd=repository.folder))
+                # Nothing later goes on from it, and the packages of others are built meanwhile.
+                repository.drop_build()
             return done
 
         if folder.is_dir():
@@ -166,18 +196,21 @@ class Work:
                 raise Problem(f"{folder} has changed: {wrong.stdout.strip()}")
         return self.once(repository, commit, f"packages ({self.profile})", [commit, self.profile], act, folder)
 
-    def outfit(self, repository, commit):
-        """What the tests need besides the packages of the release: other plugins, the WASM build where
+    def outfit(self, repository, commit, packages):
+        """What the tests need besides these packages of the release: other plugins, the WASM build where
         a release has none, and what is lent to the tests of others."""
         folder = self.shelf(repository, commit, "tests")
         config = repository.config
+        needs_wasm = repository.has(commit, "package/wasm-plugin.toml")
+        needs_wasm = needs_wasm and not (packages and (packages / f"{repository.id(commit)}.wasm").is_file())
 
+        @holding(repository)
         def act():
             repository.checkout(commit)
             dist = repository.folder / "dist"
             shutil.rmtree(dist, ignore_errors=True)
             builds = [(plugin, []) for plugin in config.get("examples", [])] + [(p, ["--native"]) for p in config.get("native", [])]
-            if repository.has(commit, "package/wasm-plugin.toml"):
+            if needs_wasm:
                 builds.append((None, ["--wasm"]))
             # Before its first release others can only be tried beside what is built here.
             if not repository.is_released or not repository.versions():
@@ -185,7 +218,7 @@ class Work:
             parts = ["set -e"]
             parts += [f"{f'PLUGIN={plugin} ' if plugin else ''}scripts/package.sh {' '.join(only)}" for plugin, only in builds]
             parts += [f"(. scripts/env.sh && cargo {words})" for words in config.get("cargo", [])]
-            done = self.command(repository, "what the tests need", ["bash", "-c", "\n".join(parts)], {"PROFILE": "trial"}, BUILD_MINUTES)
+            done = self.compile(repository, "what the tests need", ["bash", "-c", "\n".join(parts)], {"PROFILE": "trial"})
             if done[0]:
                 shutil.rmtree(folder, ignore_errors=True)
                 with self.filled(folder) as part:
@@ -201,7 +234,7 @@ class Work:
             return done
 
         # What builds this can have changed with family.toml.
-        return self.once(repository, commit, "what the tests need", [commit, config], act, folder)
+        return self.once(repository, commit, "what the tests need", [commit, config, needs_wasm], act, folder)
 
     def download(self, repository, version):
         """The packages of a released version."""
@@ -224,9 +257,10 @@ class Work:
             folder = self.download(repository, repository.versions()[0])
         else:
             commit, folder = repository.commit("origin/main"), None
-        if not self.outfit(repository, commit):
+        if not self.outfit(repository, commit, folder):
             raise Problem(f"{repository.name}: what the tests need could not be built, see logs/")
-        repository.drop_build()
+        with repository.busy:
+            repository.drop_build()
         tests = self.shelf(repository, commit, "tests")
         return commit, [f for f in (tests / "dist", tests / "lent", folder) if f and f.is_dir()]
 
@@ -257,7 +291,7 @@ class Work:
             root = FOLDER / "tools" / f"{name}-{pin[:12]}"
             if not (root / "bin" / crate).is_file():
                 command = ["cargo", "install", "--quiet", "--locked", "--debug", "--git", SOULSHALE, "--rev", pin, "--root", str(root), crate]
-                ok, _, log = self.command(repository, f"the program {name}", command, {}, BUILD_MINUTES)
+                ok, _, log = self.compile(repository, f"the program {name}", command, {})
                 if not ok:
                     raise Problem(f"{name} could not be built: {log}")
             return root / "bin" / crate
@@ -318,8 +352,9 @@ class Work:
         name = test["run"] + (" (WASM beside)" if ".wasm" in json.dumps(test.get("env", {})) else "")
         content = [commit, test, digests(packages) if packages else None, digests(family)]
 
+        @holding(repository)
         def act():
-            if not self.outfit(repository, commit):
+            if not self.outfit(repository, commit, packages):
                 return False, 0, FOLDER / "logs"
             repository.checkout(commit)
             # The examples of Cargo lie in its folder, which another commit may have used since.
@@ -429,12 +464,48 @@ class Work:
                 entry["why"] = str(problem)
             self.state.save()
 
+    @contextlib.contextmanager
+    def ahead(self):
+        """Builds the packages one after another beside the tests, which mostly wait for their servers.
+        Gives for each plugin what says whether its packages are there, once they are."""
+        # As if the library were green. If it is not, the builds end with the run.
+        coming = {n: e["commit"] for n, e in self.state["run"].items() if self.repositories[n].is_library}
+
+        def act(repository, entry):
+            self.is_free(repository, entry, coming)
+            if not self.build(repository, entry["commit"]):
+                return False
+            # Its tests try it again if this is red, and say so.
+            self.outfit(repository, entry["commit"], self.shelf(repository, entry["commit"], self.profile))
+            return True
+
+        lane = ThreadPoolExecutor(1)
+        try:
+            yield {
+                name: lane.submit(act, self.repositories[name], dict(entry))
+                for name in self.repositories
+                if (entry := self.state["run"].get(name)) and not entry.get("published") and not self.repositories[name].is_library
+            }
+        finally:
+            lane.shutdown(wait=False, cancel_futures=True)
+            with self.starting:
+                self.ending = True
+                left = list(self.running)
+            for process in left:
+                end_group(process)
+            lane.shutdown()
+            self.ending = False
+
     def test_all(self):
+        with self.ahead() as built:
+            return self.tested(built)
+
+    def tested(self, built):
         def act(repository, entry):
             commit, packages = entry["commit"], None
             entry.pop("green", None)
             if not repository.is_library:
-                if not self.build(repository, commit):
+                if not built[repository.name].result():
                     raise Problem("the packages could not be built")
                 packages = self.shelf(repository, commit, self.profile)
             red = [test["run"] for test in repository.config["tests"] if not self.test(repository, commit, test, packages)]
@@ -478,6 +549,19 @@ class Work:
         lines = self.said(step)
         found = [line[:240] for line in lines if SAYS_WHY.search(line) and not line.startswith("ok")]
         return found[:5] or [line[:240] for line in lines[-3:]]
+
+
+def holding(repository):
+    """Only one thread at a time works in a clone."""
+
+    def wrap(act):
+        def held():
+            with repository.busy:
+                return act()
+
+        return held
+
+    return wrap
 
 
 def end_group(process):

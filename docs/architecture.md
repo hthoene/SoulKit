@@ -750,8 +750,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = "0.10"
-soulkit-server = "0.10"
+soulkit = "0.11"
+soulkit-server = "0.11"
 ```
 
 - All crates have one version and one tag. Our own plugins name a commit (`rev`), since they share files with this repository (9.1) and follow Soulshale's `dev` between releases.

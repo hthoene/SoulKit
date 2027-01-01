@@ -53,8 +53,8 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-soulkit = "0.10"
-soulkit-server = "0.10"
+soulkit = "0.11"
+soulkit-server = "0.11"
 ```
 
 `plugin.toml`:

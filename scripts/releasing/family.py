@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import tomllib
 
@@ -58,6 +59,7 @@ class State:
         except BlockingIOError:
             sys.exit(f"another run works in {FOLDER}")
         self.file = FOLDER / "state.json"
+        self.saving = threading.Lock()
         # run: the release at hand, by repository. The others stay valid for later ones.
         self.kept = {"run": {}, "steps": {}, "released": {}}
         if self.file.is_file():
@@ -70,9 +72,13 @@ class State:
         self.kept[name] = value
 
     def save(self):
-        part = self.file.with_suffix(".part")
-        part.write_text(json.dumps(self.kept, indent=1))
-        part.replace(self.file)
+        # Two threads have steps to write. Without indent this is one step for Python, so nothing is
+        # added halfway.
+        kept = json.loads(json.dumps(self.kept))
+        with self.saving:
+            part = self.file.with_suffix(".part")
+            part.write_text(json.dumps(kept, indent=1))
+            part.replace(self.file)
 
 
 class Repository:
@@ -83,6 +89,7 @@ class Repository:
         self.folder = FOLDER / "repositories" / name
         self.is_library = self.config.get("library", False)
         self.is_released = self.config.get("release", True)
+        self.busy = threading.RLock()
         self.is_held = name in CONFIG.get("held", [])
 
     def git(self, *command):

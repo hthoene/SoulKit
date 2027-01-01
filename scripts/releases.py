@@ -28,7 +28,7 @@ come out, unless all of them together fail. If its main has gone on since, the n
 It needs what the scripts of the repositories need, gh with a login, and a JDK 25 in JAVA_HOME. The
 repositories and their tests stand in scripts/releasing/family.toml, everything else in the folder FAMILY
 names, or .scratch/family beside this repository. At the end of each call, green or red, the clones there and
-what was compiled go; packages, logs and result.txt stay. `build`, `test` and `publish` begin only with 40 GB free.
+what was compiled go; packages, logs, result.txt and the compiler cache stay. `build`, `test` and `publish` begin only with 40 GB free.
 """
 
 import os
@@ -132,7 +132,8 @@ def release(work, command):
     java()
     work.land()
     if command == "build":
-        work.build_all()
+        with work.own_cache():
+            work.build_all()
         return result(work, None), None
     together = work.test_all()
     if command == "publish" and together:

@@ -20,6 +20,8 @@ flowchart LR
 - **The library comes first,** and all plugins get the same commit of it, with the shared files. A plugin with nothing but that gets the branch and no release.
 - **What is not released holds a release up:** a commit of Soulshale, its WebAssembly layer or the library that no released version has.
 - **The commit that is built is the one that is tested and gets the tag.** Packages are built once, for all systems. All tests run with them and with nothing from the environment that would name another server or layer. Where a release has no WASM build the tests get one of the same commit.
+- **Packages are built beside the tests,** one plugin after another and always ahead of them: the tests mostly wait for their servers. So there are never more than one build and one test at a time. If the library is red, the builds end.
+- **Releases have a compiler cache of their own,** up to 10 GB in `cache/`, if `sccache` is there. The one of the daily work has long dropped the crates of the last release when the next one comes. Only `check.sh` uses the shared one, where the check before landing has just left its crates.
 - **The released WebAssembly layer is downloaded once** and given to the servers of all tests. Only the server with all plugins together gets it by itself, as on a server of people.
 - **Beside a plugin stand the others as people have them:** the new package if it is green already, else the released one.
 - **A red repository stays back and the others come out.** Its released version is then tried with them, on the newest Soulshale one of them needs. If all plugins together are red, nothing comes out.
@@ -31,7 +33,7 @@ What GitHub has to do itself comes after that and by hand: the result names it (
 
 Every step is kept with its content in `.scratch/family` beside this repository, or the folder `FAMILY` names. After an interruption or a red test `publish` goes on where it stopped: what is green for the same content is not repeated, and what is published never. If main has gone on after a red test, the newest commit is taken. The logs lie in `logs/`, the last result in `result.txt`.
 
-Every call cleans up when it ends, green or red: the clones and what was compiled go, logs and finished packages stay, the packages for 14 days. Only a dry run that is not over keeps its clones, since its commits are nowhere else. `build`, `test` and `publish` first look whether 40 GB are free, and otherwise say so and do nothing.
+Every call cleans up when it ends, green or red: the clones and what was compiled go, logs, finished packages and the compiler cache stay, the packages for 14 days. Only a dry run that is not over keeps its clones, since its commits are nowhere else. `build`, `test` and `publish` first look whether 40 GB are free, and otherwise say so and do nothing.
 
 ## An important fix alone
 

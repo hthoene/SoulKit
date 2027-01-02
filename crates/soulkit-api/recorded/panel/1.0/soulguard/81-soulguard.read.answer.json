@@ -1,0 +1,11 @@
+{
+  "title": "end",
+  "values": {
+    "blacklist.logging.console.enable": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    }
+  },
+  "version": "cf5bb6fdcb41fbeff3cd9c6b"
+}

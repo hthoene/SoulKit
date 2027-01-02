@@ -4,14 +4,14 @@
 //! they may be, and changes them. Whoever wants to can read it; without a reader nothing happens.
 //! [`docs/panel.md`](https://github.com/hthoene/SoulKit/blob/main/docs/panel.md) holds the agreement, for plugins in any language; here is the Rust side of it.
 //!
-//! **It is a draft.** Until version 1.0 a later one may differ in more than additions.
+//! **It only grows.** Every later 1.x is this one with additions, and so is 1.0 over the draft 0.2.
 //!
 //! | | For |
 //! |---|---|
 //! | [`Description`], [`PageInfo`], [`PageText`], [`Block`], [`Shape`] | what there is |
 //! | [`Change`], [`Outcome`], [`Progress`], [`At`] | changing it |
 //! | [`Import`], [`Export`], [`Preview`] | files into the plugin and out of it |
-//! | [`Reader`] | the side that reads and changes: a panel, or a program for agents |
+//! | [`Reader`], [`readable`] | the side that reads and changes: a panel, or a program for agents |
 //! | [`Owner`], [`offer`] | the side that has the values. `soulkit-server::panel` does nearly all of it |
 //! | `testing` | a panel that tries out an owner, with the feature `testing` |
 //!
@@ -49,12 +49,13 @@ mod shape;
 pub mod testing;
 #[cfg(test)]
 mod tests;
+mod version;
 
 pub use answer::{
     At, Changed, Checked, Each, End, Origin, Outcome, Pressed, Progress, Proposals, Row, Rows,
     Stamped, State, Values, Would,
 };
-pub use block::{Address, Block, Column, Noun, Sequence, Size, When};
+pub use block::{Address, Block, Column, NOBODY, Noun, Sequence, Size, When};
 pub use file::{Export, Given, Import, Incoming, Outgoing, Piece, Preview, Taken, Whole};
 pub use page::{Description, Holds, Making, PageInfo, PageText, Verb, verify, verify_page};
 pub use reader::Reader;
@@ -63,20 +64,28 @@ pub use request::{
     PageAsk, Person, Press, Read, Set, Sort, Where, not_understood,
 };
 pub use shape::{Kind, LEGACY, MINIMESSAGE, Part, Shape};
+pub use version::{FILE_KEPT, Readable, patience, readable};
 
 /// What stands behind the `:` in the name of the interface.
 pub const NAME: &str = "panel";
 
-/// The version of the agreement, which is that of the interface.
-pub const VERSION: (u32, u32) = (0, 2);
+/// The version of the agreement, which is that of the interface. Whoever looks for pages asks
+/// [`readable`] instead.
+pub const VERSION: (u32, u32) = (1, 0);
+
+/// The draft before 1.0, which has nothing 1.0 has not. Offered beside [`VERSION`], with the same
+/// functions, for panels that know nothing newer. The first version of this library after
+/// 30 June 2027 no longer offers it. It stays [`readable`].
+pub const DRAFT: (u32, u32) = (0, 2);
 
 /// How deep blocks and shapes lie in each other at most.
 pub const MOST_LEVELS: usize = 8;
 
-/// How many letters the name of a page, block, button or word has at most, and the id of a request.
+/// How many letters the name of a page or a word has at most, and the id of a request.
 pub const MOST_NAME: usize = 64;
 
-/// How many letters a path, the name of an object and a place to go on have at most.
+/// How many letters a path, the id of a block, which a button is too, the name of an object and a
+/// place to go on have at most.
 pub const MOST_PATH: usize = 256;
 
 /// The ability of an owner to pass over rows of a list, with [`List::skip`].
@@ -275,7 +284,8 @@ pub(crate) const FUNCTIONS: [(&str, Access); 11] = [
     (EXPORT.name(), EXPORT.access()),
 ];
 
-/// Adds the functions of the interface to an offer named `<plugin>:panel` in version [`VERSION`].
+/// Adds the functions of the interface to an offer named `<plugin>:panel` in version [`VERSION`]. The
+/// same once more in version [`DRAFT`] lets older panels read the pages.
 /// `answer` gets the name of the function; `has` says which of them there are.
 pub fn offer<P: Send + 'static, M: Threading<P>>(
     offer: Offer<'_, P, M>,
@@ -296,7 +306,7 @@ pub fn refused(refused: Refused) -> Data {
     refused.into_data()
 }
 
-/// Whether a text can be the name of a page, a block, a button or a word.
+/// Whether a text can be the name of a page or a word.
 pub fn is_name(text: &str) -> bool {
     let is_letter = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-._".contains(&b);
     (1..=MOST_NAME).contains(&text.len()) && text.bytes().all(is_letter)

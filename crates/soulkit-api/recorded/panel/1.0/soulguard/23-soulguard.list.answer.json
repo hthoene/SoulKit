@@ -1,0 +1,120 @@
+{
+  "rows": [
+    {
+      "help": "In world",
+      "object": "minecraft:overworld r0",
+      "title": "r0",
+      "values": {
+        "flag-count": {
+          "value": 1,
+          "version": "4bf5122f344554c53bde2ebb"
+        },
+        "owners": {
+          "value": [
+            "00000000-0000-0000-0000-000000000009"
+          ],
+          "version": "397088aa6a3fddde6fdb7f20"
+        },
+        "priority": {
+          "value": 0,
+          "version": "6e340b9cffb37a989ca544e6"
+        },
+        "size": {
+          "value": 110,
+          "version": "9f9432efe78dd0687e0b5a13"
+        },
+        "world": {
+          "value": "minecraft:overworld",
+          "version": "8f90d77a386517e1fbe327dd"
+        }
+      },
+      "version": "c3567a50d1f69efb5786587c"
+    },
+    {
+      "help": "In world",
+      "object": "minecraft:overworld r1",
+      "title": "r1",
+      "values": {
+        "flag-count": {
+          "value": 1,
+          "version": "4bf5122f344554c53bde2ebb"
+        },
+        "owners": {
+          "value": [],
+          "version": "76be8b528d0075f7aae98d6f"
+        },
+        "priority": {
+          "value": 1,
+          "version": "4bf5122f344554c53bde2ebb"
+        },
+        "size": {
+          "value": 220,
+          "version": "f4abfae41c38d4741e7cdf32"
+        },
+        "world": {
+          "value": "minecraft:overworld",
+          "version": "8f90d77a386517e1fbe327dd"
+        }
+      },
+      "version": "df579f77f864465aa6a5c685"
+    },
+    {
+      "help": "In world",
+      "object": "minecraft:overworld r2",
+      "title": "r2",
+      "values": {
+        "flag-count": {
+          "value": 1,
+          "version": "4bf5122f344554c53bde2ebb"
+        },
+        "owners": {
+          "value": [
+            "00000000-0000-0000-0000-000000000009"
+          ],
+          "version": "397088aa6a3fddde6fdb7f20"
+        },
+        "priority": {
+          "value": 2,
+          "version": "dbc1b4c900ffe48d575b5da5"
+        },
+        "size": {
+          "value": 330,
+          "version": "457f9c349c2dff2562948fd6"
+        },
+        "world": {
+          "value": "minecraft:overworld",
+          "version": "8f90d77a386517e1fbe327dd"
+        }
+      },
+      "version": "1220cc386b380c0f98e4820f"
+    },
+    {
+      "help": "What holds in the whole world where no region says anything else.",
+      "object": "minecraft:overworld __global__",
+      "title": "Everywhere in world",
+      "values": {
+        "flag-count": {
+          "value": 0,
+          "version": "6e340b9cffb37a989ca544e6"
+        },
+        "owners": {
+          "value": [],
+          "version": "76be8b528d0075f7aae98d6f"
+        },
+        "priority": {
+          "value": 0,
+          "version": "6e340b9cffb37a989ca544e6"
+        },
+        "size": {
+          "version": "none"
+        },
+        "world": {
+          "value": "minecraft:overworld",
+          "version": "8f90d77a386517e1fbe327dd"
+        }
+      },
+      "version": "248eeceda4c85c3abcae405e"
+    }
+  ],
+  "total": 4
+}

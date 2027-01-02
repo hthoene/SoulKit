@@ -1,0 +1,19 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "asked": true,
+  "changes": [
+    {
+      "make": {
+        "place": 10,
+        "title": "Ores"
+      },
+      "object": "trial-18f6807d3b5ef3ad-12",
+      "page": "categories"
+    }
+  ],
+  "id": "trial-18f6807d3b5ef3ad-14"
+}

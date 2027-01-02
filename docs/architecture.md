@@ -750,8 +750,8 @@ None of these breaks a plugin: new modules, new variants of enums marked `#[non_
 
 ```toml
 [dependencies]
-soulkit = "0.10"
-soulkit-server = "0.10"
+soulkit = "0.11"
+soulkit-server = "0.11"
 ```
 
 - All crates have one version and one tag. Our own plugins name a commit (`rev`), since they share files with this repository (9.1) and follow Soulshale's `dev` between releases.
@@ -766,7 +766,7 @@ soulkit-server = "0.10"
 
 - **The SDK decides the oldest server a plugin runs on.** SoulKit therefore stays on the oldest release it can use and moves on only when a plugin needs something newer. README and changelog say which server each version needs.
 - **A plugin needs a newer SDK:** the library gets a new version with it, a change of two lines and a run of the checks. Other plugins stay where they are.
-- **On crates.io the SDK is a range:** 2.2.0 or a later 2.x, and the guest 0.1.7 or a later 0.1.x, whose ABI only the SDK 2.3.0 and later ones have. With an exact version two libraries that ask for different ones could not be in one plugin. SDK and guest each name one ABI exactly, so Cargo only finds pairs that fit. A new project gets the newest SDK, and with it the need for a newer server; the plugin's `Cargo.lock` keeps what it has.
+- **On crates.io the SDK is a range:** 2.4.0 or a later 2.x, and the guest 0.1.10 or a later 0.1.x. With an exact version two libraries that ask for different ones could not be in one plugin. SDK and guest each name one ABI exactly, so Cargo only finds pairs that fit. A new project gets the newest SDK, and with it the need for a newer server; the plugin's `Cargo.lock` keeps what it has.
 - `soulkit` does not depend on the SDK. Crates without a server are not affected by such a change.
 
 ### 8.3 What counts as breaking
@@ -1490,7 +1490,7 @@ Two callers who change the same thing must not overwrite each other unnoticed, a
 
 ### 13.18 Pages for a panel
 
-A plugin can show and change its settings and contents in a panel, or let a program do it, with an interface `<its id>:panel`. [panel.md](panel.md) is the agreement, so that it can be followed without SoulKit; it is a draft, version 0.2. This is how the library follows it and why it is so.
+A plugin can show and change its settings and contents in a panel, or let a program do it, with an interface `<its id>:panel`. [panel.md](panel.md) is the agreement, so that it can be followed without SoulKit: version 1.0, which only grows. This is how the library follows it and why it is so.
 
 | Where | What |
 |---|---|
@@ -1516,7 +1516,7 @@ A plugin can show and change its settings and contents in a panel, or let a prog
 - **Unknown never means more:** a mark counts as `power`, a condition as not fulfilled, a kind of answer as "nobody knows", somebody as a guest.
 - **A new field of a request has an ability,** listed in `ABILITIES`. `Reader` does not send it to an owner that has not named it. `jump-1` is the first one, and shows the way.
 - **A part of a value nobody knows goes back as it came.** `Shape::check_kept` compares old and new value. Where a loss could also be a wish, such as one record of a list gone and a new one there without that part, it refuses: rather two saves than a silent loss.
-- **`scripts/interface-lock`** compares the list with that of `main` and of the last release: only new lines, a new field of a request only with an ability, nothing new that is always needed. While the version is 0.x a change may raise the number behind the point instead.
+- **`scripts/interface-lock`** compares the list with that of `main` and of the last release: only new lines, a new field of a request only with an ability, nothing new that is always needed. 1.0 had to be the last draft with additions, since whoever reads 1.0 reads 0.2 as well. `Pages::offer` therefore offers both, with the same functions behind them, so that operators can update plugins and panels in any order; from the first SoulKit after 30 June 2027 on only 1.x.
 - **The Rust types grow, too:** `#[non_exhaustive]`, builders, methods with defaults.
 
 **A kit that finds nothing proves nothing.** So it is tried against an owner written by hand with 18 mistakes on purpose, each of which it has to find, and against the plugin in Java of panel.md.

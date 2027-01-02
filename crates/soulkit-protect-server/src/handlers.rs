@@ -37,6 +37,15 @@ impl<P: ConcurrentPlugin> Holds<P> for P {
 ///
 /// All of them skip what another plugin has prevented already. They run early, so that later ones,
 /// such as loggers, see the outcome; [`add_at`](Self::add_at) takes in those that have to wait.
+///
+/// **What the plugin does itself is not asked for, and so permitted:** a being it spawns, a menu it
+/// opens, damage it does, also with a command of the game that it runs. That goes for everything
+/// that happens before its command, handler or task returns, even if another plugin does it in
+/// answer, and for what the server carries out only afterwards: a being spawned in the handler of an
+/// event, or a block it has a player break. What follows from it later is asked for like anything
+/// else, such as the explosion of TNT it has spawned, and what other plugins do on their own always.
+/// A plugin that wants its own rules to hold for what it does asks them itself, such as with
+/// [`refuse::check`](crate::refuse::check).
 #[derive(Debug)]
 pub struct Handlers<'a, P, T, L = P> {
     to: To<'a, T, L>,
@@ -116,7 +125,9 @@ where
         match &mut self.to {
             To::Server(load, wake) => {
                 let on = load.on::<E>();
-                let on = on.priority(priority).ignore_cancelled();
+                // Not `nested`: the plugin may hold a lock while it does something, and a sandbox
+                // lets nobody in twice.
+                let on = on.priority(priority).ignore_cancelled().skip_own();
                 let subscription = on.handle(move |plugin, ctx, event| {
                     if let Some(rules) = plugin.rules() {
                         handle(rules, ctx, event);

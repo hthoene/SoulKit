@@ -1,0 +1,16 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "page": "plots",
+  "paths": [
+    "area"
+  ],
+  "sort": [
+    {
+      "path": "area"
+    }
+  ]
+}

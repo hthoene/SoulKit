@@ -54,7 +54,12 @@ impl Drop for Speaking {
 impl Speech {
     pub(super) fn new(request: &Data, shared: &Shared) -> Self {
         let wanted = match request.field(LANGUAGE) {
-            Some(Data::Text(wanted)) => language::name(&wanted.replace('-', "_")),
+            Some(Data::Text(wanted)) => {
+                let wanted = wanted.replace('-', "_");
+                // A tag can be longer than the name of a file.
+                let first = || language::name(wanted.split('_').next()?);
+                language::name(&wanted).or_else(first)
+            }
             _ => None,
         };
         let is_english = |name: &str| name == "en" || name.starts_with("en_");

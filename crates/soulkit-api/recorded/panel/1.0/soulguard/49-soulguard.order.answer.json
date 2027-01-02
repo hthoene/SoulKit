@@ -1,0 +1,20 @@
+{
+  "answer": {
+    "done": [
+      {
+        "before": {},
+        "object": "minecraft:overworld trial-18f6819a8da5d28a-1",
+        "page": "regions",
+        "values": {
+          "flags.block-break": {
+            "value": "allow",
+            "version": "930397de2c5fb1e8001b309f"
+          }
+        },
+        "version": "419dd87215721e8b4798f07f"
+      }
+    ],
+    "saved": true
+  },
+  "end": "done"
+}

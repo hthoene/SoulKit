@@ -1,0 +1,1154 @@
+{
+  "values": {
+    "api.clipboard-minutes": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "api.denied-plugins": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "api.enabled": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "api.log-changes": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "api.max-changed-blocks": {
+      "from": "default",
+      "value": -1,
+      "version": "36a9e7f1c95b82ffb99743e0"
+    },
+    "api.max-changed-blocks-of-agents": {
+      "from": "default",
+      "value": 5000000,
+      "version": "3acd90b003ac18197724f00c"
+    },
+    "api.max-open-orders": {
+      "from": "default",
+      "value": 64,
+      "version": "adc7b4a599fb572b51007a7f"
+    },
+    "blocks.disallowed": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "brush.allow-blocks": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "brush.copy-reach": {
+      "from": "default",
+      "value": 32,
+      "version": "4755a61f493b774380efe5b0"
+    },
+    "brush.image-folder": {
+      "from": "default",
+      "value": "heightmaps",
+      "version": "77b4e0a0d4239cff53bd2773"
+    },
+    "brush.max-commands": {
+      "from": "default",
+      "value": 100,
+      "version": "877b5d35933ab6aebfce305f"
+    },
+    "brush.max-image-size": {
+      "from": "default",
+      "value": 4096,
+      "version": "16a2fb6285841c257a62103f"
+    },
+    "brush.max-saved": {
+      "from": "default",
+      "value": 50,
+      "version": "a850281559e70bba0758b407"
+    },
+    "brush.max-schematics": {
+      "from": "default",
+      "value": 100,
+      "version": "877b5d35933ab6aebfce305f"
+    },
+    "brush.max-shared": {
+      "from": "default",
+      "value": 200,
+      "version": "e46bdf9c77e0dc7d5a614264"
+    },
+    "brush.max-waiting": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "brush.natural-blocks": {
+      "from": "default",
+      "value": [
+        "#minecraft:dirt",
+        "#minecraft:grass_blocks",
+        "#minecraft:base_stone_overworld",
+        "#minecraft:base_stone_nether",
+        "#minecraft:sand",
+        "#minecraft:terracotta",
+        "#minecraft:ice",
+        "#minecraft:coal_ores",
+        "#minecraft:copper_ores",
+        "#minecraft:iron_ores",
+        "#minecraft:gold_ores",
+        "#minecraft:redstone_ores",
+        "#minecraft:lapis_ores",
+        "#minecraft:diamond_ores",
+        "#minecraft:emerald_ores",
+        "minecraft:grass_block",
+        "minecraft:podzol",
+        "minecraft:mycelium",
+        "minecraft:mud",
+        "minecraft:moss_block",
+        "minecraft:pale_moss_block",
+        "minecraft:gravel",
+        "minecraft:clay",
+        "minecraft:sandstone",
+        "minecraft:red_sandstone",
+        "minecraft:snow_block",
+        "minecraft:powder_snow",
+        "minecraft:calcite",
+        "minecraft:dripstone_block",
+        "minecraft:sulfur",
+        "minecraft:cinnabar",
+        "minecraft:magma_block",
+        "minecraft:obsidian",
+        "minecraft:soul_sand",
+        "minecraft:soul_soil",
+        "minecraft:crimson_nylium",
+        "minecraft:warped_nylium",
+        "minecraft:end_stone"
+      ],
+      "version": "3c618e6e90cc018ff6829508"
+    },
+    "brush.outline-reach": {
+      "from": "default",
+      "value": 128,
+      "version": "ca73b7cc82c62d9b4a0da6d2"
+    },
+    "brush.preview-block": {
+      "from": "default",
+      "value": "minecraft:glass",
+      "version": "c3887be060194fcca2f02870"
+    },
+    "brush.preview-blocks": {
+      "from": "default",
+      "value": 4096,
+      "version": "16a2fb6285841c257a62103f"
+    },
+    "brush.preview-ticks": {
+      "from": "default",
+      "value": 4,
+      "version": "e52d9c508c502347344d8c07"
+    },
+    "butcher.default-radius": {
+      "from": "default",
+      "value": -1,
+      "version": "36a9e7f1c95b82ffb99743e0"
+    },
+    "butcher.max-radius": {
+      "from": "default",
+      "value": -1,
+      "version": "36a9e7f1c95b82ffb99743e0"
+    },
+    "caves.keep": {
+      "from": "default",
+      "value": [
+        "minecraft:bedrock"
+      ],
+      "version": "783151a8eee1f10e5233a457"
+    },
+    "chunks.generate-missing": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "chunks.keep-homes": {
+      "from": "default",
+      "value": -1,
+      "version": "36a9e7f1c95b82ffb99743e0"
+    },
+    "chunks.keep-spawn": {
+      "from": "default",
+      "value": 2,
+      "version": "dbc1b4c900ffe48d575b5da5"
+    },
+    "chunks.min-free-mb": {
+      "from": "default",
+      "value": 1024,
+      "version": "cf255578f521c879fa6c34dc"
+    },
+    "chunks.regen-side": {
+      "from": "default",
+      "value": 16,
+      "version": "c555eab45d08845ae9f10d45"
+    },
+    "chunks.restore-days": {
+      "from": "default",
+      "value": 14,
+      "version": "4d7b3ef7300acf70c892d832"
+    },
+    "chunks.restore-mb": {
+      "from": "default",
+      "value": 4096,
+      "version": "16a2fb6285841c257a62103f"
+    },
+    "clipboard.max-file-mb": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "clipboard.memory-mb": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "colors.command": {
+      "from": "default",
+      "value": "#e6b04a",
+      "version": "32903c8e4f471a38c29b7755"
+    },
+    "colors.error": {
+      "from": "default",
+      "value": "red",
+      "version": "55d91a3561684b32df5e58a0"
+    },
+    "colors.heading": {
+      "from": "default",
+      "value": "white",
+      "version": "6bdfcdeb43e7add3fd1c652d"
+    },
+    "colors.hint": {
+      "from": "default",
+      "value": "gray",
+      "version": "2ea96e34849f4786ef0896b5"
+    },
+    "colors.name": {
+      "from": "default",
+      "value": "#e6b04a",
+      "version": "32903c8e4f471a38c29b7755"
+    },
+    "colors.separator": {
+      "from": "default",
+      "value": "dark_gray",
+      "version": "8ed7cfc017ac007024ebad1b"
+    },
+    "colors.text": {
+      "from": "default",
+      "value": "gray",
+      "version": "2ea96e34849f4786ef0896b5"
+    },
+    "colors.value": {
+      "from": "default",
+      "value": "white",
+      "version": "6bdfcdeb43e7add3fd1c652d"
+    },
+    "commands.familiar-names": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "confirm.blocks": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "confirm.delete-chunks": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "confirm.delete-schematics": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "confirm.seconds": {
+      "from": "default",
+      "value": 30,
+      "version": "cf9727309c457cc9ea76b82f"
+    },
+    "defaults.brush-apply-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-biome-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-blendball-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-butcher-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-circle-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-cylinder-height": {
+      "from": "default",
+      "value": 1,
+      "version": "4bf5122f344554c53bde2ebb"
+    },
+    "defaults.brush-cylinder-radius": {
+      "from": "default",
+      "value": 2,
+      "version": "dbc1b4c900ffe48d575b5da5"
+    },
+    "defaults.brush-deform-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-dilate-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-erode-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-extinguish-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-feature-density": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-feature-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-flatten-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-forest-density": {
+      "from": "default",
+      "value": 20,
+      "version": "83891d7fe85c33e52c8b4e58"
+    },
+    "defaults.brush-forest-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-gravity-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-height-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-heightmap-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-morph-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-paint-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-populateschematic-points": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-populateschematic-radius": {
+      "from": "default",
+      "value": 30,
+      "version": "cf9727309c457cc9ea76b82f"
+    },
+    "defaults.brush-pull-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-raise-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-recursive-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-rock-radius": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "defaults.brush-scatter-points": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-scatter-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-set-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-shatter-count": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "defaults.brush-shatter-radius": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "defaults.brush-smooth-iterations": {
+      "from": "default",
+      "value": 4,
+      "version": "e52d9c508c502347344d8c07"
+    },
+    "defaults.brush-smooth-radius": {
+      "from": "default",
+      "value": 2,
+      "version": "dbc1b4c900ffe48d575b5da5"
+    },
+    "defaults.brush-snow-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-snowsmooth-iterations": {
+      "from": "default",
+      "value": 4,
+      "version": "e52d9c508c502347344d8c07"
+    },
+    "defaults.brush-snowsmooth-radius": {
+      "from": "default",
+      "value": 2,
+      "version": "dbc1b4c900ffe48d575b5da5"
+    },
+    "defaults.brush-sphere-radius": {
+      "from": "default",
+      "value": 2,
+      "version": "dbc1b4c900ffe48d575b5da5"
+    },
+    "defaults.brush-splatter-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-stencil-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.brush-surface-radius": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.caves-frequency": {
+      "from": "default",
+      "value": 40,
+      "version": "674c032dfff70ea2823b6475"
+    },
+    "defaults.caves-max-y": {
+      "from": "default",
+      "value": 127,
+      "version": "0a5e985155a49842d37508ff"
+    },
+    "defaults.caves-min-y": {
+      "from": "default",
+      "value": 8,
+      "version": "beead77994cf573341ec17b5"
+    },
+    "defaults.caves-pocket-max": {
+      "from": "default",
+      "value": 3,
+      "version": "084fed08b978af4d7d196a74"
+    },
+    "defaults.caves-pocket-min": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "defaults.caves-pocket-rarity": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "defaults.caves-rarity": {
+      "from": "default",
+      "value": 7,
+      "version": "ca358758f6d27e6cf4527293"
+    },
+    "defaults.caves-size": {
+      "from": "default",
+      "value": 8,
+      "version": "beead77994cf573341ec17b5"
+    },
+    "defaults.caves-system-rarity": {
+      "from": "default",
+      "value": 25,
+      "version": "eb55bbe158f7e0930600c8bc"
+    },
+    "defaults.caves-systems": {
+      "from": "default",
+      "value": 1,
+      "version": "4bf5122f344554c53bde2ebb"
+    },
+    "defaults.download-format": {
+      "from": "default",
+      "value": "\"sponge.3\"",
+      "version": "518c4086a5d3d249c704e8ef"
+    },
+    "defaults.extinguish-radius": {
+      "from": "default",
+      "value": 40,
+      "version": "674c032dfff70ea2823b6475"
+    },
+    "defaults.flora-density": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "defaults.forest-density": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.forest-tree": {
+      "from": "default",
+      "value": "\"oak\"",
+      "version": "e79d4c863c0a1daca2618a55"
+    },
+    "defaults.forestgen-density": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "defaults.forestgen-size": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "defaults.forestgen-tree": {
+      "from": "default",
+      "value": "\"oak\"",
+      "version": "e79d4c863c0a1daca2618a55"
+    },
+    "defaults.green-radius": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "defaults.pumpkins-size": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "defaults.removenear-radius": {
+      "from": "default",
+      "value": 50,
+      "version": "a850281559e70bba0758b407"
+    },
+    "defaults.schem-save-format": {
+      "from": "default",
+      "value": "\"sponge.3\"",
+      "version": "518c4086a5d3d249c704e8ef"
+    },
+    "defaults.schem-share-format": {
+      "from": "default",
+      "value": "\"sponge.3\"",
+      "version": "518c4086a5d3d249c704e8ef"
+    },
+    "defaults.snow-radius": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "defaults.thaw-radius": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "defaults.tool-stacker-range": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "defaults.tool-tree-tree": {
+      "from": "default",
+      "value": "\"oak\"",
+      "version": "e79d4c863c0a1daca2618a55"
+    },
+    "engine.memory-mb": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "engine.min-budget-ms": {
+      "from": "default",
+      "value": 1,
+      "version": "4bf5122f344554c53bde2ebb"
+    },
+    "engine.target-tick-ms": {
+      "from": "default",
+      "value": 40,
+      "version": "674c032dfff70ea2823b6475"
+    },
+    "engine.tick-budget-ms": {
+      "from": "default",
+      "value": 8,
+      "version": "beead77994cf573341ec17b5"
+    },
+    "engine.workers": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "fast.mode": {
+      "from": "default",
+      "value": "no-history",
+      "version": "d8c0c0cb8611f40de7001e9d"
+    },
+    "inventory.enable": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "inventory.free": {
+      "from": "default",
+      "value": [
+        "minecraft:water",
+        "minecraft:lava",
+        "minecraft:fire"
+      ],
+      "version": "052dc8fb6de3a2858275c310"
+    },
+    "inventory.free-in-creative": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "inventory.give-back": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "inventory.never": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "limits.default.max-block-entities": {
+      "from": "default",
+      "value": 50000,
+      "version": "054aa7e255b92bdb6d30a82d"
+    },
+    "limits.default.max-brush-radius": {
+      "from": "default",
+      "value": 6,
+      "version": "67586e98fad27da0b9968bc0"
+    },
+    "limits.default.max-changes": {
+      "from": "default",
+      "value": 10000000,
+      "version": "76ef1ac0a883a1d5be23e475"
+    },
+    "limits.default.max-clipboard": {
+      "from": "default",
+      "value": 50000000,
+      "version": "34fdeb5d7590ec1cecd08909"
+    },
+    "limits.default.max-clipboards": {
+      "from": "default",
+      "value": 100,
+      "version": "877b5d35933ab6aebfce305f"
+    },
+    "limits.default.max-delete-chunks": {
+      "from": "default",
+      "value": 1000,
+      "version": "5e8f74961ede79063fa728a3"
+    },
+    "limits.default.max-entities": {
+      "from": "default",
+      "value": 1000,
+      "version": "5e8f74961ede79063fa728a3"
+    },
+    "limits.default.max-history-days": {
+      "from": "default",
+      "value": 7,
+      "version": "ca358758f6d27e6cf4527293"
+    },
+    "limits.default.max-history-mb": {
+      "from": "default",
+      "value": 1024,
+      "version": "cf255578f521c879fa6c34dc"
+    },
+    "limits.default.max-iterations": {
+      "from": "default",
+      "value": 20,
+      "version": "83891d7fe85c33e52c8b4e58"
+    },
+    "limits.default.max-points": {
+      "from": "default",
+      "value": 20,
+      "version": "83891d7fe85c33e52c8b4e58"
+    },
+    "limits.default.max-radius": {
+      "from": "default",
+      "value": 256,
+      "version": "70aa0275e34b1dd6f23f2e97"
+    },
+    "limits.default.max-regen-chunks": {
+      "from": "default",
+      "value": 4096,
+      "version": "16a2fb6285841c257a62103f"
+    },
+    "limits.default.max-schematic-mb": {
+      "from": "default",
+      "value": 200,
+      "version": "e46bdf9c77e0dc7d5a614264"
+    },
+    "limits.default.max-schematics": {
+      "from": "default",
+      "value": 200,
+      "version": "e46bdf9c77e0dc7d5a614264"
+    },
+    "limits.default.max-volume": {
+      "from": "default",
+      "value": 50000000,
+      "version": "34fdeb5d7590ec1cecd08909"
+    },
+    "limits.default.max-waiting": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "log.commands": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "log.file": {
+      "from": "default",
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "messages.clicks": {
+      "from": "default",
+      "value": "hotbar",
+      "version": "3dfaa7aa6fe74482333fe4f0"
+    },
+    "messages.default-language": {
+      "from": "default",
+      "value": "\"en_us\"",
+      "version": "a2889b27aae9300dfce83859"
+    },
+    "messages.prefix": {
+      "from": "default",
+      "value": "SoulEdit",
+      "version": "16eba764a93b5ce654c7665d"
+    },
+    "naturalize.ground": {
+      "from": "default",
+      "value": [
+        "#minecraft:dirt",
+        "#minecraft:grass_blocks",
+        "#minecraft:base_stone_overworld"
+      ],
+      "version": "5bf2d485bb3f3ff6d8bffbe7"
+    },
+    "naturalize.soil": {
+      "from": "default",
+      "value": "minecraft:dirt",
+      "version": "a8165f6582e3afd2a119c309"
+    },
+    "naturalize.soil-depth": {
+      "from": "default",
+      "value": 3,
+      "version": "084fed08b978af4d7d196a74"
+    },
+    "naturalize.stone": {
+      "from": "default",
+      "value": "minecraft:stone",
+      "version": "f7e150eead4a18f59afd2283"
+    },
+    "naturalize.top": {
+      "from": "default",
+      "value": "minecraft:grass_block",
+      "version": "26343a3fb9607333fc0bcc87"
+    },
+    "navigation.hold": {
+      "from": "default",
+      "value": "glass",
+      "version": "02cb2d5f0291e595d3e960c6"
+    },
+    "navigation.max-drop": {
+      "from": "default",
+      "value": 2,
+      "version": "dbc1b4c900ffe48d575b5da5"
+    },
+    "navigation.max-wall": {
+      "from": "default",
+      "value": 6,
+      "version": "67586e98fad27da0b9968bc0"
+    },
+    "ores.coal": {
+      "from": "default",
+      "value": "[\"##stone_ore_replaceables\", \"coal_ore\", 16, 20, 100, 0, 192]",
+      "version": "67e819efa1685ff41bec9e5b"
+    },
+    "ores.copper": {
+      "from": "default",
+      "value": "[\"##stone_ore_replaceables\", \"copper_ore\", 10, 15, 100, -16, 112]",
+      "version": "1d77a4ff3a9223588b7ac7af"
+    },
+    "ores.deepslate-coal": {
+      "from": "default",
+      "value": "[\"##deepslate_ore_replaceables\", \"deepslate_coal_ore\", 16, 20, 100, 0, 192]",
+      "version": "ae6fea625b2528acd4951be4"
+    },
+    "ores.deepslate-copper": {
+      "from": "default",
+      "value": "[\"##deepslate_ore_replaceables\", \"deepslate_copper_ore\", 10, 15, 100, -16, 112]",
+      "version": "bc7c5e8f6a14f9b9511e0d82"
+    },
+    "ores.deepslate-diamond": {
+      "from": "default",
+      "value": "[\"##deepslate_ore_replaceables\", \"deepslate_diamond_ore\", 6, 6, 100, -64, 16]",
+      "version": "586b8cae7afe7872d5ac883a"
+    },
+    "ores.deepslate-emerald": {
+      "from": "default",
+      "value": "[\"##deepslate_ore_replaceables\", \"deepslate_emerald_ore\", 2, 5, 100, 0, 256]",
+      "version": "3d1b63eb1ec3c98ad1c7ecfb"
+    },
+    "ores.deepslate-gold": {
+      "from": "default",
+      "value": "[\"##deepslate_ore_replaceables\", \"deepslate_gold_ore\", 8, 5, 100, -64, 32]",
+      "version": "d38289cc9828926bf2cd94c0"
+    },
+    "ores.deepslate-iron": {
+      "from": "default",
+      "value": "[\"##deepslate_ore_replaceables\", \"deepslate_iron_ore\", 8, 14, 100, -64, 72]",
+      "version": "2358bae9494a02b4736831a1"
+    },
+    "ores.deepslate-lapis": {
+      "from": "default",
+      "value": "[\"##deepslate_ore_replaceables\", \"deepslate_lapis_ore\", 6, 4, 100, -64, 64]",
+      "version": "71561f70480a4931988170b2"
+    },
+    "ores.deepslate-redstone": {
+      "from": "default",
+      "value": "[\"##deepslate_ore_replaceables\", \"deepslate_redstone_ore\", 7, 10, 100, -64, 16]",
+      "version": "f35487d350db68eef41e6492"
+    },
+    "ores.diamond": {
+      "from": "default",
+      "value": "[\"##stone_ore_replaceables\", \"diamond_ore\", 6, 6, 100, -64, 16]",
+      "version": "29477d5890c1b036251dbd16"
+    },
+    "ores.emerald": {
+      "from": "default",
+      "value": "[\"##stone_ore_replaceables\", \"emerald_ore\", 2, 5, 100, 0, 256]",
+      "version": "d4b2e1bf335db07fcdf391e3"
+    },
+    "ores.gold": {
+      "from": "default",
+      "value": "[\"##stone_ore_replaceables\", \"gold_ore\", 8, 5, 100, -64, 32]",
+      "version": "d776b37f941437960a991766"
+    },
+    "ores.iron": {
+      "from": "default",
+      "value": "[\"##stone_ore_replaceables\", \"iron_ore\", 8, 14, 100, -64, 72]",
+      "version": "dc5cd1b2862c7d1e5fcae3d5"
+    },
+    "ores.lapis": {
+      "from": "default",
+      "value": "[\"##stone_ore_replaceables\", \"lapis_ore\", 6, 4, 100, -64, 64]",
+      "version": "d6e61623f0ddd2c82c3a965c"
+    },
+    "ores.redstone": {
+      "from": "default",
+      "value": "[\"##stone_ore_replaceables\", \"redstone_ore\", 7, 10, 100, -64, 16]",
+      "version": "2a70031bb3a9f745df75628d"
+    },
+    "outline.client-mod": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "outline.first-block": {
+      "from": "default",
+      "value": "minecraft:lime_stained_glass",
+      "version": "7e034676f579e522a235ed7e"
+    },
+    "outline.line-block": {
+      "from": "default",
+      "value": "minecraft:red_concrete",
+      "version": "414309f9734b1ef09b993852"
+    },
+    "outline.line-width": {
+      "from": "default",
+      "value": 0.06,
+      "version": "c89389525fa34bdae38c79b2"
+    },
+    "outline.point-block": {
+      "from": "default",
+      "value": "minecraft:light_blue_stained_glass",
+      "version": "1ff755af39261ed6ce61247f"
+    },
+    "patterns.fixed-noise": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "permissions.off": {
+      "from": "default",
+      "value": "[]",
+      "version": "1ec44b2ea94282ddbd8214fc"
+    },
+    "plants.height": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "plants.left-out": {
+      "from": "default",
+      "value": [
+        "minecraft:wither_rose"
+      ],
+      "version": "0844392618c53d287c6832d4"
+    },
+    "plants.pumpkin-density": {
+      "from": "default",
+      "value": 2.0,
+      "version": "01a3d436ba5c1cacf9b05fa2"
+    },
+    "progress.after-seconds": {
+      "from": "default",
+      "value": 2,
+      "version": "dbc1b4c900ffe48d575b5da5"
+    },
+    "progress.show": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "protection.region-restrictions": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "schematics.allow-symlinks": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "schematics.folder": {
+      "from": "default",
+      "value": "schematics",
+      "version": "f3fdb81738a17385fd7fe1a6"
+    },
+    "schematics.load-older": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "schematics.per-player": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "schematics.upgrade-memory-mb": {
+      "from": "default",
+      "value": 200,
+      "version": "e46bdf9c77e0dc7d5a614264"
+    },
+    "schematics.upgrade-workers": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "selection.chunk-full-height": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "selection.draw-default": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "senders.command-blocks": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "session.keep-days": {
+      "from": "default",
+      "value": 14,
+      "version": "4d7b3ef7300acf70c892d832"
+    },
+    "side-effects.neighbors": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "snapshots.folder": {
+      "from": "default",
+      "value": "backups",
+      "version": "5008a73c9ef023f6dd1c0a63"
+    },
+    "snapshots.load-older": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "snapshots.max-unpacked-mb": {
+      "from": "default",
+      "value": 4096,
+      "version": "16a2fb6285841c257a62103f"
+    },
+    "snapshots.time-zone": {
+      "from": "default",
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "superpickaxe.drops": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "superpickaxe.drops-many": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "superpickaxe.max-range": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "tools.cycler-blocks": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "tools.deltree-max-blocks": {
+      "from": "default",
+      "value": 10000,
+      "version": "6c1a2b2e4b46fb0d4359b96d"
+    },
+    "tools.deltree-range": {
+      "from": "default",
+      "value": 64,
+      "version": "adc7b4a599fb572b51007a7f"
+    },
+    "tools.info-max-length": {
+      "from": "default",
+      "value": 1000,
+      "version": "5e8f74961ede79063fa728a3"
+    },
+    "tools.inspect-lines": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "tools.inspect-radius": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "trace.max-range": {
+      "from": "default",
+      "value": 300,
+      "version": "8d2df328c23f09597f3b9fa7"
+    },
+    "wand.item": {
+      "from": "default",
+      "value": "minecraft:wooden_axe",
+      "version": "9daa6c2057268ab7ec43c824"
+    },
+    "wand.navigation-item": {
+      "from": "default",
+      "value": "minecraft:compass",
+      "version": "aa29d6d9ae102675ebc12fc9"
+    },
+    "wand.navigation-range": {
+      "from": "default",
+      "value": 100,
+      "version": "877b5d35933ab6aebfce305f"
+    },
+    "web.allowed-hosts": {
+      "from": "default",
+      "value": "[]",
+      "version": "1ec44b2ea94282ddbd8214fc"
+    },
+    "web.certificates": {
+      "from": "default",
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "web.destinations": {
+      "set": false,
+      "version": "e269298f9f8df0b05c7dc027"
+    },
+    "web.max-file-mb": {
+      "from": "default",
+      "value": 50,
+      "version": "a850281559e70bba0758b407"
+    },
+    "web.max-transfers": {
+      "from": "default",
+      "value": 4,
+      "version": "e52d9c508c502347344d8c07"
+    },
+    "web.max-unpacked-mb": {
+      "from": "default",
+      "value": 1024,
+      "version": "cf255578f521c879fa6c34dc"
+    },
+    "web.timeout-seconds": {
+      "from": "default",
+      "value": 60,
+      "version": "8e37eac81db31a53e8278198"
+    }
+  }
+}

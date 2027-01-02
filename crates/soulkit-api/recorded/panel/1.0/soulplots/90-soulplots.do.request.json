@@ -1,0 +1,12 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "asked": true,
+  "button": "clear",
+  "id": "clear-2",
+  "object": "world 2;1",
+  "page": "plots"
+}

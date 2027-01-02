@@ -1,0 +1,21 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "asked": true,
+  "changes": [
+    {
+      "object": "minecraft:arena",
+      "page": "worlds",
+      "set": {
+        "adjust-spawn": {
+          "value": false,
+          "version": "27abdeddfe8503496adeb623"
+        }
+      }
+    }
+  ],
+  "id": "trial-18f681703fa26abd-6"
+}

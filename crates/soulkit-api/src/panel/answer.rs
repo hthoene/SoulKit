@@ -47,9 +47,9 @@ crate::record! {
         value: Option<Data>,
         /// Which one it is. A change names it.
         version: Version,
-        /// What the file has, if that is something else.
+        /// What the file has, if that is something else. Not of a secret.
         stored: Option<Data>,
-        /// When that one counts.
+        /// When what the file has counts, if that is not now. Of a secret as well.
         counts: Option<Counts>,
         /// Where it comes from.
         from: Option<Origin>,
@@ -57,8 +57,11 @@ crate::record! {
         state: Option<State>,
         /// More about that, for people.
         text: Option<String>,
-        /// Of a secret: whether there is one.
+        /// Of a secret: whether there is one in force.
         set: Option<bool>,
+        /// Of a secret: whether the file has one, as long as that is something else than what is in
+        /// force. `counts` says when it counts.
+        set_stored: Option<bool>,
         /// Of a value that is too long: its bytes. It is never sent back.
         long: Option<u64>,
     }
@@ -85,6 +88,7 @@ impl Stamped {
             state: None,
             text: None,
             set: None,
+            set_stored: None,
             long: None,
         }
     }
@@ -396,7 +400,7 @@ impl At {
 }
 
 /// So many bytes of places a refusal has at most; the others are only counted, in `left-out`.
-const MOST_PLACES: usize = 256 << 10;
+pub(super) const MOST_PLACES: usize = 256 << 10;
 
 impl Refused {
     /// Names the places in the request it is about. What does not fit is counted in `left-out`.

@@ -1,0 +1,890 @@
+{
+  "values": {
+    "api.commands-from-sandbox": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "api.denied-plugins": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "api.enabled": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "api.log-changes": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "api.max-open-orders": {
+      "from": "default",
+      "value": 64,
+      "version": "adc7b4a599fb572b51007a7f"
+    },
+    "auto-invincible": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "auto-invincible-group": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "auto-no-drowning-group": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "blacklist.logging.console.enable": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "blacklist.logging.file.enable": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "blacklist.logging.file.max-size-mb": {
+      "from": "default",
+      "value": 100,
+      "version": "877b5d35933ab6aebfce305f"
+    },
+    "blacklist.logging.file.path": {
+      "from": "default",
+      "value": "\"logs/%Y-%m-%d.log\"",
+      "version": "137b05627f26e2278b99699e"
+    },
+    "blacklist.repeat-after-ms": {
+      "from": "default",
+      "value": 3000,
+      "version": "075512bc60527a21959389d9"
+    },
+    "blacklist.use-as-whitelist": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "build-permission-nodes.deny-message": {
+      "from": "default",
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "build-permission-nodes.enable": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "build-permission-nodes.keep-answers-ms": {
+      "from": "default",
+      "value": 3000,
+      "version": "075512bc60527a21959389d9"
+    },
+    "colors.command": {
+      "from": "default",
+      "value": "#e6b04a",
+      "version": "32903c8e4f471a38c29b7755"
+    },
+    "colors.error": {
+      "from": "default",
+      "value": "red",
+      "version": "55d91a3561684b32df5e58a0"
+    },
+    "colors.heading": {
+      "from": "default",
+      "value": "white",
+      "version": "6bdfcdeb43e7add3fd1c652d"
+    },
+    "colors.hint": {
+      "from": "default",
+      "value": "gray",
+      "version": "2ea96e34849f4786ef0896b5"
+    },
+    "colors.name": {
+      "from": "default",
+      "value": "#e6b04a",
+      "version": "32903c8e4f471a38c29b7755"
+    },
+    "colors.separator": {
+      "from": "default",
+      "value": "dark_gray",
+      "version": "8ed7cfc017ac007024ebad1b"
+    },
+    "colors.text": {
+      "from": "default",
+      "value": "gray",
+      "version": "2ea96e34849f4786ef0896b5"
+    },
+    "colors.value": {
+      "from": "default",
+      "value": "white",
+      "version": "6bdfcdeb43e7add3fd1c652d"
+    },
+    "crops.disable-creature-trampling": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "crops.disable-player-trampling": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "default.disable-health-regain": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "default.pumpkin-scuba": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-copper-block-fade": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-coral-block-fade": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-crop-growth": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-grass-growth": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-ice-formation": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-ice-melting": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-lava-harden": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-leaf-decay": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-mushroom-spread": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-mycelium-spread": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-rock-growth": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-sculk-growth": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-snow-formation": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-snow-melting": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-soil-dehydration": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-soil-moisture-change": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.disable-vine-growth": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "dynamics.snow-fall-blocks": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "event-handling.break-hoppers-on-denied-move": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "event-handling.ignore-hopper-item-move-events": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "event-handling.interaction-whitelist": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "extra-flags.allow-block-break-needs-membership": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "extra-flags.allow-block-place-needs-membership": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "extra-flags.chat-texts-around-lines": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "extra-flags.check-order": {
+      "from": "default",
+      "value": "allow-first",
+      "version": "d7c4e900e1d7c0d94c2e2a4e"
+    },
+    "extra-flags.godmode-returns": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "extra-flags.max-kept-chunks": {
+      "from": "default",
+      "value": 1024,
+      "version": "cf255578f521c879fa6c34dc"
+    },
+    "extra-flags.nether-portals-also-using": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "extra-flags.permit-all-includes-enderchest": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "extra-flags.permit-workbenches-also-placing": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "extra-flags.switched-off": {
+      "from": "default",
+      "value": "[\"hide-players\", \"console-command-repeat\", \"console-command-timer\"]",
+      "version": "034c44cab2c5f19a0c965c29"
+    },
+    "extra-flags.teleport-on-exit-ignores-teleports": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "extra-flags.waterlogged-check": {
+      "from": "default",
+      "value": "both",
+      "version": "35947c74f5a9551242947f15"
+    },
+    "fire.disable-all-fire-spread": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "fire.disable-fire-spread-blocks": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "fire.disable-lava-fire-spread": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "fire.lava-spread-blocks": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "gameplay.block-potions": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "gameplay.block-potions-overly-reliably": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "gameplay.disable-conduit-effects": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "host-keys": {
+      "set": false,
+      "version": "847b4eaec8d2aea478ea8a32"
+    },
+    "ignition.block-lighter": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "ignition.block-tnt": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "ignition.block-tnt-block-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "messages.default-language": {
+      "from": "default",
+      "value": "\"en_us\"",
+      "version": "a2889b27aae9300dfce83859"
+    },
+    "messages.prefix": {
+      "from": "default",
+      "value": "SoulGuard",
+      "version": "2b440854588e9b25452260b8"
+    },
+    "mobs.allow-tamed-spawns": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "mobs.anti-wolf-dumbness": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-above-ground-slimes": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-armor-stand-destroy": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-creature-spawn": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "mobs.block-creeper-block-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-creeper-explosions": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-enderdragon-block-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-enderdragon-portal-creation": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-fireball-block-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-fireball-explosions": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-item-frame-destroy": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-other-explosions": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-painting-destroy": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-plugin-spawning": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "mobs.block-vehicle-entry": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-windcharge-explosions": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-wither-block-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-wither-explosions": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-wither-skull-block-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-wither-skull-explosions": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.block-zombie-door-destruction": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.disable-enderman-griefing": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "mobs.disable-snowman-trails": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "op-permissions": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "physics.allow-portal-anywhere": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "physics.disable-water-damage-blocks": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "physics.no-physics-gravel": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "physics.no-physics-sand": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "physics.vine-like-rope-ladders": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.disable-contact-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.disable-death-messages": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.disable-drowning-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.disable-explosion-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.disable-fall-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.disable-fire-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.disable-lava-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.disable-lightning-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.disable-mob-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.disable-suffocation-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.disable-void-damage": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.reset-fall-on-void-teleport": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.teleport-on-suffocation": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "player-damage.teleport-on-void-falling": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "protection.disable-xp-orb-drops": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "protection.item-durability": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "protection.use-max-priority-association": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "refusals.repeat-after-ms": {
+      "from": "default",
+      "value": 500,
+      "version": "b5b9dab59734299072572b4f"
+    },
+    "refusals.repeat-entry-after-ms": {
+      "from": "default",
+      "value": 2000,
+      "version": "8cb0ea5de5e43e002fddeceb"
+    },
+    "refusals.show": {
+      "from": "default",
+      "value": "chat",
+      "version": "8cbc38f3e2e374d61c7a40b2"
+    },
+    "regions.announce-bypass-status": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "regions.cancel-chat-without-recipients": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "regions.claim-only-inside-existing-regions": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "regions.disable-bypass-by-default": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "regions.edits-only-inside-regions": {
+      "from": "default",
+      "value": "off",
+      "version": "289e55118e079cfacfac066c"
+    },
+    "regions.enable": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "regions.explosion-flags-block-entity-damage": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "regions.high-frequency-flags": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "regions.invincibility-removes-mobs": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "regions.location-flags-only-inside-regions": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "regions.max-claim-volume": {
+      "from": "default",
+      "value": 30000,
+      "version": "82226bdd3ff5f929fa75974f"
+    },
+    "regions.max-region-count-per-player": {
+      "from": "default",
+      "value": {
+        "default": 7
+      },
+      "version": "86dcd39559548d8d6b6dcaf7"
+    },
+    "regions.nether-portal-protection": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "regions.new-world-starts-empty": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "regions.protect-against-liquid-flow": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "regions.set-parent-on-claim": {
+      "from": "default",
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "regions.titles-always-use-default-times": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "regions.use-entity-origin": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "regions.uuid-migration.keep-names-that-lack-uuids": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "regions.uuid-migration.perform-on-next-start": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "regions.wand": {
+      "from": "default",
+      "value": "minecraft:leather",
+      "version": "2718f0f1aaacba0ec6de5516"
+    },
+    "security.block-in-game-op-command": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "security.deop-everyone-on-join": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "sniffer-egg.disable-creature-trampling": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "sniffer-egg.disable-player-trampling": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "strict.copper-golems": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "strict.double-chests": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "strict.dragon-eggs": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "strict.explosions": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "strict.hoppers-taking-items": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "strict.jukeboxes": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "strict.lighting-creepers": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "strict.limit-added-owners": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "strict.pushing-vehicles": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "strict.spawn-eggs-on-fluids": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "strict.sponges": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "strict.spreading": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "strict.trading": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "turtle-egg.disable-creature-trampling": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "turtle-egg.disable-player-trampling": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "use-particle-effects": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "use-player-move-event": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "use-player-teleports": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "weather.always-raining": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "weather.always-thundering": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "weather.disable-lightning-strike-fire": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "weather.disable-pig-zombification": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "weather.disable-powered-creepers": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "weather.disable-thunderstorm": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "weather.disable-villager-witchification": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "weather.disable-weather": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "weather.prevent-lightning-strike-blocks": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    }
+  }
+}

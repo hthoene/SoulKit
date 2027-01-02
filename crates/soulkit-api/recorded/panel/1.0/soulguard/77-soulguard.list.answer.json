@@ -1,0 +1,20 @@
+{
+  "rows": [
+    {
+      "object": "minecraft:nether",
+      "title": "nether",
+      "values": {
+        "count": {
+          "value": 1,
+          "version": "4bf5122f344554c53bde2ebb"
+        },
+        "world": {
+          "value": "minecraft:nether",
+          "version": "611052d237209b8b37ddbd8a"
+        }
+      },
+      "version": "14751cd5f5e7a1de77c7f347"
+    }
+  ],
+  "total": 1
+}

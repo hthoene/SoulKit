@@ -1,0 +1,11 @@
+{
+  "at": [
+    {
+      "change": 0,
+      "path": "dock",
+      "text": "Ships are stored by dock. Change it in harbor.yml while the server is stopped."
+    }
+  ],
+  "refused": "invalid",
+  "text": "Ships are stored by dock. Change it in harbor.yml while the server is stopped."
+}

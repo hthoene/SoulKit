@@ -1,0 +1,459 @@
+{
+  "values": {
+    "api.denied-plugins": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "api.enabled": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "api.log-changes": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "api.max-open-orders": {
+      "from": "default",
+      "value": 64,
+      "version": "adc7b4a599fb572b51007a7f"
+    },
+    "api.placeholders": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "colors.command": {
+      "from": "default",
+      "value": "#e6b04a",
+      "version": "32903c8e4f471a38c29b7755"
+    },
+    "colors.error": {
+      "from": "default",
+      "value": "red",
+      "version": "55d91a3561684b32df5e58a0"
+    },
+    "colors.heading": {
+      "from": "default",
+      "value": "white",
+      "version": "6bdfcdeb43e7add3fd1c652d"
+    },
+    "colors.hint": {
+      "from": "default",
+      "value": "gray",
+      "version": "2ea96e34849f4786ef0896b5"
+    },
+    "colors.name": {
+      "from": "default",
+      "value": "#e6b04a",
+      "version": "32903c8e4f471a38c29b7755"
+    },
+    "colors.separator": {
+      "from": "default",
+      "value": "dark_gray",
+      "version": "8ed7cfc017ac007024ebad1b"
+    },
+    "colors.text": {
+      "from": "default",
+      "value": "gray",
+      "version": "2ea96e34849f4786ef0896b5"
+    },
+    "colors.value": {
+      "from": "default",
+      "value": "white",
+      "version": "6bdfcdeb43e7add3fd1c652d"
+    },
+    "command.confirm-mode": {
+      "from": "default",
+      "value": "enable",
+      "version": "6952d172eaaa67cacaef83ab"
+    },
+    "command.confirm-timeout": {
+      "from": "default",
+      "value": 30,
+      "version": "cf9727309c457cc9ea76b82f"
+    },
+    "command.resolve-alias-name": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "command.simplified-destination-tab-completion": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "command.use-confirm-otp": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "commands.extra-names": {
+      "from": "default",
+      "value": "[]",
+      "version": "1ec44b2ea94282ddbd8214fc"
+    },
+    "commands.short-names": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "deleted-worlds.at-most": {
+      "from": "default",
+      "value": 20,
+      "version": "83891d7fe85c33e52c8b4e58"
+    },
+    "deleted-worlds.keep-for": {
+      "from": "default",
+      "value": 24,
+      "version": "7c6348f7ea8a4e831aafe688"
+    },
+    "files.copy-speed": {
+      "from": "default",
+      "value": 200,
+      "version": "e46bdf9c77e0dc7d5a614264"
+    },
+    "inventories.sharables.apply-last-location-for-all-teleports": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "inventories.sharables.reset-last-location-on-death": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "inventories.share-handling.active-optional-shares": {
+      "from": "default",
+      "value": "[]",
+      "version": "1ec44b2ea94282ddbd8214fc"
+    },
+    "inventories.share-handling.default-ungrouped-worlds": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "inventories.share-handling.enable-bypass-permissions": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "inventories.share-handling.enable-gamemode-share-handling": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "inventories.share-handling.use-optionals-for-ungrouped-worlds": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "limits.tick-time": {
+      "from": "default",
+      "value": 2,
+      "version": "dbc1b4c900ffe48d575b5da5"
+    },
+    "messages.default-language": {
+      "from": "default",
+      "value": "\"en_us\"",
+      "version": "a2889b27aae9300dfce83859"
+    },
+    "messages.prefix": {
+      "from": "default",
+      "value": "SoulWorlds",
+      "version": "ddcd6d0008e2fa29c71c4c43"
+    },
+    "misc.global-debug": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "netherportals.bounceback": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "netherportals.end-platform-drop-blocks": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "netherportals.handle-end-exit-respawn": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "netherportals.portal-auto-link-when.end.prefix": {
+      "from": "default",
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "netherportals.portal-auto-link-when.end.suffix": {
+      "from": "default",
+      "value": "_the_end",
+      "version": "87c79b1dccb286ca71906591"
+    },
+    "netherportals.portal-auto-link-when.nether.prefix": {
+      "from": "default",
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "netherportals.portal-auto-link-when.nether.suffix": {
+      "from": "default",
+      "value": "_nether",
+      "version": "c8e3f42bb7d481f0c6c41f77"
+    },
+    "netherportals.portal.custom-portal-search-radius": {
+      "from": "default",
+      "value": 128,
+      "version": "ca73b7cc82c62d9b4a0da6d2"
+    },
+    "netherportals.portal.use-custom-portal-search": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "netherportals.send-disabled-portal-message": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "netherportals.send-no-destination-message": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "netherportals.teleport-entities": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "parts.inventories": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "parts.netherportals": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "parts.portals": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "portals.portal-creation.ask-above": {
+      "from": "default",
+      "value": 100000,
+      "version": "0046c9003c5498009dba53c5"
+    },
+    "portals.portal-creation.bucket-filling": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "portals.portal-creation.clear-on-remove": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "portals.portal-creation.frame-materials": {
+      "from": "default",
+      "value": "[]",
+      "version": "1ec44b2ea94282ddbd8214fc"
+    },
+    "portals.portal-creation.wand-material": {
+      "from": "default",
+      "value": "\"minecraft:wooden_pickaxe\"",
+      "version": "33426e8da38bd51f751b8c2e"
+    },
+    "portals.portal-usage.enforce-portal-access": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "portals.portal-usage.nether-animation": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "portals.portal-usage.portal-cooldown": {
+      "from": "default",
+      "value": 1000,
+      "version": "5e8f74961ede79063fa728a3"
+    },
+    "portals.portal-usage.portals-default-to-nether": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "portals.portal-usage.send-no-permission-messages": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "portals.portal-usage.teleport-entities": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "portals.portal-usage.teleport-vehicles": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "spawn.apply-respawn-radius": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "spawn.default-respawn-in-overworld": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "spawn.default-respawn-within-same-world": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "spawn.enable-join-destination": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "spawn.enforce-respawn-at-world-spawn": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "spawn.first-spawn-location": {
+      "from": "default",
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "spawn.first-spawn-override": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "spawn.join-destination": {
+      "from": "default",
+      "value": "",
+      "version": "8d33f520a3c4cef80d2453ae"
+    },
+    "spawn.wait-on-join": {
+      "from": "default",
+      "value": 5,
+      "version": "e77b9a9ae9e30b0dbdb6f510"
+    },
+    "teleport.check-exact": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "teleport.concurrent-teleport-limit": {
+      "from": "default",
+      "value": 50,
+      "version": "a850281559e70bba0758b407"
+    },
+    "teleport.passenger-mode": {
+      "from": "default",
+      "value": "default",
+      "version": "5b1d5cd3c095101d87f514f1"
+    },
+    "teleport.safe-location-horizontal-search-radius": {
+      "from": "default",
+      "value": 3,
+      "version": "084fed08b978af4d7d196a74"
+    },
+    "teleport.safe-location-vertical-search-radius": {
+      "from": "default",
+      "value": 3,
+      "version": "084fed08b978af4d7d196a74"
+    },
+    "teleport.teleport-intercept": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "teleport.use-finer-teleport-permissions": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "teleport.wait-at-most": {
+      "from": "default",
+      "value": 20,
+      "version": "83891d7fe85c33e52c8b4e58"
+    },
+    "world.apply-entity-spawn-limit": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "world.apply-entity-spawn-rate": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "world.auto-import-3rd-party-worlds": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "world.auto-import-default-worlds": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "world.auto-import-ignore": {
+      "from": "default",
+      "value": [],
+      "version": "76be8b528d0075f7aae98d6f"
+    },
+    "world.auto-purge-entities": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "world.create-limit-at-once": {
+      "from": "default",
+      "value": 1,
+      "version": "4bf5122f344554c53bde2ebb"
+    },
+    "world.enforce-access": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    },
+    "world.enforce-flight": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "world.enforce-gamemode": {
+      "from": "default",
+      "value": true,
+      "version": "27abdeddfe8503496adeb623"
+    },
+    "world.gamemode-and-flight-enforce-delay": {
+      "from": "default",
+      "value": 10,
+      "version": "01ba4719c80b6fe911b091a7"
+    },
+    "world.most-loaded": {
+      "from": "default",
+      "value": 0,
+      "version": "6e340b9cffb37a989ca544e6"
+    },
+    "world.wait-for-worlds": {
+      "from": "default",
+      "value": false,
+      "version": "2017ff3461395672aa0aa4f6"
+    }
+  }
+}

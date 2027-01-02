@@ -1,0 +1,21 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "asked": true,
+  "changes": [
+    {
+      "object": "world 1;1",
+      "page": "plots",
+      "set": {
+        "area": {
+          "value": null,
+          "version": "29651e195de25dead9de33f3"
+        }
+      }
+    }
+  ],
+  "id": "trial-18f682ca0f0a4809-3"
+}

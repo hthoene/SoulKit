@@ -1,0 +1,23 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "changes": [
+    {
+      "make": {
+        "area": "cuboid minecraft:overworld 0,60,0 0,70,9",
+        "flags.pvp": "deny",
+        "members": [],
+        "owners": [
+          "00000000-0000-0000-0000-000000000009"
+        ],
+        "priority": 0
+      },
+      "object": "trial-18f6819a8da5d28a-1",
+      "page": "regions"
+    }
+  ],
+  "id": "trial-18f6819a8da5d28a-2"
+}

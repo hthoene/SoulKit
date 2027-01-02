@@ -1,0 +1,6752 @@
+{
+  "blocks": [
+    {
+      "columns": [
+        {
+          "path": "world",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "title": "world",
+                "value": "minecraft:overworld"
+              }
+            ]
+          },
+          "sort": true,
+          "title": "World"
+        },
+        {
+          "path": "owners",
+          "shape": {
+            "kind": "list",
+            "most": 1024,
+            "of": {
+              "groups": true,
+              "kind": "player",
+              "names": true
+            }
+          },
+          "sort": true,
+          "title": "Owners"
+        },
+        {
+          "path": "size",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 9223372036854775807
+          },
+          "sort": true,
+          "title": "Blocks"
+        },
+        {
+          "path": "flag-count",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 9223372036854775807
+          },
+          "sort": true,
+          "title": "Flags"
+        },
+        {
+          "path": "priority",
+          "shape": {
+            "from": -2147483648,
+            "kind": "whole",
+            "to": 2147483647
+          },
+          "sort": true,
+          "title": "Priority"
+        }
+      ],
+      "empty": "No regions yet.",
+      "filters": [
+        "world",
+        "owners",
+        "members",
+        "set-flags"
+      ],
+      "id": "all",
+      "kind": "table",
+      "noun": {
+        "many": "regions",
+        "one": "region"
+      }
+    }
+  ],
+  "making": {
+    "help": "Letters, digits and _,'-+/ without spaces. The world is that of the area. For a region without an area write the world in front: minecraft:overworld town."
+  },
+  "object": [
+    {
+      "blocks": [
+        {
+          "default": "deny",
+          "help": "Allow: the region protects nothing, its other flags still work.",
+          "id": "flags.passthrough",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.passthrough",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "passthrough"
+        },
+        {
+          "help": "Regions with a common name share their things: pistons and water work across their border.",
+          "id": "flags.nonplayer-protection-domains",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.nonplayer-protection-domains",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "text",
+              "least": 1
+            }
+          },
+          "title": "nonplayer-protection-domains"
+        },
+        {
+          "help": "Everything that changes something, at once. Not set, it follows who may build.",
+          "id": "flags.build",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.build",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "build"
+        },
+        {
+          "help": "Using blocks and beings, but not their contents. Not set, it follows who may build.",
+          "id": "flags.interact",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.interact",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "interact"
+        },
+        {
+          "help": "Breaking blocks. Not set, it follows who may build.",
+          "id": "flags.block-break",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.block-break",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "block-break"
+        },
+        {
+          "help": "Placing blocks. Not set, it follows who may build.",
+          "id": "flags.block-place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.block-place",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "block-place"
+        },
+        {
+          "help": "Doors, buttons, tables and the like. Not set, it follows who may build.",
+          "id": "flags.use",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.use",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "use"
+        },
+        {
+          "help": "Hurting peaceful beings. Not set, it follows who may build.",
+          "id": "flags.damage-animals",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.damage-animals",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "damage-animals"
+        },
+        {
+          "help": "Contents of blocks and vehicles. Not set, it follows who may build.",
+          "id": "flags.chest-access",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.chest-access",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "chest-access"
+        },
+        {
+          "help": "Mounting. Not set, it follows who may build.",
+          "id": "flags.ride",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.ride",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "ride"
+        },
+        {
+          "help": "Hurting players. Not set, it follows who may build.",
+          "id": "flags.pvp",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.pvp",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "pvp"
+        },
+        {
+          "help": "Beds, also where they explode. Not set, it follows who may build.",
+          "id": "flags.sleep",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.sleep",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "sleep"
+        },
+        {
+          "help": "Respawn anchors, also where they explode. Not set, it follows who may build.",
+          "id": "flags.respawn-anchors",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.respawn-anchors",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "respawn-anchors"
+        },
+        {
+          "help": "Lighting TNT and what its explosion breaks. Not set, it follows who may build.",
+          "id": "flags.tnt",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.tnt",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "tnt"
+        },
+        {
+          "help": "Placing boats and minecarts. Not set, it follows who may build.",
+          "id": "flags.vehicle-place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.vehicle-place",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "vehicle-place"
+        },
+        {
+          "help": "Damaging and breaking boats and minecarts. Not set, it follows who may build.",
+          "id": "flags.vehicle-destroy",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.vehicle-destroy",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "vehicle-destroy"
+        },
+        {
+          "help": "Flint and steel, fire charge. Not set, it follows who may build.",
+          "id": "flags.lighter",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.lighter",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "lighter"
+        },
+        {
+          "help": "Farmland, turtle and sniffer eggs. Not set, it follows who may build.",
+          "id": "flags.block-trampling",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.block-trampling",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "block-trampling"
+        },
+        {
+          "help": "Ice of the frost walker enchantment. Not set, it follows who may build.",
+          "id": "flags.frosted-ice-form",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.frosted-ice-form",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "frosted-ice-form"
+        },
+        {
+          "help": "Turning items in frames. Not set, it follows who may build.",
+          "id": "flags.item-frame-rotation",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.item-frame-rotation",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "item-frame-rotation"
+        },
+        {
+          "help": "Damage by fireworks. Not set, it follows who may build.",
+          "id": "flags.firework-damage",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.firework-damage",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "firework-damage"
+        },
+        {
+          "help": "Anvils. Not set, it follows who may build.",
+          "id": "flags.use-anvil",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.use-anvil",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "use-anvil"
+        },
+        {
+          "help": "Tilting big dripleaves. Not set, it follows who may build.",
+          "id": "flags.use-dripleaf",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.use-dripleaf",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "use-dripleaf"
+        },
+        {
+          "help": "What the burst of a thrown wind charge moves. Not set, it follows who may build.",
+          "id": "flags.wind-charge-burst",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.wind-charge-burst",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "wind-charge-burst"
+        },
+        {
+          "default": "allow",
+          "help": "Explosions of creepers.",
+          "id": "flags.creeper-explosion",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.creeper-explosion",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "creeper-explosion"
+        },
+        {
+          "default": "allow",
+          "help": "The dragon breaking blocks.",
+          "id": "flags.enderdragon-block-damage",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.enderdragon-block-damage",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "enderdragon-block-damage"
+        },
+        {
+          "default": "allow",
+          "help": "Fireballs of ghasts and wither skulls.",
+          "id": "flags.ghast-fireball",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.ghast-fireball",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "ghast-fireball"
+        },
+        {
+          "default": "allow",
+          "help": "The explosion of the wither itself and the blocks it breaks.",
+          "id": "flags.wither-damage",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.wither-damage",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "wither-damage"
+        },
+        {
+          "default": "allow",
+          "help": "Wind charges of breezes.",
+          "id": "flags.breeze-charge-explosion",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.breeze-charge-explosion",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "breeze-charge-explosion"
+        },
+        {
+          "default": "allow",
+          "help": "All other explosions, those of plugins too.",
+          "id": "flags.other-explosion",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.other-explosion",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "other-explosion"
+        },
+        {
+          "default": "allow",
+          "help": "Fire spreading and burning blocks away. Only with the setting regions.high-frequency-flags.",
+          "id": "flags.fire-spread",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.fire-spread",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "fire-spread"
+        },
+        {
+          "default": "allow",
+          "help": "Endermen taking and placing blocks.",
+          "id": "flags.enderman-grief",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.enderman-grief",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "enderman-grief"
+        },
+        {
+          "default": "allow",
+          "help": "The snow behind snow golems.",
+          "id": "flags.snowman-trails",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.snowman-trails",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "snowman-trails"
+        },
+        {
+          "default": "allow",
+          "help": "Ravagers breaking blocks.",
+          "id": "flags.ravager-grief",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.ravager-grief",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "ravager-grief"
+        },
+        {
+          "default": "allow",
+          "help": "Mobs hurting players.",
+          "id": "flags.mob-damage",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.mob-damage",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "mob-damage"
+        },
+        {
+          "default": "allow",
+          "help": "Any new mob.",
+          "id": "flags.mob-spawning",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.mob-spawning",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "mob-spawning"
+        },
+        {
+          "help": "Types of beings that do not appear.",
+          "id": "flags.deny-spawn",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.deny-spawn",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "id",
+              "registry": "entity_type"
+            }
+          },
+          "title": "deny-spawn"
+        },
+        {
+          "default": "allow",
+          "help": "Mobs and things breaking paintings.",
+          "id": "flags.entity-painting-destroy",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.entity-painting-destroy",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "entity-painting-destroy"
+        },
+        {
+          "default": "allow",
+          "help": "Mobs and things breaking item frames.",
+          "id": "flags.entity-item-frame-destroy",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.entity-item-frame-destroy",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "entity-item-frame-destroy"
+        },
+        {
+          "default": "allow",
+          "help": "Lava lighting fires. Only with the setting regions.high-frequency-flags.",
+          "id": "flags.lava-fire",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.lava-fire",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "lava-fire"
+        },
+        {
+          "default": "allow",
+          "help": "Lightning.",
+          "id": "flags.lightning",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.lightning",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "lightning"
+        },
+        {
+          "default": "allow",
+          "help": "Water flowing here. Only with the setting regions.high-frequency-flags.",
+          "id": "flags.water-flow",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.water-flow",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "water-flow"
+        },
+        {
+          "default": "allow",
+          "help": "Lava flowing here. Only with the setting regions.high-frequency-flags.",
+          "id": "flags.lava-flow",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.lava-flow",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "lava-flow"
+        },
+        {
+          "default": "allow",
+          "help": "Stone that lava becomes.",
+          "id": "flags.lava-harden",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.lava-harden",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "lava-harden"
+        },
+        {
+          "default": "allow",
+          "help": "Layers of snow forming.",
+          "id": "flags.snow-fall",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.snow-fall",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "snow-fall"
+        },
+        {
+          "default": "allow",
+          "help": "Layers of snow melting.",
+          "id": "flags.snow-melt",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.snow-melt",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "snow-melt"
+        },
+        {
+          "default": "allow",
+          "help": "Ice forming.",
+          "id": "flags.ice-form",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.ice-form",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "ice-form"
+        },
+        {
+          "default": "allow",
+          "help": "Ice melting.",
+          "id": "flags.ice-melt",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.ice-melt",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "ice-melt"
+        },
+        {
+          "default": "allow",
+          "help": "Ice of the frost walker enchantment melting.",
+          "id": "flags.frosted-ice-melt",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.frosted-ice-melt",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "frosted-ice-melt"
+        },
+        {
+          "default": "allow",
+          "help": "Mushrooms spreading.",
+          "id": "flags.mushroom-growth",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.mushroom-growth",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "mushroom-growth"
+        },
+        {
+          "default": "allow",
+          "help": "Leaves without a tree.",
+          "id": "flags.leaf-decay",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.leaf-decay",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "leaf-decay"
+        },
+        {
+          "default": "allow",
+          "help": "Grass spreading.",
+          "id": "flags.grass-growth",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.grass-growth",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "grass-growth"
+        },
+        {
+          "default": "allow",
+          "help": "Mycelium spreading.",
+          "id": "flags.mycelium-spread",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.mycelium-spread",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "mycelium-spread"
+        },
+        {
+          "default": "allow",
+          "help": "Vines of all kinds and kelp.",
+          "id": "flags.vine-growth",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.vine-growth",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "vine-growth"
+        },
+        {
+          "default": "allow",
+          "help": "Dripstone and budding amethyst.",
+          "id": "flags.rock-growth",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.rock-growth",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "rock-growth"
+        },
+        {
+          "default": "allow",
+          "help": "Sculk and what grows from it.",
+          "id": "flags.sculk-growth",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.sculk-growth",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "sculk-growth"
+        },
+        {
+          "default": "allow",
+          "help": "Crops, stems, sugar cane, cactus, bamboo, berries, cocoa, nether wart.",
+          "id": "flags.crop-growth",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.crop-growth",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "crop-growth"
+        },
+        {
+          "default": "allow",
+          "help": "Farmland turning to dirt because it is dry.",
+          "id": "flags.soil-dry",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.soil-dry",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "soil-dry"
+        },
+        {
+          "default": "allow",
+          "help": "Any change of farmland's moisture.",
+          "id": "flags.moisture-change",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.moisture-change",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "moisture-change"
+        },
+        {
+          "default": "allow",
+          "help": "Coral dying without water.",
+          "id": "flags.coral-fade",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.coral-fade",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "coral-fade"
+        },
+        {
+          "default": "allow",
+          "help": "Copper weathering.",
+          "id": "flags.copper-fade",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.copper-fade",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "copper-fade"
+        },
+        {
+          "default": "allow",
+          "help": "Coming in by any means.",
+          "id": "flags.entry",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.entry",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "entry"
+        },
+        {
+          "default": "allow",
+          "help": "Going out by any means.",
+          "id": "flags.exit",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.exit",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "exit"
+        },
+        {
+          "default": "allow",
+          "help": "Whether a teleport out works although `exit` says no.",
+          "id": "flags.exit-via-teleport",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.exit-via-teleport",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "exit-via-teleport"
+        },
+        {
+          "default": false,
+          "help": "Whether one may come here from a region that lets nobody out.",
+          "id": "flags.exit-override",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.exit-override",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "exit-override"
+        },
+        {
+          "help": "What is said to whoever may not enter.",
+          "id": "flags.entry-deny-message",
+          "kind": "long-text",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.entry-deny-message",
+          "shape": {
+            "kind": "text",
+            "markup": "legacy"
+          },
+          "title": "entry-deny-message"
+        },
+        {
+          "help": "What is said to whoever may not leave.",
+          "id": "flags.exit-deny-message",
+          "kind": "long-text",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.exit-deny-message",
+          "shape": {
+            "kind": "text",
+            "markup": "legacy"
+          },
+          "title": "exit-deny-message"
+        },
+        {
+          "default": false,
+          "help": "Tells the staff who enters.",
+          "id": "flags.notify-enter",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.notify-enter",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "notify-enter"
+        },
+        {
+          "default": false,
+          "help": "Tells the staff who leaves.",
+          "id": "flags.notify-leave",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.notify-leave",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "notify-leave"
+        },
+        {
+          "help": "Chat line on entering.",
+          "id": "flags.greeting",
+          "kind": "long-text",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.greeting",
+          "shape": {
+            "kind": "text",
+            "markup": "legacy"
+          },
+          "title": "greeting"
+        },
+        {
+          "help": "Chat line on leaving.",
+          "id": "flags.farewell",
+          "kind": "long-text",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.farewell",
+          "shape": {
+            "kind": "text",
+            "markup": "legacy"
+          },
+          "title": "farewell"
+        },
+        {
+          "help": "Title on entering.",
+          "id": "flags.greeting-title",
+          "kind": "long-text",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.greeting-title",
+          "shape": {
+            "kind": "text",
+            "markup": "legacy"
+          },
+          "title": "greeting-title"
+        },
+        {
+          "help": "Title on leaving.",
+          "id": "flags.farewell-title",
+          "kind": "long-text",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.farewell-title",
+          "shape": {
+            "kind": "text",
+            "markup": "legacy"
+          },
+          "title": "farewell-title"
+        },
+        {
+          "default": "allow",
+          "help": "Ender pearls, asked at both ends.",
+          "id": "flags.enderpearl",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.enderpearl",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "enderpearl"
+        },
+        {
+          "default": "allow",
+          "help": "Chorus fruit, asked at both ends.",
+          "id": "flags.chorus-fruit-teleport",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.chorus-fruit-teleport",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "chorus-fruit-teleport"
+        },
+        {
+          "help": "Where `/rg teleport` leads. Written x,y,z or x,y,z,yaw,pitch.",
+          "id": "flags.teleport",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.teleport",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "teleport"
+        },
+        {
+          "help": "Where players reappear after dying here. Written x,y,z or x,y,z,yaw,pitch.",
+          "id": "flags.spawn",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.spawn",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "spawn"
+        },
+        {
+          "help": "What is said after `/rg teleport`.",
+          "id": "flags.teleport-message",
+          "kind": "long-text",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.teleport-message",
+          "shape": {
+            "kind": "text",
+            "markup": "legacy"
+          },
+          "title": "teleport-message"
+        },
+        {
+          "default": "allow",
+          "help": "Picking items up.",
+          "id": "flags.item-pickup",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.item-pickup",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "item-pickup"
+        },
+        {
+          "default": "allow",
+          "help": "Dropping items.",
+          "id": "flags.item-drop",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.item-drop",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "item-drop"
+        },
+        {
+          "default": "allow",
+          "help": "Experience from anything. With `deny` a grindstone still takes the enchantment, without experience for it.",
+          "id": "flags.exp-drops",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.exp-drops",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "exp-drops"
+        },
+        {
+          "help": "What is said when something is refused. `%what%` in it is what, in the reader's language.",
+          "id": "flags.deny-message",
+          "kind": "long-text",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.deny-message",
+          "shape": {
+            "kind": "text",
+            "markup": "legacy"
+          },
+          "title": "deny-message"
+        },
+        {
+          "help": "Allow: no damage of any kind. Deny: takes `/god` away.",
+          "id": "flags.invincible",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.invincible",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "invincible"
+        },
+        {
+          "default": "allow",
+          "help": "Damage by falling.",
+          "id": "flags.fall-damage",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.fall-damage",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "fall-damage"
+        },
+        {
+          "help": "The game mode while inside.",
+          "id": "flags.game-mode",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.game-mode",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "survival"
+              },
+              {
+                "value": "creative"
+              },
+              {
+                "value": "adventure"
+              },
+              {
+                "value": "spectator"
+              }
+            ]
+          },
+          "title": "game-mode"
+        },
+        {
+          "help": "The time players see, fixed or relative to the world's. A time from 0 to 24000, or +n and -n.",
+          "id": "flags.time-lock",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.time-lock",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "time-lock"
+        },
+        {
+          "help": "The weather players see.",
+          "id": "flags.weather-lock",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.weather-lock",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "clear"
+              },
+              {
+                "value": "rain"
+              }
+            ]
+          },
+          "title": "weather-lock"
+        },
+        {
+          "default": "allow",
+          "help": "Healing by a full food bar.",
+          "id": "flags.natural-health-regen",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.natural-health-regen",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "natural-health-regen"
+        },
+        {
+          "default": "allow",
+          "help": "Getting hungry.",
+          "id": "flags.natural-hunger-drain",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.natural-hunger-drain",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "natural-hunger-drain"
+        },
+        {
+          "default": 0,
+          "help": "Seconds between two steps of healing, 0 for none.",
+          "id": "flags.heal-delay",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.heal-delay",
+          "shape": {
+            "from": -2147483648,
+            "kind": "whole",
+            "to": 2147483647
+          },
+          "title": "heal-delay"
+        },
+        {
+          "default": 0,
+          "help": "Half hearts per step; negative hurts.",
+          "id": "flags.heal-amount",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.heal-amount",
+          "shape": {
+            "from": -2147483648,
+            "kind": "whole",
+            "to": 2147483647
+          },
+          "title": "heal-amount"
+        },
+        {
+          "default": 0.0,
+          "help": "A step hurts down to this health.",
+          "id": "flags.heal-min-health",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.heal-min-health",
+          "shape": {
+            "kind": "decimal"
+          },
+          "title": "heal-min-health"
+        },
+        {
+          "help": "A step heals up to this health, by default the player's maximum.",
+          "id": "flags.heal-max-health",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.heal-max-health",
+          "shape": {
+            "kind": "decimal"
+          },
+          "title": "heal-max-health"
+        },
+        {
+          "default": 0,
+          "help": "Seconds between two steps of feeding, 0 for none.",
+          "id": "flags.feed-delay",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.feed-delay",
+          "shape": {
+            "from": -2147483648,
+            "kind": "whole",
+            "to": 2147483647
+          },
+          "title": "feed-delay"
+        },
+        {
+          "default": 0,
+          "help": "Food per step; negative makes hungry.",
+          "id": "flags.feed-amount",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.feed-amount",
+          "shape": {
+            "from": -2147483648,
+            "kind": "whole",
+            "to": 2147483647
+          },
+          "title": "feed-amount"
+        },
+        {
+          "default": 0,
+          "help": "A step takes food down to this.",
+          "id": "flags.feed-min-hunger",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.feed-min-hunger",
+          "shape": {
+            "from": -2147483648,
+            "kind": "whole",
+            "to": 2147483647
+          },
+          "title": "feed-min-hunger"
+        },
+        {
+          "default": 20,
+          "help": "A step feeds up to this.",
+          "id": "flags.feed-max-hunger",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.feed-max-hunger",
+          "shape": {
+            "from": -2147483648,
+            "kind": "whole",
+            "to": 2147483647
+          },
+          "title": "feed-max-hunger"
+        },
+        {
+          "help": "Commands that do not work here. In the WASM build only with /wasm grant soulguard commands.watch.",
+          "id": "flags.blocked-cmds",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.blocked-cmds",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "blocked-cmds"
+        },
+        {
+          "help": "The only commands that work here. In the WASM build only with /wasm grant soulguard commands.watch.",
+          "id": "flags.allowed-cmds",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.allowed-cmds",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "allowed-cmds"
+        },
+        {
+          "default": "allow",
+          "help": "Pistons that work in the region or into it.",
+          "id": "flags.pistons",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.pistons",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "pistons"
+        },
+        {
+          "default": "allow",
+          "help": "Sending chat messages.",
+          "id": "flags.send-chat",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.send-chat",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "send-chat"
+        },
+        {
+          "default": "allow",
+          "help": "Getting chat messages.",
+          "id": "flags.receive-chat",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.receive-chat",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "receive-chat"
+        },
+        {
+          "default": "allow",
+          "help": "Splash and lingering potions.",
+          "id": "flags.potion-splash",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.potion-splash",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "potion-splash"
+        },
+        {
+          "default": "allow",
+          "help": "Trading with villagers and wandering traders.",
+          "id": "flags.villager-trade",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.villager-trade",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "villager-trade"
+        },
+        {
+          "default": "allow",
+          "help": "Opening ender chests.",
+          "id": "flags.enderchest-access",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.enderchest-access",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "enderchest-access"
+        },
+        {
+          "default": "allow",
+          "help": "Ice below boots with frost walker.",
+          "id": "flags.frostwalker",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.frostwalker",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "frostwalker"
+        },
+        {
+          "default": "allow",
+          "help": "Lighting nether portals.",
+          "id": "flags.nether-portals",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.nether-portals",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "nether-portals"
+        },
+        {
+          "default": "allow",
+          "help": "Whether the chunks of the region may be unloaded; deny keeps them loaded as long as the server runs.",
+          "id": "flags.chunk-unload",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "flags.chunk-unload",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "chunk-unload"
+        },
+        {
+          "default": "allow",
+          "help": "Wear of tools, weapons and armour.",
+          "id": "flags.item-durability",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.item-durability",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "item-durability"
+        },
+        {
+          "default": "allow",
+          "help": "Damage to players by lightning.",
+          "id": "flags.lightning-damage",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.lightning-damage",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "lightning-damage"
+        },
+        {
+          "help": "True: whoever dies here keeps their items. False: they drop, whatever the game rule says.",
+          "id": "flags.keep-inventory",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.keep-inventory",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "keep-inventory"
+        },
+        {
+          "help": "The same for experience.",
+          "id": "flags.keep-exp",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.keep-exp",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "keep-exp"
+        },
+        {
+          "help": "Allow: no damage of any kind. Deny: takes `/god` away.",
+          "id": "flags.godmode",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.godmode",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "godmode"
+        },
+        {
+          "help": "Where whoever enters is teleported. Written x,y,z or x,y,z,yaw,pitch.",
+          "id": "flags.teleport-on-entry",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.teleport-on-entry",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "teleport-on-entry"
+        },
+        {
+          "help": "Where whoever leaves is teleported. Written x,y,z or x,y,z,yaw,pitch.",
+          "id": "flags.teleport-on-exit",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.teleport-on-exit",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "teleport-on-exit"
+        },
+        {
+          "help": "Where whoever joins the server in here appears. Written x,y,z or x,y,z,yaw,pitch.",
+          "id": "flags.join-location",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.join-location",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "join-location"
+        },
+        {
+          "help": "Where whoever dies here comes back to life, unless `spawn` holds for them. Written x,y,z or x,y,z,yaw,pitch.",
+          "id": "flags.respawn-location",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.respawn-location",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "respawn-location"
+        },
+        {
+          "help": "Commands whoever enters runs, with their own permissions. In the WASM build only with /wasm grant soulguard commands.run.",
+          "id": "flags.command-on-entry",
+          "kind": "field",
+          "mark": "power",
+          "optional": true,
+          "path": "flags.command-on-entry",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "command-on-entry"
+        },
+        {
+          "help": "Commands whoever leaves runs, with their own permissions. In the WASM build only with /wasm grant soulguard commands.run.",
+          "id": "flags.command-on-exit",
+          "kind": "field",
+          "mark": "power",
+          "optional": true,
+          "path": "flags.command-on-exit",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "command-on-exit"
+        },
+        {
+          "help": "Commands the console runs when somebody enters. In the WASM build only with /wasm grant soulguard commands.console.",
+          "id": "flags.console-command-on-entry",
+          "kind": "field",
+          "mark": "power",
+          "optional": true,
+          "path": "flags.console-command-on-entry",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "console-command-on-entry"
+        },
+        {
+          "help": "Commands the console runs when somebody leaves. In the WASM build only with /wasm grant soulguard commands.console.",
+          "id": "flags.console-command-on-exit",
+          "kind": "field",
+          "mark": "power",
+          "optional": true,
+          "path": "flags.console-command-on-exit",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "console-command-on-exit"
+        },
+        {
+          "help": "Commands the console runs every so many seconds for whoever is inside. In the WASM build only with /wasm grant soulguard commands.console.",
+          "id": "flags.console-command-repeat",
+          "kind": "field",
+          "mark": "power",
+          "optional": true,
+          "path": "flags.console-command-repeat",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "console-command-repeat"
+        },
+        {
+          "help": "The same, but the time starts afresh whenever somebody comes in. In the WASM build only with /wasm grant soulguard commands.console.",
+          "id": "flags.console-command-timer",
+          "kind": "field",
+          "mark": "power",
+          "optional": true,
+          "path": "flags.console-command-timer",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "console-command-timer"
+        },
+        {
+          "help": "The level of experience one needs to enter, or the number a placeholder has to have. Written 5 XP or 30 %placeholder%.",
+          "id": "flags.entry-min-level",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.entry-min-level",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "entry-min-level"
+        },
+        {
+          "help": "The highest level of experience with which one may enter, or the highest number of a placeholder. Written 5 XP or 30 %placeholder%.",
+          "id": "flags.entry-max-level",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.entry-max-level",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "entry-max-level"
+        },
+        {
+          "help": "The permission one needs to enter.",
+          "id": "flags.entry-permission",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.entry-permission",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "entry-permission"
+        },
+        {
+          "help": "The permission that keeps one out, unless `entry-permission` is set as well.",
+          "id": "flags.entry-deny-permission",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.entry-deny-permission",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "entry-deny-permission"
+        },
+        {
+          "help": "How many players may be inside before nobody else gets in; 0 for any number.",
+          "id": "flags.player-count-limit",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.player-count-limit",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 2147483647
+          },
+          "title": "player-count-limit"
+        },
+        {
+          "help": "Sounds for whoever is inside.",
+          "id": "flags.play-sounds",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.play-sounds",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "play-sounds"
+        },
+        {
+          "help": "Allow: whoever is inside can fly. Deny: they cannot, whoever lets them otherwise.",
+          "id": "flags.fly",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.fly",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "fly"
+        },
+        {
+          "help": "How fast one walks inside; the game's own speed is 0.2.",
+          "id": "flags.walk-speed",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.walk-speed",
+          "shape": {
+            "kind": "decimal"
+          },
+          "title": "walk-speed"
+        },
+        {
+          "help": "How fast one flies inside; the game's own speed is 0.1.",
+          "id": "flags.fly-speed",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.fly-speed",
+          "shape": {
+            "kind": "decimal"
+          },
+          "title": "fly-speed"
+        },
+        {
+          "help": "Deny: elytra do not work. Force: whoever is in the air glides, without elytra too.",
+          "id": "flags.glide",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.glide",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              },
+              {
+                "value": "force"
+              }
+            ]
+          },
+          "title": "glide"
+        },
+        {
+          "help": "Stands before the chat lines of whoever is inside, before their name.",
+          "id": "flags.chat-prefix",
+          "kind": "long-text",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.chat-prefix",
+          "shape": {
+            "kind": "text",
+            "markup": "legacy"
+          },
+          "title": "chat-prefix"
+        },
+        {
+          "help": "Stands behind them.",
+          "id": "flags.chat-suffix",
+          "kind": "long-text",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.chat-suffix",
+          "shape": {
+            "kind": "text",
+            "markup": "legacy"
+          },
+          "title": "chat-suffix"
+        },
+        {
+          "help": "Status effects one has while inside.",
+          "id": "flags.give-effects",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.give-effects",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "give-effects"
+        },
+        {
+          "help": "Status effects that do not work inside.",
+          "id": "flags.blocked-effects",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.blocked-effects",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "id",
+              "registry": "mob_effect"
+            }
+          },
+          "title": "blocked-effects"
+        },
+        {
+          "help": "Blocks players may place although `build` or `block-place` say no.",
+          "id": "flags.allow-block-place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.allow-block-place",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "allow-block-place"
+        },
+        {
+          "help": "Blocks nobody may place, members included.",
+          "id": "flags.deny-block-place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.deny-block-place",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "deny-block-place"
+        },
+        {
+          "help": "Blocks players may break although `build` or `block-break` say no.",
+          "id": "flags.allow-block-break",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.allow-block-break",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "allow-block-break"
+        },
+        {
+          "help": "Blocks nobody may break, members included.",
+          "id": "flags.deny-block-break",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.deny-block-break",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "deny-block-break"
+        },
+        {
+          "help": "Beings that do not appear.",
+          "id": "flags.deny-mobspawn",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.deny-mobspawn",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "deny-mobspawn"
+        },
+        {
+          "help": "Items that cannot be dropped.",
+          "id": "flags.deny-item-drops",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.deny-item-drops",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "deny-item-drops"
+        },
+        {
+          "help": "Items that cannot be picked up.",
+          "id": "flags.deny-item-pickup",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.deny-item-pickup",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "checked"
+            }
+          },
+          "title": "deny-item-pickup"
+        },
+        {
+          "help": "Items that do nothing: no use, no hit, no throw, no saving from death.",
+          "id": "flags.disable-completely",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.disable-completely",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "word",
+              "words": [
+                {
+                  "value": "MACE"
+                },
+                {
+                  "value": "FIREWORK_ROCKET"
+                },
+                {
+                  "value": "WIND_CHARGE"
+                },
+                {
+                  "value": "TOTEM_OF_UNDYING"
+                },
+                {
+                  "value": "TRIDENT"
+                },
+                {
+                  "value": "GOAT_HORN"
+                },
+                {
+                  "value": "SPEAR"
+                }
+              ]
+            }
+          },
+          "title": "disable-completely"
+        },
+        {
+          "help": "Items that cannot be thrown.",
+          "id": "flags.disable-throw",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.disable-throw",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "word",
+              "words": [
+                {
+                  "value": "EGG"
+                },
+                {
+                  "value": "SNOWBALL"
+                },
+                {
+                  "value": "ENDER_PEARL"
+                },
+                {
+                  "value": "EXPERIENCE_BOTTLE"
+                }
+              ]
+            }
+          },
+          "title": "disable-throw"
+        },
+        {
+          "help": "Workstations that do **not** open, in spite of its name.",
+          "id": "flags.permit-workbenches",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.permit-workbenches",
+          "shape": {
+            "kind": "list",
+            "most": 4096,
+            "of": {
+              "kind": "word",
+              "words": [
+                {
+                  "value": "ALL"
+                },
+                {
+                  "value": "ANVIL"
+                },
+                {
+                  "value": "CARTOGRAPHY"
+                },
+                {
+                  "value": "CRAFT"
+                },
+                {
+                  "value": "ENDER"
+                },
+                {
+                  "value": "GRINDSTONE"
+                },
+                {
+                  "value": "LOOM"
+                },
+                {
+                  "value": "SMITHING"
+                },
+                {
+                  "value": "STONECUTTER"
+                }
+              ]
+            }
+          },
+          "title": "permit-workbenches"
+        },
+        {
+          "default": "allow",
+          "help": "Crafting in the inventory.",
+          "id": "flags.inventory-craft",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.inventory-craft",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "inventory-craft"
+        },
+        {
+          "default": "allow",
+          "help": "Deny: ender pearls thrown before entering vanish on entering.",
+          "id": "flags.chambered-enderpearl",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.chambered-enderpearl",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "chambered-enderpearl"
+        },
+        {
+          "default": "allow",
+          "help": "Deny: SoulEdit and other editing tools change nothing here, for members either.",
+          "id": "flags.worldedit",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.worldedit",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "allow"
+              },
+              {
+                "value": "deny"
+              }
+            ]
+          },
+          "title": "worldedit"
+        },
+        {
+          "help": "True: nobody else sees whoever is inside, not even in the list of players.",
+          "id": "flags.hide-players",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.hide-players",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "hide-players"
+        },
+        {
+          "help": "True: players inside do not push each other, and nothing else pushes them.",
+          "id": "flags.disable-collision",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "flags.disable-collision",
+          "shape": {
+            "kind": "yes-no"
+          },
+          "title": "disable-collision"
+        }
+      ],
+      "id": "flags",
+      "kind": "flags",
+      "noun": {
+        "many": "flags",
+        "one": "flag"
+      },
+      "title": "Flags"
+    },
+    {
+      "blocks": [
+        {
+          "help": "May change the region with commands and do what members may.",
+          "id": "owners",
+          "kind": "field",
+          "mark": "careful",
+          "options": true,
+          "path": "owners",
+          "shape": {
+            "kind": "list",
+            "most": 1024,
+            "of": {
+              "groups": true,
+              "kind": "player",
+              "names": true
+            }
+          },
+          "title": "Owners"
+        },
+        {
+          "help": "May build here.",
+          "id": "members",
+          "kind": "field",
+          "mark": "normal",
+          "options": true,
+          "path": "members",
+          "shape": {
+            "kind": "list",
+            "most": 1024,
+            "of": {
+              "groups": true,
+              "kind": "player",
+              "names": true
+            }
+          },
+          "title": "Members"
+        }
+      ],
+      "id": "people",
+      "kind": "section",
+      "title": "People"
+    },
+    {
+      "blocks": [
+        {
+          "default": 0,
+          "help": "The region with the higher number decides.",
+          "id": "priority",
+          "kind": "field",
+          "mark": "normal",
+          "path": "priority",
+          "shape": {
+            "from": -2147483648,
+            "kind": "whole",
+            "to": 2147483647
+          },
+          "title": "Priority"
+        },
+        {
+          "help": "What is not set here comes from it.",
+          "id": "parent",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "options": true,
+          "path": "parent",
+          "shape": {
+            "kind": "checked"
+          },
+          "title": "Parent"
+        }
+      ],
+      "id": "overlap",
+      "kind": "section",
+      "title": "If regions overlap"
+    },
+    {
+      "blocks": [
+        {
+          "help": "Usually for all.",
+          "id": "groups.passthrough",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.passthrough",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "passthrough"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.build",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.build",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "build"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.interact",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.interact",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "interact"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.block-break",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.block-break",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "block-break"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.block-place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.block-place",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "block-place"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.use",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.use",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "use"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.damage-animals",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.damage-animals",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "damage-animals"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.chest-access",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.chest-access",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "chest-access"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.ride",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.ride",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "ride"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.pvp",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.pvp",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "pvp"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.sleep",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.sleep",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "sleep"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.respawn-anchors",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.respawn-anchors",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "respawn-anchors"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.tnt",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.tnt",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "tnt"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.vehicle-place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.vehicle-place",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "vehicle-place"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.vehicle-destroy",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.vehicle-destroy",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "vehicle-destroy"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.lighter",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.lighter",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "lighter"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.block-trampling",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.block-trampling",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "block-trampling"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.frosted-ice-form",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.frosted-ice-form",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "frosted-ice-form"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.item-frame-rotation",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.item-frame-rotation",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "item-frame-rotation"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.firework-damage",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.firework-damage",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "firework-damage"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.use-anvil",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.use-anvil",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "use-anvil"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.use-dripleaf",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.use-dripleaf",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "use-dripleaf"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.wind-charge-burst",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.wind-charge-burst",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "wind-charge-burst"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.creeper-explosion",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.creeper-explosion",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "creeper-explosion"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.enderdragon-block-damage",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.enderdragon-block-damage",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "enderdragon-block-damage"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.ghast-fireball",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.ghast-fireball",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "ghast-fireball"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.wither-damage",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.wither-damage",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "wither-damage"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.breeze-charge-explosion",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.breeze-charge-explosion",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "breeze-charge-explosion"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.other-explosion",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.other-explosion",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "other-explosion"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.enderman-grief",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.enderman-grief",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "enderman-grief"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.snowman-trails",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.snowman-trails",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "snowman-trails"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.ravager-grief",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.ravager-grief",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "ravager-grief"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.mob-damage",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.mob-damage",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "mob-damage"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.entity-painting-destroy",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.entity-painting-destroy",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "entity-painting-destroy"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.entity-item-frame-destroy",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.entity-item-frame-destroy",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "entity-item-frame-destroy"
+        },
+        {
+          "help": "Usually for nonmembers.",
+          "id": "groups.entry",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.entry",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "all"
+              },
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "entry"
+        },
+        {
+          "help": "Usually for nonmembers.",
+          "id": "groups.exit",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.exit",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "all"
+              },
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "exit"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.exit-via-teleport",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.exit-via-teleport",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "exit-via-teleport"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.exit-override",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.exit-override",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "exit-override"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.entry-deny-message",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.entry-deny-message",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "entry-deny-message"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.exit-deny-message",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.exit-deny-message",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "exit-deny-message"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.notify-enter",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.notify-enter",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "notify-enter"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.notify-leave",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.notify-leave",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "notify-leave"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.greeting",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.greeting",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "greeting"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.farewell",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.farewell",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "farewell"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.greeting-title",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.greeting-title",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "greeting-title"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.farewell-title",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.farewell-title",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "farewell-title"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.enderpearl",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.enderpearl",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "enderpearl"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.chorus-fruit-teleport",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.chorus-fruit-teleport",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "chorus-fruit-teleport"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.teleport",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.teleport",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "teleport"
+        },
+        {
+          "help": "Usually for members.",
+          "id": "groups.spawn",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.spawn",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "all"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "spawn"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.teleport-message",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.teleport-message",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "teleport-message"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.item-pickup",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.item-pickup",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "item-pickup"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.item-drop",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.item-drop",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "item-drop"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.exp-drops",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.exp-drops",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "exp-drops"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.deny-message",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.deny-message",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "deny-message"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.invincible",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.invincible",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "invincible"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.fall-damage",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.fall-damage",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "fall-damage"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.game-mode",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.game-mode",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "game-mode"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.time-lock",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.time-lock",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "time-lock"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.weather-lock",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.weather-lock",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "weather-lock"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.natural-health-regen",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.natural-health-regen",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "natural-health-regen"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.natural-hunger-drain",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.natural-hunger-drain",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "natural-hunger-drain"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.heal-delay",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.heal-delay",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "heal-delay"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.heal-amount",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.heal-amount",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "heal-amount"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.heal-min-health",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.heal-min-health",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "heal-min-health"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.heal-max-health",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.heal-max-health",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "heal-max-health"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.feed-delay",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.feed-delay",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "feed-delay"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.feed-amount",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.feed-amount",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "feed-amount"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.feed-min-hunger",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.feed-min-hunger",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "feed-min-hunger"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.feed-max-hunger",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.feed-max-hunger",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "feed-max-hunger"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.blocked-cmds",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.blocked-cmds",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "blocked-cmds"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.allowed-cmds",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.allowed-cmds",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "allowed-cmds"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.pistons",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.pistons",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "pistons"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.send-chat",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.send-chat",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "send-chat"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.receive-chat",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.receive-chat",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "receive-chat"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.potion-splash",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.potion-splash",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "potion-splash"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.villager-trade",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.villager-trade",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "villager-trade"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.enderchest-access",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.enderchest-access",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "enderchest-access"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.frostwalker",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.frostwalker",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "frostwalker"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.nether-portals",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.nether-portals",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "nether-portals"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.item-durability",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.item-durability",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "item-durability"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.lightning-damage",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.lightning-damage",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "lightning-damage"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.keep-inventory",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.keep-inventory",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "keep-inventory"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.keep-exp",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.keep-exp",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "keep-exp"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.godmode",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.godmode",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "godmode"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.teleport-on-entry",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.teleport-on-entry",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "teleport-on-entry"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.teleport-on-exit",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.teleport-on-exit",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "teleport-on-exit"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.join-location",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.join-location",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "join-location"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.respawn-location",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.respawn-location",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "respawn-location"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.command-on-entry",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.command-on-entry",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "command-on-entry"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.command-on-exit",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.command-on-exit",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "command-on-exit"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.console-command-on-entry",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.console-command-on-entry",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "console-command-on-entry"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.console-command-on-exit",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.console-command-on-exit",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "console-command-on-exit"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.console-command-repeat",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.console-command-repeat",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "console-command-repeat"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.console-command-timer",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.console-command-timer",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "console-command-timer"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.entry-min-level",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.entry-min-level",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "entry-min-level"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.entry-max-level",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.entry-max-level",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "entry-max-level"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.entry-permission",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.entry-permission",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "entry-permission"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.entry-deny-permission",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.entry-deny-permission",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "entry-deny-permission"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.player-count-limit",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.player-count-limit",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "player-count-limit"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.play-sounds",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.play-sounds",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "play-sounds"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.fly",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.fly",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "fly"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.walk-speed",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.walk-speed",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "walk-speed"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.fly-speed",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.fly-speed",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "fly-speed"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.glide",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.glide",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "glide"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.chat-prefix",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.chat-prefix",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "chat-prefix"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.chat-suffix",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.chat-suffix",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "chat-suffix"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.give-effects",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.give-effects",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "give-effects"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.blocked-effects",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.blocked-effects",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "blocked-effects"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.allow-block-place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.allow-block-place",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "allow-block-place"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.deny-block-place",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.deny-block-place",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "deny-block-place"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.allow-block-break",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.allow-block-break",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "allow-block-break"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.deny-block-break",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.deny-block-break",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "deny-block-break"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.deny-item-drops",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.deny-item-drops",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "deny-item-drops"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.deny-item-pickup",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.deny-item-pickup",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "deny-item-pickup"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.disable-completely",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.disable-completely",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "disable-completely"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.disable-throw",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.disable-throw",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "disable-throw"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.permit-workbenches",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.permit-workbenches",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "permit-workbenches"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.inventory-craft",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.inventory-craft",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "inventory-craft"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.chambered-enderpearl",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.chambered-enderpearl",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "chambered-enderpearl"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.worldedit",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.worldedit",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "worldedit"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.hide-players",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.hide-players",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "hide-players"
+        },
+        {
+          "help": "Usually for all.",
+          "id": "groups.disable-collision",
+          "kind": "field",
+          "mark": "normal",
+          "optional": true,
+          "path": "groups.disable-collision",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "value": "members"
+              },
+              {
+                "value": "owners"
+              },
+              {
+                "value": "nonmembers"
+              },
+              {
+                "value": "nonowners"
+              }
+            ]
+          },
+          "title": "disable-collision"
+        }
+      ],
+      "help": "Only for some people instead of those a flag usually holds for.",
+      "id": "groups",
+      "kind": "flags",
+      "noun": {
+        "many": "flags",
+        "one": "flag"
+      },
+      "title": "For whom flags hold"
+    },
+    {
+      "blocks": [
+        {
+          "id": "world",
+          "kind": "field",
+          "mark": "locked",
+          "path": "world",
+          "shape": {
+            "kind": "word",
+            "words": [
+              {
+                "title": "world",
+                "value": "minecraft:overworld"
+              }
+            ]
+          },
+          "title": "World"
+        },
+        {
+          "help": "What is protected, in the world of the region. Without it, nothing is.",
+          "id": "area",
+          "kind": "field",
+          "mark": "careful",
+          "optional": true,
+          "path": "area",
+          "shape": {
+            "kind": "area"
+          },
+          "title": "Area"
+        },
+        {
+          "help": "Of a region with many corners: of the box around it.",
+          "id": "size",
+          "kind": "field",
+          "mark": "locked",
+          "optional": true,
+          "path": "size",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 9223372036854775807
+          },
+          "title": "Blocks"
+        },
+        {
+          "id": "flag-count",
+          "kind": "field",
+          "mark": "locked",
+          "path": "flag-count",
+          "shape": {
+            "from": 0,
+            "kind": "whole",
+            "to": 9223372036854775807
+          },
+          "title": "Flags"
+        },
+        {
+          "id": "set-flags",
+          "kind": "field",
+          "mark": "locked",
+          "path": "set-flags",
+          "shape": {
+            "kind": "list",
+            "most": 152,
+            "of": {
+              "kind": "word",
+              "words": [
+                {
+                  "value": "passthrough"
+                },
+                {
+                  "value": "nonplayer-protection-domains"
+                },
+                {
+                  "value": "build"
+                },
+                {
+                  "value": "interact"
+                },
+                {
+                  "value": "block-break"
+                },
+                {
+                  "value": "block-place"
+                },
+                {
+                  "value": "use"
+                },
+                {
+                  "value": "damage-animals"
+                },
+                {
+                  "value": "chest-access"
+                },
+                {
+                  "value": "ride"
+                },
+                {
+                  "value": "pvp"
+                },
+                {
+                  "value": "sleep"
+                },
+                {
+                  "value": "respawn-anchors"
+                },
+                {
+                  "value": "tnt"
+                },
+                {
+                  "value": "vehicle-place"
+                },
+                {
+                  "value": "vehicle-destroy"
+                },
+                {
+                  "value": "lighter"
+                },
+                {
+                  "value": "block-trampling"
+                },
+                {
+                  "value": "frosted-ice-form"
+                },
+                {
+                  "value": "item-frame-rotation"
+                },
+                {
+                  "value": "firework-damage"
+                },
+                {
+                  "value": "use-anvil"
+                },
+                {
+                  "value": "use-dripleaf"
+                },
+                {
+                  "value": "wind-charge-burst"
+                },
+                {
+                  "value": "creeper-explosion"
+                },
+                {
+                  "value": "enderdragon-block-damage"
+                },
+                {
+                  "value": "ghast-fireball"
+                },
+                {
+                  "value": "wither-damage"
+                },
+                {
+                  "value": "breeze-charge-explosion"
+                },
+                {
+                  "value": "other-explosion"
+                },
+                {
+                  "value": "fire-spread"
+                },
+                {
+                  "value": "enderman-grief"
+                },
+                {
+                  "value": "snowman-trails"
+                },
+                {
+                  "value": "ravager-grief"
+                },
+                {
+                  "value": "mob-damage"
+                },
+                {
+                  "value": "mob-spawning"
+                },
+                {
+                  "value": "deny-spawn"
+                },
+                {
+                  "value": "entity-painting-destroy"
+                },
+                {
+                  "value": "entity-item-frame-destroy"
+                },
+                {
+                  "value": "lava-fire"
+                },
+                {
+                  "value": "lightning"
+                },
+                {
+                  "value": "water-flow"
+                },
+                {
+                  "value": "lava-flow"
+                },
+                {
+                  "value": "lava-harden"
+                },
+                {
+                  "value": "snow-fall"
+                },
+                {
+                  "value": "snow-melt"
+                },
+                {
+                  "value": "ice-form"
+                },
+                {
+                  "value": "ice-melt"
+                },
+                {
+                  "value": "frosted-ice-melt"
+                },
+                {
+                  "value": "mushroom-growth"
+                },
+                {
+                  "value": "leaf-decay"
+                },
+                {
+                  "value": "grass-growth"
+                },
+                {
+                  "value": "mycelium-spread"
+                },
+                {
+                  "value": "vine-growth"
+                },
+                {
+                  "value": "rock-growth"
+                },
+                {
+                  "value": "sculk-growth"
+                },
+                {
+                  "value": "crop-growth"
+                },
+                {
+                  "value": "soil-dry"
+                },
+                {
+                  "value": "moisture-change"
+                },
+                {
+                  "value": "coral-fade"
+                },
+                {
+                  "value": "copper-fade"
+                },
+                {
+                  "value": "entry"
+                },
+                {
+                  "value": "exit"
+                },
+                {
+                  "value": "exit-via-teleport"
+                },
+                {
+                  "value": "exit-override"
+                },
+                {
+                  "value": "entry-deny-message"
+                },
+                {
+                  "value": "exit-deny-message"
+                },
+                {
+                  "value": "notify-enter"
+                },
+                {
+                  "value": "notify-leave"
+                },
+                {
+                  "value": "greeting"
+                },
+                {
+                  "value": "farewell"
+                },
+                {
+                  "value": "greeting-title"
+                },
+                {
+                  "value": "farewell-title"
+                },
+                {
+                  "value": "enderpearl"
+                },
+                {
+                  "value": "chorus-fruit-teleport"
+                },
+                {
+                  "value": "teleport"
+                },
+                {
+                  "value": "spawn"
+                },
+                {
+                  "value": "teleport-message"
+                },
+                {
+                  "value": "item-pickup"
+                },
+                {
+                  "value": "item-drop"
+                },
+                {
+                  "value": "exp-drops"
+                },
+                {
+                  "value": "deny-message"
+                },
+                {
+                  "value": "invincible"
+                },
+                {
+                  "value": "fall-damage"
+                },
+                {
+                  "value": "game-mode"
+                },
+                {
+                  "value": "time-lock"
+                },
+                {
+                  "value": "weather-lock"
+                },
+                {
+                  "value": "natural-health-regen"
+                },
+                {
+                  "value": "natural-hunger-drain"
+                },
+                {
+                  "value": "heal-delay"
+                },
+                {
+                  "value": "heal-amount"
+                },
+                {
+                  "value": "heal-min-health"
+                },
+                {
+                  "value": "heal-max-health"
+                },
+                {
+                  "value": "feed-delay"
+                },
+                {
+                  "value": "feed-amount"
+                },
+                {
+                  "value": "feed-min-hunger"
+                },
+                {
+                  "value": "feed-max-hunger"
+                },
+                {
+                  "value": "blocked-cmds"
+                },
+                {
+                  "value": "allowed-cmds"
+                },
+                {
+                  "value": "pistons"
+                },
+                {
+                  "value": "send-chat"
+                },
+                {
+                  "value": "receive-chat"
+                },
+                {
+                  "value": "potion-splash"
+                },
+                {
+                  "value": "villager-trade"
+                },
+                {
+                  "value": "enderchest-access"
+                },
+                {
+                  "value": "frostwalker"
+                },
+                {
+                  "value": "nether-portals"
+                },
+                {
+                  "value": "chunk-unload"
+                },
+                {
+                  "value": "item-durability"
+                },
+                {
+                  "value": "lightning-damage"
+                },
+                {
+                  "value": "keep-inventory"
+                },
+                {
+                  "value": "keep-exp"
+                },
+                {
+                  "value": "godmode"
+                },
+                {
+                  "value": "teleport-on-entry"
+                },
+                {
+                  "value": "teleport-on-exit"
+                },
+                {
+                  "value": "join-location"
+                },
+                {
+                  "value": "respawn-location"
+                },
+                {
+                  "value": "command-on-entry"
+                },
+                {
+                  "value": "command-on-exit"
+                },
+                {
+                  "value": "console-command-on-entry"
+                },
+                {
+                  "value": "console-command-on-exit"
+                },
+                {
+                  "value": "console-command-repeat"
+                },
+                {
+                  "value": "console-command-timer"
+                },
+                {
+                  "value": "entry-min-level"
+                },
+                {
+                  "value": "entry-max-level"
+                },
+                {
+                  "value": "entry-permission"
+                },
+                {
+                  "value": "entry-deny-permission"
+                },
+                {
+                  "value": "player-count-limit"
+                },
+                {
+                  "value": "play-sounds"
+                },
+                {
+                  "value": "fly"
+                },
+                {
+                  "value": "walk-speed"
+                },
+                {
+                  "value": "fly-speed"
+                },
+                {
+                  "value": "glide"
+                },
+                {
+                  "value": "chat-prefix"
+                },
+                {
+                  "value": "chat-suffix"
+                },
+                {
+                  "value": "give-effects"
+                },
+                {
+                  "value": "blocked-effects"
+                },
+                {
+                  "value": "allow-block-place"
+                },
+                {
+                  "value": "deny-block-place"
+                },
+                {
+                  "value": "allow-block-break"
+                },
+                {
+                  "value": "deny-block-break"
+                },
+                {
+                  "value": "deny-mobspawn"
+                },
+                {
+                  "value": "deny-item-drops"
+                },
+                {
+                  "value": "deny-item-pickup"
+                },
+                {
+                  "value": "disable-completely"
+                },
+                {
+                  "value": "disable-throw"
+                },
+                {
+                  "value": "permit-workbenches"
+                },
+                {
+                  "value": "inventory-craft"
+                },
+                {
+                  "value": "chambered-enderpearl"
+                },
+                {
+                  "value": "worldedit"
+                },
+                {
+                  "value": "hide-players"
+                },
+                {
+                  "value": "disable-collision"
+                }
+              ]
+            }
+          },
+          "title": "Flags that are set"
+        }
+      ],
+      "id": "place",
+      "kind": "section",
+      "title": "Place"
+    }
+  ],
+  "removal": "The place is not protected any more, at once. Blocks stay as they are."
+}

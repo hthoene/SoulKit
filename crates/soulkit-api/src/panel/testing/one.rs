@@ -282,7 +282,7 @@ impl One<'_, '_> {
         let plain = trial.send("read", Asked::default().sign(read.clone()));
         let mut hinted = Asked::default().and_can("later-9").sign(read);
         if let Data::Fields(fields) = &mut hinted {
-            fields.insert("_later".to_owned(), 1.into());
+            fields.insert(super::written::LATER.to_owned(), 1.into());
             let by = Person::new("spirit".into());
             let mut by = by.into_data();
             if let Data::Fields(by) = &mut by {

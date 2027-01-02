@@ -1,0 +1,1409 @@
+{
+  "blocks": [
+    {
+      "blocks": [
+        {
+          "blocks": [
+            {
+              "counts": "restart",
+              "default": true,
+              "help": "Links between worlds for Nether and End portals.",
+              "id": "parts.netherportals",
+              "kind": "field",
+              "path": "parts.netherportals",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Netherportals"
+            },
+            {
+              "counts": "restart",
+              "default": true,
+              "help": "Boxes in worlds that do something with whoever enters them.",
+              "id": "parts.portals",
+              "kind": "field",
+              "path": "parts.portals",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Portals"
+            },
+            {
+              "counts": "restart",
+              "default": true,
+              "help": "Inventories, health, experience and more of their own for groups of worlds.",
+              "id": "parts.inventories",
+              "kind": "field",
+              "path": "parts.inventories",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Inventories"
+            }
+          ],
+          "help": "Whole parts of SoulWorlds. One that is off has no commands and costs nothing.",
+          "id": "parts",
+          "kind": "section",
+          "title": "Parts that are on"
+        },
+        {
+          "blocks": [
+            {
+              "counts": "restart",
+              "default": true,
+              "help": "Whether /worlds also answers to /wo. A name another plugin has already taken stays with it.",
+              "id": "commands.short-names",
+              "kind": "field",
+              "mark": "careful",
+              "path": "commands.short-names",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Short names"
+            },
+            {
+              "counts": "restart",
+              "default": "[]",
+              "help": "Further names for /worlds, for players who are used to something else, such as [\"welten\"].",
+              "id": "commands.extra-names",
+              "kind": "field",
+              "mark": "careful",
+              "path": "commands.extra-names",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Extra names"
+            }
+          ],
+          "help": "The names of the commands.",
+          "id": "commands",
+          "kind": "section",
+          "title": "Names of the commands"
+        },
+        {
+          "blocks": [
+            {
+              "default": true,
+              "help": "Whether a world can be named by its alias as well.",
+              "id": "command.resolve-alias-name",
+              "kind": "field",
+              "mark": "normal",
+              "path": "command.resolve-alias-name",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Resolve alias name"
+            },
+            {
+              "default": false,
+              "help": "Whether only the names of worlds are suggested where a destination is typed, instead of every kind of destination.",
+              "id": "command.simplified-destination-tab-completion",
+              "kind": "field",
+              "mark": "normal",
+              "path": "command.simplified-destination-tab-completion",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Simplified destination tab completion"
+            },
+            {
+              "default": "enable",
+              "help": "Who is asked before something that cannot be taken back: \"enable\" for everybody, \"player_only\", \"disable_command_blocks\" and \"disable_console\" for all but those, or \"disable\" for nobody.",
+              "id": "command.confirm-mode",
+              "kind": "field",
+              "mark": "careful",
+              "path": "command.confirm-mode",
+              "shape": {
+                "kind": "word",
+                "words": [
+                  {
+                    "value": "enable"
+                  },
+                  {
+                    "value": "player_only"
+                  },
+                  {
+                    "value": "disable_command_blocks"
+                  },
+                  {
+                    "value": "disable_console"
+                  },
+                  {
+                    "value": "disable"
+                  }
+                ]
+              },
+              "title": "Confirm mode"
+            },
+            {
+              "default": true,
+              "help": "Whether the answer needs the number of three digits that the question shows.",
+              "id": "command.use-confirm-otp",
+              "kind": "field",
+              "mark": "careful",
+              "path": "command.use-confirm-otp",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Use confirm otp"
+            },
+            {
+              "default": 30,
+              "help": "How many seconds a question waits for its answer.",
+              "id": "command.confirm-timeout",
+              "kind": "field",
+              "mark": "normal",
+              "path": "command.confirm-timeout",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 3600
+              },
+              "title": "Confirm timeout",
+              "unit": "s"
+            }
+          ],
+          "help": "How commands understand what is typed.",
+          "id": "command",
+          "kind": "section",
+          "title": "How commands are read"
+        }
+      ],
+      "id": "group-general",
+      "kind": "section",
+      "title": "SoulWorlds"
+    },
+    {
+      "blocks": [
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether players need soulworlds.access.<world> to go to a world.",
+              "id": "world.enforce-access",
+              "kind": "field",
+              "path": "world.enforce-access",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Enforce access"
+            },
+            {
+              "default": true,
+              "help": "Whether the main world, its Nether and its End are known from the start.",
+              "id": "world.auto-import-default-worlds",
+              "kind": "field",
+              "mark": "careful",
+              "path": "world.auto-import-default-worlds",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Auto import default worlds"
+            },
+            {
+              "default": true,
+              "help": "Whether worlds other plugins or the server's own settings load become known by themselves.",
+              "id": "world.auto-import-3rd-party-worlds",
+              "kind": "field",
+              "mark": "careful",
+              "path": "world.auto-import-3rd-party-worlds",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Auto import 3rd party worlds"
+            },
+            {
+              "default": [],
+              "help": "Worlds of other plugins that never become known by themselves, by name or key. * stands for anything, such as [\"plot_*\"].",
+              "id": "world.auto-import-ignore",
+              "kind": "field",
+              "mark": "careful",
+              "path": "world.auto-import-ignore",
+              "shape": {
+                "kind": "list",
+                "most": 1000,
+                "of": {
+                  "kind": "text"
+                }
+              },
+              "title": "Auto import ignore"
+            },
+            {
+              "default": 1,
+              "help": "How many worlds are made beside each other. Further ones wait.",
+              "id": "world.create-limit-at-once",
+              "kind": "field",
+              "mark": "careful",
+              "path": "world.create-limit-at-once",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 16
+              },
+              "title": "Create limit at once"
+            },
+            {
+              "default": 0,
+              "help": "How many worlds are loaded at most besides the main one, its Nether and its End. If somebody wants to go to a further one, the world goes that is empty the longest. 0: any number.",
+              "id": "world.most-loaded",
+              "kind": "field",
+              "mark": "careful",
+              "path": "world.most-loaded",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 100000
+              },
+              "title": "Most loaded"
+            },
+            {
+              "counts": "restart",
+              "default": false,
+              "help": "Whether nobody can join until all worlds are loaded that are loaded at the start. Without it the server opens as soon as the main world is there, and the others follow.",
+              "id": "world.wait-for-worlds",
+              "kind": "field",
+              "path": "world.wait-for-worlds",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Wait for worlds"
+            },
+            {
+              "default": true,
+              "help": "Whether players get the game mode of the world they come to.",
+              "id": "world.enforce-gamemode",
+              "kind": "field",
+              "mark": "careful",
+              "path": "world.enforce-gamemode",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Enforce gamemode"
+            },
+            {
+              "default": true,
+              "help": "Whether players can fly in a world only if its property allow-flight says so. Creative and spectator mode always can.",
+              "id": "world.enforce-flight",
+              "kind": "field",
+              "mark": "careful",
+              "path": "world.enforce-flight",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Enforce flight"
+            },
+            {
+              "default": 10,
+              "help": "How many ticks after the arrival both happen. 0: at once.",
+              "id": "world.gamemode-and-flight-enforce-delay",
+              "kind": "field",
+              "mark": "careful",
+              "path": "world.gamemode-and-flight-enforce-delay",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 1200
+              },
+              "title": "Gamemode and flight enforce delay",
+              "unit": "ticks"
+            },
+            {
+              "default": true,
+              "help": "Whether the ticks between two rounds of natural spawning that a world has for a kind of beings are handed to the server. Without it they are left to other plugins.",
+              "id": "world.apply-entity-spawn-rate",
+              "kind": "field",
+              "mark": "careful",
+              "path": "world.apply-entity-spawn-rate",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Apply entity spawn rate"
+            },
+            {
+              "default": true,
+              "help": "The same for how many of a kind there may be.",
+              "id": "world.apply-entity-spawn-limit",
+              "kind": "field",
+              "mark": "careful",
+              "path": "world.apply-entity-spawn-limit",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Apply entity spawn limit"
+            },
+            {
+              "default": false,
+              "help": "Whether beings that may not appear in a world are removed each time it is loaded.",
+              "id": "world.auto-purge-entities",
+              "kind": "field",
+              "path": "world.auto-purge-entities",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Auto purge entities"
+            }
+          ],
+          "help": "How worlds become known and are worked on, and who may go there.",
+          "id": "world",
+          "kind": "section",
+          "title": "Making and loading"
+        },
+        {
+          "blocks": [
+            {
+              "default": 24,
+              "help": "How many hours they are kept. 0: a deleted world is gone at once, and the old state of one that is made anew goes as soon as the new one is there.",
+              "id": "deleted-worlds.keep-for",
+              "kind": "field",
+              "path": "deleted-worlds.keep-for",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 87600
+              },
+              "title": "Keep for",
+              "unit": "h"
+            },
+            {
+              "default": 20,
+              "help": "How many gigabytes they take together at most. The oldest go first, but the newest never within its first hour. 0: no limit.",
+              "id": "deleted-worlds.at-most",
+              "kind": "field",
+              "path": "deleted-worlds.at-most",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 1000000
+              },
+              "title": "At most",
+              "unit": "GB"
+            }
+          ],
+          "help": "Worlds that are deleted or made anew are kept for a while, so that /worlds restore can bring them back.",
+          "id": "deleted-worlds",
+          "kind": "section",
+          "title": "Deleted worlds"
+        },
+        {
+          "blocks": [
+            {
+              "default": 200,
+              "help": "How many megabytes a second are copied at most, so that saving the other worlds is not held up. 0: no limit. A change counts for the next copy of a loaded world, at once for others.",
+              "id": "files.copy-speed",
+              "kind": "field",
+              "mark": "careful",
+              "path": "files.copy-speed",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 100000
+              },
+              "title": "Copy speed",
+              "unit": "MB/s"
+            }
+          ],
+          "help": "Work on the folders of worlds.",
+          "id": "files",
+          "kind": "section",
+          "title": "Work on folders"
+        },
+        {
+          "blocks": [
+            {
+              "default": 2,
+              "help": "How many milliseconds of a tick work on many beings takes at most. The rest goes on in the next tick.",
+              "id": "limits.tick-time",
+              "kind": "field",
+              "mark": "careful",
+              "path": "limits.tick-time",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 50
+              },
+              "title": "Tick time",
+              "unit": "ms"
+            }
+          ],
+          "help": "How much SoulWorlds does at a time.",
+          "id": "limits",
+          "kind": "section",
+          "title": "How much at a time"
+        }
+      ],
+      "id": "group-worlds",
+      "kind": "section",
+      "title": "Worlds"
+    },
+    {
+      "blocks": [
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether new players begin at first-spawn-location.",
+              "id": "spawn.first-spawn-override",
+              "kind": "field",
+              "mark": "careful",
+              "path": "spawn.first-spawn-override",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "First spawn override"
+            },
+            {
+              "default": "",
+              "help": "A destination, such as \"arena\", \"a:hub\" or \"e:arena:10,64,-3\".",
+              "id": "spawn.first-spawn-location",
+              "kind": "field",
+              "mark": "careful",
+              "path": "spawn.first-spawn-location",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "First spawn location"
+            },
+            {
+              "default": false,
+              "help": "Whether everybody begins at join-destination each time they join. Those with soulworlds.bypass.joinlocation appear where they have left.",
+              "id": "spawn.enable-join-destination",
+              "kind": "field",
+              "mark": "careful",
+              "path": "spawn.enable-join-destination",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Enable join destination"
+            },
+            {
+              "default": "",
+              "help": "A destination as well.",
+              "id": "spawn.join-destination",
+              "kind": "field",
+              "mark": "careful",
+              "path": "spawn.join-destination",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Join destination"
+            },
+            {
+              "default": 5,
+              "help": "How many seconds the login waits at most for a world that is being loaded and for a safe place. After that players appear at the spawn of the main world.",
+              "id": "spawn.wait-on-join",
+              "kind": "field",
+              "mark": "careful",
+              "path": "spawn.wait-on-join",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 20
+              },
+              "title": "Wait on join",
+              "unit": "s"
+            },
+            {
+              "default": true,
+              "help": "Whether those who have died in a Nether or an End come back in the world it belongs to by its name. The property respawn-world of the world goes first, and beds and respawn anchors before that.",
+              "id": "spawn.default-respawn-in-overworld",
+              "kind": "field",
+              "mark": "careful",
+              "path": "spawn.default-respawn-in-overworld",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Default respawn in overworld"
+            },
+            {
+              "default": true,
+              "help": "Whether all others come back in the world they have died in. Without it the server decides.",
+              "id": "spawn.default-respawn-within-same-world",
+              "kind": "field",
+              "mark": "careful",
+              "path": "spawn.default-respawn-within-same-world",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Default respawn within same world"
+            },
+            {
+              "default": true,
+              "help": "Whether they come back at its spawn even if they have a respawn point there that does not count where they have died.",
+              "id": "spawn.enforce-respawn-at-world-spawn",
+              "kind": "field",
+              "mark": "careful",
+              "path": "spawn.enforce-respawn-at-world-spawn",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Enforce respawn at world spawn"
+            },
+            {
+              "default": true,
+              "help": "Whether they come back scattered around the spawn, as far as the game rule respawn_radius says.",
+              "id": "spawn.apply-respawn-radius",
+              "kind": "field",
+              "mark": "careful",
+              "path": "spawn.apply-respawn-radius",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Apply respawn radius"
+            }
+          ],
+          "help": "Where players appear who join and who have died.",
+          "id": "spawn",
+          "kind": "section",
+          "title": "Joining and dying"
+        },
+        {
+          "blocks": [
+            {
+              "default": true,
+              "help": "Whether the permission for a kind of destination is not enough, and the one for the very destination is needed as well: soulworlds.teleport.self.w and soulworlds.teleport.self.w.arena.",
+              "id": "teleport.use-finer-teleport-permissions",
+              "kind": "field",
+              "path": "teleport.use-finer-teleport-permissions",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Use finer teleport permissions"
+            },
+            {
+              "default": "default",
+              "help": "What happens to who rides on a player and to what the player rides. \"default\": what the server does. \"dismount_passengers\", \"dismount_vehicle\" and \"dismount_all\": these get off before. \"retain_passengers\", \"retain_vehicle\" and \"retain_all\": these come along, all others get off. Other players on the same vehicle always get off.",
+              "id": "teleport.passenger-mode",
+              "kind": "field",
+              "mark": "careful",
+              "path": "teleport.passenger-mode",
+              "shape": {
+                "kind": "word",
+                "words": [
+                  {
+                    "value": "default"
+                  },
+                  {
+                    "value": "dismount_passengers"
+                  },
+                  {
+                    "value": "dismount_vehicle"
+                  },
+                  {
+                    "value": "dismount_all"
+                  },
+                  {
+                    "value": "retain_passengers"
+                  },
+                  {
+                    "value": "retain_vehicle"
+                  },
+                  {
+                    "value": "retain_all"
+                  }
+                ]
+              },
+              "title": "Passenger mode"
+            },
+            {
+              "default": 50,
+              "help": "How many players one command takes somewhere at most.",
+              "id": "teleport.concurrent-teleport-limit",
+              "kind": "field",
+              "mark": "careful",
+              "path": "teleport.concurrent-teleport-limit",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 10000
+              },
+              "title": "Concurrent teleport limit",
+              "unit": "players"
+            },
+            {
+              "default": true,
+              "help": "Whether access, player limit, entry fee and blacklist of a world also hold for teleports of other plugins and of the game.",
+              "id": "teleport.teleport-intercept",
+              "kind": "field",
+              "path": "teleport.teleport-intercept",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Teleport intercept"
+            },
+            {
+              "default": 3,
+              "help": "How many blocks to each side a safe place is looked for. 0: only right there.",
+              "id": "teleport.safe-location-horizontal-search-radius",
+              "kind": "field",
+              "mark": "careful",
+              "path": "teleport.safe-location-horizontal-search-radius",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 16
+              },
+              "title": "Safe location horizontal search radius",
+              "unit": "blocks"
+            },
+            {
+              "default": 3,
+              "help": "The same up and down.",
+              "id": "teleport.safe-location-vertical-search-radius",
+              "kind": "field",
+              "mark": "careful",
+              "path": "teleport.safe-location-vertical-search-radius",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 4096
+              },
+              "title": "Safe location vertical search radius",
+              "unit": "blocks"
+            },
+            {
+              "default": false,
+              "help": "Whether a safe place is looked for with destinations that name a block (e: and ca:) as well.",
+              "id": "teleport.check-exact",
+              "kind": "field",
+              "mark": "careful",
+              "path": "teleport.check-exact",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Check exact"
+            },
+            {
+              "default": 20,
+              "help": "How many seconds a journey waits for a world and its chunks before it is given up.",
+              "id": "teleport.wait-at-most",
+              "kind": "field",
+              "mark": "careful",
+              "path": "teleport.wait-at-most",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 600
+              },
+              "title": "Wait at most",
+              "unit": "s"
+            }
+          ],
+          "help": "How players are taken somewhere.",
+          "id": "teleport",
+          "kind": "section",
+          "title": "Teleports"
+        },
+        {
+          "blocks": [
+            {
+              "default": true,
+              "help": "Whether the portal out of an End leads to the linked world: to the bed or respawn anchor if that is there, else to its spawn. Without it everybody goes where the server sends them.",
+              "id": "netherportals.handle-end-exit-respawn",
+              "kind": "field",
+              "mark": "careful",
+              "path": "netherportals.handle-end-exit-respawn",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Handle end exit respawn"
+            },
+            {
+              "default": true,
+              "help": "Whether players are pushed out of a Nether portal that does not take them anywhere.",
+              "id": "netherportals.bounceback",
+              "kind": "field",
+              "mark": "careful",
+              "path": "netherportals.bounceback",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Bounceback"
+            },
+            {
+              "default": true,
+              "help": "Whether beings, things and vehicles go through the portals of linked worlds as well.",
+              "id": "netherportals.teleport-entities",
+              "kind": "field",
+              "mark": "careful",
+              "path": "netherportals.teleport-entities",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Teleport entities"
+            },
+            {
+              "default": true,
+              "help": "Whether players are told that a portal is switched off.",
+              "id": "netherportals.send-disabled-portal-message",
+              "kind": "field",
+              "mark": "normal",
+              "path": "netherportals.send-disabled-portal-message",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Send disabled portal message"
+            },
+            {
+              "default": true,
+              "help": "Whether players are told that a portal leads to no world.",
+              "id": "netherportals.send-no-destination-message",
+              "kind": "field",
+              "mark": "normal",
+              "path": "netherportals.send-no-destination-message",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Send no destination message"
+            },
+            {
+              "default": true,
+              "help": "Whether blocks that give way to the platform in an End drop what they are made of. In the main End the server decides.",
+              "id": "netherportals.end-platform-drop-blocks",
+              "kind": "field",
+              "mark": "careful",
+              "path": "netherportals.end-platform-drop-blocks",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "End platform drop blocks"
+            }
+          ],
+          "help": "Where Nether and End portals lead.",
+          "id": "netherportals",
+          "kind": "section",
+          "title": "Nether and End portals"
+        },
+        {
+          "blocks": [
+            {
+              "default": "",
+              "help": "What the name of the Nether begins with.",
+              "id": "netherportals.portal-auto-link-when.nether.prefix",
+              "kind": "field",
+              "mark": "careful",
+              "path": "netherportals.portal-auto-link-when.nether.prefix",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Prefix"
+            },
+            {
+              "default": "_nether",
+              "help": "What it ends with.",
+              "id": "netherportals.portal-auto-link-when.nether.suffix",
+              "kind": "field",
+              "mark": "careful",
+              "path": "netherportals.portal-auto-link-when.nether.suffix",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Suffix"
+            }
+          ],
+          "help": "What is before and behind the name of a world in that of its Nether. With both empty no names are compared.",
+          "id": "netherportals.portal-auto-link-when.nether",
+          "kind": "section",
+          "title": "Nether"
+        },
+        {
+          "blocks": [
+            {
+              "default": "",
+              "help": "What the name of the End begins with.",
+              "id": "netherportals.portal-auto-link-when.end.prefix",
+              "kind": "field",
+              "mark": "careful",
+              "path": "netherportals.portal-auto-link-when.end.prefix",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Prefix"
+            },
+            {
+              "default": "_the_end",
+              "help": "What it ends with.",
+              "id": "netherportals.portal-auto-link-when.end.suffix",
+              "kind": "field",
+              "mark": "careful",
+              "path": "netherportals.portal-auto-link-when.end.suffix",
+              "shape": {
+                "kind": "text"
+              },
+              "title": "Suffix"
+            }
+          ],
+          "help": "The same for its End.",
+          "id": "netherportals.portal-auto-link-when.end",
+          "kind": "section",
+          "title": "End"
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether custom-portal-search-radius counts. Without it the game's own numbers do: 16 blocks in a Nether and 128 elsewhere.",
+              "id": "netherportals.portal.use-custom-portal-search",
+              "kind": "field",
+              "mark": "careful",
+              "path": "netherportals.portal.use-custom-portal-search",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Use custom portal search"
+            },
+            {
+              "default": 128,
+              "help": "How many blocks around an existing portal is looked for before a new one is built.",
+              "id": "netherportals.portal.custom-portal-search-radius",
+              "kind": "field",
+              "mark": "careful",
+              "path": "netherportals.portal.custom-portal-search-radius",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 512
+              },
+              "title": "Custom portal search radius",
+              "unit": "blocks"
+            }
+          ],
+          "help": "How the way out of a Nether portal is found.",
+          "id": "netherportals.portal",
+          "kind": "section",
+          "title": "Portal"
+        }
+      ],
+      "id": "group-ways",
+      "kind": "section",
+      "title": "Ways between worlds"
+    },
+    {
+      "blocks": [
+        {
+          "blocks": [
+            {
+              "default": "\"minecraft:wooden_pickaxe\"",
+              "help": "With what the two corners are clicked. If SoulEdit is there, its own wand is used.",
+              "id": "portals.portal-creation.wand-material",
+              "kind": "field",
+              "mark": "normal",
+              "path": "portals.portal-creation.wand-material",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Wand material"
+            },
+            {
+              "default": true,
+              "help": "Whether buckets and flint and steel fill portals, for those with soulworlds.portal.fill.<portal>.",
+              "id": "portals.portal-creation.bucket-filling",
+              "kind": "field",
+              "mark": "careful",
+              "path": "portals.portal-creation.bucket-filling",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Bucket filling"
+            },
+            {
+              "default": "[]",
+              "help": "What the block that is clicked while filling may be, such as [\"minecraft:obsidian\"]. Empty: anything.",
+              "id": "portals.portal-creation.frame-materials",
+              "kind": "field",
+              "mark": "careful",
+              "path": "portals.portal-creation.frame-materials",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Frame materials"
+            },
+            {
+              "default": false,
+              "help": "Whether the purple blocks go when their portal is removed.",
+              "id": "portals.portal-creation.clear-on-remove",
+              "kind": "field",
+              "mark": "careful",
+              "path": "portals.portal-creation.clear-on-remove",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Clear on remove"
+            },
+            {
+              "default": 100000,
+              "help": "With more blocks than this a portal is made only after a question, and not filled.",
+              "id": "portals.portal-creation.ask-above",
+              "kind": "field",
+              "mark": "careful",
+              "path": "portals.portal-creation.ask-above",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 10000000
+              },
+              "title": "Ask above",
+              "unit": "blocks"
+            }
+          ],
+          "help": "How portals are made.",
+          "id": "portals.portal-creation",
+          "kind": "section",
+          "title": "Making them"
+        },
+        {
+          "blocks": [
+            {
+              "default": true,
+              "help": "Whether players need soulworlds.portal.access.<portal>.",
+              "id": "portals.portal-usage.enforce-portal-access",
+              "kind": "field",
+              "path": "portals.portal-usage.enforce-portal-access",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Enforce portal access"
+            },
+            {
+              "default": true,
+              "help": "Whether players are told that they may not use a portal.",
+              "id": "portals.portal-usage.send-no-permission-messages",
+              "kind": "field",
+              "mark": "normal",
+              "path": "portals.portal-usage.send-no-permission-messages",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Send no permission messages"
+            },
+            {
+              "default": 1000,
+              "help": "How many milliseconds after the last portal the next one works.",
+              "id": "portals.portal-usage.portal-cooldown",
+              "kind": "field",
+              "mark": "normal",
+              "path": "portals.portal-usage.portal-cooldown",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 3600000
+              },
+              "title": "Portal cooldown",
+              "unit": "ms"
+            },
+            {
+              "default": false,
+              "help": "Whether a portal that does nothing yet and is filled with purple blocks leads where a Nether portal would lead.",
+              "id": "portals.portal-usage.portals-default-to-nether",
+              "kind": "field",
+              "mark": "careful",
+              "path": "portals.portal-usage.portals-default-to-nether",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Portals default to nether"
+            },
+            {
+              "default": true,
+              "help": "Whether the picture of a player sways while a journey through a portal takes its time.",
+              "id": "portals.portal-usage.nether-animation",
+              "kind": "field",
+              "mark": "normal",
+              "path": "portals.portal-usage.nether-animation",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Nether animation"
+            },
+            {
+              "default": false,
+              "help": "Whether vehicles go through portals, with everybody in them. Without players only if the portal has teleport-non-players. Without this setting nothing happens to who rides.",
+              "id": "portals.portal-usage.teleport-vehicles",
+              "kind": "field",
+              "mark": "careful",
+              "path": "portals.portal-usage.teleport-vehicles",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Teleport vehicles"
+            },
+            {
+              "default": false,
+              "help": "Whether living beings go through portals that have teleport-non-players.",
+              "id": "portals.portal-usage.teleport-entities",
+              "kind": "field",
+              "mark": "careful",
+              "path": "portals.portal-usage.teleport-entities",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Teleport entities"
+            }
+          ],
+          "help": "What happens in portals.",
+          "id": "portals.portal-usage",
+          "kind": "section",
+          "title": "Going through"
+        }
+      ],
+      "id": "group-portals",
+      "kind": "section",
+      "title": "Portals"
+    },
+    {
+      "blocks": [
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether players with soulworlds.inventories.bypass.world.<world> or soulworlds.inventories.bypass.group.<group> keep what they carry there. Operators have all permissions.",
+              "id": "inventories.share-handling.enable-bypass-permissions",
+              "kind": "field",
+              "path": "inventories.share-handling.enable-bypass-permissions",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Enable bypass permissions"
+            },
+            {
+              "default": false,
+              "help": "Whether each game mode has inventories of its own, in every group and world.",
+              "id": "inventories.share-handling.enable-gamemode-share-handling",
+              "kind": "field",
+              "path": "inventories.share-handling.enable-gamemode-share-handling",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Enable gamemode share handling"
+            },
+            {
+              "default": false,
+              "help": "Whether worlds without a group count to the group default.",
+              "id": "inventories.share-handling.default-ungrouped-worlds",
+              "kind": "field",
+              "path": "inventories.share-handling.default-ungrouped-worlds",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Default ungrouped worlds"
+            },
+            {
+              "default": true,
+              "help": "Whether what stands in active-optional-shares also counts for worlds without a group that shares it.",
+              "id": "inventories.share-handling.use-optionals-for-ungrouped-worlds",
+              "kind": "field",
+              "path": "inventories.share-handling.use-optionals-for-ungrouped-worlds",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Use optionals for ungrouped worlds"
+            },
+            {
+              "default": "[]",
+              "help": "What does nothing until it stands here: \"last_location\" leads players to where they were last in a world or group.",
+              "id": "inventories.share-handling.active-optional-shares",
+              "kind": "field",
+              "path": "inventories.share-handling.active-optional-shares",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Active optional shares"
+            }
+          ],
+          "help": "Which of it belongs to whom.",
+          "id": "inventories.share-handling",
+          "kind": "section",
+          "title": "What belongs to whom"
+        },
+        {
+          "blocks": [
+            {
+              "default": false,
+              "help": "Whether whoever dies in a world has no last location there any more.",
+              "id": "inventories.sharables.reset-last-location-on-death",
+              "kind": "field",
+              "mark": "careful",
+              "path": "inventories.sharables.reset-last-location-on-death",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Reset last location on death"
+            },
+            {
+              "default": true,
+              "help": "Whether every journey into a world leads to the last location there. Without it only the destination ll:<world> does.",
+              "id": "inventories.sharables.apply-last-location-for-all-teleports",
+              "kind": "field",
+              "mark": "careful",
+              "path": "inventories.sharables.apply-last-location-for-all-teleports",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Apply last location for all teleports"
+            }
+          ],
+          "help": "Single shares.",
+          "id": "inventories.sharables",
+          "kind": "section",
+          "title": "What can be shared"
+        }
+      ],
+      "id": "group-inventories",
+      "kind": "section",
+      "title": "Inventories"
+    },
+    {
+      "blocks": [
+        {
+          "blocks": [
+            {
+              "default": true,
+              "help": "Whether other plugins may use the functions of this one, and add things to it. Without them it still answers whether something is allowed, fills in placeholders and tells its events.",
+              "id": "api.enabled",
+              "kind": "field",
+              "path": "api.enabled",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Enabled"
+            },
+            {
+              "default": [],
+              "help": "The ids of plugins that may not, each in quotes.",
+              "id": "api.denied-plugins",
+              "kind": "field",
+              "path": "api.denied-plugins",
+              "shape": {
+                "kind": "list",
+                "most": 1000,
+                "of": {
+                  "kind": "text"
+                }
+              },
+              "title": "Denied plugins"
+            },
+            {
+              "default": 64,
+              "help": "How many orders of one plugin may wait or run at a time. An order is what takes longer than a moment.",
+              "id": "api.max-open-orders",
+              "kind": "field",
+              "mark": "careful",
+              "path": "api.max-open-orders",
+              "shape": {
+                "from": 1,
+                "kind": "whole",
+                "to": 10000
+              },
+              "title": "Max open orders"
+            },
+            {
+              "default": false,
+              "help": "Whether each change another plugin makes is a line in the log.",
+              "id": "api.log-changes",
+              "kind": "field",
+              "mark": "normal",
+              "path": "api.log-changes",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Log changes"
+            },
+            {
+              "default": true,
+              "help": "Whether placeholders such as %soulworlds_alias% are filled in, for scoreboards and chat plugins. Those that begin with multiverse-core_ and multiverse-inventories_ are as well, as long as no other plugin does it.",
+              "id": "api.placeholders",
+              "kind": "field",
+              "mark": "normal",
+              "path": "api.placeholders",
+              "shape": {
+                "kind": "yes-no"
+              },
+              "title": "Placeholders"
+            }
+          ],
+          "help": "What other plugins can do with SoulWorlds, as docs/api.md in its repository describes it.",
+          "id": "api",
+          "kind": "section",
+          "title": "Other plugins"
+        },
+        {
+          "blocks": [
+            {
+              "default": "SoulWorlds",
+              "help": "The name in front of messages to players; its colours are in the section \"colors\". Or a whole beginning with colours of its own, such as \"<gold>Name</gold> <gray>:\". \"\": none.",
+              "id": "messages.prefix",
+              "kind": "field",
+              "mark": "normal",
+              "path": "messages.prefix",
+              "shape": {
+                "kind": "text",
+                "markup": "minimessage"
+              },
+              "title": "Prefix"
+            },
+            {
+              "default": "\"en_us\"",
+              "help": "What players read whose own language has no texts, as its file is called: \"de\".",
+              "id": "messages.default-language",
+              "kind": "field",
+              "mark": "normal",
+              "path": "messages.default-language",
+              "shape": {
+                "kind": "checked"
+              },
+              "title": "Default language"
+            }
+          ],
+          "help": "",
+          "id": "messages",
+          "kind": "section",
+          "title": "Messages"
+        },
+        {
+          "blocks": [
+            {
+              "default": "gray",
+              "help": "Texts.",
+              "id": "colors.text",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.text",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Text"
+            },
+            {
+              "default": "gray",
+              "help": "Hints, and the way out behind a refusal.",
+              "id": "colors.hint",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.hint",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Hint"
+            },
+            {
+              "default": "white",
+              "help": "Values in texts: numbers, names, places.",
+              "id": "colors.value",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.value",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Value"
+            },
+            {
+              "default": "white",
+              "help": "Titles of lists.",
+              "id": "colors.heading",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.heading",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Heading"
+            },
+            {
+              "default": "#e6b04a",
+              "help": "The name in front of messages, and entries of lists that can be clicked.",
+              "id": "colors.name",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.name",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Name"
+            },
+            {
+              "default": "#e6b04a",
+              "help": "Commands and words to type or click.",
+              "id": "colors.command",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.command",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Command"
+            },
+            {
+              "default": "dark_gray",
+              "help": "What separates parts: the sign behind the name, dots, arrows beside pages.",
+              "id": "colors.separator",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.separator",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Separator"
+            },
+            {
+              "default": "red",
+              "help": "Refusals and mistakes. The faulty word is underlined as well.",
+              "id": "colors.error",
+              "kind": "field",
+              "mark": "normal",
+              "none": "none",
+              "path": "colors.error",
+              "shape": {
+                "bold": true,
+                "kind": "color"
+              },
+              "title": "Error"
+            }
+          ],
+          "help": "The colours of messages. Each is black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow, white, any other as \"#ffaa00\", or \"none\" for the colour of the text around it. With \" bold\" behind it the text is bold.",
+          "id": "colors",
+          "kind": "section",
+          "title": "Colours"
+        },
+        {
+          "blocks": [
+            {
+              "default": 0,
+              "help": "What the console is told, to look for a mistake. 0: nothing. 1: which worlds change. 2: also which handlers are awake then. 3: also when worlds.toml is written.",
+              "id": "misc.global-debug",
+              "kind": "field",
+              "mark": "normal",
+              "path": "misc.global-debug",
+              "shape": {
+                "from": 0,
+                "kind": "whole",
+                "to": 3
+              },
+              "title": "Global debug"
+            }
+          ],
+          "help": "What fits nowhere else.",
+          "id": "misc",
+          "kind": "section",
+          "title": "Other"
+        }
+      ],
+      "id": "group-looks",
+      "kind": "section",
+      "title": "Messages and other plugins"
+    }
+  ]
+}

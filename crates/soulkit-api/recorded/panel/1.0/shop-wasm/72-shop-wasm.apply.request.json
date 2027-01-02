@@ -1,0 +1,15 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "changes": [
+    {
+      "object": "trial-18f6807b9410528f-14",
+      "page": "categories",
+      "remove": "c566becbf4b66c5396455ad3"
+    }
+  ],
+  "id": "trial-18f6807b9410528f-31"
+}

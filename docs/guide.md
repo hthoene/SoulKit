@@ -23,7 +23,7 @@ The plugin at the end of this page is [`examples/dice`](../examples/dice/src/lib
 You need [Rust](https://rustup.rs) and [git](https://git-scm.com). Rust also needs a linker: its installer offers one on Windows and macOS, on Linux install `gcc`. Then install the build tool of Soulshale:
 
 ```sh
-cargo install --locked --git https://github.com/hthoene/soulshale-wasm --tag v0.1.9 soulshale-wasm-pack
+cargo install --locked --git https://github.com/hthoene/soulshale-wasm --tag v0.1.10 soulshale-wasm-pack
 ```
 
 This version belongs to the SoulKit you fetch in the next step. With a newer SoulKit, install the one its guide names, also in `.github/workflows/build.yml`.
@@ -225,8 +225,6 @@ Keep the test `descriptions_texts_and_settings_are_complete`. It finds missing a
 
 ## 8. A page for SoulPanel
 
-> **Draft.** The agreement behind this can still change until its version 1.0. Then you may have to build your plugin with a newer SoulKit.
-
 [SoulPanel](https://github.com/hthoene/SoulPanel) lets operators change plugins in the browser. We recommend a page for it. It is optional: without SoulPanel your plugin runs the same, and the page does nothing until somebody asks for it.
 
 **1. The settings.** `api` is a section in which the operator can shut other plugins out. `mark(normal)` says that a setting is harmless; without a mark SoulPanel treats it as one that gives power.
@@ -271,7 +269,7 @@ use soulkit_server::panel::{Pages, Panel, Settings as SettingsPage};
 **5. A test** that plays the panel: it changes values, also wrong and old ones, and checks what comes back. It needs one more line below `[dev-dependencies]` in `Cargo.toml`:
 
 ```toml
-soulkit-api = { version = "0.10", features = ["testing"] }
+soulkit-api = { version = "0.11", features = ["testing"] }
 ```
 
 Both go into `mod tests` at the end of `src/lib.rs`:

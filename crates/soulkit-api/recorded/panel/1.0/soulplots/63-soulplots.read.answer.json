@@ -1,0 +1,10 @@
+{
+  "values": {
+    "chat.enabled": {
+      "from": "above",
+      "value": true,
+      "version": "none"
+    }
+  },
+  "version": "95d682d77351f8b7f3d29a09"
+}

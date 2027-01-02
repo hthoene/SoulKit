@@ -1,0 +1,22 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "asked": true,
+  "changes": [
+    {
+      "page": "settings",
+      "set": {
+        "api.denied-plugins": {
+          "value": [
+            "aaaaa"
+          ],
+          "version": "76be8b528d0075f7aae98d6f"
+        }
+      }
+    }
+  ],
+  "id": "trial-18f681703fa26abd-52"
+}

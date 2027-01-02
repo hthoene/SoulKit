@@ -20,6 +20,8 @@ flowchart LR
 - **The library comes first,** and all plugins get the same commit of it, with the shared files. A plugin with nothing but that gets the branch and no release.
 - **What is not released holds a release up:** a commit of Soulshale, its WebAssembly layer or the library that no released version has.
 - **The commit that is built is the one that is tested and gets the tag.** Packages are built once, for all systems. All tests run with them and with nothing from the environment that would name another server or layer. Where a release has no WASM build the tests get one of the same commit.
+- **Packages are built beside the tests,** one plugin after another and always ahead of them: the tests mostly wait for their servers. So there are never more than one build and one test at a time. If the library is red, the builds end.
+- **If the compiler cache breaks off while packages or what the tests need are built, that is done once more** by itself. The result names the log of the first time. `check.sh` and the tests are not repeated: one that fails now and then would pass unseen.
 - **The released WebAssembly layer is downloaded once** and given to the servers of all tests. Only the server with all plugins together gets it by itself, as on a server of people.
 - **Beside a plugin stand the others as people have them:** the new package if it is green already, else the released one.
 - **A red repository stays back and the others come out.** Its released version is then tried with them, on the newest Soulshale one of them needs. If all plugins together are red, nothing comes out.

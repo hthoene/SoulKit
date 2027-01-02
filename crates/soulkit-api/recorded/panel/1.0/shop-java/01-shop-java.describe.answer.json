@@ -1,0 +1,31 @@
+{
+  "pages": [
+    {
+      "id": "shop",
+      "mark": "normal",
+      "title": "Shop"
+    },
+    {
+      "id": "categories",
+      "kind": "objects",
+      "mark": "normal",
+      "title": "Categories",
+      "verbs": [
+        "change",
+        "make",
+        "remove"
+      ]
+    },
+    {
+      "id": "items",
+      "kind": "objects",
+      "mark": "normal",
+      "title": "Items",
+      "verbs": [
+        "change",
+        "make",
+        "remove"
+      ]
+    }
+  ]
+}

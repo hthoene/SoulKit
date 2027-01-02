@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "examples/*"]
 
 [workspace.package]
-version = "0.10.0"
+version = "0.11.0"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
@@ -15,17 +15,17 @@ publish = false
 # The crates on crates.io are released together and name each other by the exact version, so Cargo
 # refuses a number that was forgotten here.
 # Without its features, so that a crate that needs the positions alone does not bring them along.
-soulkit = { version = "=0.10.0", path = "crates/soulkit", default-features = false }
-soulkit-api = { version = "=0.10.0", path = "crates/soulkit-api" }
-soulkit-server = { version = "=0.10.0", path = "crates/soulkit-server" }
+soulkit = { version = "=0.11.0", path = "crates/soulkit", default-features = false }
+soulkit-api = { version = "=0.11.0", path = "crates/soulkit-api" }
+soulkit-server = { version = "=0.11.0", path = "crates/soulkit-server" }
 soulkit-protect = { path = "crates/soulkit-protect" }
 soulkit-protect-server = { path = "crates/soulkit-protect-server" }
 soulkit-web = { path = "crates/soulkit-web" }
 # The SDK and the WASM guest name the same Soulshale commit; `scripts/lint.py` checks it.
 # Builds from here take the commit, those from crates.io the version: any later one that is compatible,
 # so that a plugin and its libraries agree on one SDK. SDK and guest each name one ABI exactly.
-soulshale-plugin = { version = "2.4.0", git = "https://github.com/hthoene/soulshale", rev = "9cbb6425fbd8360fde99c094d0be313952fb56e4" }
-soulshale-wasm-guest = { version = "0.1.9", git = "https://github.com/hthoene/soulshale-wasm", rev = "b12df5bea0ab0327a8b7ea7cde68efa98bc92102" }
+soulshale-plugin = { version = "2.4.0", git = "https://github.com/hthoene/soulshale", rev = "24b80c82e1cd1a897521630f3c7287b74e949828" }
+soulshale-wasm-guest = { version = "0.1.10", git = "https://github.com/hthoene/soulshale-wasm", rev = "a046356bad1acb6780768e3dd90fee338a2db4a0" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 # Settings: the parser alone, since values are read with their line.
@@ -83,6 +83,15 @@ debug = "line-tables-only"
 # compiler cache then. Overflow checks and debug assertions stay on.
 [profile.dev.package."*"]
 opt-level = 1
+
+# Macros run in the compiler only and never come from the cache: optimizing them takes longer than it
+# saves. Each has to be named, since `build-override` comes after the "*" above.
+[profile.dev.package]
+rustversion.opt-level = 0
+serde_derive.opt-level = 0
+thiserror-impl.opt-level = 0
+wit-bindgen-rust-macro.opt-level = 0
+zerocopy-derive.opt-level = 0
 
 [profile.release]
 lto = "fat"

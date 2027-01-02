@@ -1,0 +1,14 @@
+{
+  "_by": {},
+  "_can": [],
+  "_limits": {},
+  "page": "worlds",
+  "where": [
+    {
+      "is": [
+        1
+      ],
+      "path": "no.such-path"
+    }
+  ]
+}

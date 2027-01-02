@@ -1,0 +1,19 @@
+{
+  "done": [
+    {
+      "before": {
+        "adjust-spawn": true
+      },
+      "object": "minecraft:arena",
+      "page": "worlds",
+      "values": {
+        "adjust-spawn": {
+          "value": false,
+          "version": "2017ff3461395672aa0aa4f6"
+        }
+      },
+      "version": "7d07325bec4c9aa5140dc9aa"
+    }
+  ],
+  "saved": false
+}

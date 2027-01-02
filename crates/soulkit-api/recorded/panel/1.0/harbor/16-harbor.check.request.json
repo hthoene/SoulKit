@@ -1,0 +1,18 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "changes": [
+    {
+      "page": "harbor",
+      "set": {
+        "most-fare": {
+          "value": 51,
+          "version": "c0c7c76d-30bd-3dca-afc9-6f40275bdc0a"
+        }
+      }
+    }
+  ]
+}

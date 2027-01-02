@@ -1,0 +1,27 @@
+{
+  "rows": [
+    {
+      "object": "b",
+      "values": {
+        "count": {
+          "value": 0,
+          "version": "6e340b9cffb37a989ca544e6"
+        },
+        "in-world": {
+          "value": "b",
+          "version": "fb8e20fc2e4c3f248c60c39b"
+        },
+        "kind": {
+          "value": "a whole world",
+          "version": "58cde28acbc999aa6fb3d4d0"
+        },
+        "plots": {
+          "value": 0,
+          "version": "6e340b9cffb37a989ca544e6"
+        }
+      },
+      "version": "95d682d77351f8b7f3d29a09"
+    }
+  ],
+  "total": 2
+}

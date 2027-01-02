@@ -12,8 +12,9 @@ use soulkit::files::Problem;
 use soulkit::testing::folder;
 use soulkit_api::panel::testing::Trial;
 use soulkit_api::panel::{
-    Apply, Asked, Asks, Block, CHOSEN, Change, Checked, Choice, End, Mark, News, Noun, Order,
-    Outcome, Owner, PageAsk, Person, Press, Pressed, Progress, Read, Reader, Shape, UNSAVED,
+    Apply, Asked, Asks, Block, CHOSEN, Change, Checked, Choice, Counts, End, Mark, NOBODY, News,
+    Noun, Order, Outcome, Owner, PageAsk, Person, Press, Pressed, Progress, Read, Reader, Shape,
+    UNSAVED,
 };
 use soulkit_api::{Form, Reason, Refused, Unknown, Value, Wrong};
 use soulshale_plugin::calls::Data;
@@ -26,7 +27,7 @@ soulkit::settings! {
     /// The door.
     struct Door {
         /// Who knows it comes in.
-        password: String = "sesame-sesame".to_owned() => Text; secret,
+        password: String = "sesame-sesame".to_owned() => Text; secret restart,
         /// Whether it is open.
         open: bool = true => Switch; mark(normal),
     }
@@ -57,6 +58,8 @@ soulkit_api::record! {
         likes: Vec<String> = Vec::new(),
         /// Opens its cage.
         code: Option<String>,
+        /// Who feeds it.
+        keeper: String = "Alex".to_owned(),
     }
 }
 
@@ -94,6 +97,7 @@ impl Animals {
                         weight,
                         likes,
                         code: None,
+                        keeper: "Alex".to_owned(),
                     },
                 ))
             };
@@ -217,6 +221,9 @@ fn start(folder: &Path, is_full: &Arc<AtomicBool>) -> Running {
                 .mark(Mark::Normal)
         })
         .field("likes", |block| block.mark(Mark::Normal))
+        .field("keeper", |block| {
+            block.mark(Mark::Private).needs_to_change(NOBODY)
+        })
         .field("code", Block::secret)
         .options("kind", |_| ["lion", "ape"].map(Choice::new).into())
         .computed(
@@ -355,6 +362,7 @@ fn whoever_asks_in_a_language_the_plugin_has_gets_it() {
         )
     };
     assert!(texts("de-DE").contains("Tiere auf einmal, 100% höchstens."));
+    assert!(texts("DE_de-x-a-very-long-tag").contains("Tiere auf einmal, 100% höchstens."));
     assert!(texts("en-GB").contains("Animals at once. Not more."));
     let hash = |language| {
         let answer = asks(&pages, language, "describe", ());
@@ -418,6 +426,8 @@ fn both_kinds_of_pages_keep_to_the_interface() {
         .run();
     assert_eq!((tried.pages, tried.secrets), (2, 2));
     assert!(tried.values >= 2 && tried.objects >= 1, "{tried:?}");
+    // Also what was edited by hand.
+    assert_eq!(zoo.now().settings.stored().most_animals, 10);
 }
 
 #[test]
@@ -449,6 +459,52 @@ fn a_page_says_what_the_settings_say() {
         panic!("not done");
     };
     assert_eq!(done.text.as_deref(), Some("Ding dong."));
+}
+
+soulkit::settings! {
+    /// Settings of a hut.
+    struct Hut {
+        /// Whether there is light.
+        light: bool = true => Switch; mark(normal),
+        /// The key of the weather service.
+        key: String = String::new() => Text; secret restart,
+    }
+}
+
+#[test]
+fn the_kit_takes_away_a_secret_that_was_missing() {
+    let folder = folder("panel-secret-missing");
+    let (settings, _) = Current::<Hut>::open(folder.join("config.toml"));
+    let settings = Arc::new(settings);
+    let page = Settings::new("settings", "Settings", &settings);
+    let tried = Trial::new(&Panel::new("hut").settings(page).pages()).run();
+    assert_eq!((tried.values, tried.secrets), (1, 1));
+    assert_eq!(settings.stored().key, "");
+    assert!(settings.get().light);
+}
+
+#[test]
+fn a_new_secret_says_that_it_counts_later() {
+    let zoo = Plugin::new("panel-secret-later");
+    let reader = reader(&zoo);
+    let read = || {
+        let mut values = reader.read_all("settings", None).unwrap().values;
+        values.remove("door.password").unwrap()
+    };
+    let before = read();
+    assert_eq!((before.counts, before.set_stored), (None, None));
+    // Another one, and then none: the old one is in force until the restart.
+    for (id, new, is_stored) in [("1", "open-sesame", true), ("2", "", false)] {
+        let change = Change::on("settings", None).set("door.password", new, read().version);
+        let Outcome::Done { done, .. } = reader.apply(Apply::new(id, vec![change])).unwrap() else {
+            panic!("not done");
+        };
+        for now in [read(), done[0].values["door.password"].clone()] {
+            assert_eq!((now.value, now.stored, now.set), (None, None, Some(true)));
+            assert_eq!(now.set_stored, Some(is_stored));
+            assert_eq!(now.counts, Some(Counts::Restart));
+        }
+    }
 }
 
 #[test]
@@ -631,6 +687,7 @@ fn a_list_is_searched_sorted_and_cut() {
             weight: 200 + n,
             likes: Vec::new(),
             code: None,
+            keeper: "Alex".to_owned(),
         };
         running.animals.all().insert(format!("n{n:03}"), animal);
     }

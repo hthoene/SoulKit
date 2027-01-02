@@ -1,0 +1,19 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "asked": true,
+  "changes": [
+    {
+      "make": {
+        "max-changes": 50000000,
+        "max-history-days": 30
+      },
+      "object": "trial-18f682d44e83e238-11",
+      "page": "limits"
+    }
+  ],
+  "id": "trial-18f682d44e83e238-13"
+}

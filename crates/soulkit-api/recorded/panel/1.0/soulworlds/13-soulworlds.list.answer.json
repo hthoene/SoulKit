@@ -1,0 +1,33 @@
+{
+  "next": "1-2647be6ab2d6063",
+  "rows": [
+    {
+      "object": "minecraft:arena",
+      "title": "Arena",
+      "values": {
+        "alias": {
+          "value": "",
+          "version": "8d33f520a3c4cef80d2453ae"
+        },
+        "environment": {
+          "value": "normal",
+          "version": "12f038a9677da3bb834b3318"
+        },
+        "groups": {
+          "value": [],
+          "version": "76be8b528d0075f7aae98d6f"
+        },
+        "loaded": {
+          "value": true,
+          "version": "27abdeddfe8503496adeb623"
+        },
+        "players": {
+          "value": 2,
+          "version": "dbc1b4c900ffe48d575b5da5"
+        }
+      },
+      "version": "8fdb60762845ef3a9cec6173"
+    }
+  ],
+  "total": 2
+}

@@ -1,0 +1,12 @@
+{
+  "_by": {
+    "kind": "console"
+  },
+  "_can": [],
+  "_limits": {},
+  "object": "minecraft:arena",
+  "page": "worlds",
+  "paths": [
+    "adjust-spawn"
+  ]
+}

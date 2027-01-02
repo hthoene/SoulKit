@@ -1,0 +1,20 @@
+{
+  "done": [
+    {
+      "before": {
+        "max-block-entities": -1
+      },
+      "object": "trial-18f682d44e83e238-11",
+      "page": "limits",
+      "values": {
+        "max-block-entities": {
+          "from": "above",
+          "value": 50000,
+          "version": "none"
+        }
+      },
+      "version": "c2bf9abd755ea9e0f598bb60"
+    }
+  ],
+  "saved": true
+}

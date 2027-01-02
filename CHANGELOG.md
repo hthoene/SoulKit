@@ -2,9 +2,21 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
-## 0.11.0
+## 0.12.0
 
-- Built with the SDK 2.4.0 of Soulshale, which comes after 0.1.0-beta.44. The WASM build needs the WebAssembly layer after 0.1.8.
+- Built with the SDK 2.4.0 of Soulshale 0.1.0-beta.45, which is the oldest server it works with. The WASM build needs WebAssembly layer 0.1.10, which that server brings along. **Breaking** for plugins that take SoulKit from git: they name the same commit of Soulshale.
+
+## 0.11.0 (2027-01-01)
+
+- **The interface for pages of a panel is version 1.0** and no longer a draft: from now on there are only additions. It is 0.2 with additions, and [docs/panel.md](docs/panel.md) says more exactly what was open, such as how long an answer may take, what a language is called and how words of a plugin's own are told from later ones, which is a point: `shop.sold-out`.
+- **`Pages::offer` offers 1.0 and, for older panels, 0.2 as well,** with the same functions, so plugins, SoulPanel and SoulMCP can be updated in any order. The first version after 30 June 2027 offers only 1.x. **Breaking:** it answers `()` and no handle, and `panel::VERSION` is `(1, 0)`. A plugin that calls `panel::offer` itself offers the same once more with `panel::DRAFT`, or SoulPanel 0.1 and SoulMCP up to 0.4 no longer see its pages.
+- **`panel::readable`** says which of the versions a plugin offers of its pages can be read, 0.2 and every 1.x, and which one to look for. A program that reads pages should use it in place of `panel::VERSION`, or it will miss every plugin on another version. `panel::patience` says how long it waits for an answer.
+- **A new password or another secret that counts only after a restart** says so on a page; until now it looked as if it counted at once. `Stamped::set_stored`, `set-stored` in the interface, says besides whether the file has one, so a page no longer has to say "not set" of a secret that was just saved.
+- **Private and not to be changed:** a block with the mark `Private` and `needs_to_change(panel::NOBODY)` is shown as private and refused like a locked one.
+- **`Trial::on_server` leaves secrets alone.** It replaced each with a random one. `Trial::secrets(true)` asks for that, `secrets(false)` spares them also with `Trial::with`. One that was missing is taken away again, values edited by hand or left behind by a mistake are put back, and a second trial on a running plugin no longer gets the answers of the first.
+- `Trial::write_down` keeps the messages between the test kit and a plugin as files.
+- A page asked for with a long language tag, such as one with a script and a variant, is in that language and no longer in English.
+- **No more warning "was called again while in a call"** when a plugin with `soulkit-protect-server` spawns a being, opens a menu, does damage or puts somebody on a vehicle itself. As before, its own rules are not asked for that, and what other plugins do is. `Handlers` in the reference of the crate has the rule.
 
 ## 0.10.0 (2026-12-31)
 

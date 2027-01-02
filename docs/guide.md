@@ -23,7 +23,7 @@ The plugin at the end of this page is [`examples/dice`](../examples/dice/src/lib
 You need [Rust](https://rustup.rs) and [git](https://git-scm.com). Rust also needs a linker: its installer offers one on Windows and macOS, on Linux install `gcc`. Then install the build tool of Soulshale:
 
 ```sh
-cargo install --locked --git https://github.com/hthoene/soulshale-wasm --tag v0.1.7 soulshale-wasm-pack
+cargo install --locked --git https://github.com/hthoene/soulshale-wasm --tag v0.1.10 soulshale-wasm-pack
 ```
 
 This version belongs to the SoulKit you fetch in the next step. With a newer SoulKit, install the one its guide names, also in `.github/workflows/build.yml`.

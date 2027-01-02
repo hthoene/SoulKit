@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://crates.io/crates/soulkit"><img src="https://img.shields.io/crates/v/soulkit?label=crates.io&color=e2ac3f" alt="Latest version"></a>
-  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-0.1.0--beta.42%20or%20newer-e2ac3f" alt="Needs Soulshale 0.1.0-beta.42 or newer"></a>
+  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-0.1.0--beta.45%20or%20newer-e2ac3f" alt="Needs Soulshale 0.1.0-beta.45 or newer"></a>
   <img src="https://img.shields.io/badge/Minecraft-26.4.1-62b47a" alt="Minecraft 26.4.1">
   <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/rust-1.99-dea584?logo=rust" alt="Rust 1.99"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0"></a>
@@ -157,6 +157,8 @@ How plugins work in general: [Soulshale's guide](https://github.com/hthoene/soul
 
 | SoulKit | Oldest server | Rust |
 |---|---|---|
+| 0.12 | Soulshale 0.1.0-beta.45 or newer for Minecraft 26.4.1 | 1.99 |
+| 0.11 | Soulshale 0.1.0-beta.42 or newer for Minecraft 26.4.1 | 1.99 |
 | 0.10 | Soulshale 0.1.0-beta.42 or newer for Minecraft 26.4.1 | 1.99 |
 | 0.9 | Soulshale 0.1.0-beta.41 or newer for Minecraft 26.4.1 | 1.99 |
 | 0.8 | Soulshale 0.1.0-beta.40 for Minecraft 26.4.1 | 1.99 |

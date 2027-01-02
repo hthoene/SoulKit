@@ -977,18 +977,18 @@ dependencies = [
 
 [[package]]
 name = "soulshale-abi"
-version = "0.1.0-beta.41"
-source = "git+https://github.com/hthoene/soulshale?rev=bc5943d2cc08b7011ff06ca4d426d3c296a09617#bc5943d2cc08b7011ff06ca4d426d3c296a09617"
+version = "0.1.0-beta.44"
+source = "git+https://github.com/hthoene/soulshale?rev=24b80c82e1cd1a897521630f3c7287b74e949828#24b80c82e1cd1a897521630f3c7287b74e949828"
 
 [[package]]
 name = "soulshale-keys"
 version = "1.0.0"
-source = "git+https://github.com/hthoene/soulshale?rev=bc5943d2cc08b7011ff06ca4d426d3c296a09617#bc5943d2cc08b7011ff06ca4d426d3c296a09617"
+source = "git+https://github.com/hthoene/soulshale?rev=24b80c82e1cd1a897521630f3c7287b74e949828#24b80c82e1cd1a897521630f3c7287b74e949828"
 
 [[package]]
 name = "soulshale-plugin"
-version = "2.2.0"
-source = "git+https://github.com/hthoene/soulshale?rev=bc5943d2cc08b7011ff06ca4d426d3c296a09617#bc5943d2cc08b7011ff06ca4d426d3c296a09617"
+version = "2.4.0"
+source = "git+https://github.com/hthoene/soulshale?rev=24b80c82e1cd1a897521630f3c7287b74e949828#24b80c82e1cd1a897521630f3c7287b74e949828"
 dependencies = [
  "soulshale-abi",
  "soulshale-keys",
@@ -996,8 +996,8 @@ dependencies = [
 
 [[package]]
 name = "soulshale-wasm-gen"
-version = "0.1.7"
-source = "git+https://github.com/hthoene/soulshale-wasm?rev=e633e43cc0f1a9ee95562eb0eec8b621a1e34f15#e633e43cc0f1a9ee95562eb0eec8b621a1e34f15"
+version = "0.1.10"
+source = "git+https://github.com/hthoene/soulshale-wasm?rev=a046356bad1acb6780768e3dd90fee338a2db4a0#a046356bad1acb6780768e3dd90fee338a2db4a0"
 dependencies = [
  "soulshale-abi",
  "wit-parser 0.263.0",
@@ -1005,8 +1005,8 @@ dependencies = [
 
 [[package]]
 name = "soulshale-wasm-guest"
-version = "0.1.7"
-source = "git+https://github.com/hthoene/soulshale-wasm?rev=e633e43cc0f1a9ee95562eb0eec8b621a1e34f15#e633e43cc0f1a9ee95562eb0eec8b621a1e34f15"
+version = "0.1.10"
+source = "git+https://github.com/hthoene/soulshale-wasm?rev=a046356bad1acb6780768e3dd90fee338a2db4a0#a046356bad1acb6780768e3dd90fee338a2db4a0"
 dependencies = [
  "soulshale-abi",
  "soulshale-wasm-gen",

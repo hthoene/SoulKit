@@ -2,6 +2,10 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number. [Section 8.3 of the design](docs/architecture.md#83-what-counts-as-breaking) says what counts as breaking.
 
+## 0.12.0
+
+- Built with the SDK 2.4.0 of Soulshale 0.1.0-beta.45, which is the oldest server it works with. The WASM build needs WebAssembly layer 0.1.10, which that server brings along. **Breaking** for plugins that take SoulKit from git: they name the same commit of Soulshale.
+
 ## 0.11.0 (2027-01-01)
 
 - **The interface for pages of a panel is version 1.0** and no longer a draft: from now on there are only additions. It is 0.2 with additions, and [docs/panel.md](docs/panel.md) says more exactly what was open, such as how long an answer may take, what a language is called and how words of a plugin's own are told from later ones, which is a point: `shop.sold-out`.

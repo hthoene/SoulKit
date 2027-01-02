@@ -22,11 +22,11 @@ flowchart LR
 - **The commit that is built is the one that is tested and gets the tag.** Packages are built once, for all systems. All tests run with them and with nothing from the environment that would name another server or layer. Where a release has no WASM build the tests get one of the same commit.
 - **Packages are built beside the tests,** one plugin after another and always ahead of them: the tests mostly wait for their servers. So there are never more than one build and one test at a time. If the library is red, the builds end.
 - **If the compiler cache breaks off while packages or what the tests need are built, that is done once more** by itself. The result names the log of the first time. `check.sh` and the tests are not repeated: one that fails now and then would pass unseen.
-- **The released WebAssembly layer is downloaded once** and given to the servers of all tests. Only the server with all plugins together gets it by itself, as on a server of people.
+- **The released WebAssembly layer is downloaded once** and given to the servers of all tests, the newest one that a plugin of the release or one beside it needs. Only the server with all plugins together gets it by itself, as on a server of people.
 - **Beside a plugin stand the others as people have them:** the new package if it is green already, else the released one.
 - **A red repository stays back and the others come out.** Its released version is then tried with them, on the newest Soulshale one of them needs. If all plugins together are red, nothing comes out.
 - **What stands in `held` in `family.toml` is tested and not published.** Once its name is gone from there, the next `publish` brings out what was tested, without testing it again.
-- **A plugin still on another commit of Soulshale than the library** is not prepared until its main has the same.
+- **A plugin built for another Soulshale than the new library keeps the library it names,** if that is a released one, and comes out with it: nobody needs a newer server for nothing. `prepare` names both. A plugin moves on when its main names the library for the newer Soulshale. If what it names is not released, it is not prepared.
 - **On GitHub a release is a draft** until all its files are there with the checksums they have here. Then it is published and compared once more.
 
 What GitHub has to do itself comes after that and by hand: the result names it (`then` in `family.toml`). For SoulPanel that is the container image, which the workflow *Docker* publishes for the tag of the release.

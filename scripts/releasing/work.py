@@ -22,7 +22,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from .changes import obstacles
-from .family import CONFIG, FOLDER, SOULSHALE, Problem, run
+from .family import CONFIG, FOLDER, SOULSHALE, Problem, number, run
 
 # What would let the tests take something else than the release and the released server.
 FOREIGN = ["SERVER", "LAYER", "SOULSHALE", "WASM_LAYER", "PLUGIN", "CHECK_ALL", "SKIP_BUILD", "CARGO_TARGET_DIR", "SOULGUARD_SOURCE"]
@@ -316,11 +316,18 @@ class Work:
             part.rename(file)
         return file
 
-    def layer(self, repository, commit):
-        """The released WebAssembly layer for this commit, got once. Otherwise every server of the tests
-        gets it by itself, and one failed download among dozens is a red test."""
-        locked = tomllib.loads(repository.read(commit, "Cargo.lock"))["package"]
-        version = next(p["version"] for p in locked if p["name"] == "soulshale-wasm-guest")
+    def layer_version(self, test, repository, commit):
+        """The newest WebAssembly layer that this commit, those beside it or another one of this release
+        needs: an older one does not load the others, and people with all of them have the newest."""
+        commits = [(repository, commit)]
+        commits += [(other, self.chosen(other)[0]) for other in map(self.repositories.get, test.get("beside", []))]
+        commits += [(self.repositories[name], entry["commit"]) for name, entry in self.state["run"].items()]
+        guests = [p["version"] for r, c in commits for p in tomllib.loads(r.read(c, "Cargo.lock"))["package"] if p["name"] == "soulshale-wasm-guest"]
+        return max(guests, key=number)
+
+    def layer(self, version):
+        """This released WebAssembly layer, got once. Otherwise every server of the tests gets it by
+        itself, and one failed download among dozens is a red test."""
         folder = FOLDER / "tools" / f"layer-{version}"
         if not folder.is_dir():
             name = f"wasm-{version}-{platform.machine()}-unknown-linux-gnu.tar.gz"
@@ -350,7 +357,8 @@ class Work:
         """One test with exactly these packages. Returns whether it is green."""
         family = self.beside(test, repository)
         name = test["run"] + (" (WASM beside)" if ".wasm" in json.dumps(test.get("env", {})) else "")
-        content = [commit, test, digests(packages) if packages else None, digests(family)]
+        layer = self.layer_version(test, repository, commit)
+        content = [commit, test, digests(packages) if packages else None, digests(family), layer]
 
         @holding(repository)
         def act():
@@ -383,7 +391,7 @@ class Work:
                 env |= {"SERVER": str(program), "SOULSHALE": str(program)}
             # All plugins together get it from the server, as people do.
             if test["run"] != CONFIG["together"]["run"]:
-                env["LAYER"] = str(self.layer(repository, commit))
+                env["LAYER"] = str(self.layer(layer))
             if not test.get("own"):
                 env["SKIP_BUILD"] = "1"
             words = test["run"].split()

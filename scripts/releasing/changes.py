@@ -197,6 +197,17 @@ def commit_all(repository, branch, message, env, dry):
     return made
 
 
+def other_soulshale(repository, commit, other, target):
+    """The commits of Soulshale this repository is built for, if the other one is built for a different one."""
+    own, theirs = repository.pins(commit).get(SOULSHALE), other.pins(target).get(SOULSHALE)
+    return own if own and theirs and own != theirs else None
+
+
+def released_with(library, pins):
+    """The first released version of the library that has all these commits."""
+    return next((v for v in reversed(library.versions()) if all(library.contains(f"v{v}", pin) for pin in pins)), None)
+
+
 def prepare(state, repositories, versions, env, dry):
     """The branches of a release from main. Returns what to say of each repository."""
     said, made, coming, raised = [], {}, {}, {}
@@ -216,15 +227,23 @@ def prepare(state, repositories, versions, env, dry):
             # Another plugin is raised only along with the library, which both have to name alike.
             if target and (any(differs(other, pin, target) for pin in named) if other.is_library else pins):
                 pins[other] = target
+        library = next((other for other in pins if other.is_library), None)
+        # A library for a newer Soulshale would make the plugin need that server, too. So it stays with the
+        # released one it names until its main names the newer Soulshale.
+        kept = None
+        if library and (own := other_soulshale(repository, main, library, pins[library])):
+            if version := released_with(library, repository.pins(main)[library.url]):
+                kept = f"keeps {library.name} {version}, for Soulshale {' and '.join(c[:9] for c in sorted(own))}"
+                pins, library = {}, None
         if not top and not pins:
+            if kept:
+                said.append(f"{repository.name}: {kept}, no release")
             continue
         blocked = obstacles(state, repositories, repository, main, coming | {o.name: main for o in pins if o.is_library})
-        library = next((other for other in pins if other.is_library), None)
         blocked = [b for b in blocked if not (library and f"names {library.name} " in b) and " failed on " not in b]
         for other, commit in pins.items():
             # Two versions of the interface in one plugin do not build.
-            theirs, own = (r.pins(c).get(SOULSHALE) for r, c in ((other, commit), (repository, main)))
-            if other.is_library and theirs and own and theirs != own:
+            if other.is_library and other_soulshale(repository, main, other, commit):
                 blocked.append(f"names another commit of Soulshale than {other.name} {other.version(commit)}")
         if blocked:
             said.append(f"{repository.name}: not prepared, it {'; '.join(blocked)}")
@@ -256,7 +275,7 @@ def prepare(state, repositories, versions, env, dry):
             state["run"][repository.name] = {"version": version, "from": "main", "prepared": commit or main}
             coming[repository.name] = commit or main
         what = f"{version}, last {last or 'none'}" if top else "only the pin, no release"
-        said.append(f"{repository.name}: {what}" + (f"; branch {branch} ({commit[:9]})" if branch else "; main is ready"))
+        said.append(f"{repository.name}: {what}" + (f"; branch {branch} ({commit[:9]})" if branch else "; main is ready") + (f"; {kept}" if kept else ""))
     if not state["run"]:
         said.append("nothing to release")
     state.save()
